@@ -1,7 +1,8 @@
 import { errandNote, errandReply } from '../../../../../hooks/features/errands/domain/services/errands'
 import type { ErrandKind } from '../../../../../hooks/features/errands/domain/services/errands'
-import { criteriaAnswer, helperToRemind } from '../../../../../hooks/features/tasks/domain/services/task_rules'
-import { CRITERIA_REFUSED, CRITERIA_SUMMARY } from '../../../../../hooks/features/tasks/presentation/constants/tasks_text'
+import { criteriaAnswer, helperToRemind, recommendationAnswer } from '../../../../../hooks/features/tasks/domain/services/task_rules'
+import { CRITERIA_REFUSED, CRITERIA_SUMMARY, RECOMMENDATIONS_REFUSED, RECOMMENDATIONS_SUMMARY } from '../../../../../hooks/features/tasks/presentation/constants/tasks_text'
+import { helperFindings, withVerdicts } from '../../../../../hooks/shared/records/domain/services/helper_reports'
 import { fileTaskUseCase } from '../../../../../hooks/features/tasks/domain/usecases/file_task'
 import { findFeatureUseCase } from '../../../../../hooks/features/tasks/domain/usecases/find_feature'
 import { setFeatureUseCase } from '../../../../../hooks/features/tasks/domain/usecases/set_feature'
@@ -59,7 +60,7 @@ export const codexOperations = ({ ctx, deps }: CodexContext) => {
   // review request must not affect a replacement task or another worktree.
   // A task with acceptance criteria needs an answer for each first; a call
   // without them is turned back with the record left as it was.
-  const review = async (taskId: string, checked: string, criteria: unknown = []) => {
+  const review = async (taskId: string, checked: string, criteria: unknown = [], recommendations: unknown = []) => {
     const at = isoLocal(await deps.env.now(), ctx.offsetMinutes)
     let text: string = CODEX_TEXT.review
     readable(await deps.records.update(record => {
@@ -71,23 +72,42 @@ export const codexOperations = ({ ctx, deps }: CodexContext) => {
 
         return record
       }
+      const recs = recommendationAnswer(task, recommendations)
+      if (recs.kind === 'refused') {
+        text = RECOMMENDATIONS_REFUSED(recs.recs, recs.given, recs.missing)
+
+        return record
+      }
       const helper = helperToRemind(task)
       const remind = helper !== null && !task.helpers.reminded
       if (remind) text = `${helper} is enabled and has not run. Use its skill, then call task_looks_done again. If it cannot run, say why in checked.`
-      const summary = [...(answer.kind === 'answered' ? [CRITERIA_SUMMARY(answer.total, answer.unmet)] : []), checked, ...(helper !== null && !remind ? [`${helper} did not run.`] : [])].filter(Boolean).join(' ')
+      const summary = [...(answer.kind === 'answered' ? [CRITERIA_SUMMARY(answer.total, answer.unmet)] : []), ...(recs.kind === 'answered' ? [RECOMMENDATIONS_SUMMARY(recs.verdicts)] : []), checked, ...(helper !== null && !remind ? [`${helper} did not run.`] : [])].filter(Boolean).join(' ')
 
-      return { ...record, tasks: record.tasks.map(t => t.id !== taskId ? t : remind ? { ...t, helpers: { ...t.helpers, reminded: true } } : { ...t, review: { at, checked: summary || null } }) }
+      const reports = recs.kind === 'answered' ? withVerdicts(task.helperReports, recs.verdicts.map(v => ({ ...v, at }))) : task.helperReports
+
+      return { ...record, tasks: record.tasks.map(t => t.id !== taskId ? t : remind ? { ...t, helpers: { ...t.helpers, reminded: true } } : { ...t, review: { at, checked: summary || null }, ...(reports === undefined ? {} : { helperReports: reports }) }) }
     }))
 
     return { text }
   }
 
-  const helperFinished = async (taskId: string, helper: HelperId) => {
+  // With its report, the helper's findings are kept on the task too, as a
+  // Claude Code run's are.
+  const helperFinished = async (taskId: string, helper: HelperId, report?: string) => {
+    const found = report === undefined ? null : helperFindings(report, isoLocal(await deps.env.now(), ctx.offsetMinutes)).report
     readable(await deps.records.update(record => {
       const task = currentTask(record.tasks, ctx)
       if (task === null || task.id !== taskId) throw new CodexRefusal(CODEX_TEXT.noTask)
 
-      return { ...record, tasks: record.tasks.map(t => t.id !== taskId || t.helpers.ran.includes(helper) ? t : { ...t, helpers: { ...t.helpers, ran: [...t.helpers.ran, helper] } }) }
+      return {
+        ...record,
+        tasks: record.tasks.map(t => {
+          if (t.id !== taskId) return t
+          const ran = t.helpers.ran.includes(helper) ? t.helpers : { ...t.helpers, ran: [...t.helpers.ran, helper] }
+
+          return { ...t, helpers: ran, ...(found === null ? {} : { helperReports: { ...t.helperReports, [helper]: found } }) }
+        }),
+      }
     }))
 
     return { text: `Recorded ${helper} on ${taskId}.` }

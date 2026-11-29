@@ -2,7 +2,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { EngineApi, Recipe, RecipeDetail, RecipeStageId, SessionState } from '../../../../shared/engine_api'
+import type { EngineApi, Recipe, RecipeDetail, RecipeHelper, RecipeStageId, SessionState } from '../../../../shared/engine_api'
+import type { HelperId, HelperReport } from '../../../../../types'
 import { dayAndTime } from '../../../core/domain/format'
 import { t } from '../../../l10n/en'
 import { fakeEngine } from '../../../test_support'
@@ -34,6 +35,7 @@ const recipe = (over: Partial<Recipe> = {}): Recipe => ({
     { kind: 'rejected', heading: null, lines: ['A capped list of steps'] },
   ],
   written: { kind: 'checkpoint', at: AT },
+  helpers: [],
   ...over,
 })
 
@@ -226,5 +228,95 @@ describe('the depth Rohan picks', () => {
     await act(() => void fireEvent.click(screen.getByRole('button', { name: t.failed.tryAgain })))
     await waitFor(() => expect(saveSettings).toHaveBeenCalledTimes(2))
     expect(saveSettings).toHaveBeenLastCalledWith({ recipeDetail: 'detailed' })
+  })
+})
+
+describe('what the helpers did, in the opened-up recipe', () => {
+  const REPORTED = '2026-11-25T16:10:00-06:00'
+  const helper = (id: HelperId, over: Partial<RecipeHelper> = {}): RecipeHelper => ({ helper: id, route: 'runs', runs: 0, failed: 0, report: null, ...over })
+  // A helper's entry, found by its name.
+  const card = (name: string) => screen.getByText(name, { selector: 'strong' }).closest('li')!
+  const h = t.recipe.helpers
+
+  it('is left out of the compact view, and shown at both opened depths', async () => {
+    await show(recipe({ helpers: [helper('tea-dd')] }))
+    expect(screen.queryByRole('heading', { name: h.heading })).toBeNull()
+
+    for (const detail of ['detailed', 'technical'] as const) {
+      await pick(detail)
+      expect(screen.getByRole('heading', { name: h.heading })).toBeTruthy()
+    }
+  })
+
+  it('says so when no helper is on the quest, and how to add one', async () => {
+    await show(recipe({ helpers: [] }))
+
+    await pick('detailed')
+
+    expect(screen.getByText(h.none)).toBeTruthy()
+  })
+
+  it('names each helper with what the profile says of it and how often it ran', async () => {
+    await show(recipe({ helpers: [helper('mocha-mockup', { route: 'notNeeded' }), helper('tea-dd', { runs: 3, failed: 1 }), helper('commit-chai-n', { route: 'off', runs: 1 })] }))
+
+    await pick('detailed')
+
+    expect(within(card('Mocha Mockup')).getByText(`${h.route.notNeeded('Deep')} ${h.runs(0, 0)}`)).toBeTruthy()
+    expect(within(card('Tea-DD')).getByText('Needed at Deep. Ran 3 times, 1 failed.')).toBeTruthy()
+    expect(within(card('Commit Chai-n')).getByText(`${h.route.off} ${h.runs(1, 0)}`)).toBeTruthy()
+  })
+
+  it('before a profile is picked, a helper that is on waits for it', async () => {
+    await show(recipe({ profile: null, helpers: [helper('chai-pter')] }))
+
+    await pick('detailed')
+
+    expect(within(card('Chai-pter')).getByText(`${h.route.runs(null)} ${h.runs(0, 0)}`)).toBeTruthy()
+  })
+
+  it("shows each note of a helper's last report with whether it was carried out, and when it reported", async () => {
+    const report: HelperReport = {
+      state: 'reported',
+      at: REPORTED,
+      notes: [
+        { kind: 'finding', text: '41 passed.' },
+        { kind: 'recommendation', text: 'Cover the restart.', verdict: { implemented: true, evidence: 'the restart test passes', at: REPORTED } },
+        { kind: 'recommendation', text: 'Test the empty list.', verdict: { implemented: false, evidence: 'left for the next quest', at: REPORTED } },
+        { kind: 'recommendation', text: 'Show the empty state.' },
+      ],
+    }
+    await show(recipe({ helpers: [helper('tea-dd', { runs: 1, report })] }))
+
+    await pick('detailed')
+
+    expect(within(card('Tea-DD')).getByText(h.reported(dayAndTime(REPORTED))).getAttribute('datetime')).toBe(REPORTED)
+    const finding = screen.getByText('41 passed.')
+    expect(within(finding).getByText(h.found)).toBeTruthy()
+    expect(within(finding).queryByText(/carried out|Not checked/)).toBeNull()
+    expect(within(screen.getByText('Cover the restart.')).getByText(h.verdict.done('the restart test passes'))).toBeTruthy()
+    expect(within(screen.getByText('Test the empty list.')).getByText(h.verdict.notDone('left for the next quest'))).toBeTruthy()
+    const open = screen.getByText('Show the empty state.')
+    expect(within(open).getByText(h.recommends)).toBeTruthy()
+    expect(within(open).getByText(h.verdict.open)).toBeTruthy()
+    expect(screen.queryByText(h.noReport)).toBeNull()
+  })
+
+  it('says when a run kept no report, when a report had no findings list, and when it flagged nothing', async () => {
+    await show(recipe({
+      helpers: [
+        helper('mocha-mockup', { runs: 1 }),
+        helper('tea-dd', { runs: 1, report: { state: 'unread', at: REPORTED, notes: [] } }),
+        helper('chai-pter', { runs: 1, report: { state: 'reported', at: REPORTED, notes: [] } }),
+        helper('commit-chai-n'),
+      ],
+    }))
+
+    await pick('detailed')
+
+    expect(within(card('Mocha Mockup')).getByText(h.noReport)).toBeTruthy()
+    expect(within(card('Tea-DD')).getByText(h.unread)).toBeTruthy()
+    expect(within(card('Chai-pter')).getByText(h.nothing)).toBeTruthy()
+    expect(within(card('Commit Chai-n')).queryByText(h.noReport)).toBeNull()
+    expect(screen.getAllByText(h.noReport)).toHaveLength(1)
   })
 })

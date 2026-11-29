@@ -40,13 +40,13 @@ It sits in the pane under the quest's title, above its facts, on the quest in ha
 
 ### The stages (Q07.2, Q07.3, Q07.5)
 
-Five stages, or six when Mocha Mockup is on the quest:
+Five stages, or six when the quest's route runs Mocha Mockup (it is on, and the profile needs it or none is picked yet) or it has run:
 
 | Stage | Reached when the record shows |
 | --- | --- |
 | **Set out on the branch** | the quest has started |
 | **Understand the problem** | files read, understanding messages, or a read step |
-| **Design the solution** | Mocha Mockup has run (only with Mocha on the quest) |
+| **Design the solution** | Mocha Mockup has run (only when the route runs Mocha, or it ran) |
 | **Build the change** | files changed, an edit or write step, or changes in the checkpoint |
 | **Verify the change** | a timed check, a test step, or a check in the checkpoint |
 | **Review & complete** | Claude said the quest looks done |
@@ -74,7 +74,7 @@ Above the depth chips, at every depth: Claude's looks-done ("Claude says this qu
 ### Depths (Q07.4)
 
 - **Compact**, the default: the header, what needs Rohan, the stages and the verification line.
-- **Detailed** adds the goal, the steps (done from Changes made, the one in hand from Next action, the rest from Remaining), **Done when** from the acceptance criteria, and which note they came from.
+- **Detailed** adds the goal, the steps (done from Changes made, the one in hand from Next action, the rest from Remaining), **Done when** from the acceptance criteria, which note they came from, and [what the helpers did](#what-the-helpers-did).
 - **Technical** adds the decisions, the approaches rejected, the files changed, a handoff note's sections under their own headings (or the note whole when it has none), and each check with its result and time.
 
 The stages stay at every depth, so opening the detail never loses where the quest is.
@@ -82,6 +82,33 @@ The stages stay at every depth, so opening the detail never loses where the ques
 ### Verification (Q07.8)
 
 One line: the Tea-DD profile and its scope, with a tally of the checks seen ("Verification: Deep · Unit and integration tests · 2 checks passed"). With no profile yet it says "Verification: Tea-DD picks a profile when it tests". Each check, at its latest run, is listed in Technical. The profile itself is still picked in the pane's **Test profile** control.
+
+### What the helpers did
+
+**Detailed** and **Technical** show a section under the steps with each quest helper that is on, has run or has reported, in work order. Tea-Concile isn't in it.
+
+```
+What the helpers did
+Mocha Mockup   Not needed at Standard. Hasn't run yet.
+Tea-DD         Needed at Standard. Ran once. Reported 27 Nov 14:05
+  Recommends   Check the date before reading the old record.
+               Not checked yet. Claude answers for it when it says
+               the quest looks done.
+  Found        Standard checks: 412 passed, 0 failed.
+Chai-pter      Needed at Standard. Hasn't run yet.
+Commit Chai-n  Not needed at Standard. Hasn't run yet.
+```
+
+Each helper's line says whether its route needs it ("Needed at Deep.", "Not needed at Standard.", or "No test profile yet: Tea-DD runs first and picks it." before there is one), then its runs ("Hasn't run yet.", "Ran once.", "Ran 3 times, 1 failed."), then when it last reported. A helper Rohan turned off shows only when it ran or has a report, from before it was turned off or from a run asked for by name: "Turned off for this quest; shown for what it ran or reported." The runs come from the measured runs ([What is measured](helper-policies.md#what-is-measured)); a Codex run, which isn't measured, counts as one.
+
+Under it come the notes of its last report, each marked **Found** or **Recommends**. A recommendation has its answer under it: "Carried out: <evidence>", "Not carried out: <evidence>", or "Not checked yet. Claude answers for it when it says the quest looks done." When there is nothing to list, the section says why:
+
+| Shown | When |
+| --- | --- |
+| "Reported nothing to flag." | the report's list was empty |
+| "Its report had no findings list, so there's nothing to show. Run it again to get one." | the report came back without a readable block |
+| "No report kept for its run. A run in the background reports when it ends; runs before this version kept none." | the helper ran but no report is kept |
+| "No helper is on for this quest. Turn one on under Helpers, or Claude works alone." | no helper is on, has run or has reported |
 
 ### The depth Rohan picks (Q07.7)
 

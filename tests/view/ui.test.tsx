@@ -8,7 +8,7 @@ import { TERMINAL_LINE } from '../../hooks/shared/sessions/data/datasources/sess
 import { HELP_COMMANDS } from '../../hooks/app/menu/help_view'
 import { GUARD_TEXT, PROPOSAL_TEXT } from '../../hooks/features/commit_guard/presentation/constants/commit_guard_text'
 import { PROFILE_TEXT } from '../../hooks/features/tasks/presentation/constants/tasks_text'
-import type { MenuView, ProjectRecord } from '../../types'
+import type { HelperId, MenuView, ProjectRecord } from '../../types'
 import { answerHost, makeTask, memoryHost } from '../helpers'
 import type { Run } from '../helpers'
 
@@ -1796,7 +1796,8 @@ test('a Tea-DD run that fails through the Agent tool does not count at done, and
 
 test("a helper run's duration and tokens from the Agent tool's answer are kept on the quest", async ($, on) => {
   on('tool.call', () => ({ result: { status: 'completed', totalDurationMs: 64_000, totalTokens: 23_500 } }) as never)
-  const task = makeTask({ title: 'Fix login', state: 'current', branch: 'task/fix-login', helpers: { on: ['chai-pter'], ran: [], reminded: false } })
+  // A profile that runs Chai-pter: before one is picked only Tea-DD starts.
+  const task = makeTask({ title: 'Fix login', state: 'current', branch: 'task/fix-login', helpers: { on: ['chai-pter'], ran: [], reminded: false }, testProfile: { id: 'deep', by: 'tea-dd', reason: 'shared piece' } })
   const { mem } = await startSession($, on, { file: record({ tasks: [task] }) })
 
   await $.tool.call({ tool: 'Agent', subagent_type: 'queue-tea:chai-pter' } as never)
@@ -1824,4 +1825,208 @@ test('a helper run during /brew does not count', async ($, on) => {
 
   expect(JSON.stringify(await $.tool.call({ tool: 'mcp__queue-tea__task_looks_done' }))).toContain("hasn't run yet")
   await ui.unmount()
+})
+
+const everyHelper = () => ({ on: ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd'] as HelperId[], ran: [] as HelperId[], reminded: false })
+const STANDARD = { id: 'standard', by: 'tea-dd', reason: 'a filter inside one feature' } as const
+const DEEP = { id: 'deep', by: 'tea-dd', reason: 'a new tool' } as const
+// What the tool answer carries when the mod turned the call away.
+const isTurnedAway = (answer: unknown, reason: string) => JSON.stringify(answer).includes(JSON.stringify(reason).slice(1, -1))
+const REPORTED = 'All 41 tests pass.\n\n```queue-tea-findings\n[{ "kind": "finding", "text": "41 passed." }, { "kind": "recommendation", "text": "Cover the restart." }]\n```'
+// A subagent's turn ending, as the engine raises it.
+const helperTurn = (agentId: string, reason: 'answer' | 'aborted', answer = REPORTED) => ({ answer, durationMs: 1, isAborted: reason === 'aborted', turnId: `turn-${agentId}`, agentId, reason }) as never
+// The engine starting each subagent: its prompt kept, a new agent id each time.
+const spawnsAgents = (on: On) => {
+  const prompts: string[] = []
+  on('agent.spawn', (_, e) => {
+    prompts.push(e.prompt)
+
+    return { model: 'sonnet', agentId: `agent-${prompts.length}` }
+  })
+
+  return prompts
+}
+
+test("a helper the quest's profile doesn't need is turned away before it starts, and isn't counted as a run", async ($, on) => {
+  let started = 0
+  on('tool.call', () => {
+    started += 1
+
+    return { result: 'ok' }
+  }) as never
+  const task = makeTask({ title: 'Quest filter', state: 'current', branch: 'task/quest-filter', helpers: everyHelper(), testProfile: STANDARD })
+  const { mem } = await startSession($, on, { file: record({ tasks: [task] }) })
+
+  const answer = await $.tool.call({ tool: 'Agent', subagent_type: 'queue-tea:mocha-mockup' } as never)
+
+  expect(isTurnedAway(answer, "Mocha Mockup didn't start: it isn't needed at Standard.")).toBe(true)
+  expect(started).toBe(0)
+  const saved = recordOf(mem).tasks[0]!
+  expect(saved.helpers.ran).toEqual([])
+  expect(saved.helperUsage).toBeUndefined()
+})
+
+test('a helper Rohan names in his message starts though the route skips it, until his next message', async ($, on) => {
+  on('tool.call', () => ({ result: 'ok' }) as never)
+  const task = makeTask({ title: 'Quest filter', state: 'current', branch: 'task/quest-filter', helpers: everyHelper(), testProfile: STANDARD })
+  const { mem, clock } = await startSession($, on, { file: record({ tasks: [task] }), reply: SAME_REPLY })
+  const mocha = () => $.tool.call({ tool: 'Agent', subagent_type: 'queue-tea:mocha-mockup' } as never)
+
+  await $.prompt.submit({ text: 'have Mocha Mockup sketch the filter first', wait: false, origin: { kind: 'composer' } })
+  await clock.settle()
+  expect(isTurnedAway(await mocha(), "didn't start")).toBe(false)
+  expect(recordOf(mem).tasks[0]?.helpers.ran).toEqual(['mocha-mockup'])
+
+  await $.prompt.submit({ text: 'now make it blue', wait: false, origin: { kind: 'composer' } })
+  await clock.settle()
+  expect(isTurnedAway(await mocha(), "Mocha Mockup didn't start: it isn't needed at Standard.")).toBe(true)
+})
+
+test("a quest helper starts with the quest's context, its answer is kept as its report, and done asks about its recommendation", async ($, on) => {
+  const prompts = spawnsAgents(on)
+  const task = makeTask({ title: 'Fix login', state: 'current', branch: 'task/fix-login', helpers: { on: ['tea-dd'], ran: ['tea-dd'], reminded: false }, testProfile: DEEP })
+  const { mem, clock } = await startSession($, on, { file: record({ tasks: [task] }) })
+
+  expect(await $.agent.spawn({ prompt: 'Write the tests.', subagentType: 'queue-tea:tea-dd' } as never)).toMatchObject({ agentId: 'agent-1' })
+  expect(prompts[0]?.startsWith('Write the tests.\n\n## From Queue-tea\nYou are working on the quest "Fix login". Your part: Write and run the tests')).toBe(true)
+  expect(prompts[0]).toContain('Test profile: Deep: a new tool')
+
+  await $.turn.complete(helperTurn('agent-1', 'answer'))
+  await clock.settle()
+  expect(recordOf(mem).tasks[0]?.helperReports).toEqual({
+    'tea-dd': { state: 'reported', at: '2026-10-21T09:12:00+02:00', notes: [{ kind: 'finding', text: '41 passed.' }, { kind: 'recommendation', text: 'Cover the restart.' }] },
+  })
+
+  const turnedBack = await $.tool.call({ tool: 'mcp__queue-tea__task_looks_done', checked: 'ran the tests' } as never)
+  expect(JSON.stringify(turnedBack)).toContain('1. Tea-DD: Cover the restart.')
+  await $.tool.call({ tool: 'mcp__queue-tea__task_looks_done', checked: 'ran the tests', recommendations: [{ implemented: true, evidence: 'the restart test passes' }] } as never)
+
+  const ui = await mountView($, 'terminal', 'current')
+  expect(await ui.find({ type: 'Text', text: 'Claude checked: Recommendations: 1 of 1 carried out. ran the tests' })).toBeDefined()
+  await ui.unmount()
+  expect(recordOf(mem).tasks[0]?.helperReports?.['tea-dd']?.notes[1]?.verdict).toEqual({ implemented: true, evidence: 'the restart test passes', at: '2026-10-21T09:12:00+02:00' })
+})
+
+test("another agent starts with its prompt as given, and an aborted helper or another agent's answer keeps no report", async ($, on) => {
+  const prompts = spawnsAgents(on)
+  const task = makeTask({ title: 'Fix login', state: 'current', branch: 'task/fix-login', helpers: { on: ['tea-dd'], ran: [], reminded: false }, testProfile: DEEP })
+  const { mem, clock } = await startSession($, on, { file: record({ tasks: [task] }) })
+
+  await $.agent.spawn({ prompt: 'Look around.', subagentType: 'general-purpose' } as never)
+  await $.agent.spawn({ prompt: 'Write the tests.', subagentType: 'queue-tea:tea-dd' } as never)
+  await $.turn.complete(helperTurn('agent-1', 'answer'))
+  await $.turn.complete(helperTurn('agent-2', 'aborted'))
+  await clock.settle()
+
+  expect(prompts[0]).toBe('Look around.')
+  expect(prompts[1]).toContain('## From Queue-tea')
+  expect(recordOf(mem).tasks[0]?.helperReports).toBeUndefined()
+})
+
+test('a second run of a helper still working on the quest is turned away until its turn ends, aborted or answered', async ($, on) => {
+  spawnsAgents(on)
+  let started = 0
+  on('tool.call', () => {
+    started += 1
+
+    return { result: 'ok' }
+  }) as never
+  const task = makeTask({ title: 'Fix login', state: 'current', branch: 'task/fix-login', helpers: { on: ['chai-pter', 'tea-dd'], ran: [], reminded: false }, testProfile: DEEP })
+  const { clock } = await startSession($, on, { file: record({ tasks: [task] }) })
+  const teaDd = () => $.tool.call({ tool: 'Agent', subagent_type: 'queue-tea:tea-dd' } as never)
+  const RUNNING = "Tea-DD didn't start: a Tea-DD run is still working on this quest"
+
+  await $.agent.spawn({ prompt: 'Write the tests.', subagentType: 'queue-tea:tea-dd' } as never)
+  expect(isTurnedAway(await teaDd(), RUNNING)).toBe(true)
+  expect(started).toBe(0)
+  expect(isTurnedAway(await $.tool.call({ tool: 'Agent', subagent_type: 'queue-tea:chai-pter' } as never), "didn't start")).toBe(false)
+  expect(started).toBe(1)
+
+  await $.turn.complete(helperTurn('agent-1', 'aborted'))
+  expect(isTurnedAway(await teaDd(), "didn't start")).toBe(false)
+
+  await $.agent.spawn({ prompt: 'Cover the restart.', subagentType: 'queue-tea:tea-dd' } as never)
+  expect(isTurnedAway(await teaDd(), RUNNING)).toBe(true)
+  await $.turn.complete(helperTurn('agent-2', 'answer'))
+  await clock.settle()
+  expect(isTurnedAway(await teaDd(), "didn't start")).toBe(false)
+
+  // Sent a message, the helper is at work again.
+  await $.turn.start({ text: 'also the empty list', turnId: 'turn-agent-2b', agentId: 'agent-2' } as never)
+  expect(isTurnedAway(await teaDd(), RUNNING)).toBe(true)
+  await $.turn.complete(helperTurn('agent-2', 'answer'))
+  await clock.settle()
+  expect(isTurnedAway(await teaDd(), "didn't start")).toBe(false)
+})
+
+// The record the plugin reads from its store, handed back broken while
+// `broken` is set, as a damaged store would: the rest of the session reads it whole.
+const breaksRecordReads = (on: On) => {
+  const reads = { broken: null as ((r: ProjectRecord) => unknown) | null }
+  on('state.get', async (_, e, next) => {
+    const answer = await next(e)
+    const read = answer.value
+    if (reads.broken === null || e.key !== 'record' || read?.value == null) return answer
+
+    return { value: { ...read, value: reads.broken(read.value as ProjectRecord) } }
+  })
+
+  return reads
+}
+const failedLines = (logs: string[], what: string) => logs.filter(line => line.startsWith(`${what}: `))
+
+test("a helper whose quest context can't be read starts with Claude's prompt as given, and the failure is logged", async ($, on) => {
+  const prompts = spawnsAgents(on)
+  const reads = breaksRecordReads(on)
+  const task = makeTask({ title: 'Fix login', state: 'current', branch: 'task/fix-login', helpers: { on: ['tea-dd'], ran: [], reminded: false }, testProfile: DEEP })
+  const { seen } = await startSession($, on, { file: record({ tasks: [task] }) })
+
+  // Which quest it is can't be read, then the quest's criteria can't.
+  reads.broken = r => ({ ...r, tasks: 42 })
+  expect(await $.agent.spawn({ prompt: 'Write the tests.', subagentType: 'queue-tea:tea-dd' } as never)).toMatchObject({ agentId: 'agent-1' })
+  reads.broken = r => ({ ...r, tasks: r.tasks.map(t => ({ ...t, criteria: null })) })
+  expect(await $.agent.spawn({ prompt: 'Cover the restart.', subagentType: 'queue-tea:tea-dd' } as never)).toMatchObject({ agentId: 'agent-2' })
+  reads.broken = null
+
+  expect(prompts).toEqual(['Write the tests.', 'Cover the restart.'])
+  expect(failedLines(seen.logs, 'adding the quest context to a helper failed')).toHaveLength(2)
+  await $.agent.spawn({ prompt: 'And the empty list.', subagentType: 'queue-tea:tea-dd' } as never)
+  expect(prompts[2]).toContain('## From Queue-tea')
+})
+
+test("a helper whose quest can't be checked is not turned away: the call reaches the Agent tool, and the failure is logged", async ($, on) => {
+  const reads = breaksRecordReads(on)
+  let started = 0
+  on('tool.call', () => {
+    started += 1
+
+    return { result: 'ok' }
+  }) as never
+  const task = makeTask({ title: 'Quest filter', state: 'current', branch: 'task/quest-filter', helpers: everyHelper(), testProfile: STANDARD })
+  const { seen } = await startSession($, on, { file: record({ tasks: [task] }) })
+  const mocha = () => $.tool.call({ tool: 'Agent', subagent_type: 'queue-tea:mocha-mockup' } as never)
+
+  // The quest is found, but its helpers can't be read for the check.
+  reads.broken = r => ({ ...r, tasks: r.tasks.map(t => ({ ...t, helpers: null })) })
+  const answer = await mocha()
+  reads.broken = null
+
+  expect(isTurnedAway(answer, "didn't start")).toBe(false)
+  expect(started).toBe(1)
+  expect(failedLines(seen.logs, 'the Agent tool hook for a quest helper failed')).toHaveLength(1)
+  // Read whole, the same call is turned away: Standard doesn't need Mocha Mockup.
+  expect(isTurnedAway(await mocha(), "Mocha Mockup didn't start: it isn't needed at Standard.")).toBe(true)
+  expect(started).toBe(1)
+})
+
+test('a helper whose Agent tool call throws still fails to Claude, and the failed run is kept', async ($, on) => {
+  on('tool.call', () => {
+    throw new Error('the Agent tool stopped')
+  }) as never
+  const task = makeTask({ title: 'Fix login', state: 'current', branch: 'task/fix-login', helpers: { on: ['tea-dd'], ran: [], reminded: false }, testProfile: DEEP })
+  const { mem } = await startSession($, on, { file: record({ tasks: [task] }) })
+
+  await expect($.tool.call({ tool: 'Agent', subagent_type: 'queue-tea:tea-dd' } as never)).rejects.toThrow()
+
+  expect(recordOf(mem).tasks[0]?.helperUsage?.['tea-dd']).toMatchObject({ runs: 1, failed: 1, counted: 0 })
 })

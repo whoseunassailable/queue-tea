@@ -173,7 +173,7 @@ describe('New quest', () => {
   const title = () => within(dialog()).getByLabelText(`${t.form.title} *`)
   const submit = () => fireEvent.click(within(dialog()).getByRole('button', { name: t.actions.add }))
 
-  it('files with Tea-DD on unless changed', async () => {
+  it('files with every quest helper on unless changed', async () => {
     const { engine } = await openSheet()
 
     fireEvent.input(title(), { target: { value: 'A new quest' } })
@@ -181,7 +181,7 @@ describe('New quest', () => {
     fireEvent.click(within(dialog()).getByRole('button', { name: t.helpers.use('Tea-DD') }))
     submit()
 
-    await waitFor(() => expect(engine.fileQuest).toHaveBeenCalledWith(KEY, expect.objectContaining({ helpers: ['commit-chai-n'] })))
+    await waitFor(() => expect(engine.fileQuest).toHaveBeenCalledWith(KEY, expect.objectContaining({ helpers: ['mocha-mockup', 'chai-pter'] })))
   })
 
   it('opens with ⌘N too', async () => {

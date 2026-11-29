@@ -6,7 +6,7 @@ import { PROFILE_TEXT } from '../../../hooks/features/tasks/presentation/constan
 import { setTestProfile } from '../../../hooks/features/tasks/presentation/state_management/tasks_controller'
 import { tasksDepsOf } from '../../../hooks/features/tasks/tasks_providers'
 import { emptyRecord } from '../../../hooks/shared/records/data/datasources/record_source'
-import type { ProjectRecord, Task } from '../../../types'
+import type { HelperId, ProjectRecord, Task } from '../../../types'
 import { CTX, fakePorts, makeTask, memoryHost } from '../../helpers'
 
 const stored = (mem: ReturnType<typeof memoryHost>) => JSON.parse(mem.files.get(CTX.file)!) as ProjectRecord
@@ -87,6 +87,18 @@ test('a saved pick answers that it was recorded, and the menu sees it at once', 
   expect(await setTestProfile(ports, { profile: 'deep', reason: '  a new tool  ' })).toBe(PROFILE_TEXT.saved('deep'))
   expect(stored(mem).tasks[0]?.testProfile).toEqual({ id: 'deep', by: 'tea-dd', reason: 'a new tool' })
   expect(view.record?.tasks[0]?.testProfile).toEqual({ id: 'deep', by: 'tea-dd', reason: 'a new tool' })
+})
+
+test('a pick names the helpers its profile skips, and only Quick tells Claude to run the checks itself', async () => {
+  const everyHelper = { on: ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd'] as HelperId[], ran: [], reminded: false }
+  const answer = (profile: string) => setTestProfile(toolSetup(makeTask({ state: 'current', helpers: everyHelper })).ports, { profile, reason: 'x' })
+
+  expect(await answer('standard')).toBe('Recorded Standard on the quest. Run the checks it asks for. Commit Chai-n and Mocha Mockup are not needed at Standard: skip them.')
+  expect(await answer('release')).toBe('Recorded Release on the quest. Run the checks it asks for. Mocha Mockup is not needed at Release: skip it.')
+  expect(await answer('quick')).toBe(
+    'Recorded Quick on the quest. Run the checks it asks for. Commit Chai-n, Mocha Mockup, Chai-pter and Tea-DD are not needed at Quick: skip them and run the Quick checks yourself.',
+  )
+  expect(await answer('deep')).toBe('Recorded Deep on the quest. Run the checks it asks for.')
 })
 
 test("Rohan's pick stands, and the answer names it", async () => {

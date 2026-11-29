@@ -189,3 +189,55 @@ describe('the set_test_profile tool', () => {
     expect(await read()).toEqual(before)
   })
 })
+
+describe('helper reports through Codex', () => {
+  const ours = async () => (await read()).tasks.find(t => t.id === 'ours')!
+  const REPORT = 'Wrote 6 tests.\n\n```queue-tea-findings\n[{ "kind": "finding", "text": "6 passed." }, { "kind": "recommendation", "text": "Cover the restart." }]\n```'
+  const NOTES = [{ kind: 'finding', text: '6 passed.' }, { kind: 'recommendation', text: 'Cover the restart.' }]
+
+  it('keeps the findings a helper reports when it finishes, and marks it run', async () => {
+    expect((await call('helper_finished', { taskId: 'ours', helper: 'tea-dd', report: REPORT })).error).toBe(false)
+
+    const task = await ours()
+    expect(task.helpers.ran).toEqual(['tea-dd'])
+    expect(task.helperReports).toEqual({ 'tea-dd': { state: 'reported', at: expect.any(String), notes: NOTES } })
+    expect((await read()).tasks.find(t => t.id === 'other')!.helperReports).toBeUndefined()
+  })
+
+  it('keeps the last report when a helper finishes without one, and a report with no findings block as unread', async () => {
+    await call('helper_finished', { taskId: 'ours', helper: 'tea-dd', report: REPORT })
+    await call('helper_finished', { taskId: 'ours', helper: 'tea-dd' })
+    await call('helper_finished', { taskId: 'ours', helper: 'chai-pter', report: 'Updated the spec.' })
+
+    const task = await ours()
+    expect(task.helpers.ran).toEqual(['tea-dd', 'chai-pter'])
+    expect(task.helperReports?.['tea-dd']?.notes).toEqual(NOTES)
+    expect(task.helperReports?.['chai-pter']).toEqual({ state: 'unread', at: expect.any(String), notes: [] })
+  })
+
+  it('turns back a review that leaves a recommendation out, then saves the verdicts with the review', async () => {
+    await call('helper_finished', { taskId: 'ours', helper: 'tea-dd', report: REPORT })
+    const before = await read()
+    for (const recommendations of [undefined, [{ implemented: true, evidence: ' ' }]]) {
+      const result = await call('task_looks_done', { taskId: 'ours', checked: 'wrote it', ...(recommendations === undefined ? {} : { recommendations }) })
+      expect(result).toMatchObject({ error: false, text: expect.stringContaining('1. Tea-DD: Cover the restart.') })
+    }
+    expect(await read()).toEqual(before)
+    expect((await call('done', { taskId: 'ours', recommendations: [{ implemented: 'yes', evidence: 'x' }] })).error).toBe(true)
+
+    await call('done', { taskId: 'ours', checked: 'npm test passed', recommendations: [{ implemented: false, evidence: 'left for the next quest' }] })
+
+    const task = await ours()
+    expect(task.review).toMatchObject({ checked: 'Recommendations: 0 of 1 carried out. Not: 1 (left for the next quest). npm test passed' })
+    expect(task.helperReports?.['tea-dd']?.notes[1]).toEqual({ kind: 'recommendation', text: 'Cover the restart.', verdict: { implemented: false, evidence: 'left for the next quest', at: task.review!.at } })
+    expect(task.helperReports?.['tea-dd']?.notes[0]).toEqual(NOTES[0])
+  })
+
+  it('asks as before when no helper recommended anything', async () => {
+    await call('helper_finished', { taskId: 'ours', helper: 'tea-dd', report: 'Done.\n\n```queue-tea-findings\n[]\n```' })
+
+    await call('done', { taskId: 'ours', checked: 'npm test passed' })
+
+    expect((await ours()).review).toMatchObject({ checked: 'npm test passed' })
+  })
+})

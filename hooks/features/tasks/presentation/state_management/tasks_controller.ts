@@ -12,13 +12,14 @@ import { gitRepositoryOf } from '../../../../shared/git/git_providers'
 import { currentTask } from '../../../../shared/records/domain/services/queue_rules'
 import { isoLocal } from '../../../../shared/time/domain/services/time'
 import { applySaved, markUnreadable } from '../../../../shared/records/presentation/state_management/records_controller'
-import { isHelperId } from '../../../../shared/records/domain/services/helpers'
-import { isQuickRoute, routeHelpers } from '../../../../shared/records/domain/services/helper_policy'
+import { isHelperId, isQuestHelperId } from '../../../../shared/records/domain/services/helpers'
+import { helperFindings, recommendationsOf } from '../../../../shared/records/domain/services/helper_reports'
+import { isQuickRoute, routeHelpers, spawnDecision } from '../../../../shared/records/domain/services/helper_policy'
 import type { HelperRunSeen } from '../../../../shared/records/domain/services/helper_usage'
-import { criteriaAnswer, helperToRemind } from '../../domain/services/task_rules'
+import { criteriaAnswer, helperToRemind, recommendationAnswer } from '../../domain/services/task_rules'
 import { criteriaSetsOf } from '../../../../shared/backlog/domain/services/families'
 import type { Block } from '../../domain/services/task_rules'
-import { markRemindedUseCase, noteHelperUseCase } from '../../domain/usecases/helpers_run'
+import { markRemindedUseCase, noteHelperUseCase, noteReportUseCase } from '../../domain/usecases/helpers_run'
 import { finishTaskUseCase } from '../../domain/usecases/finish_task'
 import { leaveCodexUseCase } from '../../domain/usecases/leave_codex'
 import { putBackUseCase } from '../../domain/usecases/put_back'
@@ -30,7 +31,7 @@ import { startTaskUseCase } from '../../domain/usecases/start_task'
 import { switchToTaskUseCase } from '../../domain/usecases/switch_to_task'
 import { takeRequestUseCase } from '../../domain/usecases/take_request'
 import { tasksDepsOf } from '../../tasks_providers'
-import { ASKED, BACK_IN_BACKLOG, BLOCKED, CHECKPOINT_FAILED, CLASSIFY_LINE, CRITERIA_LINES, CRITERIA_REFUSED, CRITERIA_SUMMARY, CODEX_TIME_LOST, DIDNT_RUN, HELPER_LINES, HELPER_NAMES, PROFILE_LINE, PROFILE_TEXT, QUICK_LINE, REMIND, SAVING_CHECKPOINT, TASK_LINE, WRONG_BRANCH } from '../constants/tasks_text'
+import { ASKED, BACK_IN_BACKLOG, BLOCKED, CHECKPOINT_FAILED, CLASSIFY_LINE, CRITERIA_LINES, CRITERIA_REFUSED, CRITERIA_SUMMARY, CODEX_TIME_LOST, DIDNT_RUN, HELPER_CONTEXT, HELPER_LINES, HELPER_NAMES, PROFILE_LINE, PROFILE_NAMES, PROFILE_TEXT, QUICK_LINE, RECOMMENDATION_LINES, RECOMMENDATIONS_REFUSED, RECOMMENDATIONS_SUMMARY, REMIND, SPAWN_DENIED, SAVING_CHECKPOINT, TASK_LINE, WRONG_BRANCH } from '../constants/tasks_text'
 import { clearHold } from './hold'
 import { gitModeOf } from '../../../../shared/records/domain/services/git_mode'
 
@@ -63,6 +64,7 @@ const helperLines = (t: Task): string[] => {
     ...quick,
     ...lines,
     ...(t.testProfile === undefined ? [] : [PROFILE_LINE(t.testProfile)]),
+    ...RECOMMENDATION_LINES(recommendationsOf(t.helperReports)),
   ]
 }
 
@@ -122,14 +124,17 @@ const startOnce = async (p: Ports, ctx: Ctx, taskId: string): Promise<'started' 
 // with acceptance criteria needs an answer for each, or it is turned back
 // with nothing saved. Then a helper that is on and has not run is reminded
 // once; after that Rohan is asked.
-export const taskLooksDone = async (p: Ports, checked?: unknown, criteria?: unknown): Promise<string> => {
+export const taskLooksDone = async (p: Ports, checked?: unknown, criteria?: unknown, recommendations?: unknown): Promise<string> => {
   const record = await p.get('record')
   const current = record === null ? null : currentTask(record.tasks, live.ctx)
   const answer = record === null || current === null ? null : criteriaAnswer(current, record.tasks, criteria)
   if (answer?.kind === 'refused') return CRITERIA_REFUSED(answer.lines, answer.given, answer.missing)
+  const recs = current === null ? null : recommendationAnswer(current, recommendations)
+  if (recs?.kind === 'refused') return RECOMMENDATIONS_REFUSED(recs.recs, recs.given, recs.missing)
   const helper = current === null ? null : helperToRemind(current)
   const own = typeof checked === 'string' ? checked.trim().slice(0, 300) : ''
-  let line = answer?.kind === 'answered' ? `${CRITERIA_SUMMARY(answer.total, answer.unmet)} ${own}`.trim() : own
+  const summaries = [...(answer?.kind === 'answered' ? [CRITERIA_SUMMARY(answer.total, answer.unmet)] : []), ...(recs?.kind === 'answered' ? [RECOMMENDATIONS_SUMMARY(recs.verdicts)] : [])]
+  let line = [...summaries, own].join(' ').trim()
   if (current !== null && helper !== null) {
     const name = HELPER_NAMES[helper]
     if (!current.helpers.reminded && (await markReminded(p, current.id))) return REMIND(name)
@@ -137,7 +142,7 @@ export const taskLooksDone = async (p: Ports, checked?: unknown, criteria?: unkn
   }
   await p.set('checked', line === '' ? null : line)
   await p.set('isAskingDone', true)
-  await saveReview(p, { at: 'now', checked: line === '' ? null : line })
+  await saveReview(p, { at: 'now', checked: line === '' ? null : line }, recs?.kind === 'answered' ? recs.verdicts : [])
 
   return ASKED
 }
@@ -193,6 +198,47 @@ export const helperCallOf = async (p: Ports, agent: unknown): Promise<HelperCall
   return current === null ? null : { helper: id, taskId: current.id }
 }
 
+// Why a helper Claude is about to start is turned away, or null when it runs:
+// a run of it is still at work on the quest, Rohan turned it off, the quest
+// isn't classified yet, or its profile doesn't need it. A helper Rohan named
+// in his last message always runs.
+export const helperDenial = async (p: Ports, call: HelperCall): Promise<string | null> => {
+  const record = await p.get('record')
+  const task = record?.tasks.find(t => t.id === call.taskId)
+  if (task === undefined) return null
+  const isRunning = [...live.runningHelpers].some(id => live.helperAgents[id]?.helper === call.helper && live.helperAgents[id]?.taskId === call.taskId)
+  const decision = spawnDecision(task, call.helper, live.typed, isRunning)
+  if (decision === 'run') return null
+  p.log(`${call.helper} not started on ${call.taskId}: ${decision}`)
+
+  return SPAWN_DENIED[decision](HELPER_NAMES[call.helper], task.testProfile === undefined ? '' : PROFILE_NAMES[task.testProfile.id])
+}
+
+// The helper's prompt with the quest's context after it: its part, the quest,
+// its criteria and profile, and what the helpers so far reported.
+export const helperPrompt = async (p: Ports, call: HelperCall, prompt: string): Promise<string> => {
+  const record = await p.get('record')
+  const task = record?.tasks.find(t => t.id === call.taskId)
+  if (record === null || task === undefined || !isQuestHelperId(call.helper)) return prompt
+  const criteria = criteriaSetsOf(task, record.tasks).flatMap(set => set.lines)
+  const context = HELPER_CONTEXT({ helper: call.helper, title: task.title, description: task.description, criteria, profile: task.testProfile, reports: task.helperReports })
+
+  return `${prompt}\n\n${context}`
+}
+
+// A helper's report, from its turn's answer, saved on the quest it ran for.
+export const noteHelperReport = async (p: Ports, call: HelperCall, answer: string): Promise<void> => {
+  const ctx = live.ctx
+  if (ctx === null) return
+  try {
+    const { report, problem } = helperFindings(answer, isoLocal(await p.now(), ctx.offsetMinutes))
+    if (problem !== null) debug(p, `${call.helper}'s report had no readable findings`, problem)
+    await applySaved(p, ctx, await noteReportUseCase(tasksDepsOf(p, ctx), call.taskId, call.helper, report))
+  } catch (err) {
+    debug(p, 'saving the helper report failed', err)
+  }
+}
+
 // Notes how the run went on the task it started on, once the Agent tool has
 // answered: its time and tokens, and, unless it failed, that it ran.
 export const noteHelperRun = async (p: Ports, call: HelperCall | null, run: HelperRunSeen): Promise<void> => {
@@ -207,14 +253,15 @@ export const noteHelperRun = async (p: Ports, call: HelperCall | null, run: Help
 
 // What the app reads to show Review. The terminal's question stands either
 // way, so a failed write is logged and nothing else changes.
-const saveReview = async (p: Ports, review: { at: 'now'; checked: string | null } | null): Promise<void> => {
+const saveReview = async (p: Ports, review: { at: 'now'; checked: string | null } | null, verdicts: readonly { implemented: boolean; evidence: string }[] = []): Promise<void> => {
   const ctx = live.ctx
   const record = await p.get('record')
   const current = record === null ? null : currentTask(record.tasks, live.ctx)
   if (ctx === null || current === null) return
   try {
-    const stamped = review === null ? null : { at: isoLocal(await p.now(), ctx.offsetMinutes), checked: review.checked }
-    await applySaved(p, ctx, await setReviewUseCase(tasksDepsOf(p, ctx), current.id, stamped))
+    const at = isoLocal(await p.now(), ctx.offsetMinutes)
+    const stamped = review === null ? null : { at, checked: review.checked }
+    await applySaved(p, ctx, await setReviewUseCase(tasksDepsOf(p, ctx), current.id, stamped, verdicts.map(v => ({ ...v, at }))))
   } catch (err) {
     debug(p, 'saving the review mark failed', err)
   }

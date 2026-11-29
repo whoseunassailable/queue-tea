@@ -85,12 +85,12 @@ test('a task filed without them has neither', async () => {
   expect(onDisk(mem).tasks[0]).toMatchObject({ description: null, criteria: [] })
 })
 
-test('filing without helpers gives Tea-DD on', async () => {
+test('filing without helpers gives every quest helper on', async () => {
   const { mem, deps } = setup([])
 
   await fileTaskUseCase(deps, CTX, { text: 'x', title: 'X', priority: 'mid', difficulty: 'medium', intent: 'improving' })
 
-  expect(onDisk(mem).tasks[0]?.helpers).toEqual({ on: ['tea-dd'], ran: [], reminded: false })
+  expect(onDisk(mem).tasks[0]?.helpers).toEqual({ on: ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd'], ran: [], reminded: false })
 })
 
 test('filing with helpers saves them as the on list', async () => {

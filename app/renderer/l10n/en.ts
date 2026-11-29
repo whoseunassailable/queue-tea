@@ -1762,10 +1762,32 @@ export const t = {
     checkResult: { passed: 'Passed', failed: 'Failed' },
     written: { checkpoint: (at: string) => `From the checkpoint of ${at}`, handoff: (at: string) => `From the handoff note of ${at}` },
     nothingTechnical: 'Nothing more to show: Claude hasn’t written a checkpoint or handoff note on this quest yet.',
+    helpers: {
+      heading: 'What the helpers did',
+      none: 'No helper is on for this quest. Turn one on under Helpers, or Claude works alone.',
+      route: {
+        runs: (profile: string | null) => (profile === null ? 'No test profile yet: Tea-DD runs first and picks it.' : `Needed at ${profile}.`),
+        notNeeded: (profile: string | null) => `Not needed at ${profile ?? 'this profile'}.`,
+        off: 'Turned off for this quest; shown for what it ran or reported.',
+      },
+      runs: (runs: number, failed: number) =>
+        runs === 0 ? 'Hasn’t run yet.' : `${runs === 1 ? 'Ran once' : `Ran ${runs} times`}${failed === 0 ? '' : `, ${failed} failed`}.`,
+      reported: (at: string) => `Reported ${at}`,
+      noReport: 'No report kept for its run. A run in the background reports when it ends; runs before this version kept none.',
+      unread: 'Its report had no findings list, so there’s nothing to show. Run it again to get one.',
+      nothing: 'Reported nothing to flag.',
+      recommends: 'Recommends',
+      found: 'Found',
+      verdict: {
+        done: (evidence: string) => `Carried out: ${evidence}`,
+        notDone: (evidence: string) => `Not carried out: ${evidence}`,
+        open: 'Not checked yet. Claude answers for it when it says the quest looks done.',
+      },
+    },
   },
   guild: {
     title: 'Guild Hall',
-    where: 'Turn helpers on for each quest in its panel, or when you add it. Tea-Concile goes to a merge with conflicts, from Branches.',
+    where: 'A new quest has every helper on, and its test profile picks which of them run. Turn one off in the quest’s panel, or when you add it, to keep it out. Tea-Concile goes to a merge with conflicts, from Branches.',
     line: 'Queue-tea keeps the quest board. These five travel with you in Claude Code. Give one an order here and watch it work, or @-mention it in your message.',
     cup: 'The Queue-tea cup',
     skills: 'Skills',

@@ -1,6 +1,8 @@
 import type { CommandRun, HelperId, Task, TaskStep } from '../../../../../types'
 import { handoffSections } from '../../../../../hooks/shared/checkpoints/domain/services/card_note'
-import type { Recipe, RecipeAttention, RecipeCheck, RecipeMark, RecipeNote, RecipeStage, RecipeStageId, RecipeStep } from '../../../../shared/engine_api'
+import { routeHelpers } from '../../../../../hooks/shared/records/domain/services/helper_policy'
+import { WORK_ORDER } from '../../../../../hooks/shared/records/domain/services/helper_reports'
+import type { Recipe, RecipeAttention, RecipeCheck, RecipeHelper, RecipeMark, RecipeNote, RecipeStage, RecipeStageId, RecipeStep } from '../../../../shared/engine_api'
 
 // A quest's recipe, worked out from what its record already holds: the stages
 // from what Queue-tea saw happen, the steps and notes from the checkpoint or
@@ -9,10 +11,10 @@ import type { Recipe, RecipeAttention, RecipeCheck, RecipeMark, RecipeNote, Reci
 
 const DESIGNER: HelperId = 'mocha-mockup'
 
-// The stages in order. Design is there only when Mocha Mockup is on the quest,
-// so a recipe has five or six.
+// The stages in order. Design is there only when the quest's route runs
+// Mocha Mockup or it ran, so a recipe has five or six.
 const stagesFor = (task: Task): RecipeStageId[] => {
-  const hasDesign = task.helpers.on.includes(DESIGNER) || task.helpers.ran.includes(DESIGNER)
+  const hasDesign = routeHelpers(task).run.includes(DESIGNER) || task.helpers.ran.includes(DESIGNER)
 
   return hasDesign ? ['setOut', 'understand', 'design', 'build', 'verify', 'review'] : ['setOut', 'understand', 'build', 'verify', 'review']
 }
@@ -141,6 +143,22 @@ export const latestChecks = (commands: readonly CommandRun[]): RecipeCheck[] => 
   return [...latest.values()].map(({ command, isOk, at, summary }) => ({ command, isOk, at, summary }))
 }
 
+// Every helper that is on, ran or reported, in work order, with what its
+// route says, its runs and its last report.
+export const helpersOf = (task: Task): RecipeHelper[] => {
+  const route = routeHelpers(task)
+
+  return WORK_ORDER.flatMap(helper => {
+    const usage = task.helperUsage?.[helper]
+    const hasRun = task.helpers.ran.includes(helper)
+    const report = task.helperReports?.[helper] ?? null
+    if (!task.helpers.on.includes(helper) && !hasRun && usage === undefined && report === null) return []
+    const runs = usage?.runs ?? (hasRun ? 1 : 0)
+
+    return [{ helper, route: route.run.includes(helper) ? 'runs' : route.skipped.includes(helper) ? 'notNeeded' : 'off', runs, failed: usage?.failed ?? 0, report }]
+  })
+}
+
 const phaseOf = (task: Task): Recipe['phase'] => (task.state === 'current' ? 'active' : task.state === 'done' ? 'complete' : 'paused')
 
 const hasNote = (task: Task) => task.handoff !== null || (task.checkpoint?.written ?? null) !== null
@@ -171,5 +189,6 @@ export const recipeOf = (record: Task, latest: TaskStep | null = null): Recipe |
     checks: latestChecks(testsSeen(task)),
     notes,
     written: note.written,
+    helpers: helpersOf(task),
   }
 }

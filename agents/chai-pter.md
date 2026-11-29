@@ -38,3 +38,21 @@ You don't invent behaviour, promise features or change code (comments only, and 
 - Each file changed, with one line on what and why.
 - Claims you checked against the code, and anything you could not check.
 - Drift you found but did not fix, and why.
+- The findings block, last.
+
+## The findings block
+
+End your report with this block, always, even when it's empty (`[]`). Queue-tea keeps it on the quest, shows it in the quest pane, hands it to the helpers after you, and asks Claude at the end whether it carried out each recommendation. Recommendations are drift you left and anything in the code that should change to match the docs; findings are what you found that Claude should know.
+
+````
+```queue-tea-findings
+[
+  { "kind": "recommendation", "text": "Rename the setting in the code to match the docs: the docs call it Git mode." },
+  { "kind": "finding", "text": "docs/spec.md still describes the old menu; fixed." }
+]
+```
+````
+
+- `kind`: `"recommendation"` for something Claude should do on this quest's code, tests or docs; `"finding"` for what you found. Never a command for Rohan.
+- `text`: one sentence, under 240 characters. At most 8 entries. Write plain JSON: double quotes, no comments, no trailing commas.
+- When your prompt has a **From Queue-tea** section, keep to the part it gives you, and build on what the helpers before you reported instead of redoing it.

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import type { Checkpoint, CommandRun, Task, TaskStep } from '../../../../../types'
+import type { Checkpoint, CommandRun, HelperId, HelperReport, Task, TaskStep } from '../../../../../types'
 import { makeTask } from '../api/fixtures'
-import { latestChecks, recipeOf } from './recipe'
+import { helpersOf, latestChecks, recipeOf } from './recipe'
 
 const AT = '2026-11-25T15:33:10-06:00'
 
@@ -51,6 +51,18 @@ describe('a quest\'s recipe', () => {
 
     const checking = started({ effort: { ...started().effort, filesChanged: 2 }, step: step('test', 'running') })
     expect(now(checking)).toBe('verify')
+  })
+
+  it('designs only where the quest\'s profile needs Mocha Mockup, or once it ran anyway', () => {
+    const on: HelperId[] = ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd']
+    const stages = (over: Partial<Task>) => recipeOf(started({ helpers: { on, ran: [], reminded: false }, ...over }))!.stages.map(stage => stage.id)
+
+    expect(stages({ testProfile: { id: 'deep', by: 'tea-dd', reason: 'a new tool' } })).toContain('design')
+    expect(stages({ testProfile: { id: 'standard', by: 'tea-dd', reason: 'one feature' } })).not.toContain('design')
+    expect(stages({ testProfile: { id: 'quick', by: 'rohan' } })).not.toContain('design')
+    expect(stages({ testProfile: { id: 'release', by: 'rohan' } })).not.toContain('design')
+    expect(stages({ testProfile: { id: 'standard', by: 'rohan' }, helpers: { on, ran: ['mocha-mockup'], reminded: false } })).toContain('design')
+    expect(stages({ helpers: { on: ['tea-dd'], ran: [], reminded: false }, testProfile: { id: 'deep', by: 'rohan' } })).not.toContain('design')
   })
 
   it('designs once Mocha Mockup has run', () => {
@@ -168,5 +180,66 @@ describe('a quest\'s recipe', () => {
 describe('the checks a recipe lists', () => {
   it('keeps the latest run of each, in the order they last ran', () => {
     expect(latestChecks([run('a', false), run('b', true), run('a', true)]).map(check => `${check.command}:${check.isOk}`)).toEqual(['b:true', 'a:true'])
+  })
+})
+
+describe('what the helpers did on a quest', () => {
+  const REPORT: HelperReport = { state: 'reported', at: AT, notes: [{ kind: 'recommendation', text: 'Cover the restart.' }] }
+  const usage = (runs: number, failed = 0) => ({ runs, failed, timed: runs, ms: 1_000, counted: runs - failed, tokens: 0 })
+
+  it('lists every helper that is on, in work order, with what the profile says of it', () => {
+    const task = started({ helpers: { on: ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd'], ran: [], reminded: false }, testProfile: { id: 'standard', by: 'tea-dd', reason: 'one feature' } })
+
+    expect(helpersOf(task).map(h => [h.helper, h.route])).toEqual([
+      ['mocha-mockup', 'notNeeded'],
+      ['tea-dd', 'runs'],
+      ['chai-pter', 'runs'],
+      ['commit-chai-n', 'notNeeded'],
+    ])
+  })
+
+  it('before a profile every helper that is on reads as running, and none has run yet', () => {
+    expect(helpersOf(started({ helpers: { on: ['chai-pter', 'tea-dd'], ran: [], reminded: false } }))).toEqual([
+      { helper: 'tea-dd', route: 'runs', runs: 0, failed: 0, report: null },
+      { helper: 'chai-pter', route: 'runs', runs: 0, failed: 0, report: null },
+    ])
+  })
+
+  it('keeps a helper that is off but ran, failed or reported, as off, and leaves out the others', () => {
+    const task = started({
+      helpers: { on: [], ran: ['mocha-mockup'], reminded: false },
+      helperUsage: { 'tea-dd': usage(1, 1) },
+      helperReports: { 'chai-pter': REPORT },
+      testProfile: { id: 'deep', by: 'rohan' },
+    })
+
+    expect(helpersOf(task)).toEqual([
+      { helper: 'mocha-mockup', route: 'off', runs: 1, failed: 0, report: null },
+      { helper: 'tea-dd', route: 'off', runs: 1, failed: 1, report: null },
+      { helper: 'chai-pter', route: 'off', runs: 0, failed: 0, report: REPORT },
+    ])
+  })
+
+  it('counts runs from the usage, a run Codex recorded as one, and carries the last report', () => {
+    const task = started({
+      helpers: { on: ['chai-pter', 'tea-dd'], ran: ['chai-pter', 'tea-dd'], reminded: false },
+      helperUsage: { 'tea-dd': usage(3, 1) },
+      helperReports: { 'tea-dd': REPORT },
+      testProfile: { id: 'deep', by: 'tea-dd', reason: 'a new tool' },
+    })
+
+    expect(helpersOf(task)).toEqual([
+      { helper: 'tea-dd', route: 'runs', runs: 3, failed: 1, report: REPORT },
+      { helper: 'chai-pter', route: 'runs', runs: 1, failed: 0, report: null },
+    ])
+  })
+
+  it('never lists Tea-Concile, and a quest with no helper lists none', () => {
+    expect(helpersOf(started({ helpers: { on: [], ran: ['tea-concile'], reminded: false }, helperReports: { 'tea-concile': REPORT } }))).toEqual([])
+    expect(recipeOf(started({ helpers: { on: [], ran: [], reminded: false } }))!.helpers).toEqual([])
+  })
+
+  it('is part of the recipe, and an old record without reports or usage still reads', () => {
+    expect(recipeOf(makeTask({ id: 'old', state: 'done', started: AT, finished: AT }))!.helpers).toEqual([{ helper: 'tea-dd', route: 'runs', runs: 0, failed: 0, report: null }])
   })
 })

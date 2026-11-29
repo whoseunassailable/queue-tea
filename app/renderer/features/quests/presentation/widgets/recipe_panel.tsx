@@ -1,4 +1,6 @@
 import type { EngineApi, Recipe, RecipeAttention, RecipeNote, SessionState } from '../../../../../shared/engine_api'
+import type { HelperId, HelperNote } from '../../../../../../types'
+import { HELPERS } from '../../../guild/domain/helpers'
 import { dayAndTime } from '../../../../core/domain/format'
 import { Spinner } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
@@ -111,6 +113,63 @@ const Technical = ({ recipe }: { recipe: Recipe }) => (
   </div>
 )
 
+const helperName = (id: HelperId): string => HELPERS.find(helper => helper.id === id)?.name ?? id
+
+const NoteItem = ({ note }: { note: HelperNote }) => {
+  const v = note.verdict
+  const verdict = note.kind === 'finding' ? null : v === undefined ? t.recipe.helpers.verdict.open : v.implemented ? t.recipe.helpers.verdict.done(v.evidence) : t.recipe.helpers.verdict.notDone(v.evidence)
+
+  return (
+    <li class={note.kind === 'finding' ? undefined : v === undefined ? 'open' : v.implemented ? 'passed' : 'failed'}>
+      <span class="recipe-result">{note.kind === 'finding' ? t.recipe.helpers.found : t.recipe.helpers.recommends}</span> {note.text}
+      {verdict !== null && <span class="hint recipe-helper-verdict">{verdict}</span>}
+    </li>
+  )
+}
+
+// What each helper on the quest did: whether its route needs it, its runs,
+// and its last report, each recommendation with whether it was carried out.
+const Helpers = ({ recipe }: { recipe: Recipe }) => {
+  const profile = recipe.profile === null ? null : t.testProfile.names[recipe.profile.id]
+
+  return (
+    <div class="recipe-more">
+      <h4>{t.recipe.helpers.heading}</h4>
+      {recipe.helpers.length === 0 ? (
+        <p class="hint">{t.recipe.helpers.none}</p>
+      ) : (
+        <ul class="recipe-helpers">
+          {recipe.helpers.map(({ helper, route, runs, failed, report }) => (
+            <li key={helper}>
+              <p class="recipe-helper-head">
+                <strong>{helperName(helper)}</strong>
+                <span class="hint">
+                  {route === 'off' ? t.recipe.helpers.route.off : t.recipe.helpers.route[route](profile)} {t.recipe.helpers.runs(runs, failed)}
+                </span>
+                {report !== null && (
+                  <time class="hint" dateTime={report.at}>
+                    {t.recipe.helpers.reported(dayAndTime(report.at))}
+                  </time>
+                )}
+              </p>
+              {report === null && runs > 0 && <p class="hint">{t.recipe.helpers.noReport}</p>}
+              {report?.state === 'unread' && <p class="hint">{t.recipe.helpers.unread}</p>}
+              {report?.state === 'reported' && report.notes.length === 0 && <p class="hint">{t.recipe.helpers.nothing}</p>}
+              {report?.state === 'reported' && report.notes.length > 0 && (
+                <ul class="recipe-checks">
+                  {report.notes.map((note, i) => (
+                    <NoteItem key={`${i}-${note.text}`} note={note} />
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 // A quest's recipe: compact by default, with the stage it is on and anything
 // that needs Rohan; the steps and the technical notes when he asks for them.
 export const RecipePanel = ({ engine, recipe, session, isWithCodex }: Props) => {
@@ -160,6 +219,7 @@ export const RecipePanel = ({ engine, recipe, session, isWithCodex }: Props) => 
       </ol>
       <Verification recipe={recipe} />
       {showsSteps(choice.detail) && <Steps recipe={recipe} />}
+      {showsSteps(choice.detail) && <Helpers recipe={recipe} />}
       {showsTechnical(choice.detail) && <Technical recipe={recipe} />}
     </section>
   )

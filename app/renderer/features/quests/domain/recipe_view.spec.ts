@@ -16,6 +16,7 @@ const recipe = (marks: RecipeMark[], over: Partial<Recipe> = {}): Recipe => ({
   checks: [],
   notes: [],
   written: null,
+  helpers: [],
   ...over,
 })
 

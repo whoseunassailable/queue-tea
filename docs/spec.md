@@ -184,13 +184,15 @@ When the handoff note cannot be written, the conversation is not cleared. The st
 
 The mod registers a tool for Claude (`$.tool.register`, listed from the start) and adds a short section to the system prompt saying when to call it: when a reply has finished what the current task asked. Calling it opens the "done for now?" question in the menu. This costs no extra model call, which a check after every reply would.
 
-The tool takes two arguments. `checked` is optional: a line on what Claude checked before calling ("ran the tests: 143 pass"). The menu shows it under the question as "Claude checked: …". `criteria` is for a quest with acceptance criteria.
+The tool takes three arguments. `checked` is optional: a line on what Claude checked before calling ("ran the tests: 143 pass"). The menu shows it under the question as "Claude checked: …". `criteria` is for a quest with acceptance criteria, and `recommendations` for one whose helpers recommended something.
 
 When the quest has acceptance criteria, the section lists them, numbered straight through: the quest's own set first, then each feature's set after a line `Under "<feature>":`. It tells Claude to check the work against each one before calling, and that code written doesn't meet a criterion: a check that passed, or what Claude saw, does. A quest without criteria keeps the one-line section.
 
 `criteria` takes one `{ met, evidence }` entry per criterion, in that order. A call with an entry missing, an entry without evidence, or the wrong number of entries is turned back, every time: the tool answers with the numbered criteria and the numbers that are missing, nothing is saved, and Rohan isn't asked. Once every criterion is answered, the "Claude checked" line starts with the count, such as "Criteria: 2 of 3 met. Not met: 2 (no e2e on this Mac).", with the first two reasons cut to 60 characters and "+N more" for the rest. The rule can't tell real evidence from hollow evidence; Rohan judges that.
 
-When a helper the quest needs is on and hasn't run, the first call that gets past the criteria asks Claude to run it instead, and the next call goes to Rohan with "<helper> is on and didn't run." after what Claude checked. A helper whose run failed hasn't run ([When a helper fails](helper-policies.md#when-a-helper-fails)).
+When the quest's helpers have reported recommendations ([What each helper reports](helper-policies.md#what-each-helper-reports)), the section ends with them, numbered in work order (Mocha Mockup's, Tea-DD's, Chai-pter's, then Commit Chai-n's), under "Helper recommendations, in the order task_looks_done takes them: for each, whether it was carried out and what shows it, or why not." `recommendations` takes one `{ implemented, evidence }` entry for each, in that order. They are checked after the criteria, by the same rule: an entry missing, an entry without evidence, or the wrong number of entries is turned back with the numbered list and the numbers missing, starting "Rohan was not asked.", and nothing is saved. More entries than recommendations adds "You gave 4 entries for 3; a helper may have reported again." Once every one is answered, the "Claude checked" line gives their count after the criteria's, such as "Recommendations: 2 of 3 carried out. Not: 3 (needs the Mac awake for e2e).", cut the same way. When Rohan is asked, each answer is saved on its recommendation with the time, and the quest pane shows it.
+
+When a helper the quest needs is on and hasn't run, the first call that gets past the criteria and the recommendations asks Claude to run it instead, and the next call goes to Rohan with "<helper> is on and didn't run." after what Claude checked. A helper whose run failed hasn't run ([When a helper fails](helper-policies.md#when-a-helper-fails)).
 
 ## What Rohan sees
 
@@ -338,6 +340,7 @@ Claude Code lets a mod read or write a file in one go only up to 4 MiB (4,194,30
 - time, per day, and its testing time: when its checks ran (`testPeriods`) and how many of its minutes fell inside them (`minutesInChecks`). Both are absent until a check finishes
 - its test profile (`testProfile`), absent until Tea-DD or Rohan picks one ([Test profiles](#test-profiles))
 - which helpers are on and which have run (`helpers`), and what its helper runs took (`helperUsage`): runs, failed runs, time and tokens by helper, absent until one runs ([Helper policies](helper-policies.md#what-is-measured))
+- each helper's last report (`helperReports`): its findings and recommendations, with Claude's answer on each recommendation once it says the quest looks done; absent until one reports ([What each helper reports](helper-policies.md#what-each-helper-reports))
 - effort (below)
 - when it went to Codex (`codexSince`), or null while Claude Code has it. A record from before Codex reads as Claude Code's
 - the step it is on now, or did last (`step`): its kind, what it acts on (cut to 200 characters), when it started and ended, and how it went; and the background checks it waits on (`waiting`, up to 10). No command or test output is kept, and no list of past steps. A record that still holds the old step log (`activity`) loses it on its next save, from the mod or the app
@@ -439,7 +442,7 @@ Each has a logo in `.claude-plugin/helpers/<name>.svg`, drawn alike so they read
 
 Each also follows the project's graphify rule: with `graphify-out/graph.json` present, `graphify query` comes before its first search.
 
-Which helpers a quest uses depends on the chips Rohan pressed and its test profile: Claude classifies the change first, and a Quick change goes implement, Quick checks, review, without Mocha Mockup, Chai-pter or Tea-DD. Each helper's policy, the routing, what happens when one fails and what is measured are in [Helper policies](helper-policies.md).
+A new quest has the four quest helpers on, and its test profile picks which of them run: Claude classifies the change first, a Quick change goes implement, Quick checks, review with none of them, Standard leaves out Mocha Mockup and Commit Chai-n, and Release leaves out Mocha Mockup. A chip Rohan turns off keeps that helper out, and a helper the route doesn't need, or a second run of one still at work on the quest, is turned away before it starts. Each one's prompt carries the quest and what the helpers before it reported, and each ends its report with findings and recommendations that Queue-tea keeps on the quest. Each helper's policy, the routing, what it is told and reports, what happens when one fails and what is measured are in [Helper policies](helper-policies.md).
 
 ### Test profiles
 

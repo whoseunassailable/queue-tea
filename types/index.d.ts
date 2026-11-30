@@ -56,6 +56,15 @@ export type TaskHelpers = { on: HelperId[]; ran: HelperId[]; reminded: boolean }
 export type HelperUsage = { runs: number; failed: number; timed: number; ms: number; counted: number; tokens: number }
 export type HelperUsageById = Partial<Record<HelperId, HelperUsage>>
 
+// What a helper's last report on a quest said, from the findings block it ends
+// with. A recommendation is something to do; Claude's verdict on it, given at
+// the done question, says whether it was carried out and what shows it.
+// `unread`: the report came back without a readable block.
+export type HelperVerdict = { implemented: boolean; evidence: string; at: string }
+export type HelperNote = { kind: 'finding' | 'recommendation'; text: string; verdict?: HelperVerdict }
+export type HelperReport = { state: 'reported' | 'unread'; at: string; notes: HelperNote[] }
+export type HelperReportsById = Partial<Record<HelperId, HelperReport>>
+
 // How much checking a quest's change gets, from a look at the screen to the
 // whole suite. Tea-DD picks one with a reason; Rohan's pick always stands.
 export type TestProfileId = 'quick' | 'standard' | 'deep' | 'critical' | 'release'
@@ -126,6 +135,9 @@ export type Task = {
   // Each helper's runs on this quest, from the Agent tool; absent before the
   // first and in older records.
   helperUsage?: HelperUsageById
+  // Each helper's latest report on this quest; absent before the first and in
+  // older records.
+  helperReports?: HelperReportsById
   // When the quest's checks ran, merged, and how many of its clock minutes fell
   // inside them; the rest is building time. Absent before any check finished.
   testPeriods?: WorkPeriod[]

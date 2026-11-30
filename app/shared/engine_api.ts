@@ -7,7 +7,7 @@ import type { BrewDraft, DraftAsk } from './brew_draft'
 import type { Note, NoteChange, NoteFiled, NoteInput, NoteSave, NotesExport, NotesRestore, NotesView, NoteVersion, QuestProposal } from './notes'
 import type { PlanChange, PlanRealm, PlanSnapshot, PlanView, SavedPlanView } from './plan'
 import type { BranchGraph, BranchReview, CommitRequest, CompleteRequest, FolderSpace, MergeRequest, MergeWorkspace, PushPreview, ResolveRequest, RestoreRequest, RunChecksRequest } from './branches'
-import type { Allowance, AppRequest, Difficulty, GitMode, HelperId, ParentPick, Platform, Priority, Task, TaskStep, TestProfile, TestProfileId } from '../../types'
+import type { Allowance, AppRequest, Difficulty, GitMode, HelperId, HelperReport, ParentPick, Platform, Priority, Task, TaskStep, TestProfile, TestProfileId } from '../../types'
 import type { Options } from '../../hooks/core/env/env'
 import type { Progress } from '../../hooks/shared/backlog/domain/services/families'
 
@@ -295,6 +295,9 @@ export type RecipeAttention = { kind: 'blocker' | 'question'; text: string } | {
 export type RecipeCheck = { command: string; isOk: boolean; at: string; summary: string }
 // A section of a handoff note keeps Claude's heading; the rest are named by kind.
 export type RecipeNote = { kind: 'decisions' | 'rejected' | 'files' | 'note' | 'section'; heading: string | null; lines: string[] }
+// A helper on the quest: whether the route runs it, how often it ran, and its
+// last report. `runs` counts a Codex run, which isn't measured, as one.
+export type RecipeHelper = { helper: HelperId; route: 'runs' | 'notNeeded' | 'off'; runs: number; failed: number; report: HelperReport | null }
 export type Recipe = {
   phase: 'active' | 'paused' | 'complete'
   stages: RecipeStage[]
@@ -306,6 +309,8 @@ export type Recipe = {
   checks: RecipeCheck[]
   notes: RecipeNote[]
   written: { kind: 'checkpoint' | 'handoff'; at: string } | null
+  // In work order: every helper that is on, ran or reported.
+  helpers: RecipeHelper[]
 }
 
 // What a quest carries, for its detail pane. active is only set for the quest

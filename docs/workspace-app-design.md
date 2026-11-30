@@ -658,8 +658,8 @@ This is the right pane in 4.2, shown for a feature.
 
 ```
 │ Helpers                           │
-│ [Commit Chai-n] [Mocha Mockup]    │
-│ [Chai-pter] [[Tea-DD]]            │
+│ [[Commit Chai-n]] [[Mocha Mockup]]│
+│ [[Chai-pter]] [[Tea-DD]]          │
 ```
 
 **Test profile row** (added 2026-11-20). It sits under Helpers on the same panels:
@@ -682,10 +682,10 @@ While Claude Code has the quest, the in-progress panel's facts have a Testing li
 │         building                  │
 ```
 
-- **Helpers** are four toggle chips, each with its logo and name. A pressed chip (double brackets) means Claude uses that helper on this quest. A click saves, like the priority control; a change on the task in progress reaches Claude on its next reply. If saving fails, the chip goes back and a message says so, as for a failed description edit.
+- **Helpers** are four toggle chips, each with its logo and name, all pressed on a new quest. A pressed chip (double brackets) means the helper runs on this quest when its test profile needs it ([Helper policies](helper-policies.md#when-each-helper-runs)); one not pressed stays out. A click saves, like the priority control; a change on the task in progress reaches Claude on its next reply. If saving fails, the chip goes back and a message says so, as for a failed description edit.
 - **Test profile** is five chips, lightest first ([Test profiles](spec.md#test-profiles)). None is pressed until Tea-DD or Rohan picks one, and the hint says "Tea-DD picks one from what changed when it tests. Pick one to decide." Tea-DD's pick reads "Tea-DD chose Deep: <its reason>". Pressing a chip makes the profile Rohan's: "You chose Deep. Tea-DD keeps to it; press it again to let Tea-DD pick." Pressing his chip again clears it, so Tea-DD picks the next time it tests. Either line ends with what the profile runs. While the pick saves, a spinner and "Saving…" take the hint's place; if saving fails, the saved profile shows again and a message says so. A change on the task in progress reaches Claude's brief on its next reply.
 - **Testing** gives how long the quest's checks ran, then its building time: Time less the minutes that fell inside a check. With no check finished yet it says "No checks timed yet". A check's whole run counts while the clock skips idle gaps, so testing and building need not add up to Time ([Time](spec.md#time)). The line is hidden while Codex has the quest, since Codex's checks aren't timed.
-- **The recipe** (changed 2026-11-26) takes the checkpoint card's place, which the mockup above still shows. It gives the quest's stage, anything that needs Rohan and the verification line, compact by default, with the steps in **Detailed** and the checkpoint's or handoff note's sections and each check in **Technical**. [The recipe panel](recipe-panel.md) has the design.
+- **The recipe** (changed 2026-11-26) takes the checkpoint card's place, which the mockup above still shows. It gives the quest's stage, anything that needs Rohan and the verification line, compact by default, with the steps and **What the helpers did** in **Detailed** and the checkpoint's or handoff note's sections and each check in **Technical**. [The recipe panel](recipe-panel.md) has the design.
 - **Lines.** The app measures them itself: `diffSince(startCommit)` when the pane opens, then every 30 s while it is visible.
 - **"Branch when it starts"** comes from `slugBranch(title, listBranches())`. The name shown is real: the engine gives `task/fix-cut-off-text`.
 - **File a follow-up…** opens New task with "Follow up: <title>", since a finished task can't be reopened.
@@ -723,11 +723,11 @@ ADD CHILD TASK (inline, in the list under its feature)
          ↩ add · esc cancel · part of Fix the documentation
 ```
 
-A Helpers line sits between Difficulty and Part of, with Tea-DD pressed:
+A Helpers line sits between Difficulty and Part of, with all four pressed, as a new quest has them:
 
 ```
 │ Helpers                                                    │
-│ [Commit Chai-n] [Mocha Mockup] [Chai-pter] [[Tea-DD]]      │
+│ [[Commit Chai-n]] [[Mocha Mockup]] [[Chai-pter]] [[Tea-DD]]│
 ```
 
 **Sheet layout**
@@ -1019,7 +1019,7 @@ BLOCKED… (k), then the feature dialogs: Move (drag or Part of…) and Remove a
 
 ### 4.13 Guild Hall, formerly the Tea Room
 
-The hall shows the five helpers, and each one takes orders. Which of the first four Claude uses on a quest is still turned on per quest; Tea-Concile isn't, because Branches sends it to a merge with conflicts: in the new-task sheet and in the detail panel of a queued quest and of the task in progress.
+The hall shows the five helpers, and each one takes orders. The first four are on for every new quest, and the quest's test profile picks which of them run; each can be turned off per quest, in the new-task sheet and in the detail panel of a queued quest and of the task in progress. Tea-Concile can't, because Branches sends it to a merge with conflicts.
 
 In the Jade Peaks mockups each helper is a party member: its logo in an 88 px gold ring, its role as a chip in its colour, then what it does, its skills and its @-mention to copy. The built card adds a state chip beside the role (Ready, At work, Done, Stuck, Stopped), a speech bubble under the header and the order box above the @-mention. The drawing below is from before orders. Since 6 Nov each helper is drawn as a little bot instead of its logo: a white egg-shaped shell that glows in its colour, an antenna, two eyes, arms and legs, and a prop after its pun (Commit Chai-n swings a chain, Mocha Mockup holds up a mockup, Chai-pter reads a book, Tea-DD shakes a test flask). It stands on top of its card rather than inside a ring. In Branches, a merge with conflicts shows the same four bots on a bench; one dragged onto the merge, or pressed, resolves it with Tea-concile, one at a time.
 
@@ -1395,6 +1395,7 @@ The record writes version 2 and still reads version 1. New fields get defaults i
 | `Task.testProfile?: { id; by: 'tea-dd'; reason } \| { id; by: 'rohan' }` | absent | the quest's test profile, Tea-DD's pick with its reason or Rohan's, which stands; a malformed one reads as none (added 2026-11-20, 4.4) |
 | `Task.testPeriods?: { start; end }[]` | absent | when the quest's checks ran, in milliseconds, merged; a malformed list is dropped (added 2026-11-20) |
 | `Task.minutesInChecks?: number` | absent | how many of the quest's minutes fell inside its checks; Time less this is building time (added 2026-11-20) |
+| `Task.helperReports?: { [helper]: { state: 'reported' \| 'unread'; at; notes } }` | absent | each quest helper's last report, its findings and recommendations, with Claude's answer on each recommendation from the done question; a malformed report or note is dropped (added 2026-11-27, 4.4) |
 
 The game layer adds no fields: XP, levels, the stage, the streak, gold and badges are worked out from the fields above each time.
 

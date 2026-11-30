@@ -1,6 +1,8 @@
 import type { Difficulty, HelperId, Task } from '../../../../../types'
 import { criteriaSetsOf } from '../../../../shared/backlog/domain/services/families'
 import { routeHelpers } from '../../../../shared/records/domain/services/helper_policy'
+import { recommendationsOf } from '../../../../shared/records/domain/services/helper_reports'
+import type { Recommendation } from '../../../../shared/records/domain/services/helper_reports'
 
 export const DIFFICULTIES: readonly Difficulty[] = ['light', 'medium', 'hard']
 
@@ -55,6 +57,32 @@ export const criteriaAnswer = (task: Task, tasks: Task[], answers: unknown): Cri
   if (missing.length > 0 || given.length !== lines.length) return { kind: 'refused', lines, given: given.length, missing }
 
   return { kind: 'answered', total: lines.length, unmet: read.flatMap((entry, i) => (entry === null || entry.met ? [] : [{ n: i + 1, why: entry.evidence }])) }
+}
+
+// Claude's account of the helpers' recommendations at the done question: one
+// entry per recommendation, in the brief's order, saying whether it was carried
+// out and what shows it, or why not. Matched by position, like the criteria.
+export type RecommendationAnswer =
+  | { kind: 'none' }
+  | { kind: 'refused'; recs: Recommendation[]; given: number; missing: number[] }
+  | { kind: 'answered'; total: number; verdicts: { implemented: boolean; evidence: string }[] }
+
+export const recommendationAnswer = (task: Task, answers: unknown): RecommendationAnswer => {
+  const recs = recommendationsOf(task.helperReports)
+  if (recs.length === 0) return { kind: 'none' }
+  const given = Array.isArray(answers) ? (answers as unknown[]) : []
+  const read = recs.map((_, i) => verdictEntryOf(given[i]))
+  const missing = read.flatMap((entry, i) => (entry === null ? [i + 1] : []))
+  if (missing.length > 0 || given.length !== recs.length) return { kind: 'refused', recs, given: given.length, missing }
+
+  return { kind: 'answered', total: recs.length, verdicts: read.filter(entry => entry !== null) }
+}
+
+const verdictEntryOf = (value: unknown): { implemented: boolean; evidence: string } | null => {
+  if (typeof value !== 'object' || value === null) return null
+  const { implemented, evidence } = value as Record<string, unknown>
+
+  return typeof implemented === 'boolean' && typeof evidence === 'string' && evidence.trim() !== '' ? { implemented, evidence: evidence.trim() } : null
 }
 
 const entryOf = (value: unknown): { met: boolean; evidence: string } | null => {

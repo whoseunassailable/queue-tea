@@ -11,7 +11,8 @@ import type { Register } from 'claude-code'
 
 import { DONE_ASKED, DONE_NONE, ERRAND_RUNNING, MENU_OPENED, PROFILE_TEXT, PROFILE_TOOL, STEEP_PICK, STEEP_USAGE } from './features/tasks/presentation/constants/tasks_text'
 import { toggleMenu } from './app/menu/menu_controller'
-import { askDone, helperCallOf, noteHelperRun, setTestProfile, taskLooksDone, taskSection } from './features/tasks/presentation/state_management/tasks_controller'
+import { askDone, helperCallOf, helperDenial, helperPrompt, noteHelperReport, noteHelperRun, setTestProfile, taskLooksDone, taskSection } from './features/tasks/presentation/state_management/tasks_controller'
+import { isQuestHelperId } from './shared/records/domain/services/helpers'
 import { helperRunOf } from './shared/records/domain/services/helper_usage'
 import { fileFromCommand } from './features/tasks/presentation/state_management/filing_controller'
 import { runFeature } from './features/tasks/presentation/state_management/queue_controller'
@@ -46,6 +47,7 @@ export const register: Register = (on, options) => {
     effortState.tracker?.activity(await $.clock.now())
     // The engine stamps the origin, so typed text can't pass for a notification.
     if (e.origin.kind === 'task-notification') await finishNotifiedActivity(portsOf($), e.text)
+    if (e.origin.kind === 'composer') live.typed = e.text
     if (!shouldCheck(e)) return next(e)
 
     return (await checkTyped($, e.text)) === 'pass' ? next(e) : { drop: HELD_TEXT }
@@ -64,7 +66,7 @@ export const register: Register = (on, options) => {
     }
 
     // A registered tool's result is what the model reads: a string, not a record.
-    return { result: await taskLooksDone(portsOf($), e.checked, e.criteria) }
+    return { result: await taskLooksDone(portsOf($), e.checked, e.criteria, (e as { recommendations?: unknown }).recommendations) }
   })
 
   on('tool.call', { tool: `mcp__queue-tea__${PROPOSE_TOOL.name}` }, async ($, e) => ({ result: await proposeCommit(portsOf($), e) }))
@@ -75,9 +77,13 @@ export const register: Register = (on, options) => {
   // Each helper Claude runs, noted on the task once the Agent tool answers:
   // how long it took, its tokens where the answer gives them, and whether it
   // ran or failed. A /brew or /tea errand is outside the task.
+  // A helper the quest doesn't need is turned away before it starts, and
+  // isn't counted as a run.
   on('tool.call', { tool: 'Agent' }, async ($, e, next) => {
     const call = errandState.errand?.isRunning === true ? null : await helperCallOf(portsOf($), (e as { subagent_type?: unknown }).subagent_type)
     if (call === null) return next(e)
+    const denial = await helperDenial(portsOf($), call)
+    if (denial !== null) return { deny: denial }
     const started = await $.clock.now()
     try {
       const result = await next(e)
@@ -88,6 +94,12 @@ export const register: Register = (on, options) => {
       await noteHelperRun(portsOf($), call, helperRunOf({ isError: true }, (await $.clock.now()) - started))
       throw err
     }
+  }).catch(async ($, e, next) => {
+    // A failed check must not turn a helper away: it runs as if the quest needed it.
+    // Once the helper ran, next replays its answer, or its failure.
+    debug(portsOf($), 'the Agent tool hook for a quest helper failed', next.error)
+
+    return next(e)
   })
 
   on('tool.call', async ($, e, next) => {
@@ -122,6 +134,25 @@ export const register: Register = (on, options) => {
     return result
   })
 
+  // A quest helper starts with the quest's context in its prompt, and is
+  // remembered by its agent id so its report lands on the quest.
+  on('agent.spawn', async ($, e, next) => {
+    const call = errandState.errand?.isRunning === true ? null : await helperCallOf(portsOf($), e.subagentType)
+    if (call === null || !isQuestHelperId(call.helper)) return next(e)
+    const started = await next({ ...e, prompt: await helperPrompt(portsOf($), call, e.prompt) })
+    if (started.agentId !== undefined) {
+      live.helperAgents[started.agentId] = call
+      live.runningHelpers.add(started.agentId)
+    }
+
+    return started
+  }).catch(async ($, e, next) => {
+    // A failed context read must not stop the helper: it starts with Claude's prompt as given.
+    debug(portsOf($), 'adding the quest context to a helper failed', next.error)
+
+    return next(e)
+  })
+
   on('session.measure', async ($, e, next) => {
     const allowance = readAllowance(e.rateLimits)
     if (allowance !== null) await portsOf($).set('allowance', allowance)
@@ -133,6 +164,8 @@ export const register: Register = (on, options) => {
   // and whether the turn is an errand's.
   on('turn.start', async ($, e, next) => {
     if (isErrandTurn(e, errandState.errand)) errandState.errand = { ...errandState.errand!, isRunning: true }
+    // A helper resumed by a message is at work again.
+    if (e.agentId !== undefined && live.helperAgents[e.agentId] !== undefined) live.runningHelpers.add(e.agentId)
     if (e.agentId === undefined) {
       live.isTurnRunning = true
       // At once, so the app's dragon steams for a short turn too.
@@ -151,8 +184,16 @@ export const register: Register = (on, options) => {
   })
 
   on('turn.complete', async ($, e, next) => {
-    // A subagent's end is not the main conversation's turn.
-    if (e.agentId !== undefined) return next(e)
+    // A subagent's end is not the main conversation's turn. A quest helper's
+    // answer is its report, whether it ran in the background or not.
+    if (e.agentId !== undefined) {
+      const call = live.helperAgents[e.agentId]
+      // An aborted run ends here too, so a stopped helper never blocks the next.
+      live.runningHelpers.delete(e.agentId)
+      if (call !== undefined && e.reason === 'answer') await noteHelperReport(portsOf($), call, e.answer)
+
+      return next(e)
+    }
     await afterEachTurn($)
 
     return next(e)

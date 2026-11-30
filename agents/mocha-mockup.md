@@ -49,3 +49,21 @@ You don't write production code or change files the code runs from. You write a 
 - **Design**: mockups, states, keys and flows, or types and data flow.
 - **Acceptance criteria**.
 - **Open questions**, each with your suggested answer.
+- The findings block, last.
+
+## The findings block
+
+End your report with this block, always, even when it's empty (`[]`). Queue-tea keeps it on the quest, shows it in the quest pane, hands it to the helpers after you, and asks Claude at the end whether it carried out each recommendation. Recommendations are the design choices Claude should carry out when it builds; findings are what you found that Claude should know.
+
+````
+```queue-tea-findings
+[
+  { "kind": "recommendation", "text": "Keep one report per helper on the quest, so the record stays small." },
+  { "kind": "finding", "text": "A refused spawn would count as a failed run in helperUsage." }
+]
+```
+````
+
+- `kind`: `"recommendation"` for something Claude should do on this quest's code, tests or docs; `"finding"` for what you found. Never a command for Rohan.
+- `text`: one sentence, under 240 characters. At most 8 entries. Write plain JSON: double quotes, no comments, no trailing commas.
+- When your prompt has a **From Queue-tea** section, keep to the part it gives you, and build on what the helpers before you reported instead of redoing it.

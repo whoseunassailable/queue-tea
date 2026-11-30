@@ -344,17 +344,17 @@ test('before a profile is picked, the brief asks to classify first, then adds a 
   )
 })
 
-test('a Quick change skips Mocha Mockup, Chai-pter and Tea-DD in the brief and keeps Commit Chai-n for review', () => {
+test('a Quick change skips every helper in the brief: Claude checks it and proposes the commit itself', () => {
   const profile = { id: 'quick' as const, by: 'tea-dd' as const, reason: 'Notes moves to fourth on the toolbar' }
   const current = makeTask({ title: 'Notes fourth', state: 'current', helpers: { on: ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd'], ran: [], reminded: false }, testProfile: profile })
   const text = taskSection({ ...emptyRecord('p', '/p'), tasks: [current] })?.text
 
-  expect(text).toBe(
-    [TASK_LINE('Notes fourth', 'assisted'), QUICK_LINE(['Mocha Mockup', 'Chai-pter', 'Tea-DD']), HELPER_LINES.find(([h]) => h === 'commit-chai-n')![1], PROFILE_LINE(profile)].join('\n'),
-  )
+  expect(text).toBe([TASK_LINE('Notes fourth', 'assisted'), QUICK_LINE(['Commit Chai-n', 'Mocha Mockup', 'Chai-pter', 'Tea-DD']), PROFILE_LINE(profile)].join('\n'))
   expect(text).not.toContain('Before writing code, work out the design')
   expect(text).not.toContain('update the docs')
-  expect(QUICK_LINE(['Mocha Mockup', 'Chai-pter', 'Tea-DD'])).toContain('Mocha Mockup, Chai-pter and Tea-DD are on but not needed for it, so skip them.')
+  expect(text).not.toContain('prepare the commits')
+  expect(text).toContain('propose_commit')
+  expect(QUICK_LINE(['Commit Chai-n', 'Mocha Mockup', 'Chai-pter', 'Tea-DD'])).toContain('Commit Chai-n, Mocha Mockup, Chai-pter and Tea-DD are on but not needed for it, so skip them.')
 })
 
 test('a Quick profile Rohan picked routes the same way, and a lone skipped helper reads in the singular', () => {
@@ -366,13 +366,23 @@ test('a Quick profile Rohan picked routes the same way, and a lone skipped helpe
   expect(QUICK_LINE(['Tea-DD'])).toContain('Tea-DD is on but not needed for it, so skip it.')
 })
 
-test('a Standard change keeps every helper that is on', () => {
+test('a Standard change keeps the Tea-DD and Chai-pter lines, and leaves out the design and the commits', () => {
   const profile = { id: 'standard' as const, by: 'tea-dd' as const, reason: 'a filter inside one feature' }
   const on: HelperId[] = ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd']
   const current = makeTask({ title: 'Quest filter', state: 'current', helpers: { on, ran: [], reminded: false }, testProfile: profile })
+  const line = (id: HelperId) => HELPER_LINES.find(([h]) => h === id)![1]
 
   expect(taskSection({ ...emptyRecord('p', '/p'), tasks: [current] })?.text).toBe(
-    [TASK_LINE('Quest filter', 'assisted'), ...HELPER_LINES.map(([, l]) => l), PROFILE_LINE(profile)].join('\n'),
+    [TASK_LINE('Quest filter', 'assisted'), line('tea-dd'), line('chai-pter'), PROFILE_LINE(profile)].join('\n'),
+  )
+})
+
+test('a Deep change keeps every helper that is on, in work order', () => {
+  const profile = { id: 'deep' as const, by: 'tea-dd' as const, reason: 'a new shared piece' }
+  const current = makeTask({ title: 'Reports', state: 'current', helpers: { on: ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd'], ran: [], reminded: false }, testProfile: profile })
+
+  expect(taskSection({ ...emptyRecord('p', '/p'), tasks: [current] })?.text).toBe(
+    [TASK_LINE('Reports', 'assisted'), ...HELPER_LINES.map(([, l]) => l), PROFILE_LINE(profile)].join('\n'),
   )
 })
 
@@ -453,12 +463,14 @@ test('helperToRemind picks Tea-DD, then Commit Chai-n, and never the other two',
   expect(helperToRemind(t(['tea-dd'], ['tea-dd']))).toBeNull()
 })
 
-test('at a Quick profile done asks for Commit Chai-n but never Tea-DD', () => {
-  const quick = (on: HelperId[], ran: HelperId[] = []) => makeTask({ helpers: helpersOf(on, ran), testProfile: { id: 'quick', by: 'tea-dd', reason: 'padding' } })
+test('done reminds no helper at Quick, Tea-DD but never Commit Chai-n at Standard, and both at Deep', () => {
+  const all: HelperId[] = ['tea-dd', 'commit-chai-n']
+  const at = (id: 'quick' | 'standard' | 'deep', ran: HelperId[] = []) => makeTask({ helpers: helpersOf(all, ran), testProfile: { id, by: 'tea-dd', reason: 'x' } })
 
-  expect(helperToRemind(quick(['tea-dd']))).toBeNull()
-  expect(helperToRemind(quick(['tea-dd', 'commit-chai-n']))).toBe('commit-chai-n')
-  expect(helperToRemind(makeTask({ helpers: helpersOf(['tea-dd']), testProfile: { id: 'standard', by: 'rohan' } }))).toBe('tea-dd')
+  expect(helperToRemind(at('quick'))).toBeNull()
+  expect(helperToRemind(at('standard'))).toBe('tea-dd')
+  expect(helperToRemind(at('standard', ['tea-dd']))).toBeNull()
+  expect(helperToRemind(at('deep', ['tea-dd']))).toBe('commit-chai-n')
 })
 
 test("task_looks_done reminds once, then asks Rohan with the didn't-run line", async () => {

@@ -13,7 +13,9 @@ export const isHelperId = (value: unknown): value is HelperId =>
 export const isQuestHelperId = (value: unknown): value is HelperId =>
   QUEST_HELPER_IDS.includes(value as HelperId)
 
-export const defaultHelpers = (): TaskHelpers => ({ on: ['tea-dd'], ran: [], reminded: false })
+// A new quest has every quest helper on, and its test profile decides which
+// run; a chip turned off keeps that helper out whatever the profile.
+export const defaultHelpers = (): TaskHelpers => ({ on: [...QUEST_HELPER_IDS], ran: [], reminded: false })
 
 // Reads a hand-edited helpers field: anything that isn't a list falls back.
 export const readHelpers = (value: unknown): TaskHelpers => {

@@ -5,7 +5,7 @@ import { RECORD_TEXT } from '../../../../hooks/shared/records/domain/constants/r
 import { backupPath, carryOverRecords, emptyRecord, parseRecord, projectKey, readOthers, readProblem, readRecord, recordPath, restoreRecord, updateRecord, whyUnreadable } from '../../../../hooks/shared/records/data/datasources/record_source'
 import { defaultHelpers, isHelperId, isQuestHelperId, onlyHelpers } from '../../../../hooks/shared/records/domain/services/helpers'
 import { newTask } from '../../../../hooks/shared/records/domain/services/queue_rules'
-import type { ProjectRecord, Task } from '../../../../types'
+import type { HelperReport, ProjectRecord, Task } from '../../../../types'
 import { makeTask, memoryHost } from '../../../helpers'
 
 const FILE = recordPath('/Users/example', 'example-app-abc123')
@@ -288,8 +288,12 @@ const readFirst = (task: object) => {
   return read === 'unreadable' ? null : read.tasks[0]
 }
 
-test('an older task without helpers reads with Tea-DD on', () => {
-  expect(readFirst({ title: 'Old', created: '2026-10-01' })?.helpers).toEqual({ on: ['tea-dd'], ran: [], reminded: false })
+test('an older task without helpers reads with every quest helper on', () => {
+  expect(readFirst({ title: 'Old', created: '2026-10-01' })?.helpers).toEqual({ on: ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd'], ran: [], reminded: false })
+})
+
+test('an older task that saved only Tea-DD on keeps just Tea-DD on', () => {
+  expect(readFirst({ title: 'Old', created: '2026-10-01', helpers: { on: ['tea-dd'], ran: [], reminded: false } })?.helpers.on).toEqual(['tea-dd'])
 })
 
 test('a partial helpers field is filled in', () => {
@@ -304,12 +308,12 @@ test('a malformed helpers field is read as the default', () => {
   const read = (helpers: object) => readFirst({ title: 'Old', created: '2026-10-01', helpers })?.helpers
 
   expect(read({ on: null })).toEqual(defaultHelpers())
-  expect(read({ on: 'tea-dd' })?.on).toEqual(['tea-dd'])
+  expect(read({ on: 'tea-dd' })?.on).toEqual(defaultHelpers().on)
   expect(read({ on: ['nobody', 'chai-pter'], ran: 'x' })).toEqual({ on: ['chai-pter'], ran: [], reminded: false })
   expect(read({ reminded: 'yes' })?.reminded).toBe(false)
 })
 
-test('a new task starts with Tea-DD on', () => {
+test('a new task starts with every quest helper on', () => {
   const t = newTask({ title: 'T', priority: 'mid', difficulty: 'medium', messages: [], now: '2026-11-03', id: 't-1' })
 
   expect(t.helpers).toEqual(defaultHelpers())
@@ -544,4 +548,27 @@ test('hand-edited helper usage keeps the helpers whose totals add up, and the re
     expect(usage(bad)).toBeUndefined()
   }
   expect(usage({ 'tea-dd': good, 'chai-pter': { ...good, counted: 9 } })).toEqual({ 'tea-dd': good })
+})
+
+const REPORT: HelperReport = { state: 'reported', at: '2026-11-27T10:00:00+01:00', notes: [{ kind: 'recommendation', text: 'Test the empty list.', verdict: { implemented: true, evidence: 'empty list test passes', at: '2026-11-27T11:00:00+01:00' } }, { kind: 'finding', text: 'Deep checks: 41 passed.' }] }
+
+test('a task saved before helper reports reads with none, and a report survives a write and a read', async () => {
+  expect(Object.keys(readFirst({ title: 'Old', created: '2026-10-01' }) ?? {})).not.toContain('helperReports')
+
+  const mem = memoryHost()
+  const reports = { 'tea-dd': REPORT }
+  await updateRecord(mem.host, FILE, r => ({ ...r, tasks: [makeTask({ id: 'a', helperReports: reports })] }), 'p', '/p')
+  const read = await readRecord(mem.host, FILE, 'p', '/p')
+
+  if (read === 'unreadable') throw new Error('should read')
+  expect(read.tasks[0]?.helperReports).toEqual(reports)
+})
+
+test('a hand-edited helper reports field that reads as nothing is dropped, and the task still reads', () => {
+  const read = (helperReports: unknown) => readFirst({ title: 'Old', created: '2026-10-01', helperReports })
+
+  for (const bad of [null, 'x', [], {}, { 'tea-dd': null }, { nobody: REPORT }, { 'tea-dd': { ...REPORT, state: 'maybe' } }]) {
+    expect(read(bad)?.title).toBe('Old')
+    expect(read(bad)?.helperReports).toBeUndefined()
+  }
 })

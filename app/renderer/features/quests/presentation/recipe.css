@@ -42,3 +42,7 @@
 .rm .recipe-checks li { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; overflow-wrap: anywhere; }
 .rm .recipe-result { font-weight: 700; color: var(--xp-t); }
 .rm .recipe-checks li.failed .recipe-result { color: var(--urg-t); }
+.rm .recipe-checks li.open .recipe-result { color: var(--ink2); }
+.rm .recipe-helpers { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.rm .recipe-helper-head { margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; overflow-wrap: anywhere; }
+.rm .recipe-helper-verdict { flex-basis: 100%; }

@@ -45,3 +45,20 @@ Check what would happen first: `git fetch`, then whether the merge is a fast-for
 - The plan: the branch name, the commits with their files and messages, or the pull request.
 - The commands for Rohan, in order, each on its own line, with no leading `!`.
 - What you checked and what you could not.
+- The findings block, last.
+
+## The findings block
+
+End your report with this block, always, even when it's empty (`[]`). Queue-tea keeps it on the quest, shows it in the quest pane and hands it to the helpers after you. Your plan is for Rohan, so give findings only: what state the branch is in and what you planned.
+
+````
+```queue-tea-findings
+[
+  { "kind": "finding", "text": "Two commits: fixed the route, then documented it." }
+]
+```
+````
+
+- `kind`: `"finding"`. Leave recommendations out: Claude doesn't commit, so it has nothing to carry out.
+- `text`: one sentence, under 240 characters. At most 8 entries. Write plain JSON: double quotes, no comments, no trailing commas.
+- When your prompt has a **From Queue-tea** section, keep to the part it gives you, and build on what the helpers before you reported instead of redoing it.

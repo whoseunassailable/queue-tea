@@ -47,6 +47,7 @@ const RECIPE: Recipe = {
   checks: [],
   notes: [],
   written: { kind: 'checkpoint', at: '2026-10-26T16:35:00+01:00' },
+  helpers: [],
 }
 
 const open = async (view: ProjectView = BOARD, over: Partial<EngineApi> = {}) => {

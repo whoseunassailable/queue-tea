@@ -50,3 +50,21 @@ You never skip, delete or loosen a test, or add a suppression, to get to green. 
 - The tests added or changed, each with the behaviour it shows.
 - The commands you ran and their results as printed: counts passed and failed, and the output of anything that failed.
 - Bugs the tests found, and gaps you left untested, with why.
+- The findings block, last.
+
+## The findings block
+
+End your report with this block, always, even when it's empty (`[]`). Queue-tea keeps it on the quest, shows it in the quest pane, hands it to the helpers after you, and asks Claude at the end whether it carried out each recommendation. Recommendations are the bugs the tests found and the fixes or gaps Claude should still deal with; findings are what you found that Claude should know.
+
+````
+```queue-tea-findings
+[
+  { "kind": "recommendation", "text": "Check the date before reading the old record: it fails on a missing day." },
+  { "kind": "finding", "text": "Deep checks: 412 passed, 0 failed; the e2e flows were not run." }
+]
+```
+````
+
+- `kind`: `"recommendation"` for something Claude should do on this quest's code, tests or docs; `"finding"` for what you found. Never a command for Rohan.
+- `text`: one sentence, under 240 characters. At most 8 entries. Write plain JSON: double quotes, no comments, no trailing commas.
+- When your prompt has a **From Queue-tea** section, keep to the part it gives you, and build on what the helpers before you reported instead of redoing it.

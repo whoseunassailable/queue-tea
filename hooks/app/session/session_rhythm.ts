@@ -76,6 +76,15 @@ export async function startSession($: EngineInterface) {
             required: ['met', 'evidence'],
           },
         },
+        recommendations: {
+          type: 'array',
+          description: DONE_TOOL.recommendations,
+          items: {
+            type: 'object',
+            properties: { implemented: { type: 'boolean', description: DONE_TOOL.implemented }, evidence: { type: 'string', description: DONE_TOOL.verdict } },
+            required: ['implemented', 'evidence'],
+          },
+        },
       },
     },
     isDeferred: false,

@@ -1,0 +1,2815 @@
+{
+  "format": 1,
+  "name": "5a · Sending: BrewQuest’s review on the note",
+  "width": 1440,
+  "height": 900,
+  "fill": "#4FA2E2",
+  "edited": {
+    "by": "claude",
+    "at": "2026-12-01T10:39:06.000Z"
+  },
+  "nodes": [
+    {
+      "type": "frame",
+      "name": "Sidebar",
+      "x": 12,
+      "y": 12,
+      "width": 248,
+      "height": 876,
+      "fill": "#FEF9EB",
+      "radius": 10,
+      "stroke": {
+        "color": "#B8893A",
+        "width": 1
+      },
+      "children": [
+        {
+          "type": "frame",
+          "name": "Inner rule",
+          "x": 3,
+          "y": 3,
+          "width": 242,
+          "height": 870,
+          "radius": 8,
+          "stroke": {
+            "color": "#DFC69B",
+            "width": 1
+          },
+          "id": "l2"
+        },
+        {
+          "type": "frame",
+          "name": "Bracket",
+          "x": -6,
+          "y": -6,
+          "width": 12,
+          "height": 12,
+          "radius": 6,
+          "fill": "#B8893A",
+          "id": "l3"
+        },
+        {
+          "type": "frame",
+          "name": "Bracket",
+          "x": 242,
+          "y": -6,
+          "width": 12,
+          "height": 12,
+          "radius": 6,
+          "fill": "#B8893A",
+          "id": "l4"
+        },
+        {
+          "type": "frame",
+          "name": "Window lights",
+          "x": 10,
+          "y": 0,
+          "width": 60,
+          "height": 46,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Light",
+              "x": 8,
+              "y": 17,
+              "width": 12,
+              "height": 12,
+              "radius": 6,
+              "fill": "#FF5F57",
+              "id": "l6"
+            },
+            {
+              "type": "frame",
+              "name": "Light",
+              "x": 28,
+              "y": 17,
+              "width": 12,
+              "height": 12,
+              "radius": 6,
+              "fill": "#FEBC2E",
+              "id": "l7"
+            },
+            {
+              "type": "frame",
+              "name": "Light",
+              "x": 48,
+              "y": 17,
+              "width": 12,
+              "height": 12,
+              "radius": 6,
+              "fill": "#28C840",
+              "id": "l8"
+            }
+          ],
+          "id": "l5"
+        },
+        {
+          "type": "text",
+          "name": "Realms",
+          "x": 20,
+          "y": 57,
+          "width": 120,
+          "text": "Realms",
+          "font": "Marcellus",
+          "size": 13,
+          "weight": 600,
+          "color": "#54473A",
+          "id": "l9"
+        },
+        {
+          "type": "text",
+          "name": "Open folder",
+          "x": 214,
+          "y": 54,
+          "width": 16,
+          "text": "+",
+          "font": "Nunito Sans",
+          "size": 16,
+          "weight": 700,
+          "color": "#54473A",
+          "id": "l10"
+        },
+        {
+          "type": "frame",
+          "name": "Gait-feedback",
+          "x": 10,
+          "y": 84,
+          "width": 228,
+          "height": 52,
+          "radius": 8,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Mark",
+              "x": 14,
+              "y": 14,
+              "width": 8,
+              "height": 8,
+              "radius": 4,
+              "fill": "#3FAE8E",
+              "id": "l12"
+            },
+            {
+              "type": "text",
+              "name": "Name",
+              "x": 32,
+              "y": 7,
+              "width": 180,
+              "text": "Gait-feedback",
+              "font": "Nunito Sans",
+              "size": 15,
+              "weight": 700,
+              "color": "#2A2218",
+              "id": "l13"
+            },
+            {
+              "type": "text",
+              "name": "Status",
+              "x": 32,
+              "y": 29,
+              "width": 190,
+              "text": "6 waiting · ★ Fix the docs",
+              "font": "Nunito Sans",
+              "size": 12,
+              "weight": 400,
+              "color": "#54473A",
+              "lineHeight": 1.35,
+              "id": "l14"
+            }
+          ],
+          "id": "l11"
+        },
+        {
+          "type": "frame",
+          "name": "queue-tea",
+          "x": 10,
+          "y": 138,
+          "width": 228,
+          "height": 52,
+          "radius": 8,
+          "fill": "#D9F1E5",
+          "children": [
+            {
+              "type": "frame",
+              "name": "Mark",
+              "x": 14,
+              "y": 14,
+              "width": 8,
+              "height": 8,
+              "radius": 4,
+              "fill": "#C46A16",
+              "id": "l16"
+            },
+            {
+              "type": "text",
+              "name": "Name",
+              "x": 32,
+              "y": 7,
+              "width": 180,
+              "text": "queue-tea",
+              "font": "Nunito Sans",
+              "size": 15,
+              "weight": 700,
+              "color": "#2A2218",
+              "id": "l17"
+            },
+            {
+              "type": "text",
+              "name": "Status",
+              "x": 32,
+              "y": 29,
+              "width": 190,
+              "text": "▶ Tea-cide design helper",
+              "font": "Nunito Sans",
+              "size": 12,
+              "weight": 400,
+              "color": "#54473A",
+              "lineHeight": 1.35,
+              "id": "l18"
+            },
+            {
+              "type": "frame",
+              "name": "Selection bar",
+              "x": 0,
+              "y": 8,
+              "width": 3,
+              "height": 34,
+              "radius": 2,
+              "fill": "#B8893A",
+              "id": "l19"
+            }
+          ],
+          "id": "l15"
+        },
+        {
+          "type": "frame",
+          "name": "Insole bridge",
+          "x": 10,
+          "y": 192,
+          "width": 228,
+          "height": 52,
+          "radius": 8,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Mark",
+              "x": 14,
+              "y": 14,
+              "width": 8,
+              "height": 8,
+              "radius": 4,
+              "fill": "#DFC69B",
+              "id": "l21"
+            },
+            {
+              "type": "text",
+              "name": "Name",
+              "x": 32,
+              "y": 7,
+              "width": 180,
+              "text": "Insole bridge",
+              "font": "Nunito Sans",
+              "size": 15,
+              "weight": 700,
+              "color": "#2A2218",
+              "id": "l22"
+            },
+            {
+              "type": "text",
+              "name": "Status",
+              "x": 32,
+              "y": 29,
+              "width": 190,
+              "text": "Nothing queued",
+              "font": "Nunito Sans",
+              "size": 12,
+              "weight": 400,
+              "color": "#54473A",
+              "lineHeight": 1.35,
+              "id": "l23"
+            }
+          ],
+          "id": "l20"
+        },
+        {
+          "type": "frame",
+          "name": "Links",
+          "x": 10,
+          "y": 712,
+          "width": 228,
+          "height": 152,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Guild Hall",
+              "x": 0,
+              "y": 0,
+              "width": 228,
+              "height": 38,
+              "radius": 999,
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 14,
+                  "y": 9.5,
+                  "width": 200,
+                  "text": "Guild Hall",
+                  "font": "Nunito Sans",
+                  "size": 14,
+                  "weight": 700,
+                  "color": "#2A2218",
+                  "id": "l26"
+                }
+              ],
+              "id": "l25"
+            },
+            {
+              "type": "frame",
+              "name": "Hoard",
+              "x": 0,
+              "y": 38,
+              "width": 228,
+              "height": 38,
+              "radius": 999,
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 14,
+                  "y": 9.5,
+                  "width": 200,
+                  "text": "Hoard",
+                  "font": "Nunito Sans",
+                  "size": 14,
+                  "weight": 700,
+                  "color": "#2A2218",
+                  "id": "l28"
+                }
+              ],
+              "id": "l27"
+            },
+            {
+              "type": "frame",
+              "name": "Library",
+              "x": 0,
+              "y": 76,
+              "width": 228,
+              "height": 38,
+              "radius": 999,
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 14,
+                  "y": 9.5,
+                  "width": 200,
+                  "text": "Library",
+                  "font": "Nunito Sans",
+                  "size": 14,
+                  "weight": 700,
+                  "color": "#2A2218",
+                  "id": "l30"
+                }
+              ],
+              "id": "l29"
+            },
+            {
+              "type": "frame",
+              "name": "Settings",
+              "x": 0,
+              "y": 114,
+              "width": 228,
+              "height": 38,
+              "radius": 999,
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 14,
+                  "y": 9.5,
+                  "width": 200,
+                  "text": "Settings",
+                  "font": "Nunito Sans",
+                  "size": 14,
+                  "weight": 700,
+                  "color": "#2A2218",
+                  "id": "l32"
+                }
+              ],
+              "id": "l31"
+            }
+          ],
+          "id": "l24"
+        }
+      ],
+      "id": "l1"
+    },
+    {
+      "type": "frame",
+      "name": "Tabs",
+      "x": 280,
+      "y": 13,
+      "width": 604,
+      "height": 40,
+      "radius": 999,
+      "fill": "#FEF9EB",
+      "stroke": {
+        "color": "#B8893A",
+        "width": 1
+      },
+      "children": [
+        {
+          "type": "frame",
+          "name": "Tab Home",
+          "x": 6,
+          "y": 4,
+          "width": 68,
+          "height": 32,
+          "radius": 999,
+          "children": [
+            {
+              "type": "text",
+              "name": "Label",
+              "x": 0,
+              "y": 8,
+              "width": 68,
+              "text": "Home",
+              "font": "Marcellus",
+              "size": 13,
+              "weight": 600,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l35"
+            }
+          ],
+          "id": "l34"
+        },
+        {
+          "type": "frame",
+          "name": "Tab Quests",
+          "x": 76,
+          "y": 4,
+          "width": 72,
+          "height": 32,
+          "radius": 999,
+          "children": [
+            {
+              "type": "text",
+              "name": "Label",
+              "x": 0,
+              "y": 8,
+              "width": 72,
+              "text": "Quests",
+              "font": "Marcellus",
+              "size": 13,
+              "weight": 600,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l37"
+            }
+          ],
+          "id": "l36"
+        },
+        {
+          "type": "frame",
+          "name": "Tab Designs",
+          "x": 150,
+          "y": 4,
+          "width": 78,
+          "height": 32,
+          "radius": 999,
+          "children": [
+            {
+              "type": "text",
+              "name": "Label",
+              "x": 0,
+              "y": 8,
+              "width": 78,
+              "text": "Designs",
+              "font": "Marcellus",
+              "size": 13,
+              "weight": 600,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l39"
+            }
+          ],
+          "id": "l38"
+        },
+        {
+          "type": "frame",
+          "name": "Tab Branches",
+          "x": 230,
+          "y": 4,
+          "width": 87,
+          "height": 32,
+          "radius": 999,
+          "children": [
+            {
+              "type": "text",
+              "name": "Label",
+              "x": 0,
+              "y": 8,
+              "width": 87,
+              "text": "Branches",
+              "font": "Marcellus",
+              "size": 13,
+              "weight": 600,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l41"
+            }
+          ],
+          "id": "l40"
+        },
+        {
+          "type": "frame",
+          "name": "Tab Chronicle",
+          "x": 319,
+          "y": 4,
+          "width": 92,
+          "height": 32,
+          "radius": 999,
+          "children": [
+            {
+              "type": "text",
+              "name": "Label",
+              "x": 0,
+              "y": 8,
+              "width": 92,
+              "text": "Chronicle",
+              "font": "Marcellus",
+              "size": 13,
+              "weight": 600,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l43"
+            }
+          ],
+          "id": "l42"
+        },
+        {
+          "type": "frame",
+          "name": "Tab Mana & time",
+          "x": 413,
+          "y": 4,
+          "width": 116,
+          "height": 32,
+          "radius": 999,
+          "children": [
+            {
+              "type": "text",
+              "name": "Label",
+              "x": 0,
+              "y": 8,
+              "width": 116,
+              "text": "Mana & time",
+              "font": "Marcellus",
+              "size": 13,
+              "weight": 600,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l45"
+            }
+          ],
+          "id": "l44"
+        },
+        {
+          "type": "frame",
+          "name": "Tab Notes",
+          "x": 531,
+          "y": 4,
+          "width": 67,
+          "height": 32,
+          "radius": 999,
+          "fill": "#F8E7B4",
+          "stroke": {
+            "color": "#B08A3E",
+            "width": 1
+          },
+          "children": [
+            {
+              "type": "text",
+              "name": "Label",
+              "x": 0,
+              "y": 8,
+              "width": 67,
+              "text": "Notes",
+              "font": "Marcellus",
+              "size": 13,
+              "weight": 600,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l47"
+            }
+          ],
+          "id": "l46"
+        }
+      ],
+      "id": "l33"
+    },
+    {
+      "type": "frame",
+      "name": "Sky dial",
+      "x": 1190,
+      "y": 13,
+      "width": 176,
+      "height": 40,
+      "radius": 999,
+      "fill": "#FEF9EB",
+      "stroke": {
+        "color": "#B8893A",
+        "width": 1
+      },
+      "children": [
+        {
+          "type": "frame",
+          "name": "Follow my clock",
+          "x": 4,
+          "y": 4,
+          "width": 32,
+          "height": 32,
+          "radius": 999,
+          "fill": "#F8E7B4",
+          "stroke": {
+            "color": "#B08A3E",
+            "width": 1
+          },
+          "children": [
+            {
+              "type": "text",
+              "name": "Icon",
+              "x": 0,
+              "y": 6,
+              "width": 32,
+              "text": "◷",
+              "font": "Nunito Sans",
+              "size": 16,
+              "weight": 700,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l50"
+            }
+          ],
+          "id": "l49"
+        },
+        {
+          "type": "frame",
+          "name": "Morning",
+          "x": 38,
+          "y": 4,
+          "width": 32,
+          "height": 32,
+          "radius": 999,
+          "children": [
+            {
+              "type": "text",
+              "name": "Icon",
+              "x": 0,
+              "y": 6,
+              "width": 32,
+              "text": "✿",
+              "font": "Nunito Sans",
+              "size": 16,
+              "weight": 700,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l52"
+            }
+          ],
+          "id": "l51"
+        },
+        {
+          "type": "frame",
+          "name": "Day",
+          "x": 72,
+          "y": 4,
+          "width": 32,
+          "height": 32,
+          "radius": 999,
+          "children": [
+            {
+              "type": "text",
+              "name": "Icon",
+              "x": 0,
+              "y": 6,
+              "width": 32,
+              "text": "☀",
+              "font": "Nunito Sans",
+              "size": 16,
+              "weight": 700,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l54"
+            }
+          ],
+          "id": "l53"
+        },
+        {
+          "type": "frame",
+          "name": "Evening",
+          "x": 106,
+          "y": 4,
+          "width": 32,
+          "height": 32,
+          "radius": 999,
+          "children": [
+            {
+              "type": "text",
+              "name": "Icon",
+              "x": 0,
+              "y": 6,
+              "width": 32,
+              "text": "◑",
+              "font": "Nunito Sans",
+              "size": 16,
+              "weight": 700,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l56"
+            }
+          ],
+          "id": "l55"
+        },
+        {
+          "type": "frame",
+          "name": "Night",
+          "x": 140,
+          "y": 4,
+          "width": 32,
+          "height": 32,
+          "radius": 999,
+          "children": [
+            {
+              "type": "text",
+              "name": "Icon",
+              "x": 0,
+              "y": 6,
+              "width": 32,
+              "text": "☾",
+              "font": "Nunito Sans",
+              "size": 16,
+              "weight": 700,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l58"
+            }
+          ],
+          "id": "l57"
+        }
+      ],
+      "id": "l48"
+    },
+    {
+      "type": "frame",
+      "name": "New quest",
+      "x": 1382,
+      "y": 12,
+      "width": 42,
+      "height": 42,
+      "radius": 999,
+      "fill": "#FEF9EB",
+      "stroke": {
+        "color": "#B8893A",
+        "width": 1
+      },
+      "children": [
+        {
+          "type": "text",
+          "name": "Plus",
+          "x": 0,
+          "y": 9,
+          "width": 42,
+          "text": "+",
+          "font": "Nunito Sans",
+          "size": 18,
+          "weight": 700,
+          "color": "#2A2218",
+          "align": "center",
+          "id": "l60"
+        }
+      ],
+      "id": "l59"
+    },
+    {
+      "type": "frame",
+      "name": "Level",
+      "x": 280,
+      "y": 72,
+      "width": 190,
+      "height": 42,
+      "radius": 999,
+      "fill": "#FEF9EB",
+      "stroke": {
+        "color": "#B8893A",
+        "width": 1
+      },
+      "children": [
+        {
+          "type": "frame",
+          "name": "Badge",
+          "x": 8,
+          "y": 6,
+          "width": 30,
+          "height": 30,
+          "radius": 999,
+          "fill": "#F8E7B4",
+          "stroke": {
+            "color": "#B08A3E",
+            "width": 1
+          },
+          "children": [
+            {
+              "type": "text",
+              "name": "Lv",
+              "x": 0,
+              "y": 8,
+              "width": 30,
+              "text": "Lv 7",
+              "font": "Marcellus",
+              "size": 11,
+              "weight": 400,
+              "color": "#3A2C14",
+              "align": "center",
+              "id": "l63"
+            }
+          ],
+          "id": "l62"
+        },
+        {
+          "type": "text",
+          "name": "Headline",
+          "x": 46,
+          "y": 8,
+          "width": 130,
+          "text": "40 XP to Lv 8",
+          "font": "Nunito Sans",
+          "size": 12,
+          "weight": 800,
+          "color": "#2A2218",
+          "id": "l64"
+        },
+        {
+          "type": "frame",
+          "name": "Bar",
+          "x": 46,
+          "y": 28,
+          "width": 130,
+          "height": 6,
+          "radius": 3,
+          "fill": "#F4E9D2",
+          "children": [
+            {
+              "type": "frame",
+              "name": "Fill",
+              "x": 0,
+              "y": 0,
+              "width": 84,
+              "height": 6,
+              "radius": 3,
+              "fill": "#2E9C7E",
+              "id": "l66"
+            }
+          ],
+          "id": "l65"
+        }
+      ],
+      "id": "l61"
+    },
+    {
+      "type": "frame",
+      "name": "Streak",
+      "x": 482,
+      "y": 72,
+      "width": 90,
+      "height": 42,
+      "radius": 999,
+      "fill": "#FEF9EB",
+      "stroke": {
+        "color": "#B8893A",
+        "width": 1
+      },
+      "children": [
+        {
+          "type": "text",
+          "name": "Icon",
+          "x": 8,
+          "y": 10,
+          "width": 20,
+          "text": "♨",
+          "font": "Nunito Sans",
+          "size": 16,
+          "weight": 700,
+          "color": "#D9622B",
+          "align": "center",
+          "id": "l68"
+        },
+        {
+          "type": "text",
+          "name": "Value",
+          "x": 36,
+          "y": 4.5,
+          "width": 50,
+          "text": "5 days",
+          "font": "Nunito Sans",
+          "size": 13,
+          "weight": 800,
+          "color": "#2A2218",
+          "id": "l69"
+        },
+        {
+          "type": "text",
+          "name": "Sub",
+          "x": 36,
+          "y": 22.5,
+          "width": 50,
+          "text": "best 12",
+          "font": "Nunito Sans",
+          "size": 11,
+          "weight": 600,
+          "color": "#54473A",
+          "id": "l70"
+        }
+      ],
+      "id": "l67"
+    },
+    {
+      "type": "frame",
+      "name": "Gold",
+      "x": 584,
+      "y": 72,
+      "width": 74,
+      "height": 42,
+      "radius": 999,
+      "fill": "#FEF9EB",
+      "stroke": {
+        "color": "#B8893A",
+        "width": 1
+      },
+      "children": [
+        {
+          "type": "text",
+          "name": "Icon",
+          "x": 8,
+          "y": 10,
+          "width": 20,
+          "text": "◎",
+          "font": "Nunito Sans",
+          "size": 16,
+          "weight": 700,
+          "color": "#C9922E",
+          "align": "center",
+          "id": "l72"
+        },
+        {
+          "type": "text",
+          "name": "Value",
+          "x": 36,
+          "y": 4.5,
+          "width": 30,
+          "text": "340",
+          "font": "Nunito Sans",
+          "size": 13,
+          "weight": 800,
+          "color": "#2A2218",
+          "id": "l73"
+        },
+        {
+          "type": "text",
+          "name": "Sub",
+          "x": 36,
+          "y": 22.5,
+          "width": 30,
+          "text": "gold",
+          "font": "Nunito Sans",
+          "size": 11,
+          "weight": 600,
+          "color": "#54473A",
+          "id": "l74"
+        }
+      ],
+      "id": "l71"
+    },
+    {
+      "type": "frame",
+      "name": "Account",
+      "x": 855,
+      "y": 72,
+      "width": 126,
+      "height": 42,
+      "radius": 999,
+      "fill": "#FEF9EB",
+      "stroke": {
+        "color": "#B8893A",
+        "width": 1
+      },
+      "children": [
+        {
+          "type": "text",
+          "name": "Icon",
+          "x": 14,
+          "y": 12,
+          "width": 16,
+          "text": "⑂",
+          "font": "Nunito Sans",
+          "size": 16,
+          "weight": 700,
+          "color": "#54473A",
+          "align": "center",
+          "id": "l76"
+        },
+        {
+          "type": "text",
+          "name": "Login",
+          "x": 38,
+          "y": 13,
+          "width": 80,
+          "text": "rohanbhande",
+          "font": "Nunito Sans",
+          "size": 12,
+          "weight": 800,
+          "color": "#2A2218",
+          "id": "l77"
+        }
+      ],
+      "id": "l75"
+    },
+    {
+      "type": "frame",
+      "name": "Mana",
+      "x": 670,
+      "y": 72,
+      "width": 173,
+      "height": 42,
+      "radius": 999,
+      "fill": "#FEF9EB",
+      "stroke": {
+        "color": "#B8893A",
+        "width": 1
+      },
+      "children": [
+        {
+          "type": "text",
+          "name": "Icon",
+          "x": 8,
+          "y": 10,
+          "width": 20,
+          "text": "◆",
+          "font": "Nunito Sans",
+          "size": 16,
+          "weight": 700,
+          "color": "#3BA6D6",
+          "align": "center",
+          "id": "l79"
+        },
+        {
+          "type": "frame",
+          "name": "Bar",
+          "x": 36,
+          "y": 9,
+          "width": 120,
+          "height": 6,
+          "radius": 3,
+          "fill": "#F4E9D2",
+          "children": [
+            {
+              "type": "frame",
+              "name": "Fill",
+              "x": 0,
+              "y": 0,
+              "width": 74,
+              "height": 6,
+              "radius": 3,
+              "fill": "#3BA6D6",
+              "id": "l81"
+            }
+          ],
+          "id": "l80"
+        },
+        {
+          "type": "text",
+          "name": "Sub",
+          "x": 36,
+          "y": 19,
+          "width": 130,
+          "text": "62% mana · refills 19:40",
+          "font": "Nunito Sans",
+          "size": 11,
+          "weight": 600,
+          "color": "#54473A",
+          "id": "l82"
+        }
+      ],
+      "id": "l78"
+    },
+    {
+      "type": "frame",
+      "name": "Page",
+      "x": 280,
+      "y": 132,
+      "width": 1144,
+      "height": 756,
+      "children": [
+        {
+          "type": "frame",
+          "name": "Note list",
+          "x": 0,
+          "y": 0,
+          "width": 300,
+          "height": 756,
+          "fill": "#FEF9EB",
+          "radius": 10,
+          "stroke": {
+            "color": "#B8893A",
+            "width": 1
+          },
+          "children": [
+            {
+              "type": "frame",
+              "name": "Inner rule",
+              "x": 3,
+              "y": 3,
+              "width": 294,
+              "height": 750,
+              "radius": 8,
+              "stroke": {
+                "color": "#DFC69B",
+                "width": 1
+              },
+              "id": "l85"
+            },
+            {
+              "type": "frame",
+              "name": "Bracket",
+              "x": -6,
+              "y": -6,
+              "width": 12,
+              "height": 12,
+              "radius": 6,
+              "fill": "#B8893A",
+              "id": "l86"
+            },
+            {
+              "type": "frame",
+              "name": "Bracket",
+              "x": 294,
+              "y": -6,
+              "width": 12,
+              "height": 12,
+              "radius": 6,
+              "fill": "#B8893A",
+              "id": "l87"
+            },
+            {
+              "type": "text",
+              "name": "Title",
+              "x": 18,
+              "y": 14,
+              "width": 200,
+              "text": "Notes",
+              "font": "Marcellus",
+              "size": 18,
+              "weight": 400,
+              "color": "#2A2218",
+              "lineHeight": 1.33,
+              "id": "l88"
+            },
+            {
+              "type": "frame",
+              "name": "Search",
+              "x": 18,
+              "y": 46,
+              "width": 264,
+              "height": 34,
+              "radius": 8,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#DFC9A3",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Value",
+                  "x": 10,
+                  "y": 8,
+                  "width": 240,
+                  "text": "Search notes",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 400,
+                  "color": "#665848",
+                  "lineHeight": 1.35,
+                  "id": "l90"
+                }
+              ],
+              "id": "l89"
+            },
+            {
+              "type": "text",
+              "name": "Folder",
+              "x": 18,
+              "y": 96,
+              "width": 264,
+              "text": "Tea-cide",
+              "font": "Nunito Sans",
+              "size": 12,
+              "weight": 800,
+              "color": "#54473A",
+              "id": "l91"
+            },
+            {
+              "type": "frame",
+              "name": "Note row",
+              "x": 18,
+              "y": 116,
+              "width": 264,
+              "height": 52,
+              "radius": 8,
+              "fill": "#D9F1E5",
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Title",
+                  "x": 12,
+                  "y": 8,
+                  "width": 240,
+                  "text": "Tea-cide findings for queue-tea, 2026-12-01 14:08",
+                  "font": "Nunito Sans",
+                  "size": 13,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "lineHeight": 1.3,
+                  "id": "l93"
+                },
+                {
+                  "type": "frame",
+                  "name": "Selection bar",
+                  "x": 0,
+                  "y": 8,
+                  "width": 3,
+                  "height": 36,
+                  "radius": 2,
+                  "fill": "#B8893A",
+                  "id": "l94"
+                }
+              ],
+              "id": "l92"
+            },
+            {
+              "type": "text",
+              "name": "Folder",
+              "x": 18,
+              "y": 184,
+              "width": 264,
+              "text": "Notes",
+              "font": "Nunito Sans",
+              "size": 12,
+              "weight": 800,
+              "color": "#54473A",
+              "id": "l95"
+            },
+            {
+              "type": "frame",
+              "name": "Note row",
+              "x": 18,
+              "y": 204,
+              "width": 264,
+              "height": 40,
+              "radius": 8,
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Title",
+                  "x": 12,
+                  "y": 11,
+                  "width": 240,
+                  "text": "Release checklist 3.0",
+                  "font": "Nunito Sans",
+                  "size": 13,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "lineHeight": 1.3,
+                  "id": "l97"
+                }
+              ],
+              "id": "l96"
+            },
+            {
+              "type": "frame",
+              "name": "Note row",
+              "x": 18,
+              "y": 246,
+              "width": 264,
+              "height": 40,
+              "radius": 8,
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Title",
+                  "x": 12,
+                  "y": 11,
+                  "width": 240,
+                  "text": "Ideas for the Hoard",
+                  "font": "Nunito Sans",
+                  "size": 13,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "lineHeight": 1.3,
+                  "id": "l99"
+                }
+              ],
+              "id": "l98"
+            }
+          ],
+          "id": "l84"
+        },
+        {
+          "type": "frame",
+          "name": "Note",
+          "x": 318,
+          "y": 0,
+          "width": 826,
+          "height": 756,
+          "fill": "#FEF9EB",
+          "radius": 10,
+          "stroke": {
+            "color": "#B8893A",
+            "width": 1
+          },
+          "children": [
+            {
+              "type": "frame",
+              "name": "Inner rule",
+              "x": 3,
+              "y": 3,
+              "width": 820,
+              "height": 750,
+              "radius": 8,
+              "stroke": {
+                "color": "#DFC69B",
+                "width": 1
+              },
+              "id": "l101"
+            },
+            {
+              "type": "frame",
+              "name": "Bracket",
+              "x": -6,
+              "y": -6,
+              "width": 12,
+              "height": 12,
+              "radius": 6,
+              "fill": "#B8893A",
+              "id": "l102"
+            },
+            {
+              "type": "frame",
+              "name": "Bracket",
+              "x": 820,
+              "y": -6,
+              "width": 12,
+              "height": 12,
+              "radius": 6,
+              "fill": "#B8893A",
+              "id": "l103"
+            },
+            {
+              "type": "text",
+              "name": "Title",
+              "x": 24,
+              "y": 18,
+              "width": 760,
+              "text": "Tea-cide findings for queue-tea, 2026-12-01 14:08",
+              "font": "Marcellus",
+              "size": 22,
+              "weight": 400,
+              "color": "#2A2218",
+              "id": "l104"
+            },
+            {
+              "type": "text",
+              "name": "Body",
+              "x": 24,
+              "y": 64,
+              "width": 760,
+              "text": "Rohan approved these 3 findings in Tea-cide. Each unticked line is one finding; draft a quest for each, group related ones under one parent, and keep their acceptance criteria.",
+              "font": "Nunito Sans",
+              "size": 13,
+              "weight": 400,
+              "color": "#2A2218",
+              "lineHeight": 1.4,
+              "id": "l105"
+            },
+            {
+              "type": "text",
+              "name": "Line 1",
+              "x": 24,
+              "y": 120,
+              "width": 760,
+              "text": "- [ ] The dragon covers the Now card at 1280 px (Home ▸ Now card; confirmed visual defect, high severity, high priority, easy, 2 points)",
+              "font": "Nunito Sans",
+              "size": 13,
+              "weight": 400,
+              "color": "#2A2218",
+              "lineHeight": 1.4,
+              "id": "l106"
+            },
+            {
+              "type": "text",
+              "name": "Line 1 detail",
+              "x": 48,
+              "y": 160,
+              "width": 736,
+              "text": "- What’s wrong: At 1280 px wide the dragon’s cliff sits over the right edge of the Now card…",
+              "font": "Nunito Sans",
+              "size": 13,
+              "weight": 400,
+              "color": "#54473A",
+              "lineHeight": 1.4,
+              "id": "l107"
+            },
+            {
+              "type": "text",
+              "name": "Line 2",
+              "x": 24,
+              "y": 196,
+              "width": 760,
+              "text": "- [ ] The recipe opens with all 14 steps and their commands (Quests ▸ detail panel; usability observation, medium severity…)",
+              "font": "Nunito Sans",
+              "size": 13,
+              "weight": 400,
+              "color": "#2A2218",
+              "lineHeight": 1.4,
+              "id": "l108"
+            }
+          ],
+          "id": "l100"
+        }
+      ],
+      "id": "l83"
+    },
+    {
+      "type": "frame",
+      "name": "Turn into quests sheet",
+      "x": 420,
+      "y": 64,
+      "width": 600,
+      "height": 560,
+      "fill": "#FFFAEE",
+      "radius": 10,
+      "stroke": {
+        "color": "#B8893A",
+        "width": 1
+      },
+      "children": [
+        {
+          "type": "frame",
+          "name": "Bracket",
+          "x": -6,
+          "y": -6,
+          "width": 12,
+          "height": 12,
+          "radius": 6,
+          "fill": "#B8893A",
+          "id": "l110"
+        },
+        {
+          "type": "frame",
+          "name": "Bracket",
+          "x": 594,
+          "y": -6,
+          "width": 12,
+          "height": 12,
+          "radius": 6,
+          "fill": "#B8893A",
+          "id": "l111"
+        },
+        {
+          "type": "frame",
+          "name": "BrewQuest",
+          "x": 20,
+          "y": 20,
+          "width": 48,
+          "height": 52.8,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Glow",
+              "x": 5.6,
+              "y": 9.6,
+              "width": 33.6,
+              "height": 35.2,
+              "radius": 17.6,
+              "fill": "#FBE0DC",
+              "id": "l113"
+            },
+            {
+              "type": "frame",
+              "name": "Floor",
+              "x": 10.4,
+              "y": 48.4,
+              "width": 24,
+              "height": 3.2,
+              "radius": 1.6,
+              "fill": "#E1DCD0",
+              "id": "l114"
+            },
+            {
+              "type": "frame",
+              "name": "Leg",
+              "x": 17.6,
+              "y": 40,
+              "width": 1.2,
+              "height": 5.6,
+              "fill": "#DDD6CA",
+              "id": "l115"
+            },
+            {
+              "type": "frame",
+              "name": "Leg",
+              "x": 26,
+              "y": 40,
+              "width": 1.2,
+              "height": 5.6,
+              "fill": "#DDD6CA",
+              "id": "l116"
+            },
+            {
+              "type": "frame",
+              "name": "Foot",
+              "x": 14.8,
+              "y": 45.2,
+              "width": 6.4,
+              "height": 3.6,
+              "radius": 1.8,
+              "fill": "#FFFFFF",
+              "stroke": {
+                "color": "#D8D0C2",
+                "width": 1
+              },
+              "id": "l117"
+            },
+            {
+              "type": "frame",
+              "name": "Foot",
+              "x": 23.6,
+              "y": 45.2,
+              "width": 6.4,
+              "height": 3.6,
+              "radius": 1.8,
+              "fill": "#FFFFFF",
+              "stroke": {
+                "color": "#D8D0C2",
+                "width": 1
+              },
+              "id": "l118"
+            },
+            {
+              "type": "frame",
+              "name": "Antenna",
+              "x": 22.4,
+              "y": 4,
+              "width": 1,
+              "height": 6.8,
+              "fill": "#DDD6CA",
+              "id": "l119"
+            },
+            {
+              "type": "frame",
+              "name": "Antenna tip",
+              "x": 21.2,
+              "y": 1.2,
+              "width": 4,
+              "height": 4,
+              "radius": 2,
+              "fill": "#B23C2B",
+              "id": "l120"
+            },
+            {
+              "type": "frame",
+              "name": "Arm",
+              "x": 5.6,
+              "y": 30.4,
+              "width": 1.2,
+              "height": 6.4,
+              "fill": "#DDD6CA",
+              "id": "l121"
+            },
+            {
+              "type": "frame",
+              "name": "Hand",
+              "x": 4,
+              "y": 35.2,
+              "width": 4,
+              "height": 4,
+              "radius": 2,
+              "fill": "#FFFFFF",
+              "stroke": {
+                "color": "#D8D0C2",
+                "width": 1
+              },
+              "id": "l122"
+            },
+            {
+              "type": "frame",
+              "name": "Shell",
+              "x": 9.6,
+              "y": 10.4,
+              "width": 25.6,
+              "height": 31.2,
+              "radius": 12.8,
+              "fill": "#FFFFFF",
+              "stroke": {
+                "color": "#D8D0C2",
+                "width": 1
+              },
+              "id": "l123"
+            },
+            {
+              "type": "frame",
+              "name": "Shine",
+              "x": 14.4,
+              "y": 13.6,
+              "width": 3.6,
+              "height": 6.8,
+              "radius": 1.8,
+              "fill": "#F1EEE8",
+              "id": "l124"
+            },
+            {
+              "type": "frame",
+              "name": "Eye",
+              "x": 16.2,
+              "y": 21.2,
+              "width": 3.6,
+              "height": 5.6,
+              "radius": 1.8,
+              "fill": "#1F2430",
+              "id": "l125"
+            },
+            {
+              "type": "frame",
+              "name": "Eye",
+              "x": 25,
+              "y": 21.2,
+              "width": 3.6,
+              "height": 5.6,
+              "radius": 1.8,
+              "fill": "#1F2430",
+              "id": "l126"
+            },
+            {
+              "type": "frame",
+              "name": "Glint",
+              "x": 17.8,
+              "y": 21.8,
+              "width": 1.3,
+              "height": 1.3,
+              "radius": 0.6,
+              "fill": "#FFFFFF",
+              "id": "l127"
+            },
+            {
+              "type": "frame",
+              "name": "Glint",
+              "x": 26.6,
+              "y": 21.8,
+              "width": 1.3,
+              "height": 1.3,
+              "radius": 0.6,
+              "fill": "#FFFFFF",
+              "id": "l128"
+            },
+            {
+              "type": "frame",
+              "name": "Cheek",
+              "x": 12.8,
+              "y": 28,
+              "width": 4,
+              "height": 2.4,
+              "radius": 1.2,
+              "fill": "#F6CFC6",
+              "id": "l129"
+            },
+            {
+              "type": "frame",
+              "name": "Cheek",
+              "x": 28,
+              "y": 28,
+              "width": 4,
+              "height": 2.4,
+              "radius": 1.2,
+              "fill": "#F6CFC6",
+              "id": "l130"
+            },
+            {
+              "type": "frame",
+              "name": "Smile",
+              "x": 20.8,
+              "y": 29.2,
+              "width": 3.2,
+              "height": 1.2,
+              "radius": 0.6,
+              "fill": "#1F2430",
+              "id": "l131"
+            },
+            {
+              "type": "frame",
+              "name": "Arm",
+              "x": 34.4,
+              "y": 30.4,
+              "width": 1.2,
+              "height": 5.6,
+              "fill": "#DDD6CA",
+              "id": "l132"
+            },
+            {
+              "type": "frame",
+              "name": "Scroll",
+              "x": 35.2,
+              "y": 24,
+              "width": 9.6,
+              "height": 12,
+              "radius": 1.2,
+              "fill": "#FFF4DC",
+              "stroke": {
+                "color": "#B23C2B",
+                "width": 1.5
+              },
+              "id": "l133"
+            },
+            {
+              "type": "frame",
+              "name": "Scroll line",
+              "x": 36.8,
+              "y": 27.2,
+              "width": 6.4,
+              "height": 0.8,
+              "fill": "#D59283",
+              "id": "l134"
+            },
+            {
+              "type": "frame",
+              "name": "Scroll line",
+              "x": 36.8,
+              "y": 29.6,
+              "width": 6.4,
+              "height": 0.8,
+              "fill": "#D59283",
+              "id": "l135"
+            },
+            {
+              "type": "frame",
+              "name": "Scroll line",
+              "x": 36.8,
+              "y": 32,
+              "width": 4,
+              "height": 0.8,
+              "fill": "#D59283",
+              "id": "l136"
+            },
+            {
+              "type": "frame",
+              "name": "Hand",
+              "x": 36.4,
+              "y": 34.8,
+              "width": 4,
+              "height": 4,
+              "radius": 2,
+              "fill": "#FFFFFF",
+              "stroke": {
+                "color": "#D8D0C2",
+                "width": 1
+              },
+              "id": "l137"
+            }
+          ],
+          "id": "l112"
+        },
+        {
+          "type": "text",
+          "name": "Title",
+          "x": 80,
+          "y": 20,
+          "width": 500,
+          "text": "Turn Tea-cide findings for queue-tea, 2026-12-01 14:08 into quests",
+          "font": "Marcellus",
+          "size": 18,
+          "weight": 400,
+          "color": "#2A2218",
+          "lineHeight": 1.33,
+          "id": "l138"
+        },
+        {
+          "type": "text",
+          "name": "Line",
+          "x": 80,
+          "y": 72,
+          "width": 500,
+          "text": "BrewQuest drafted these from the note and the project. Change anything; nothing is filed until you press File.",
+          "font": "Nunito Sans",
+          "size": 13,
+          "weight": 400,
+          "color": "#54473A",
+          "lineHeight": 1.4,
+          "id": "l139"
+        },
+        {
+          "type": "text",
+          "name": "Read",
+          "x": 80,
+          "y": 110,
+          "width": 500,
+          "text": "It read 1 note and 6 project files.",
+          "font": "Nunito Sans",
+          "size": 12,
+          "weight": 400,
+          "color": "#665848",
+          "lineHeight": 1.35,
+          "id": "l140"
+        },
+        {
+          "type": "text",
+          "name": "Column title",
+          "x": 52,
+          "y": 140,
+          "width": 200,
+          "text": "Quest title *",
+          "font": "Nunito Sans",
+          "size": 12,
+          "weight": 800,
+          "color": "#54473A",
+          "id": "l141"
+        },
+        {
+          "type": "text",
+          "name": "Column priority",
+          "x": 356,
+          "y": 140,
+          "width": 80,
+          "text": "Priority",
+          "font": "Nunito Sans",
+          "size": 12,
+          "weight": 800,
+          "color": "#54473A",
+          "id": "l142"
+        },
+        {
+          "type": "text",
+          "name": "Column difficulty",
+          "x": 446,
+          "y": 140,
+          "width": 80,
+          "text": "Difficulty",
+          "font": "Nunito Sans",
+          "size": 12,
+          "weight": 800,
+          "color": "#54473A",
+          "id": "l143"
+        },
+        {
+          "type": "text",
+          "name": "Column effort",
+          "x": 532,
+          "y": 140,
+          "width": 50,
+          "text": "Effort",
+          "font": "Nunito Sans",
+          "size": 12,
+          "weight": 800,
+          "color": "#54473A",
+          "id": "l144"
+        },
+        {
+          "type": "frame",
+          "name": "Parent row",
+          "x": 20,
+          "y": 160,
+          "width": 560,
+          "height": 58,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Checkbox",
+              "x": 0,
+              "y": 8,
+              "width": 18,
+              "height": 18,
+              "radius": 4,
+              "fill": "#B23C2B",
+              "stroke": {
+                "color": "#6E1A12",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Tick",
+                  "x": 0,
+                  "y": 1,
+                  "width": 18,
+                  "text": "✓",
+                  "font": "Nunito Sans",
+                  "size": 13,
+                  "weight": 800,
+                  "color": "#FFF4DC",
+                  "align": "center",
+                  "id": "l147"
+                }
+              ],
+              "id": "l146"
+            },
+            {
+              "type": "frame",
+              "name": "Title input",
+              "x": 32,
+              "y": 0,
+              "width": 292,
+              "height": 34,
+              "radius": 8,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#DFC9A3",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Value",
+                  "x": 10,
+                  "y": 8,
+                  "width": 272,
+                  "text": "Tea-cide findings for queue-tea",
+                  "font": "Nunito Sans",
+                  "size": 13,
+                  "weight": 400,
+                  "color": "#2A2218",
+                  "lineHeight": 1.4,
+                  "id": "l149"
+                }
+              ],
+              "id": "l148"
+            },
+            {
+              "type": "text",
+              "name": "Caption",
+              "x": 32,
+              "y": 38,
+              "width": 500,
+              "text": "A new parent quest. It holds the quests below.",
+              "font": "Nunito Sans",
+              "size": 12,
+              "weight": 400,
+              "color": "#665848",
+              "lineHeight": 1.35,
+              "id": "l150"
+            }
+          ],
+          "id": "l145"
+        },
+        {
+          "type": "frame",
+          "name": "Quest row · Keep the dragon off the Now card",
+          "x": 20,
+          "y": 224,
+          "width": 560,
+          "height": 58,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Checkbox",
+              "x": 0,
+              "y": 8,
+              "width": 18,
+              "height": 18,
+              "radius": 4,
+              "fill": "#B23C2B",
+              "stroke": {
+                "color": "#6E1A12",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Tick",
+                  "x": 0,
+                  "y": 1,
+                  "width": 18,
+                  "text": "✓",
+                  "font": "Nunito Sans",
+                  "size": 13,
+                  "weight": 800,
+                  "color": "#FFF4DC",
+                  "align": "center",
+                  "id": "l153"
+                }
+              ],
+              "id": "l152"
+            },
+            {
+              "type": "frame",
+              "name": "Title input",
+              "x": 32,
+              "y": 0,
+              "width": 292,
+              "height": 34,
+              "radius": 8,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#DFC9A3",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Value",
+                  "x": 10,
+                  "y": 8,
+                  "width": 272,
+                  "text": "Keep the dragon off the Now card",
+                  "font": "Nunito Sans",
+                  "size": 13,
+                  "weight": 400,
+                  "color": "#2A2218",
+                  "lineHeight": 1.4,
+                  "id": "l155"
+                }
+              ],
+              "id": "l154"
+            },
+            {
+              "type": "text",
+              "name": "Caption",
+              "x": 32,
+              "y": 38,
+              "width": 292,
+              "text": "From: The dragon covers the Now card at 1280 px",
+              "font": "Nunito Sans",
+              "size": 12,
+              "weight": 400,
+              "color": "#665848",
+              "lineHeight": 1.35,
+              "id": "l156"
+            },
+            {
+              "type": "frame",
+              "name": "Priority",
+              "x": 336,
+              "y": 4,
+              "width": 84,
+              "height": 26,
+              "radius": 999,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#DFC9A3",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Value",
+                  "x": 10,
+                  "y": 5,
+                  "width": 56,
+                  "text": "▮▮▮ High",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "id": "l158"
+                },
+                {
+                  "type": "text",
+                  "name": "Open",
+                  "x": 66,
+                  "y": 5,
+                  "width": 10,
+                  "text": "▾",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "id": "l159"
+                }
+              ],
+              "id": "l157"
+            },
+            {
+              "type": "frame",
+              "name": "Difficulty",
+              "x": 426,
+              "y": 4,
+              "width": 80,
+              "height": 26,
+              "radius": 999,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#DFC9A3",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Value",
+                  "x": 10,
+                  "y": 5,
+                  "width": 52,
+                  "text": "Light",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "id": "l161"
+                },
+                {
+                  "type": "text",
+                  "name": "Open",
+                  "x": 62,
+                  "y": 5,
+                  "width": 10,
+                  "text": "▾",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "id": "l162"
+                }
+              ],
+              "id": "l160"
+            },
+            {
+              "type": "frame",
+              "name": "Effort",
+              "x": 512,
+              "y": 4,
+              "width": 48,
+              "height": 26,
+              "radius": 999,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#DFC9A3",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Value",
+                  "x": 10,
+                  "y": 5,
+                  "width": 20,
+                  "text": "2",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "id": "l164"
+                },
+                {
+                  "type": "text",
+                  "name": "Open",
+                  "x": 30,
+                  "y": 5,
+                  "width": 10,
+                  "text": "▾",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "id": "l165"
+                }
+              ],
+              "id": "l163"
+            }
+          ],
+          "id": "l151"
+        },
+        {
+          "type": "frame",
+          "name": "Quest row · Fold the recipe’s steps by default",
+          "x": 20,
+          "y": 286,
+          "width": 560,
+          "height": 58,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Checkbox",
+              "x": 0,
+              "y": 8,
+              "width": 18,
+              "height": 18,
+              "radius": 4,
+              "fill": "#B23C2B",
+              "stroke": {
+                "color": "#6E1A12",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Tick",
+                  "x": 0,
+                  "y": 1,
+                  "width": 18,
+                  "text": "✓",
+                  "font": "Nunito Sans",
+                  "size": 13,
+                  "weight": 800,
+                  "color": "#FFF4DC",
+                  "align": "center",
+                  "id": "l168"
+                }
+              ],
+              "id": "l167"
+            },
+            {
+              "type": "frame",
+              "name": "Title input",
+              "x": 32,
+              "y": 0,
+              "width": 292,
+              "height": 34,
+              "radius": 8,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#DFC9A3",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Value",
+                  "x": 10,
+                  "y": 8,
+                  "width": 272,
+                  "text": "Fold the recipe’s steps by default",
+                  "font": "Nunito Sans",
+                  "size": 13,
+                  "weight": 400,
+                  "color": "#2A2218",
+                  "lineHeight": 1.4,
+                  "id": "l170"
+                }
+              ],
+              "id": "l169"
+            },
+            {
+              "type": "text",
+              "name": "Caption",
+              "x": 32,
+              "y": 38,
+              "width": 292,
+              "text": "From: The recipe opens with all 14 steps…",
+              "font": "Nunito Sans",
+              "size": 12,
+              "weight": 400,
+              "color": "#665848",
+              "lineHeight": 1.35,
+              "id": "l171"
+            },
+            {
+              "type": "frame",
+              "name": "Priority",
+              "x": 336,
+              "y": 4,
+              "width": 84,
+              "height": 26,
+              "radius": 999,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#DFC9A3",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Value",
+                  "x": 10,
+                  "y": 5,
+                  "width": 56,
+                  "text": "▮▮▯ Mid",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "id": "l173"
+                },
+                {
+                  "type": "text",
+                  "name": "Open",
+                  "x": 66,
+                  "y": 5,
+                  "width": 10,
+                  "text": "▾",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "id": "l174"
+                }
+              ],
+              "id": "l172"
+            },
+            {
+              "type": "frame",
+              "name": "Difficulty",
+              "x": 426,
+              "y": 4,
+              "width": 80,
+              "height": 26,
+              "radius": 999,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#DFC9A3",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Value",
+                  "x": 10,
+                  "y": 5,
+                  "width": 52,
+                  "text": "Medium",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "id": "l176"
+                },
+                {
+                  "type": "text",
+                  "name": "Open",
+                  "x": 62,
+                  "y": 5,
+                  "width": 10,
+                  "text": "▾",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "id": "l177"
+                }
+              ],
+              "id": "l175"
+            },
+            {
+              "type": "frame",
+              "name": "Effort",
+              "x": 512,
+              "y": 4,
+              "width": 48,
+              "height": 26,
+              "radius": 999,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#DFC9A3",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Value",
+                  "x": 10,
+                  "y": 5,
+                  "width": 20,
+                  "text": "3",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "id": "l179"
+                },
+                {
+                  "type": "text",
+                  "name": "Open",
+                  "x": 30,
+                  "y": 5,
+                  "width": 10,
+                  "text": "▾",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "id": "l180"
+                }
+              ],
+              "id": "l178"
+            }
+          ],
+          "id": "l166"
+        },
+        {
+          "type": "frame",
+          "name": "Quest row · Make the row’s ⋯ button 24 px",
+          "x": 20,
+          "y": 348,
+          "width": 560,
+          "height": 58,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Checkbox",
+              "x": 0,
+              "y": 8,
+              "width": 18,
+              "height": 18,
+              "radius": 4,
+              "fill": "#B23C2B",
+              "stroke": {
+                "color": "#6E1A12",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Tick",
+                  "x": 0,
+                  "y": 1,
+                  "width": 18,
+                  "text": "✓",
+                  "font": "Nunito Sans",
+                  "size": 13,
+                  "weight": 800,
+                  "color": "#FFF4DC",
+                  "align": "center",
+                  "id": "l183"
+                }
+              ],
+              "id": "l182"
+            },
+            {
+              "type": "frame",
+              "name": "Title input",
+              "x": 32,
+              "y": 0,
+              "width": 292,
+              "height": 34,
+              "radius": 8,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#DFC9A3",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Value",
+                  "x": 10,
+                  "y": 8,
+                  "width": 272,
+                  "text": "Make the row’s ⋯ button 24 px",
+                  "font": "Nunito Sans",
+                  "size": 13,
+                  "weight": 400,
+                  "color": "#2A2218",
+                  "lineHeight": 1.4,
+                  "id": "l185"
+                }
+              ],
+              "id": "l184"
+            },
+            {
+              "type": "text",
+              "name": "Caption",
+              "x": 32,
+              "y": 38,
+              "width": 292,
+              "text": "From: The ⋯ button on a quest row is 20 px wide",
+              "font": "Nunito Sans",
+              "size": 12,
+              "weight": 400,
+              "color": "#665848",
+              "lineHeight": 1.35,
+              "id": "l186"
+            },
+            {
+              "type": "frame",
+              "name": "Priority",
+              "x": 336,
+              "y": 4,
+              "width": 84,
+              "height": 26,
+              "radius": 999,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#DFC9A3",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Value",
+                  "x": 10,
+                  "y": 5,
+                  "width": 56,
+                  "text": "▮▮▯ Mid",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "id": "l188"
+                },
+                {
+                  "type": "text",
+                  "name": "Open",
+                  "x": 66,
+                  "y": 5,
+                  "width": 10,
+                  "text": "▾",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "id": "l189"
+                }
+              ],
+              "id": "l187"
+            },
+            {
+              "type": "frame",
+              "name": "Difficulty",
+              "x": 426,
+              "y": 4,
+              "width": 80,
+              "height": 26,
+              "radius": 999,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#DFC9A3",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Value",
+                  "x": 10,
+                  "y": 5,
+                  "width": 52,
+                  "text": "Light",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "id": "l191"
+                },
+                {
+                  "type": "text",
+                  "name": "Open",
+                  "x": 62,
+                  "y": 5,
+                  "width": 10,
+                  "text": "▾",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "id": "l192"
+                }
+              ],
+              "id": "l190"
+            },
+            {
+              "type": "frame",
+              "name": "Effort",
+              "x": 512,
+              "y": 4,
+              "width": 48,
+              "height": 26,
+              "radius": 999,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#DFC9A3",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Value",
+                  "x": 10,
+                  "y": 5,
+                  "width": 20,
+                  "text": "1",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "id": "l194"
+                },
+                {
+                  "type": "text",
+                  "name": "Open",
+                  "x": 30,
+                  "y": 5,
+                  "width": 10,
+                  "text": "▾",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "id": "l195"
+                }
+              ],
+              "id": "l193"
+            }
+          ],
+          "id": "l181"
+        },
+        {
+          "type": "frame",
+          "name": "Overlap",
+          "x": 52,
+          "y": 408,
+          "width": 528,
+          "height": 30,
+          "children": [
+            {
+              "type": "text",
+              "name": "Overlaps",
+              "x": 0,
+              "y": 6,
+              "width": 300,
+              "text": "Overlaps Raise small click targets to 24 px.",
+              "font": "Nunito Sans",
+              "size": 12,
+              "weight": 400,
+              "color": "#54473A",
+              "lineHeight": 1.35,
+              "id": "l197"
+            },
+            {
+              "type": "frame",
+              "name": "Keep both",
+              "x": 365,
+              "y": 1,
+              "width": 85,
+              "height": 28,
+              "radius": 999,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#DFC9A3",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 0,
+                  "y": 6.5,
+                  "width": 85,
+                  "text": "Keep both",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "align": "center",
+                  "id": "l199"
+                }
+              ],
+              "id": "l198"
+            },
+            {
+              "type": "frame",
+              "name": "Skip it",
+              "x": 456,
+              "y": 1,
+              "width": 72,
+              "height": 28,
+              "radius": 999,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#DFC9A3",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 0,
+                  "y": 6.5,
+                  "width": 72,
+                  "text": "Skip it",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#2A2218",
+                  "align": "center",
+                  "id": "l201"
+                }
+              ],
+              "id": "l200"
+            }
+          ],
+          "id": "l196"
+        },
+        {
+          "type": "text",
+          "name": "Total",
+          "x": 20,
+          "y": 452,
+          "width": 560,
+          "text": "Files 4 quests in queue-tea: the parent, with 3 under it.",
+          "font": "Nunito Sans",
+          "size": 13,
+          "weight": 800,
+          "color": "#2A2218",
+          "lineHeight": 1.3,
+          "id": "l202"
+        },
+        {
+          "type": "text",
+          "name": "Total hint",
+          "x": 20,
+          "y": 472,
+          "width": 560,
+          "text": "Each quest’s description quotes its finding: what’s wrong, the recommendation, the criteria and the screenshots.",
+          "font": "Nunito Sans",
+          "size": 12,
+          "weight": 400,
+          "color": "#665848",
+          "lineHeight": 1.35,
+          "id": "l203"
+        },
+        {
+          "type": "text",
+          "name": "Keys",
+          "x": 20,
+          "y": 515,
+          "width": 240,
+          "text": "⌘↩ files the quests · Esc cancels",
+          "font": "Nunito Sans",
+          "size": 12,
+          "weight": 400,
+          "color": "#665848",
+          "lineHeight": 1.35,
+          "id": "l204"
+        },
+        {
+          "type": "frame",
+          "name": "Cancel",
+          "x": 350,
+          "y": 504,
+          "width": 84,
+          "height": 36,
+          "radius": 999,
+          "fill": "#FFFAEE",
+          "stroke": {
+            "color": "#B8893A",
+            "width": 1
+          },
+          "children": [
+            {
+              "type": "text",
+              "name": "Label",
+              "x": 0,
+              "y": 9.3,
+              "width": 84,
+              "text": "Cancel",
+              "font": "Nunito Sans",
+              "size": 14,
+              "weight": 700,
+              "color": "#2A2218",
+              "align": "center",
+              "id": "l206"
+            }
+          ],
+          "id": "l205"
+        },
+        {
+          "type": "frame",
+          "name": "File quests",
+          "x": 442,
+          "y": 504,
+          "width": 138,
+          "height": 36,
+          "radius": 999,
+          "fill": "#B23C2B",
+          "stroke": {
+            "color": "#6E1A12",
+            "width": 1
+          },
+          "children": [
+            {
+              "type": "text",
+              "name": "Label",
+              "x": 0,
+              "y": 9.3,
+              "width": 138,
+              "text": "File 4 quests",
+              "font": "Nunito Sans",
+              "size": 14,
+              "weight": 700,
+              "color": "#FFF4DC",
+              "align": "center",
+              "id": "l208"
+            }
+          ],
+          "id": "l207"
+        }
+      ],
+      "id": "l109"
+    }
+  ]
+}

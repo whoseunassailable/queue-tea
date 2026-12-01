@@ -1,0 +1,2921 @@
+{
+  "format": 1,
+  "name": "1 · Guild Hall with Tea-cide",
+  "width": 1440,
+  "height": 900,
+  "fill": "#4FA2E2",
+  "edited": {
+    "by": "claude",
+    "at": "2026-12-01T10:39:06.000Z"
+  },
+  "nodes": [
+    {
+      "type": "frame",
+      "name": "Sidebar",
+      "x": 12,
+      "y": 12,
+      "width": 248,
+      "height": 876,
+      "fill": "#FEF9EB",
+      "radius": 10,
+      "stroke": {
+        "color": "#B8893A",
+        "width": 1
+      },
+      "children": [
+        {
+          "type": "frame",
+          "name": "Inner rule",
+          "x": 3,
+          "y": 3,
+          "width": 242,
+          "height": 870,
+          "radius": 8,
+          "stroke": {
+            "color": "#DFC69B",
+            "width": 1
+          },
+          "id": "l2"
+        },
+        {
+          "type": "frame",
+          "name": "Bracket",
+          "x": -6,
+          "y": -6,
+          "width": 12,
+          "height": 12,
+          "radius": 6,
+          "fill": "#B8893A",
+          "id": "l3"
+        },
+        {
+          "type": "frame",
+          "name": "Bracket",
+          "x": 242,
+          "y": -6,
+          "width": 12,
+          "height": 12,
+          "radius": 6,
+          "fill": "#B8893A",
+          "id": "l4"
+        },
+        {
+          "type": "frame",
+          "name": "Window lights",
+          "x": 10,
+          "y": 0,
+          "width": 60,
+          "height": 46,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Light",
+              "x": 8,
+              "y": 17,
+              "width": 12,
+              "height": 12,
+              "radius": 6,
+              "fill": "#FF5F57",
+              "id": "l6"
+            },
+            {
+              "type": "frame",
+              "name": "Light",
+              "x": 28,
+              "y": 17,
+              "width": 12,
+              "height": 12,
+              "radius": 6,
+              "fill": "#FEBC2E",
+              "id": "l7"
+            },
+            {
+              "type": "frame",
+              "name": "Light",
+              "x": 48,
+              "y": 17,
+              "width": 12,
+              "height": 12,
+              "radius": 6,
+              "fill": "#28C840",
+              "id": "l8"
+            }
+          ],
+          "id": "l5"
+        },
+        {
+          "type": "text",
+          "name": "Realms",
+          "x": 20,
+          "y": 57,
+          "width": 120,
+          "text": "Realms",
+          "font": "Marcellus",
+          "size": 13,
+          "weight": 600,
+          "color": "#54473A",
+          "id": "l9"
+        },
+        {
+          "type": "text",
+          "name": "Open folder",
+          "x": 214,
+          "y": 54,
+          "width": 16,
+          "text": "+",
+          "font": "Nunito Sans",
+          "size": 16,
+          "weight": 700,
+          "color": "#54473A",
+          "id": "l10"
+        },
+        {
+          "type": "frame",
+          "name": "Gait-feedback",
+          "x": 10,
+          "y": 84,
+          "width": 228,
+          "height": 52,
+          "radius": 8,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Mark",
+              "x": 14,
+              "y": 14,
+              "width": 8,
+              "height": 8,
+              "radius": 4,
+              "fill": "#3FAE8E",
+              "id": "l12"
+            },
+            {
+              "type": "text",
+              "name": "Name",
+              "x": 32,
+              "y": 7,
+              "width": 180,
+              "text": "Gait-feedback",
+              "font": "Nunito Sans",
+              "size": 15,
+              "weight": 700,
+              "color": "#2A2218",
+              "id": "l13"
+            },
+            {
+              "type": "text",
+              "name": "Status",
+              "x": 32,
+              "y": 29,
+              "width": 190,
+              "text": "6 waiting · ★ Fix the docs",
+              "font": "Nunito Sans",
+              "size": 12,
+              "weight": 400,
+              "color": "#54473A",
+              "lineHeight": 1.35,
+              "id": "l14"
+            }
+          ],
+          "id": "l11"
+        },
+        {
+          "type": "frame",
+          "name": "queue-tea",
+          "x": 10,
+          "y": 138,
+          "width": 228,
+          "height": 52,
+          "radius": 8,
+          "fill": "#D9F1E5",
+          "children": [
+            {
+              "type": "frame",
+              "name": "Mark",
+              "x": 14,
+              "y": 14,
+              "width": 8,
+              "height": 8,
+              "radius": 4,
+              "fill": "#C46A16",
+              "id": "l16"
+            },
+            {
+              "type": "text",
+              "name": "Name",
+              "x": 32,
+              "y": 7,
+              "width": 180,
+              "text": "queue-tea",
+              "font": "Nunito Sans",
+              "size": 15,
+              "weight": 700,
+              "color": "#2A2218",
+              "id": "l17"
+            },
+            {
+              "type": "text",
+              "name": "Status",
+              "x": 32,
+              "y": 29,
+              "width": 190,
+              "text": "▶ Tea-cide design helper",
+              "font": "Nunito Sans",
+              "size": 12,
+              "weight": 400,
+              "color": "#54473A",
+              "lineHeight": 1.35,
+              "id": "l18"
+            },
+            {
+              "type": "frame",
+              "name": "Selection bar",
+              "x": 0,
+              "y": 8,
+              "width": 3,
+              "height": 34,
+              "radius": 2,
+              "fill": "#B8893A",
+              "id": "l19"
+            }
+          ],
+          "id": "l15"
+        },
+        {
+          "type": "frame",
+          "name": "Insole bridge",
+          "x": 10,
+          "y": 192,
+          "width": 228,
+          "height": 52,
+          "radius": 8,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Mark",
+              "x": 14,
+              "y": 14,
+              "width": 8,
+              "height": 8,
+              "radius": 4,
+              "fill": "#DFC69B",
+              "id": "l21"
+            },
+            {
+              "type": "text",
+              "name": "Name",
+              "x": 32,
+              "y": 7,
+              "width": 180,
+              "text": "Insole bridge",
+              "font": "Nunito Sans",
+              "size": 15,
+              "weight": 700,
+              "color": "#2A2218",
+              "id": "l22"
+            },
+            {
+              "type": "text",
+              "name": "Status",
+              "x": 32,
+              "y": 29,
+              "width": 190,
+              "text": "Nothing queued",
+              "font": "Nunito Sans",
+              "size": 12,
+              "weight": 400,
+              "color": "#54473A",
+              "lineHeight": 1.35,
+              "id": "l23"
+            }
+          ],
+          "id": "l20"
+        },
+        {
+          "type": "frame",
+          "name": "Links",
+          "x": 10,
+          "y": 712,
+          "width": 228,
+          "height": 152,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Guild Hall",
+              "x": 0,
+              "y": 0,
+              "width": 228,
+              "height": 38,
+              "radius": 999,
+              "fill": "#F8E7B4",
+              "stroke": {
+                "color": "#B08A3E",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 14,
+                  "y": 9.5,
+                  "width": 200,
+                  "text": "Guild Hall",
+                  "font": "Nunito Sans",
+                  "size": 14,
+                  "weight": 700,
+                  "color": "#2A2218",
+                  "id": "l26"
+                }
+              ],
+              "id": "l25"
+            },
+            {
+              "type": "frame",
+              "name": "Hoard",
+              "x": 0,
+              "y": 38,
+              "width": 228,
+              "height": 38,
+              "radius": 999,
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 14,
+                  "y": 9.5,
+                  "width": 200,
+                  "text": "Hoard",
+                  "font": "Nunito Sans",
+                  "size": 14,
+                  "weight": 700,
+                  "color": "#2A2218",
+                  "id": "l28"
+                }
+              ],
+              "id": "l27"
+            },
+            {
+              "type": "frame",
+              "name": "Library",
+              "x": 0,
+              "y": 76,
+              "width": 228,
+              "height": 38,
+              "radius": 999,
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 14,
+                  "y": 9.5,
+                  "width": 200,
+                  "text": "Library",
+                  "font": "Nunito Sans",
+                  "size": 14,
+                  "weight": 700,
+                  "color": "#2A2218",
+                  "id": "l30"
+                }
+              ],
+              "id": "l29"
+            },
+            {
+              "type": "frame",
+              "name": "Settings",
+              "x": 0,
+              "y": 114,
+              "width": 228,
+              "height": 38,
+              "radius": 999,
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 14,
+                  "y": 9.5,
+                  "width": 200,
+                  "text": "Settings",
+                  "font": "Nunito Sans",
+                  "size": 14,
+                  "weight": 700,
+                  "color": "#2A2218",
+                  "id": "l32"
+                }
+              ],
+              "id": "l31"
+            }
+          ],
+          "id": "l24"
+        }
+      ],
+      "id": "l1"
+    },
+    {
+      "type": "frame",
+      "name": "Tabs",
+      "x": 280,
+      "y": 13,
+      "width": 604,
+      "height": 40,
+      "radius": 999,
+      "fill": "#FEF9EB",
+      "stroke": {
+        "color": "#B8893A",
+        "width": 1
+      },
+      "children": [
+        {
+          "type": "frame",
+          "name": "Tab Home",
+          "x": 6,
+          "y": 4,
+          "width": 68,
+          "height": 32,
+          "radius": 999,
+          "children": [
+            {
+              "type": "text",
+              "name": "Label",
+              "x": 0,
+              "y": 8,
+              "width": 68,
+              "text": "Home",
+              "font": "Marcellus",
+              "size": 13,
+              "weight": 600,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l35"
+            }
+          ],
+          "id": "l34"
+        },
+        {
+          "type": "frame",
+          "name": "Tab Quests",
+          "x": 76,
+          "y": 4,
+          "width": 72,
+          "height": 32,
+          "radius": 999,
+          "children": [
+            {
+              "type": "text",
+              "name": "Label",
+              "x": 0,
+              "y": 8,
+              "width": 72,
+              "text": "Quests",
+              "font": "Marcellus",
+              "size": 13,
+              "weight": 600,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l37"
+            }
+          ],
+          "id": "l36"
+        },
+        {
+          "type": "frame",
+          "name": "Tab Designs",
+          "x": 150,
+          "y": 4,
+          "width": 78,
+          "height": 32,
+          "radius": 999,
+          "children": [
+            {
+              "type": "text",
+              "name": "Label",
+              "x": 0,
+              "y": 8,
+              "width": 78,
+              "text": "Designs",
+              "font": "Marcellus",
+              "size": 13,
+              "weight": 600,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l39"
+            }
+          ],
+          "id": "l38"
+        },
+        {
+          "type": "frame",
+          "name": "Tab Branches",
+          "x": 230,
+          "y": 4,
+          "width": 87,
+          "height": 32,
+          "radius": 999,
+          "children": [
+            {
+              "type": "text",
+              "name": "Label",
+              "x": 0,
+              "y": 8,
+              "width": 87,
+              "text": "Branches",
+              "font": "Marcellus",
+              "size": 13,
+              "weight": 600,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l41"
+            }
+          ],
+          "id": "l40"
+        },
+        {
+          "type": "frame",
+          "name": "Tab Chronicle",
+          "x": 319,
+          "y": 4,
+          "width": 92,
+          "height": 32,
+          "radius": 999,
+          "children": [
+            {
+              "type": "text",
+              "name": "Label",
+              "x": 0,
+              "y": 8,
+              "width": 92,
+              "text": "Chronicle",
+              "font": "Marcellus",
+              "size": 13,
+              "weight": 600,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l43"
+            }
+          ],
+          "id": "l42"
+        },
+        {
+          "type": "frame",
+          "name": "Tab Mana & time",
+          "x": 413,
+          "y": 4,
+          "width": 116,
+          "height": 32,
+          "radius": 999,
+          "children": [
+            {
+              "type": "text",
+              "name": "Label",
+              "x": 0,
+              "y": 8,
+              "width": 116,
+              "text": "Mana & time",
+              "font": "Marcellus",
+              "size": 13,
+              "weight": 600,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l45"
+            }
+          ],
+          "id": "l44"
+        },
+        {
+          "type": "frame",
+          "name": "Tab Notes",
+          "x": 531,
+          "y": 4,
+          "width": 67,
+          "height": 32,
+          "radius": 999,
+          "children": [
+            {
+              "type": "text",
+              "name": "Label",
+              "x": 0,
+              "y": 8,
+              "width": 67,
+              "text": "Notes",
+              "font": "Marcellus",
+              "size": 13,
+              "weight": 600,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l47"
+            }
+          ],
+          "id": "l46"
+        }
+      ],
+      "id": "l33"
+    },
+    {
+      "type": "frame",
+      "name": "Sky dial",
+      "x": 1190,
+      "y": 13,
+      "width": 176,
+      "height": 40,
+      "radius": 999,
+      "fill": "#FEF9EB",
+      "stroke": {
+        "color": "#B8893A",
+        "width": 1
+      },
+      "children": [
+        {
+          "type": "frame",
+          "name": "Follow my clock",
+          "x": 4,
+          "y": 4,
+          "width": 32,
+          "height": 32,
+          "radius": 999,
+          "fill": "#F8E7B4",
+          "stroke": {
+            "color": "#B08A3E",
+            "width": 1
+          },
+          "children": [
+            {
+              "type": "text",
+              "name": "Icon",
+              "x": 0,
+              "y": 6,
+              "width": 32,
+              "text": "◷",
+              "font": "Nunito Sans",
+              "size": 16,
+              "weight": 700,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l50"
+            }
+          ],
+          "id": "l49"
+        },
+        {
+          "type": "frame",
+          "name": "Morning",
+          "x": 38,
+          "y": 4,
+          "width": 32,
+          "height": 32,
+          "radius": 999,
+          "children": [
+            {
+              "type": "text",
+              "name": "Icon",
+              "x": 0,
+              "y": 6,
+              "width": 32,
+              "text": "✿",
+              "font": "Nunito Sans",
+              "size": 16,
+              "weight": 700,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l52"
+            }
+          ],
+          "id": "l51"
+        },
+        {
+          "type": "frame",
+          "name": "Day",
+          "x": 72,
+          "y": 4,
+          "width": 32,
+          "height": 32,
+          "radius": 999,
+          "children": [
+            {
+              "type": "text",
+              "name": "Icon",
+              "x": 0,
+              "y": 6,
+              "width": 32,
+              "text": "☀",
+              "font": "Nunito Sans",
+              "size": 16,
+              "weight": 700,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l54"
+            }
+          ],
+          "id": "l53"
+        },
+        {
+          "type": "frame",
+          "name": "Evening",
+          "x": 106,
+          "y": 4,
+          "width": 32,
+          "height": 32,
+          "radius": 999,
+          "children": [
+            {
+              "type": "text",
+              "name": "Icon",
+              "x": 0,
+              "y": 6,
+              "width": 32,
+              "text": "◑",
+              "font": "Nunito Sans",
+              "size": 16,
+              "weight": 700,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l56"
+            }
+          ],
+          "id": "l55"
+        },
+        {
+          "type": "frame",
+          "name": "Night",
+          "x": 140,
+          "y": 4,
+          "width": 32,
+          "height": 32,
+          "radius": 999,
+          "children": [
+            {
+              "type": "text",
+              "name": "Icon",
+              "x": 0,
+              "y": 6,
+              "width": 32,
+              "text": "☾",
+              "font": "Nunito Sans",
+              "size": 16,
+              "weight": 700,
+              "color": "#54473A",
+              "align": "center",
+              "id": "l58"
+            }
+          ],
+          "id": "l57"
+        }
+      ],
+      "id": "l48"
+    },
+    {
+      "type": "frame",
+      "name": "New quest",
+      "x": 1382,
+      "y": 12,
+      "width": 42,
+      "height": 42,
+      "radius": 999,
+      "fill": "#FEF9EB",
+      "stroke": {
+        "color": "#B8893A",
+        "width": 1
+      },
+      "children": [
+        {
+          "type": "text",
+          "name": "Plus",
+          "x": 0,
+          "y": 9,
+          "width": 42,
+          "text": "+",
+          "font": "Nunito Sans",
+          "size": 18,
+          "weight": 700,
+          "color": "#2A2218",
+          "align": "center",
+          "id": "l60"
+        }
+      ],
+      "id": "l59"
+    },
+    {
+      "type": "frame",
+      "name": "Level",
+      "x": 280,
+      "y": 72,
+      "width": 190,
+      "height": 42,
+      "radius": 999,
+      "fill": "#FEF9EB",
+      "stroke": {
+        "color": "#B8893A",
+        "width": 1
+      },
+      "children": [
+        {
+          "type": "frame",
+          "name": "Badge",
+          "x": 8,
+          "y": 6,
+          "width": 30,
+          "height": 30,
+          "radius": 999,
+          "fill": "#F8E7B4",
+          "stroke": {
+            "color": "#B08A3E",
+            "width": 1
+          },
+          "children": [
+            {
+              "type": "text",
+              "name": "Lv",
+              "x": 0,
+              "y": 8,
+              "width": 30,
+              "text": "Lv 7",
+              "font": "Marcellus",
+              "size": 11,
+              "weight": 400,
+              "color": "#3A2C14",
+              "align": "center",
+              "id": "l63"
+            }
+          ],
+          "id": "l62"
+        },
+        {
+          "type": "text",
+          "name": "Headline",
+          "x": 46,
+          "y": 8,
+          "width": 130,
+          "text": "40 XP to Lv 8",
+          "font": "Nunito Sans",
+          "size": 12,
+          "weight": 800,
+          "color": "#2A2218",
+          "id": "l64"
+        },
+        {
+          "type": "frame",
+          "name": "Bar",
+          "x": 46,
+          "y": 28,
+          "width": 130,
+          "height": 6,
+          "radius": 3,
+          "fill": "#F4E9D2",
+          "children": [
+            {
+              "type": "frame",
+              "name": "Fill",
+              "x": 0,
+              "y": 0,
+              "width": 84,
+              "height": 6,
+              "radius": 3,
+              "fill": "#2E9C7E",
+              "id": "l66"
+            }
+          ],
+          "id": "l65"
+        }
+      ],
+      "id": "l61"
+    },
+    {
+      "type": "frame",
+      "name": "Streak",
+      "x": 482,
+      "y": 72,
+      "width": 90,
+      "height": 42,
+      "radius": 999,
+      "fill": "#FEF9EB",
+      "stroke": {
+        "color": "#B8893A",
+        "width": 1
+      },
+      "children": [
+        {
+          "type": "text",
+          "name": "Icon",
+          "x": 8,
+          "y": 10,
+          "width": 20,
+          "text": "♨",
+          "font": "Nunito Sans",
+          "size": 16,
+          "weight": 700,
+          "color": "#D9622B",
+          "align": "center",
+          "id": "l68"
+        },
+        {
+          "type": "text",
+          "name": "Value",
+          "x": 36,
+          "y": 4.5,
+          "width": 50,
+          "text": "5 days",
+          "font": "Nunito Sans",
+          "size": 13,
+          "weight": 800,
+          "color": "#2A2218",
+          "id": "l69"
+        },
+        {
+          "type": "text",
+          "name": "Sub",
+          "x": 36,
+          "y": 22.5,
+          "width": 50,
+          "text": "best 12",
+          "font": "Nunito Sans",
+          "size": 11,
+          "weight": 600,
+          "color": "#54473A",
+          "id": "l70"
+        }
+      ],
+      "id": "l67"
+    },
+    {
+      "type": "frame",
+      "name": "Gold",
+      "x": 584,
+      "y": 72,
+      "width": 74,
+      "height": 42,
+      "radius": 999,
+      "fill": "#FEF9EB",
+      "stroke": {
+        "color": "#B8893A",
+        "width": 1
+      },
+      "children": [
+        {
+          "type": "text",
+          "name": "Icon",
+          "x": 8,
+          "y": 10,
+          "width": 20,
+          "text": "◎",
+          "font": "Nunito Sans",
+          "size": 16,
+          "weight": 700,
+          "color": "#C9922E",
+          "align": "center",
+          "id": "l72"
+        },
+        {
+          "type": "text",
+          "name": "Value",
+          "x": 36,
+          "y": 4.5,
+          "width": 30,
+          "text": "340",
+          "font": "Nunito Sans",
+          "size": 13,
+          "weight": 800,
+          "color": "#2A2218",
+          "id": "l73"
+        },
+        {
+          "type": "text",
+          "name": "Sub",
+          "x": 36,
+          "y": 22.5,
+          "width": 30,
+          "text": "gold",
+          "font": "Nunito Sans",
+          "size": 11,
+          "weight": 600,
+          "color": "#54473A",
+          "id": "l74"
+        }
+      ],
+      "id": "l71"
+    },
+    {
+      "type": "frame",
+      "name": "Account",
+      "x": 855,
+      "y": 72,
+      "width": 126,
+      "height": 42,
+      "radius": 999,
+      "fill": "#FEF9EB",
+      "stroke": {
+        "color": "#B8893A",
+        "width": 1
+      },
+      "children": [
+        {
+          "type": "text",
+          "name": "Icon",
+          "x": 14,
+          "y": 12,
+          "width": 16,
+          "text": "⑂",
+          "font": "Nunito Sans",
+          "size": 16,
+          "weight": 700,
+          "color": "#54473A",
+          "align": "center",
+          "id": "l76"
+        },
+        {
+          "type": "text",
+          "name": "Login",
+          "x": 38,
+          "y": 13,
+          "width": 80,
+          "text": "rohanbhande",
+          "font": "Nunito Sans",
+          "size": 12,
+          "weight": 800,
+          "color": "#2A2218",
+          "id": "l77"
+        }
+      ],
+      "id": "l75"
+    },
+    {
+      "type": "frame",
+      "name": "Mana",
+      "x": 670,
+      "y": 72,
+      "width": 173,
+      "height": 42,
+      "radius": 999,
+      "fill": "#FEF9EB",
+      "stroke": {
+        "color": "#B8893A",
+        "width": 1
+      },
+      "children": [
+        {
+          "type": "text",
+          "name": "Icon",
+          "x": 8,
+          "y": 10,
+          "width": 20,
+          "text": "◆",
+          "font": "Nunito Sans",
+          "size": 16,
+          "weight": 700,
+          "color": "#3BA6D6",
+          "align": "center",
+          "id": "l79"
+        },
+        {
+          "type": "frame",
+          "name": "Bar",
+          "x": 36,
+          "y": 9,
+          "width": 120,
+          "height": 6,
+          "radius": 3,
+          "fill": "#F4E9D2",
+          "children": [
+            {
+              "type": "frame",
+              "name": "Fill",
+              "x": 0,
+              "y": 0,
+              "width": 74,
+              "height": 6,
+              "radius": 3,
+              "fill": "#3BA6D6",
+              "id": "l81"
+            }
+          ],
+          "id": "l80"
+        },
+        {
+          "type": "text",
+          "name": "Sub",
+          "x": 36,
+          "y": 19,
+          "width": 130,
+          "text": "62% mana · refills 19:40",
+          "font": "Nunito Sans",
+          "size": 11,
+          "weight": 600,
+          "color": "#54473A",
+          "id": "l82"
+        }
+      ],
+      "id": "l78"
+    },
+    {
+      "type": "frame",
+      "name": "Page",
+      "x": 280,
+      "y": 132,
+      "width": 1144,
+      "height": 756,
+      "children": [
+        {
+          "type": "frame",
+          "name": "Chai-pter",
+          "x": 0,
+          "y": -204,
+          "width": 563,
+          "height": 430,
+          "fill": "#FEF9EB",
+          "radius": 10,
+          "stroke": {
+            "color": "#B8893A",
+            "width": 1
+          },
+          "children": [
+            {
+              "type": "frame",
+              "name": "Inner rule",
+              "x": 3,
+              "y": 3,
+              "width": 557,
+              "height": 424,
+              "radius": 8,
+              "stroke": {
+                "color": "#DFC69B",
+                "width": 1
+              },
+              "id": "l85"
+            },
+            {
+              "type": "frame",
+              "name": "Bracket",
+              "x": -6,
+              "y": -6,
+              "width": 12,
+              "height": 12,
+              "radius": 6,
+              "fill": "#B8893A",
+              "id": "l86"
+            },
+            {
+              "type": "frame",
+              "name": "Bracket",
+              "x": 557,
+              "y": -6,
+              "width": 12,
+              "height": 12,
+              "radius": 6,
+              "fill": "#B8893A",
+              "id": "l87"
+            },
+            {
+              "type": "text",
+              "name": "Name",
+              "x": 156,
+              "y": 10,
+              "width": 380,
+              "text": "Chai-pter",
+              "font": "Marcellus",
+              "size": 20,
+              "weight": 400,
+              "color": "#2A2218",
+              "id": "l88"
+            },
+            {
+              "type": "frame",
+              "name": "Chip · Docs",
+              "x": 156,
+              "y": 40,
+              "width": 45,
+              "height": 22,
+              "radius": 999,
+              "fill": "#FEF6D8",
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 0,
+                  "y": 3.5,
+                  "width": 45,
+                  "text": "Docs",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#8A5300",
+                  "align": "center",
+                  "id": "l90"
+                }
+              ],
+              "id": "l89"
+            },
+            {
+              "type": "frame",
+              "name": "Chip · Ready",
+              "x": 207,
+              "y": 40,
+              "width": 52,
+              "height": 22,
+              "radius": 999,
+              "stroke": {
+                "color": "#B8893A",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 0,
+                  "y": 3.5,
+                  "width": 52,
+                  "text": "Ready",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#54473A",
+                  "align": "center",
+                  "id": "l92"
+                }
+              ],
+              "id": "l91"
+            },
+            {
+              "type": "frame",
+              "name": "Bubble",
+              "x": 20,
+              "y": 64,
+              "width": 523,
+              "height": 40,
+              "radius": 14,
+              "fill": "#FEF6D8",
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Says",
+                  "x": 14,
+                  "y": 11,
+                  "width": 495,
+                  "text": "Which chapter needs writing?",
+                  "font": "Nunito Sans",
+                  "size": 13,
+                  "weight": 600,
+                  "color": "#8A5300",
+                  "lineHeight": 1.4,
+                  "id": "l94"
+                }
+              ],
+              "id": "l93"
+            },
+            {
+              "type": "text",
+              "name": "What it does",
+              "x": 20,
+              "y": 114,
+              "width": 523,
+              "text": "Use to write or update a project’s docs (README, spec, guides, changelogs, decision records, comments when asked) and to keep them true to the code, in plain writing that reads as a person wrote it. Use after a feature lands, or to find and fix docs that have drifted.",
+              "font": "Nunito Sans",
+              "size": 13,
+              "weight": 400,
+              "color": "#54473A",
+              "lineHeight": 1.4,
+              "id": "l95"
+            },
+            {
+              "type": "text",
+              "name": "Skills",
+              "x": 20,
+              "y": 214,
+              "width": 523,
+              "text": "Skills · documentation-and-adrs",
+              "font": "Nunito Sans",
+              "size": 12,
+              "weight": 400,
+              "color": "#54473A",
+              "lineHeight": 1.35,
+              "id": "l96"
+            },
+            {
+              "type": "text",
+              "name": "Order label",
+              "x": 20,
+              "y": 242,
+              "width": 523,
+              "text": "Order for Chai-pter *",
+              "font": "Nunito Sans",
+              "size": 12,
+              "weight": 800,
+              "color": "#54473A",
+              "id": "l97"
+            },
+            {
+              "type": "frame",
+              "name": "Order",
+              "x": 20,
+              "y": 260,
+              "width": 523,
+              "height": 64,
+              "radius": 8,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#DFC9A3",
+                "width": 1
+              },
+              "id": "l98"
+            },
+            {
+              "type": "frame",
+              "name": "Send",
+              "x": 475,
+              "y": 334,
+              "width": 68,
+              "height": 36,
+              "radius": 999,
+              "fill": "#B23C2B",
+              "stroke": {
+                "color": "#6E1A12",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 0,
+                  "y": 9.3,
+                  "width": 68,
+                  "text": "Send",
+                  "font": "Nunito Sans",
+                  "size": 14,
+                  "weight": 700,
+                  "color": "#FFF4DC",
+                  "align": "center",
+                  "id": "l100"
+                }
+              ],
+              "id": "l99"
+            },
+            {
+              "type": "frame",
+              "name": "Mention",
+              "x": 20,
+              "y": 382,
+              "width": 155,
+              "height": 24,
+              "radius": 6,
+              "fill": "#FEF6D8",
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Mention",
+                  "x": 10,
+                  "y": 4,
+                  "width": 135,
+                  "text": "@queue-tea:chai-pter",
+                  "font": "SF Mono",
+                  "size": 12,
+                  "weight": 600,
+                  "color": "#8A5300",
+                  "id": "l102"
+                }
+              ],
+              "id": "l101"
+            },
+            {
+              "type": "text",
+              "name": "Copy",
+              "x": 183,
+              "y": 384,
+              "width": 16,
+              "text": "⧉",
+              "font": "Nunito Sans",
+              "size": 16,
+              "weight": 700,
+              "color": "#54473A",
+              "id": "l103"
+            }
+          ],
+          "id": "l84"
+        },
+        {
+          "type": "frame",
+          "name": "Tea-DD",
+          "x": 581,
+          "y": -204,
+          "width": 563,
+          "height": 430,
+          "fill": "#FEF9EB",
+          "radius": 10,
+          "stroke": {
+            "color": "#B8893A",
+            "width": 1
+          },
+          "children": [
+            {
+              "type": "frame",
+              "name": "Inner rule",
+              "x": 3,
+              "y": 3,
+              "width": 557,
+              "height": 424,
+              "radius": 8,
+              "stroke": {
+                "color": "#DFC69B",
+                "width": 1
+              },
+              "id": "l105"
+            },
+            {
+              "type": "frame",
+              "name": "Bracket",
+              "x": -6,
+              "y": -6,
+              "width": 12,
+              "height": 12,
+              "radius": 6,
+              "fill": "#B8893A",
+              "id": "l106"
+            },
+            {
+              "type": "frame",
+              "name": "Bracket",
+              "x": 557,
+              "y": -6,
+              "width": 12,
+              "height": 12,
+              "radius": 6,
+              "fill": "#B8893A",
+              "id": "l107"
+            },
+            {
+              "type": "text",
+              "name": "Name",
+              "x": 156,
+              "y": 10,
+              "width": 380,
+              "text": "Tea-DD",
+              "font": "Marcellus",
+              "size": 20,
+              "weight": 400,
+              "color": "#2A2218",
+              "id": "l108"
+            },
+            {
+              "type": "frame",
+              "name": "Chip · Tests",
+              "x": 156,
+              "y": 40,
+              "width": 52,
+              "height": 22,
+              "radius": 999,
+              "fill": "#F1ECFE",
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 0,
+                  "y": 3.5,
+                  "width": 52,
+                  "text": "Tests",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#6D28D9",
+                  "align": "center",
+                  "id": "l110"
+                }
+              ],
+              "id": "l109"
+            },
+            {
+              "type": "frame",
+              "name": "Chip · Ready",
+              "x": 214,
+              "y": 40,
+              "width": 52,
+              "height": 22,
+              "radius": 999,
+              "stroke": {
+                "color": "#B8893A",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 0,
+                  "y": 3.5,
+                  "width": 52,
+                  "text": "Ready",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#54473A",
+                  "align": "center",
+                  "id": "l112"
+                }
+              ],
+              "id": "l111"
+            },
+            {
+              "type": "frame",
+              "name": "Bubble",
+              "x": 20,
+              "y": 64,
+              "width": 523,
+              "height": 40,
+              "radius": 14,
+              "fill": "#F1ECFE",
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Says",
+                  "x": 14,
+                  "y": 11,
+                  "width": 495,
+                  "text": "Anything that needs a test?",
+                  "font": "Nunito Sans",
+                  "size": 13,
+                  "weight": 600,
+                  "color": "#6D28D9",
+                  "lineHeight": 1.4,
+                  "id": "l114"
+                }
+              ],
+              "id": "l113"
+            },
+            {
+              "type": "text",
+              "name": "What it does",
+              "x": 20,
+              "y": 114,
+              "width": 523,
+              "text": "Use for every feature or fix to write its unit tests and, where they earn their place, integration and end-to-end tests, in the project’s own test style, then run them and report the results. For a bug, it writes the failing test first.",
+              "font": "Nunito Sans",
+              "size": 13,
+              "weight": 400,
+              "color": "#54473A",
+              "lineHeight": 1.4,
+              "id": "l115"
+            },
+            {
+              "type": "text",
+              "name": "Skills",
+              "x": 20,
+              "y": 214,
+              "width": 523,
+              "text": "Skills · test-driven-development +1",
+              "font": "Nunito Sans",
+              "size": 12,
+              "weight": 400,
+              "color": "#54473A",
+              "lineHeight": 1.35,
+              "id": "l116"
+            },
+            {
+              "type": "text",
+              "name": "Order label",
+              "x": 20,
+              "y": 242,
+              "width": 523,
+              "text": "Order for Tea-DD *",
+              "font": "Nunito Sans",
+              "size": 12,
+              "weight": 800,
+              "color": "#54473A",
+              "id": "l117"
+            },
+            {
+              "type": "frame",
+              "name": "Order",
+              "x": 20,
+              "y": 260,
+              "width": 523,
+              "height": 64,
+              "radius": 8,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#DFC9A3",
+                "width": 1
+              },
+              "id": "l118"
+            },
+            {
+              "type": "frame",
+              "name": "Send",
+              "x": 475,
+              "y": 334,
+              "width": 68,
+              "height": 36,
+              "radius": 999,
+              "fill": "#B23C2B",
+              "stroke": {
+                "color": "#6E1A12",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 0,
+                  "y": 9.3,
+                  "width": 68,
+                  "text": "Send",
+                  "font": "Nunito Sans",
+                  "size": 14,
+                  "weight": 700,
+                  "color": "#FFF4DC",
+                  "align": "center",
+                  "id": "l120"
+                }
+              ],
+              "id": "l119"
+            },
+            {
+              "type": "frame",
+              "name": "Mention",
+              "x": 20,
+              "y": 382,
+              "width": 135,
+              "height": 24,
+              "radius": 6,
+              "fill": "#F1ECFE",
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Mention",
+                  "x": 10,
+                  "y": 4,
+                  "width": 115,
+                  "text": "@queue-tea:tea-dd",
+                  "font": "SF Mono",
+                  "size": 12,
+                  "weight": 600,
+                  "color": "#6D28D9",
+                  "id": "l122"
+                }
+              ],
+              "id": "l121"
+            },
+            {
+              "type": "text",
+              "name": "Copy",
+              "x": 163,
+              "y": 384,
+              "width": 16,
+              "text": "⧉",
+              "font": "Nunito Sans",
+              "size": 16,
+              "weight": 700,
+              "color": "#54473A",
+              "id": "l123"
+            }
+          ],
+          "id": "l104"
+        },
+        {
+          "type": "frame",
+          "name": "Tea-Concile",
+          "x": 0,
+          "y": 322,
+          "width": 563,
+          "height": 430,
+          "fill": "#FEF9EB",
+          "radius": 10,
+          "stroke": {
+            "color": "#B8893A",
+            "width": 1
+          },
+          "children": [
+            {
+              "type": "frame",
+              "name": "Inner rule",
+              "x": 3,
+              "y": 3,
+              "width": 557,
+              "height": 424,
+              "radius": 8,
+              "stroke": {
+                "color": "#DFC69B",
+                "width": 1
+              },
+              "id": "l125"
+            },
+            {
+              "type": "frame",
+              "name": "Bracket",
+              "x": -6,
+              "y": -6,
+              "width": 12,
+              "height": 12,
+              "radius": 6,
+              "fill": "#B8893A",
+              "id": "l126"
+            },
+            {
+              "type": "frame",
+              "name": "Bracket",
+              "x": 557,
+              "y": -6,
+              "width": 12,
+              "height": 12,
+              "radius": 6,
+              "fill": "#B8893A",
+              "id": "l127"
+            },
+            {
+              "type": "text",
+              "name": "Name",
+              "x": 156,
+              "y": 10,
+              "width": 380,
+              "text": "Tea-Concile",
+              "font": "Marcellus",
+              "size": 20,
+              "weight": 400,
+              "color": "#2A2218",
+              "id": "l128"
+            },
+            {
+              "type": "frame",
+              "name": "Chip · Merges",
+              "x": 156,
+              "y": 40,
+              "width": 59,
+              "height": 22,
+              "radius": 999,
+              "fill": "#FFE4E8",
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 0,
+                  "y": 3.5,
+                  "width": 59,
+                  "text": "Merges",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#BE123C",
+                  "align": "center",
+                  "id": "l130"
+                }
+              ],
+              "id": "l129"
+            },
+            {
+              "type": "frame",
+              "name": "Chip · Ready",
+              "x": 221,
+              "y": 40,
+              "width": 52,
+              "height": 22,
+              "radius": 999,
+              "stroke": {
+                "color": "#B8893A",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 0,
+                  "y": 3.5,
+                  "width": 52,
+                  "text": "Ready",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#54473A",
+                  "align": "center",
+                  "id": "l132"
+                }
+              ],
+              "id": "l131"
+            },
+            {
+              "type": "frame",
+              "name": "Bubble",
+              "x": 20,
+              "y": 64,
+              "width": 523,
+              "height": 40,
+              "radius": 14,
+              "fill": "#FFE4E8",
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Says",
+                  "x": 14,
+                  "y": 11,
+                  "width": 495,
+                  "text": "Two branches disagree? Send me to the merge.",
+                  "font": "Nunito Sans",
+                  "size": 13,
+                  "weight": 600,
+                  "color": "#BE123C",
+                  "lineHeight": 1.4,
+                  "id": "l134"
+                }
+              ],
+              "id": "l133"
+            },
+            {
+              "type": "text",
+              "name": "What it does",
+              "x": 20,
+              "y": 114,
+              "width": 523,
+              "text": "Use when a merge has conflicts, two quest branches have diverged, or changes that merge cleanly may still break together. It reads what both quests were for, writes a result that keeps both where they fit, stages it in the merge’s own folder, and leaves every choice between two legitimate but incompatible decisions to Rohan.",
+              "font": "Nunito Sans",
+              "size": 13,
+              "weight": 400,
+              "color": "#54473A",
+              "lineHeight": 1.4,
+              "id": "l135"
+            },
+            {
+              "type": "text",
+              "name": "Skills",
+              "x": 20,
+              "y": 214,
+              "width": 523,
+              "text": "Skills · tea-concile",
+              "font": "Nunito Sans",
+              "size": 12,
+              "weight": 400,
+              "color": "#54473A",
+              "lineHeight": 1.35,
+              "id": "l136"
+            },
+            {
+              "type": "text",
+              "name": "Order label",
+              "x": 20,
+              "y": 242,
+              "width": 523,
+              "text": "Order for Tea-Concile *",
+              "font": "Nunito Sans",
+              "size": 12,
+              "weight": 800,
+              "color": "#54473A",
+              "id": "l137"
+            },
+            {
+              "type": "frame",
+              "name": "Order",
+              "x": 20,
+              "y": 260,
+              "width": 523,
+              "height": 64,
+              "radius": 8,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#DFC9A3",
+                "width": 1
+              },
+              "id": "l138"
+            },
+            {
+              "type": "frame",
+              "name": "Send",
+              "x": 475,
+              "y": 334,
+              "width": 68,
+              "height": 36,
+              "radius": 999,
+              "fill": "#B23C2B",
+              "stroke": {
+                "color": "#6E1A12",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 0,
+                  "y": 9.3,
+                  "width": 68,
+                  "text": "Send",
+                  "font": "Nunito Sans",
+                  "size": 14,
+                  "weight": 700,
+                  "color": "#FFF4DC",
+                  "align": "center",
+                  "id": "l140"
+                }
+              ],
+              "id": "l139"
+            },
+            {
+              "type": "frame",
+              "name": "Mention",
+              "x": 20,
+              "y": 382,
+              "width": 168,
+              "height": 24,
+              "radius": 6,
+              "fill": "#FFE4E8",
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Mention",
+                  "x": 10,
+                  "y": 4,
+                  "width": 148,
+                  "text": "@queue-tea:tea-concile",
+                  "font": "SF Mono",
+                  "size": 12,
+                  "weight": 600,
+                  "color": "#BE123C",
+                  "id": "l142"
+                }
+              ],
+              "id": "l141"
+            },
+            {
+              "type": "text",
+              "name": "Copy",
+              "x": 196,
+              "y": 384,
+              "width": 16,
+              "text": "⧉",
+              "font": "Nunito Sans",
+              "size": 16,
+              "weight": 700,
+              "color": "#54473A",
+              "id": "l143"
+            }
+          ],
+          "id": "l124"
+        },
+        {
+          "type": "frame",
+          "name": "Tea-cide",
+          "x": 581,
+          "y": 322,
+          "width": 563,
+          "height": 430,
+          "fill": "#FEF9EB",
+          "radius": 10,
+          "stroke": {
+            "color": "#B8893A",
+            "width": 1
+          },
+          "children": [
+            {
+              "type": "frame",
+              "name": "Inner rule",
+              "x": 3,
+              "y": 3,
+              "width": 557,
+              "height": 424,
+              "radius": 8,
+              "stroke": {
+                "color": "#DFC69B",
+                "width": 1
+              },
+              "id": "l145"
+            },
+            {
+              "type": "frame",
+              "name": "Bracket",
+              "x": -6,
+              "y": -6,
+              "width": 12,
+              "height": 12,
+              "radius": 6,
+              "fill": "#B8893A",
+              "id": "l146"
+            },
+            {
+              "type": "frame",
+              "name": "Bracket",
+              "x": 557,
+              "y": -6,
+              "width": 12,
+              "height": 12,
+              "radius": 6,
+              "fill": "#B8893A",
+              "id": "l147"
+            },
+            {
+              "type": "text",
+              "name": "Name",
+              "x": 156,
+              "y": 10,
+              "width": 380,
+              "text": "Tea-cide",
+              "font": "Marcellus",
+              "size": 20,
+              "weight": 400,
+              "color": "#2A2218",
+              "id": "l148"
+            },
+            {
+              "type": "frame",
+              "name": "Chip · Decisions",
+              "x": 156,
+              "y": 40,
+              "width": 79,
+              "height": 22,
+              "radius": 999,
+              "fill": "#E3ECFF",
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 0,
+                  "y": 3.5,
+                  "width": 79,
+                  "text": "Decisions",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#1D4ED8",
+                  "align": "center",
+                  "id": "l150"
+                }
+              ],
+              "id": "l149"
+            },
+            {
+              "type": "frame",
+              "name": "Chip · Ready",
+              "x": 241,
+              "y": 40,
+              "width": 52,
+              "height": 22,
+              "radius": 999,
+              "stroke": {
+                "color": "#B8893A",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 0,
+                  "y": 3.5,
+                  "width": 52,
+                  "text": "Ready",
+                  "font": "Nunito Sans",
+                  "size": 12,
+                  "weight": 800,
+                  "color": "#54473A",
+                  "align": "center",
+                  "id": "l152"
+                }
+              ],
+              "id": "l151"
+            },
+            {
+              "type": "frame",
+              "name": "Bubble",
+              "x": 20,
+              "y": 64,
+              "width": 523,
+              "height": 40,
+              "radius": 14,
+              "fill": "#E3ECFF",
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Says",
+                  "x": 14,
+                  "y": 11,
+                  "width": 495,
+                  "text": "Show me a screen, and I’ll say what a person would trip on.",
+                  "font": "Nunito Sans",
+                  "size": 13,
+                  "weight": 600,
+                  "color": "#1D4ED8",
+                  "lineHeight": 1.4,
+                  "id": "l154"
+                }
+              ],
+              "id": "l153"
+            },
+            {
+              "type": "text",
+              "name": "What it does",
+              "x": 20,
+              "y": 114,
+              "width": 523,
+              "text": "Use to audit screenshots of an app the way a person using it would, find design, usability, product and accessibility problems, and say what should change and why. It reads screenshots and the project, answers with findings for Rohan to review, and never edits, runs or files anything.",
+              "font": "Nunito Sans",
+              "size": 13,
+              "weight": 400,
+              "color": "#54473A",
+              "lineHeight": 1.4,
+              "id": "l155"
+            },
+            {
+              "type": "text",
+              "name": "Order label",
+              "x": 20,
+              "y": 242,
+              "width": 523,
+              "text": "Order for Tea-cide *",
+              "font": "Nunito Sans",
+              "size": 12,
+              "weight": 800,
+              "color": "#54473A",
+              "id": "l156"
+            },
+            {
+              "type": "frame",
+              "name": "Order",
+              "x": 20,
+              "y": 260,
+              "width": 523,
+              "height": 64,
+              "radius": 8,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#DFC9A3",
+                "width": 1
+              },
+              "id": "l157"
+            },
+            {
+              "type": "frame",
+              "name": "Send",
+              "x": 475,
+              "y": 334,
+              "width": 68,
+              "height": 36,
+              "radius": 999,
+              "fill": "#B23C2B",
+              "stroke": {
+                "color": "#6E1A12",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 0,
+                  "y": 9.3,
+                  "width": 68,
+                  "text": "Send",
+                  "font": "Nunito Sans",
+                  "size": 14,
+                  "weight": 700,
+                  "color": "#FFF4DC",
+                  "align": "center",
+                  "id": "l159"
+                }
+              ],
+              "id": "l158"
+            },
+            {
+              "type": "frame",
+              "name": "Mention",
+              "x": 20,
+              "y": 382,
+              "width": 148,
+              "height": 24,
+              "radius": 6,
+              "fill": "#E3ECFF",
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Mention",
+                  "x": 10,
+                  "y": 4,
+                  "width": 128,
+                  "text": "@queue-tea:tea-cide",
+                  "font": "SF Mono",
+                  "size": 12,
+                  "weight": 600,
+                  "color": "#1D4ED8",
+                  "id": "l161"
+                }
+              ],
+              "id": "l160"
+            },
+            {
+              "type": "text",
+              "name": "Copy",
+              "x": 176,
+              "y": 384,
+              "width": 16,
+              "text": "⧉",
+              "font": "Nunito Sans",
+              "size": 16,
+              "weight": 700,
+              "color": "#54473A",
+              "id": "l162"
+            },
+            {
+              "type": "frame",
+              "name": "Open audit workspace",
+              "x": 334,
+              "y": 376,
+              "width": 209,
+              "height": 36,
+              "radius": 999,
+              "fill": "#FFFAEE",
+              "stroke": {
+                "color": "#B8893A",
+                "width": 1
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "name": "Label",
+                  "x": 0,
+                  "y": 9.3,
+                  "width": 209,
+                  "text": "Open audit workspace ›",
+                  "font": "Nunito Sans",
+                  "size": 14,
+                  "weight": 700,
+                  "color": "#2A2218",
+                  "align": "center",
+                  "id": "l164"
+                }
+              ],
+              "id": "l163"
+            }
+          ],
+          "id": "l144"
+        },
+        {
+          "type": "frame",
+          "name": "Tea-Concile",
+          "x": 20,
+          "y": 226,
+          "width": 120,
+          "height": 132,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Glow",
+              "x": 14,
+              "y": 24,
+              "width": 84,
+              "height": 88,
+              "radius": 44,
+              "fill": "#FFE4E8",
+              "id": "l166"
+            },
+            {
+              "type": "frame",
+              "name": "Floor",
+              "x": 26,
+              "y": 121,
+              "width": 60,
+              "height": 8,
+              "radius": 4,
+              "fill": "#E1DCD0",
+              "id": "l167"
+            },
+            {
+              "type": "frame",
+              "name": "Leg",
+              "x": 44,
+              "y": 100,
+              "width": 3,
+              "height": 14,
+              "fill": "#DDD6CA",
+              "id": "l168"
+            },
+            {
+              "type": "frame",
+              "name": "Leg",
+              "x": 65,
+              "y": 100,
+              "width": 3,
+              "height": 14,
+              "fill": "#DDD6CA",
+              "id": "l169"
+            },
+            {
+              "type": "frame",
+              "name": "Foot",
+              "x": 37,
+              "y": 113,
+              "width": 16,
+              "height": 9,
+              "radius": 4.5,
+              "fill": "#FFFFFF",
+              "stroke": {
+                "color": "#D8D0C2",
+                "width": 1
+              },
+              "id": "l170"
+            },
+            {
+              "type": "frame",
+              "name": "Foot",
+              "x": 59,
+              "y": 113,
+              "width": 16,
+              "height": 9,
+              "radius": 4.5,
+              "fill": "#FFFFFF",
+              "stroke": {
+                "color": "#D8D0C2",
+                "width": 1
+              },
+              "id": "l171"
+            },
+            {
+              "type": "frame",
+              "name": "Antenna",
+              "x": 56,
+              "y": 10,
+              "width": 2.5,
+              "height": 17,
+              "fill": "#DDD6CA",
+              "id": "l172"
+            },
+            {
+              "type": "frame",
+              "name": "Antenna tip",
+              "x": 53,
+              "y": 3,
+              "width": 10,
+              "height": 10,
+              "radius": 5,
+              "fill": "#BE123C",
+              "id": "l173"
+            },
+            {
+              "type": "frame",
+              "name": "Arm",
+              "x": 14,
+              "y": 76,
+              "width": 3,
+              "height": 16,
+              "fill": "#DDD6CA",
+              "id": "l174"
+            },
+            {
+              "type": "frame",
+              "name": "Hand",
+              "x": 10,
+              "y": 88,
+              "width": 10,
+              "height": 10,
+              "radius": 5,
+              "fill": "#FFFFFF",
+              "stroke": {
+                "color": "#D8D0C2",
+                "width": 1
+              },
+              "id": "l175"
+            },
+            {
+              "type": "frame",
+              "name": "Shell",
+              "x": 24,
+              "y": 26,
+              "width": 64,
+              "height": 78,
+              "radius": 32,
+              "fill": "#FFFFFF",
+              "stroke": {
+                "color": "#D8D0C2",
+                "width": 1
+              },
+              "id": "l176"
+            },
+            {
+              "type": "frame",
+              "name": "Shine",
+              "x": 36,
+              "y": 34,
+              "width": 9,
+              "height": 17,
+              "radius": 4.5,
+              "fill": "#F1EEE8",
+              "id": "l177"
+            },
+            {
+              "type": "frame",
+              "name": "Eye",
+              "x": 40.5,
+              "y": 53,
+              "width": 9,
+              "height": 14,
+              "radius": 4.5,
+              "fill": "#1F2430",
+              "id": "l178"
+            },
+            {
+              "type": "frame",
+              "name": "Eye",
+              "x": 62.5,
+              "y": 53,
+              "width": 9,
+              "height": 14,
+              "radius": 4.5,
+              "fill": "#1F2430",
+              "id": "l179"
+            },
+            {
+              "type": "frame",
+              "name": "Glint",
+              "x": 44.6,
+              "y": 54.6,
+              "width": 3.2,
+              "height": 3.2,
+              "radius": 1.6,
+              "fill": "#FFFFFF",
+              "id": "l180"
+            },
+            {
+              "type": "frame",
+              "name": "Glint",
+              "x": 66.6,
+              "y": 54.6,
+              "width": 3.2,
+              "height": 3.2,
+              "radius": 1.6,
+              "fill": "#FFFFFF",
+              "id": "l181"
+            },
+            {
+              "type": "frame",
+              "name": "Cheek",
+              "x": 32,
+              "y": 70,
+              "width": 10,
+              "height": 6,
+              "radius": 3,
+              "fill": "#F6CFC6",
+              "id": "l182"
+            },
+            {
+              "type": "frame",
+              "name": "Cheek",
+              "x": 70,
+              "y": 70,
+              "width": 10,
+              "height": 6,
+              "radius": 3,
+              "fill": "#F6CFC6",
+              "id": "l183"
+            },
+            {
+              "type": "frame",
+              "name": "Smile",
+              "x": 52,
+              "y": 73,
+              "width": 8,
+              "height": 3,
+              "radius": 1.5,
+              "fill": "#1F2430",
+              "id": "l184"
+            },
+            {
+              "type": "frame",
+              "name": "Arm",
+              "x": 86,
+              "y": 76,
+              "width": 3,
+              "height": 14,
+              "fill": "#DDD6CA",
+              "id": "l185"
+            },
+            {
+              "type": "frame",
+              "name": "Pixel",
+              "x": 90,
+              "y": 56,
+              "width": 4,
+              "height": 4,
+              "fill": "#BE123C",
+              "id": "l186"
+            },
+            {
+              "type": "frame",
+              "name": "Pixel",
+              "x": 90,
+              "y": 60,
+              "width": 4,
+              "height": 4,
+              "fill": "#BE123C",
+              "id": "l187"
+            },
+            {
+              "type": "frame",
+              "name": "Pixel",
+              "x": 94,
+              "y": 64,
+              "width": 4,
+              "height": 4,
+              "fill": "#BE123C",
+              "id": "l188"
+            },
+            {
+              "type": "frame",
+              "name": "Pixel",
+              "x": 98,
+              "y": 68,
+              "width": 4,
+              "height": 4,
+              "fill": "#BE123C",
+              "id": "l189"
+            },
+            {
+              "type": "frame",
+              "name": "Pixel",
+              "x": 114,
+              "y": 56,
+              "width": 4,
+              "height": 4,
+              "fill": "#BE123C",
+              "id": "l190"
+            },
+            {
+              "type": "frame",
+              "name": "Pixel",
+              "x": 114,
+              "y": 60,
+              "width": 4,
+              "height": 4,
+              "fill": "#BE123C",
+              "id": "l191"
+            },
+            {
+              "type": "frame",
+              "name": "Pixel",
+              "x": 110,
+              "y": 64,
+              "width": 4,
+              "height": 4,
+              "fill": "#BE123C",
+              "id": "l192"
+            },
+            {
+              "type": "frame",
+              "name": "Pixel",
+              "x": 106,
+              "y": 68,
+              "width": 4,
+              "height": 4,
+              "fill": "#BE123C",
+              "id": "l193"
+            },
+            {
+              "type": "frame",
+              "name": "Pixel",
+              "x": 102,
+              "y": 72,
+              "width": 4,
+              "height": 4,
+              "fill": "#BE123C",
+              "id": "l194"
+            },
+            {
+              "type": "frame",
+              "name": "Pixel",
+              "x": 102,
+              "y": 76,
+              "width": 4,
+              "height": 4,
+              "fill": "#BE123C",
+              "id": "l195"
+            },
+            {
+              "type": "frame",
+              "name": "Pixel",
+              "x": 102,
+              "y": 80,
+              "width": 4,
+              "height": 4,
+              "fill": "#BE123C",
+              "id": "l196"
+            },
+            {
+              "type": "frame",
+              "name": "Pixel",
+              "x": 102,
+              "y": 84,
+              "width": 4,
+              "height": 4,
+              "fill": "#BE123C",
+              "id": "l197"
+            },
+            {
+              "type": "frame",
+              "name": "Hand",
+              "x": 91,
+              "y": 87,
+              "width": 10,
+              "height": 10,
+              "radius": 5,
+              "fill": "#FFFFFF",
+              "stroke": {
+                "color": "#D8D0C2",
+                "width": 1
+              },
+              "id": "l198"
+            }
+          ],
+          "id": "l165"
+        },
+        {
+          "type": "frame",
+          "name": "Tea-cide",
+          "x": 601,
+          "y": 226,
+          "width": 120,
+          "height": 132,
+          "children": [
+            {
+              "type": "frame",
+              "name": "Glow",
+              "x": 14,
+              "y": 24,
+              "width": 84,
+              "height": 88,
+              "radius": 44,
+              "fill": "#E3ECFF",
+              "id": "l200"
+            },
+            {
+              "type": "frame",
+              "name": "Floor",
+              "x": 26,
+              "y": 121,
+              "width": 60,
+              "height": 8,
+              "radius": 4,
+              "fill": "#E1DCD0",
+              "id": "l201"
+            },
+            {
+              "type": "frame",
+              "name": "Leg",
+              "x": 44,
+              "y": 100,
+              "width": 3,
+              "height": 14,
+              "fill": "#DDD6CA",
+              "id": "l202"
+            },
+            {
+              "type": "frame",
+              "name": "Leg",
+              "x": 65,
+              "y": 100,
+              "width": 3,
+              "height": 14,
+              "fill": "#DDD6CA",
+              "id": "l203"
+            },
+            {
+              "type": "frame",
+              "name": "Foot",
+              "x": 37,
+              "y": 113,
+              "width": 16,
+              "height": 9,
+              "radius": 4.5,
+              "fill": "#FFFFFF",
+              "stroke": {
+                "color": "#D8D0C2",
+                "width": 1
+              },
+              "id": "l204"
+            },
+            {
+              "type": "frame",
+              "name": "Foot",
+              "x": 59,
+              "y": 113,
+              "width": 16,
+              "height": 9,
+              "radius": 4.5,
+              "fill": "#FFFFFF",
+              "stroke": {
+                "color": "#D8D0C2",
+                "width": 1
+              },
+              "id": "l205"
+            },
+            {
+              "type": "frame",
+              "name": "Antenna",
+              "x": 56,
+              "y": 10,
+              "width": 2.5,
+              "height": 17,
+              "fill": "#DDD6CA",
+              "id": "l206"
+            },
+            {
+              "type": "frame",
+              "name": "Antenna tip",
+              "x": 53,
+              "y": 3,
+              "width": 10,
+              "height": 10,
+              "radius": 5,
+              "fill": "#1D4ED8",
+              "id": "l207"
+            },
+            {
+              "type": "frame",
+              "name": "Arm",
+              "x": 14,
+              "y": 76,
+              "width": 3,
+              "height": 16,
+              "fill": "#DDD6CA",
+              "id": "l208"
+            },
+            {
+              "type": "frame",
+              "name": "Hand",
+              "x": 10,
+              "y": 88,
+              "width": 10,
+              "height": 10,
+              "radius": 5,
+              "fill": "#FFFFFF",
+              "stroke": {
+                "color": "#D8D0C2",
+                "width": 1
+              },
+              "id": "l209"
+            },
+            {
+              "type": "frame",
+              "name": "Shell",
+              "x": 24,
+              "y": 26,
+              "width": 64,
+              "height": 78,
+              "radius": 32,
+              "fill": "#FFFFFF",
+              "stroke": {
+                "color": "#D8D0C2",
+                "width": 1
+              },
+              "id": "l210"
+            },
+            {
+              "type": "frame",
+              "name": "Shine",
+              "x": 36,
+              "y": 34,
+              "width": 9,
+              "height": 17,
+              "radius": 4.5,
+              "fill": "#F1EEE8",
+              "id": "l211"
+            },
+            {
+              "type": "frame",
+              "name": "Eye",
+              "x": 40.5,
+              "y": 53,
+              "width": 9,
+              "height": 14,
+              "radius": 4.5,
+              "fill": "#1F2430",
+              "id": "l212"
+            },
+            {
+              "type": "frame",
+              "name": "Eye",
+              "x": 62.5,
+              "y": 53,
+              "width": 9,
+              "height": 14,
+              "radius": 4.5,
+              "fill": "#1F2430",
+              "id": "l213"
+            },
+            {
+              "type": "frame",
+              "name": "Glint",
+              "x": 44.6,
+              "y": 54.6,
+              "width": 3.2,
+              "height": 3.2,
+              "radius": 1.6,
+              "fill": "#FFFFFF",
+              "id": "l214"
+            },
+            {
+              "type": "frame",
+              "name": "Glint",
+              "x": 66.6,
+              "y": 54.6,
+              "width": 3.2,
+              "height": 3.2,
+              "radius": 1.6,
+              "fill": "#FFFFFF",
+              "id": "l215"
+            },
+            {
+              "type": "frame",
+              "name": "Cheek",
+              "x": 32,
+              "y": 70,
+              "width": 10,
+              "height": 6,
+              "radius": 3,
+              "fill": "#F6CFC6",
+              "id": "l216"
+            },
+            {
+              "type": "frame",
+              "name": "Cheek",
+              "x": 70,
+              "y": 70,
+              "width": 10,
+              "height": 6,
+              "radius": 3,
+              "fill": "#F6CFC6",
+              "id": "l217"
+            },
+            {
+              "type": "frame",
+              "name": "Smile",
+              "x": 52,
+              "y": 73,
+              "width": 8,
+              "height": 3,
+              "radius": 1.5,
+              "fill": "#1F2430",
+              "id": "l218"
+            },
+            {
+              "type": "frame",
+              "name": "Arm",
+              "x": 86,
+              "y": 76,
+              "width": 3,
+              "height": 14,
+              "fill": "#DDD6CA",
+              "id": "l219"
+            },
+            {
+              "type": "frame",
+              "name": "Lens handle",
+              "x": 96,
+              "y": 82,
+              "width": 3,
+              "height": 10,
+              "radius": 1.5,
+              "fill": "#DDD6CA",
+              "id": "l220"
+            },
+            {
+              "type": "frame",
+              "name": "Lens",
+              "x": 94,
+              "y": 62,
+              "width": 20,
+              "height": 20,
+              "radius": 10,
+              "fill": "#FFFFFF",
+              "stroke": {
+                "color": "#1D4ED8",
+                "width": 2
+              },
+              "id": "l221"
+            },
+            {
+              "type": "frame",
+              "name": "Glass",
+              "x": 97.5,
+              "y": 65.5,
+              "width": 13,
+              "height": 13,
+              "radius": 6.5,
+              "fill": "#E3ECFF",
+              "id": "l222"
+            },
+            {
+              "type": "frame",
+              "name": "Glass glint",
+              "x": 100,
+              "y": 68,
+              "width": 6,
+              "height": 2,
+              "radius": 1,
+              "fill": "#FFFFFF",
+              "id": "l223"
+            },
+            {
+              "type": "frame",
+              "name": "Hand",
+              "x": 91,
+              "y": 87,
+              "width": 10,
+              "height": 10,
+              "radius": 5,
+              "fill": "#FFFFFF",
+              "stroke": {
+                "color": "#D8D0C2",
+                "width": 1
+              },
+              "id": "l224"
+            }
+          ],
+          "id": "l199"
+        }
+      ],
+      "id": "l83"
+    }
+  ]
+}

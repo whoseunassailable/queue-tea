@@ -71,6 +71,8 @@ export const helpersApi = (d: HelpersDeps) => {
   const sendHelper = (key: unknown, helper: unknown, input: unknown): Promise<Reply<HelperJob>> =>
     reply(d.log, MESSAGES.sendHelper, async () => {
       if (!isHelperId(helper)) throw new Refusal(MESSAGES.badValue)
+      // Tea-cide works only from its audit workspace, where its tools are held to reading.
+      if (helper === 'tea-cide') throw new Refusal(MESSAGES.helperTeacideOrder)
       const order = orderOf(input)
       if (!order.ok) throw new Refusal(order.why === 'empty' ? MESSAGES.helperOrderEmpty : MESSAGES.helperOrderLong(HELPER_LIMITS.orderChars))
       const scope = await scopeOf(d, key)

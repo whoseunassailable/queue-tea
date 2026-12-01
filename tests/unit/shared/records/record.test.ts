@@ -323,15 +323,16 @@ test('onlyHelpers drops repeats and keeps the list order', () => {
   expect(onlyHelpers(['tea-dd', 'commit-chai-n', 'tea-dd'])).toEqual(['commit-chai-n', 'tea-dd'])
 })
 
-test('isHelperId knows only the five', () => {
+test('isHelperId knows only the six', () => {
   expect(isHelperId('tea-dd')).toBe(true)
   expect(isHelperId('tea-concile')).toBe(true)
+  expect(isHelperId('tea-cide')).toBe(true)
   for (const v of ['general-purpose', '', 3, null]) expect(isHelperId(v)).toBe(false)
 })
 
-test('a quest can turn on every helper but Tea-Concile, which works on merges', () => {
+test('a quest can turn on every helper but Tea-Concile, which works on merges, and Tea-cide, which audits when asked', () => {
   expect(isQuestHelperId('tea-dd')).toBe(true)
-  for (const v of ['tea-concile', 'general-purpose', null]) expect(isQuestHelperId(v)).toBe(false)
+  for (const v of ['tea-concile', 'tea-cide', 'general-purpose', null]) expect(isQuestHelperId(v)).toBe(false)
 })
 
 test('a hand-edited helpers field keeps Tea-Concile off the quest, and still notes its run', () => {

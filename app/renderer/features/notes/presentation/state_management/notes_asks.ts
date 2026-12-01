@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks'
 
-export type NotesAsk = { kind: 'new' } | { kind: 'open'; id: string } | { kind: 'jot'; text: string; isOpening: boolean }
+// brew: open the note with BrewQuest's review on it, as Tea-cide's send does.
+export type NotesAsk = { kind: 'new' } | { kind: 'open'; id: string } | { kind: 'brew'; id: string } | { kind: 'jot'; text: string; isOpening: boolean }
 
 // ⇧⌘N and the palette work from every screen. The app opens Notes and asks
 // here; the Notes page acts as soon as it is there to hear it. Only the latest

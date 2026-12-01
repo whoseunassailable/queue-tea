@@ -13,7 +13,7 @@ afterEach(async () => { await rm(root, { recursive: true, force: true }) })
 describe('Codex skill setup', () => {
   it('installs all shared workflows, is idempotent and preserves edited skills', async () => {
     const files = await installCodexSkills(root)
-    expect(files).toHaveLength(12)
+    expect(files).toHaveLength(13)
     expect(await installCodexSkills(root)).toEqual([])
     for (const [name, contents] of Object.entries(codexSkills())) {
       expect(await readFile(join(root, `queue-tea-${name}/SKILL.md`), 'utf8')).toBe(contents)

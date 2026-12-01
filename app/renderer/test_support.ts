@@ -3,12 +3,14 @@ import { planView } from './features/plan/test_fixtures'
 import { vi } from 'vitest'
 
 import type { DesignsView } from '../shared/designs'
-import type { ActiveQuest, BrewProgress, ChronicleView, DayTime, EngineApi, GameView, HelperJob, HoardView, LibraryView, ManaView, ProjectRow, ProjectView, QuestFacts, QuestRow, Reply, SettingsPage, Victory, VictoryLine } from '../shared/engine_api'
+import type { ActiveQuest, BrewProgress, ChronicleView, DayTime, EngineApi, GameView, HelperJob, HoardView, LibraryView, ManaView, MenuItem, ProjectRow, ProjectView, QuestFacts, QuestRow, Reply, SettingsPage, Victory, VictoryLine } from '../shared/engine_api'
 import type { Note, NotesView } from '../shared/notes'
 import type { CalendarEventInput, CalendarExport, CalendarImport, CalendarImportPreview, CalendarView } from '../shared/calendar'
 import type { CanvasSave, CanvasView } from '../shared/note_canvas'
 import { NO_MEETING } from '../shared/meetings'
 import { checklistDraftOf } from '../shared/brew_draft'
+import type { AuditProgress, TeacideView } from '../shared/teacide'
+import { audit, evidence, finding } from './features/teacide/test_fixtures'
 
 export const quest = (over: Partial<QuestRow> & { id: string }): QuestRow => ({
   title: over.id,
@@ -230,6 +232,9 @@ export const fakeEngine = (over: Partial<EngineApi> = {}) => {
   const listeners = new Set<() => void>()
   const helperListeners = new Set<(jobs: HelperJob[]) => void>()
   const brewListeners = new Set<(progress: BrewProgress) => void>()
+  const auditListeners = new Set<(progress: AuditProgress) => void>()
+  const menuListeners = new Set<(item: MenuItem) => void>()
+  const teacide: TeacideView = { tray: [], audits: [], running: false, setAside: null }
   const engine: EngineApi = {
     readAppUpdate: async () => ({ ok: true, data: { running: { version: '1.5.2', commit: 'a'.repeat(40) }, installed: null, state: { phase: 'idle', commit: null, detail: null }, canRetry: false, canRestart: false } }),
     applyAppUpdate: vi.fn(async () => ({ ok: true as const, data: { running: { version: '1.5.2', commit: 'a'.repeat(40) }, installed: null, state: { phase: 'idle' as const, commit: null, detail: null }, canRetry: false, canRestart: false } })),
@@ -304,6 +309,19 @@ export const fakeEngine = (over: Partial<EngineApi> = {}) => {
 
       return () => brewListeners.delete(listener)
     },
+    readTeacide: vi.fn(async () => ({ ok: true as const, data: teacide })),
+    addTeacideEvidence: vi.fn(async () => ({ ok: true as const, data: evidence() })),
+    captureTeacide: vi.fn(async () => ({ ok: true as const, data: evidence({ source: 'capture' }) })),
+    removeTeacideEvidence: vi.fn(async () => ({ ok: true as const, data: null })),
+    runTeacideAudit: vi.fn(async () => ({ ok: true as const, data: audit() })),
+    stopTeacideAudit: vi.fn(async () => ({ ok: true as const, data: null })),
+    onAuditing: listener => {
+      auditListeners.add(listener)
+
+      return () => auditListeners.delete(listener)
+    },
+    decideTeacideFinding: vi.fn(async () => ({ ok: true as const, data: finding({ status: 'approved', decided: '2026-12-01T10:05:00.000Z' }) })),
+    sendTeacideFindings: vi.fn(async () => ({ ok: true as const, data: { noteId: 'n-test0001', title: 'Tea-cide findings', count: 1 } })),
     takeOpened: async () => ({ ok: true, data: [] }),
     readChoices: async () => ({ ok: true, data: { features: [], lone: [], parents: [], waitFor: [] } }),
     setPriority: vi.fn(reply),
@@ -363,11 +381,15 @@ export const fakeEngine = (over: Partial<EngineApi> = {}) => {
 
       return () => listeners.delete(listener)
     },
-    onMenu: () => () => {},
+    onMenu: listener => {
+      menuListeners.add(listener)
+
+      return () => menuListeners.delete(listener)
+    },
     onOpened: () => () => {},
     log: vi.fn(),
     ...over,
   }
 
-  return { engine, fire: () => listeners.forEach(listener => listener()), tellHelpers: (jobs: HelperJob[]) => helperListeners.forEach(listener => listener(jobs)), tellBrewing: (progress: BrewProgress) => brewListeners.forEach(listener => listener(progress)) }
+  return { engine, fire: () => listeners.forEach(listener => listener()), tellHelpers: (jobs: HelperJob[]) => helperListeners.forEach(listener => listener(jobs)), tellBrewing: (progress: BrewProgress) => brewListeners.forEach(listener => listener(progress)), tellAuditing: (progress: AuditProgress) => auditListeners.forEach(listener => listener(progress)), tellMenu: (item: MenuItem) => menuListeners.forEach(listener => listener(item)) }
 }

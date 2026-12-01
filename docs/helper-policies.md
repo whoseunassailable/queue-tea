@@ -13,6 +13,7 @@ A new quest has all four quest helpers on: Mocha Mockup, Tea-DD, Chai-pter and C
 | Chai-pter (`queue-tea:chai-pter`) | Automatic | At Standard and up, once behaviour changes |
 | Commit Chai-n (`queue-tea:commit-chai-n`) | Automatic | At Deep, Critical and Release: it prepares the commits once the acceptance criteria are met and the tests pass. At Quick and Standard there is one commit, and Claude proposes it itself (`propose_commit`, in Assisted Git mode) |
 | Tea-concile (`queue-tea:tea-concile`) | Manual | A skill, not a subagent. Only when a merge stops on conflicts and Rohan asks Claude to resolve them ([Helpers](../README.md#helpers)) |
+| Tea-cide (`queue-tea:tea-cide`) | Manual | Only when Rohan starts an audit in its workspace in the Guild Hall. It is never on a quest, takes no free order, and no commit or change starts it ([tea-cide.md](tea-cide.md)) |
 
 The policies live in `hooks/shared/records/domain/services/helper_policy.ts` (`HELPER_POLICIES`), with the table of which helpers each profile skips (`SKIPPED_AT`). Rohan can still @-mention any helper or name it in his message, or give it an order in the Guild Hall, whatever its policy ([When Queue-tea turns a start away](#when-queue-tea-turns-a-start-away)).
 
@@ -41,7 +42,7 @@ When Claude starts a quest helper, Queue-tea checks it first. A helper the quest
 | No profile yet, and it isn't Tea-DD | "Mocha Mockup didn't start: classify the change first. Record its test profile with set_test_profile (or have Tea-DD pick it), then only the helpers it needs run." |
 | The profile skips it | "Mocha Mockup didn't start: it isn't needed at Standard. Go on without it. If the change reaches further, record a higher profile; if Rohan names it in a message, it runs." |
 
-A run is at work from its start until its turn ends, whether it answered or was stopped, and again while a message Claude sends it has it working. A helper Rohan named in his last typed message always starts, a second run included. Tea-Concile and agents that aren't Queue-tea's start without the check, and so does any helper during a `/brew` or `/tea` errand.
+A run is at work from its start until its turn ends, whether it answered or was stopped, and again while a message Claude sends it has it working. A helper Rohan named in his last typed message always starts, a second run included. Tea-Concile, Tea-cide and agents that aren't Queue-tea's start without the check, and so does any helper during a `/brew` or `/tea` errand.
 
 ## What each helper is told
 
@@ -53,11 +54,11 @@ When a quest helper starts, Queue-tea adds a **From Queue-tea** section to the e
 - every report kept on the quest so far, in work order, under "What the helpers reported so far on this quest. Build on it; don't redo it:". The helper's own last report is marked "(your last run)", and a recommendation Claude has answered for says whether it was carried out
 - a last line asking for the findings block
 
-Tea-Concile's prompt gets no section, and neither does a helper's during a `/brew` or `/tea` errand.
+Tea-Concile's and Tea-cide's prompts get no section, and neither does a helper's during a `/brew` or `/tea` errand.
 
 ## What each helper reports
 
-Each quest helper ends its report with a `queue-tea-findings` block, as its file in `agents/` describes: a JSON list of entries such as `{ "kind": "recommendation", "text": "Check the date before reading the old record." }`. A recommendation is something Claude should still do on this quest's code, tests or docs; a finding is something Claude should know. Commit Chai-n gives findings only, since Claude doesn't commit.
+Each quest helper ends its report with a `queue-tea-findings` block, as its file in `agents/` describes: a JSON list of entries such as `{ "kind": "recommendation", "text": "Check the date before reading the old record." }`. A recommendation is something Claude should still do on this quest's code, tests or docs; a finding is something Claude should know. Commit Chai-n gives findings only, since Claude doesn't commit. Tea-cide ends with a `tea-cide-audit` block instead, which only its workspace reads ([The finding](tea-cide.md#the-finding)).
 
 When a helper's turn ends with its answer, in the background too, Queue-tea reads the last block in that answer and keeps it as that helper's report on the quest it started for (`helperReports` on the task). It replaces the helper's report before, and lands on that quest even when another one is current by then. Each entry's text is cut to 240 characters; entries of another kind, with no text, or repeated are dropped, and at most 8 are kept. An answer with no block, or a block that isn't a JSON list, leaves the report unread, with nothing to show, and the reason goes to the debug log.
 

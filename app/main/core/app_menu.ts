@@ -73,6 +73,7 @@ export const appMenu = (appName: string, isDev: boolean, send: Send): MenuItemCo
       ...TABS.map(([label, key]) => command(label, key, send)),
       { type: 'separator' },
       command('Command palette', 'K', send),
+      { label: 'Capture screen for Tea-cide', accelerator: 'Alt+CmdOrCtrl+T', click: () => send({ kind: 'captureTeacide' }) },
       { label: 'Show realms', accelerator: 'Ctrl+Cmd+S', click: () => send({ kind: 'toggleRealms' }) },
       ...(isDev ? ([{ type: 'separator' }, { role: 'reload' }, { role: 'toggleDevTools' }] satisfies MenuItemConstructorOptions[]) : []),
     ],

@@ -77,6 +77,20 @@ const engine: EngineApi = {
 
     return () => ipcRenderer.off(CHANNELS.brewing, heard)
   },
+  readTeacide: key => ipcRenderer.invoke(CHANNELS.readTeacide, key),
+  addTeacideEvidence: (key, input) => ipcRenderer.invoke(CHANNELS.addTeacideEvidence, key, input),
+  captureTeacide: (key, label) => ipcRenderer.invoke(CHANNELS.captureTeacide, key, label),
+  removeTeacideEvidence: (key, id) => ipcRenderer.invoke(CHANNELS.removeTeacideEvidence, key, id),
+  runTeacideAudit: (key, setup) => ipcRenderer.invoke(CHANNELS.runTeacideAudit, key, setup),
+  stopTeacideAudit: key => ipcRenderer.invoke(CHANNELS.stopTeacideAudit, key),
+  onAuditing: listener => {
+    const heard = (_: unknown, progress: Parameters<typeof listener>[0]) => listener(progress)
+    ipcRenderer.on(CHANNELS.auditing, heard)
+
+    return () => ipcRenderer.off(CHANNELS.auditing, heard)
+  },
+  decideTeacideFinding: (key, findingId, decision) => ipcRenderer.invoke(CHANNELS.decideTeacideFinding, key, findingId, decision),
+  sendTeacideFindings: key => ipcRenderer.invoke(CHANNELS.sendTeacideFindings, key),
   fileNoteQuests: (key, id, proposal) => ipcRenderer.invoke(CHANNELS.fileNoteQuests, key, id, proposal),
   takeOpened: () => ipcRenderer.invoke(CHANNELS.takeOpened),
   readChoices: (key, taskId) => ipcRenderer.invoke(CHANNELS.readChoices, key, taskId),

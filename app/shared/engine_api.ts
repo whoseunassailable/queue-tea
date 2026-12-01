@@ -4,6 +4,7 @@ import type { NoteBookmark } from './note_bookmarks'
 import type { CalendarEventInput, CalendarExport, CalendarImport, CalendarImportPreview, CalendarView, ImportItem } from './calendar'
 import type { CanvasSave, CanvasView, NoteCanvas } from './note_canvas'
 import type { BrewDraft, DraftAsk } from './brew_draft'
+import type { Audit, AuditProgress, AuditSetup, Evidence, EvidenceSource, Finding, FindingDecision, TeacideView } from './teacide'
 import type { Note, NoteChange, NoteFiled, NoteInput, NoteSave, NotesExport, NotesRestore, NotesView, NoteVersion, QuestProposal } from './notes'
 import type { PlanChange, PlanRealm, PlanSnapshot, PlanView, SavedPlanView } from './plan'
 import type { BranchGraph, BranchReview, CommitRequest, CompleteRequest, FolderSpace, MergeRequest, MergeWorkspace, PushPreview, ResolveRequest, RestoreRequest, RunChecksRequest } from './branches'
@@ -412,7 +413,7 @@ export type Library = { version: 1; books: Book[] }
 export type LibraryView = { reading: Book[]; finished: Book[]; finishedCount: number; pagesRead: number; pagesThisWeek: number; pagesToday: number }
 
 // What a menu bar item asks of the window. Most are the key that does the same.
-export type MenuItem = { kind: 'key'; key: string; isMeta: boolean } | { kind: 'showRecord' } | { kind: 'toggleRealms' } | { kind: 'installCommand' }
+export type MenuItem = { kind: 'key'; key: string; isMeta: boolean } | { kind: 'showRecord' } | { kind: 'toggleRealms' } | { kind: 'installCommand' } | { kind: 'captureTeacide' }
 
 // The longest order a helper takes, checked by the form and again by main.
 export const HELPER_ORDER_CHARS = 4_000
@@ -516,6 +517,18 @@ export type EngineApi = {
   stopNoteDraft: (key: string) => Promise<Reply<null>>
   onBrewing: (listener: (progress: BrewProgress) => void) => () => void
   fileNoteQuests: (key: string, id: string, proposal: QuestProposal) => Promise<Reply<NoteFiled>>
+  // Tea-cide audits screenshots with Claude Code and keeps what it finds for
+  // Rohan to decide on; approved findings go to BrewQuest as a note.
+  readTeacide: (key: string) => Promise<Reply<TeacideView>>
+  addTeacideEvidence: (key: string, input: { upload: NoteUpload; label: string; source: EvidenceSource }) => Promise<Reply<Evidence>>
+  // Captures the window that asks, named after the page it shows.
+  captureTeacide: (key: string, label: string) => Promise<Reply<Evidence>>
+  removeTeacideEvidence: (key: string, id: string) => Promise<Reply<null>>
+  runTeacideAudit: (key: string, setup: AuditSetup) => Promise<Reply<Audit>>
+  stopTeacideAudit: (key: string) => Promise<Reply<null>>
+  onAuditing: (listener: (progress: AuditProgress) => void) => () => void
+  decideTeacideFinding: (key: string, findingId: string, decision: FindingDecision) => Promise<Reply<Finding>>
+  sendTeacideFindings: (key: string) => Promise<Reply<{ noteId: string; title: string; count: number }>>
   // What arrived before the window was listening.
   takeOpened: () => Promise<Reply<Opened[]>>
   readChoices: (key: string, taskId: string | null) => Promise<Reply<Choices>>
@@ -644,6 +657,15 @@ export const CHANNELS = {
   draftNoteQuests: 'engine:draft-note-quests',
   stopNoteDraft: 'engine:stop-note-draft',
   brewing: 'engine:brewing',
+  readTeacide: 'engine:read-teacide',
+  addTeacideEvidence: 'engine:add-teacide-evidence',
+  captureTeacide: 'engine:capture-teacide',
+  removeTeacideEvidence: 'engine:remove-teacide-evidence',
+  runTeacideAudit: 'engine:run-teacide-audit',
+  stopTeacideAudit: 'engine:stop-teacide-audit',
+  auditing: 'engine:auditing',
+  decideTeacideFinding: 'engine:decide-teacide-finding',
+  sendTeacideFindings: 'engine:send-teacide-findings',
   takeOpened: 'engine:take-opened',
   opened: 'engine:opened',
   readChoices: 'engine:read-choices',

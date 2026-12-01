@@ -32,6 +32,7 @@ import { noteFileResponse } from './features/notes/api/note_protocol'
 import { designsApi } from './features/designs/api/designs_api'
 import { helpersApi } from './features/helpers/api/helpers_api'
 import { brewquestApi } from './features/brewquest/api/brewquest_api'
+import { teacideApi } from './features/teacide/api/teacide_api'
 import { judgementWatch } from './features/notify/domain/judgements'
 import type { Asked } from './features/notify/domain/judgements'
 import { installCommand, openedFromUrl } from './features/opening/api/opening_api'
@@ -187,6 +188,16 @@ const brewquest = brewquestApi({
     for (const window of BrowserWindow.getAllWindows()) window.webContents.send(CHANNELS.brewing, progress)
   },
 })
+// Tea-cide audits screenshots with Claude Code; each change to what it's doing goes to every window.
+const teacide = teacideApi({
+  ...quests,
+  stream: streamProcess,
+  importImage: (key, upload) => notes.attachNoteFile(key, null, upload),
+  createNote: (key, input) => notes.createNote(key, input),
+  tell: progress => {
+    for (const window of BrowserWindow.getAllWindows()) window.webContents.send(CHANNELS.auditing, progress)
+  },
+})
 const designs = designsApi({
   ...quests,
   reveal: (path: string) => shell.showItemInFolder(path),
@@ -291,6 +302,24 @@ const serveEngine = () => {
   handle(CHANNELS.fileNoteQuests, (_, key: unknown, id: unknown, proposal: unknown) => notes.fileNoteQuests(key, id, proposal))
   handle(CHANNELS.draftNoteQuests, (_, key: unknown, id: unknown, ask: unknown) => brewquest.draftNoteQuests(key, id, ask))
   handle(CHANNELS.stopNoteDraft, (_, key: unknown) => brewquest.stopNoteDraft(key))
+  handle(CHANNELS.readTeacide, (_, key: unknown) => teacide.readTeacide(key))
+  handle(CHANNELS.addTeacideEvidence, (_, key: unknown, input: unknown) => teacide.addTeacideEvidence(key, input))
+  handle(CHANNELS.captureTeacide, async (event, key: unknown, label: unknown) => {
+    // The window that asked is the one captured, as it is drawn now.
+    let bytes: Uint8Array
+    try {
+      bytes = (await event.sender.capturePage()).toPNG()
+    } catch (err) {
+      log.error(MESSAGES.captureTeacide, err)
+      return { ok: false, error: { message: MESSAGES.captureTeacide } }
+    }
+    return teacide.addTeacideEvidence(key, { upload: { name: 'capture.png', type: 'image/png', bytes }, label, source: 'capture' })
+  })
+  handle(CHANNELS.removeTeacideEvidence, (_, key: unknown, id: unknown) => teacide.removeTeacideEvidence(key, id))
+  handle(CHANNELS.runTeacideAudit, (_, key: unknown, setup: unknown) => teacide.runTeacideAudit(key, setup))
+  handle(CHANNELS.stopTeacideAudit, (_, key: unknown) => teacide.stopTeacideAudit(key))
+  handle(CHANNELS.decideTeacideFinding, (_, key: unknown, findingId: unknown, decision: unknown) => teacide.decideTeacideFinding(key, findingId, decision))
+  handle(CHANNELS.sendTeacideFindings, (_, key: unknown) => teacide.sendTeacideFindings(key))
   handle(CHANNELS.takeOpened, () => reply(log, MESSAGES.openFolder, async () => takeOpened()))
   handle(CHANNELS.readChoices, (_, key: unknown, taskId: unknown) => tasks.readChoices(quests, key, taskId))
   handle(CHANNELS.setPriority, (_, key: unknown, taskId: unknown, priority: unknown) => tasks.setPriority(quests, key, taskId, priority))
@@ -457,7 +486,7 @@ const askRestart = async (version: string): Promise<boolean> => {
 
 const isUpdateBusy = async () => {
   // A restart would end a helper's order half done.
-  if (callsRunning > 0 || helpers.isBusy() || brewquest.isBusy()) return true
+  if (callsRunning > 0 || helpers.isBusy() || brewquest.isBusy() || teacide.isBusy()) return true
   const [window] = BrowserWindow.getAllWindows()
 
   return window !== undefined && (await window.webContents.executeJavaScript(BUSY_PROBE)) === true

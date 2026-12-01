@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "label": "Tea-cide 1",
+  "made": "2026-12-01T10:39:06.000Z",
+  "by": "claude",
+  "from": null,
+  "designs": [
+    "1-guild-hall",
+    "2a-no-evidence-yet",
+    "2b-evidence-added",
+    "3a-running",
+    "3b-stopped",
+    "3c-failed",
+    "3d-refused-no-evidence",
+    "4a-done-with-findings",
+    "4b-approved-rejected-deferred",
+    "4c-done-nothing-found",
+    "5a-sending-to-brewquest",
+    "5b-sent",
+    "6-history",
+    "7-narrow-window"
+  ]
+}

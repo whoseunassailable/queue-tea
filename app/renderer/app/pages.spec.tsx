@@ -359,7 +359,9 @@ describe('Guild Hall', () => {
     expect(await screen.findByText(t.guild.idle['tea-dd'])).toBeTruthy()
     expect(screen.getByText(t.guild.idle['tea-concile'])).toBeTruthy()
     expect(screen.getByText(t.guild.idle['tea-cide'])).toBeTruthy()
-    expect(screen.getAllByRole('textbox')).toHaveLength(6)
+    // Tea-cide works from screenshots: its card opens its workspace instead of taking an order.
+    expect(screen.getAllByRole('textbox')).toHaveLength(5)
+    expect(screen.getByRole('link', { name: t.guild.openWorkspace }).getAttribute('href')).toBe('#/guild/tea-cide')
     expect(document.querySelectorAll('.portrait.idle')).toHaveLength(6)
   })
 

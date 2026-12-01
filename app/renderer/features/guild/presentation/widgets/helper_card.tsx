@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks'
 
 import type { HelperJob } from '../../../../../shared/engine_api'
+import { hrefOf, ROUTES } from '../../../../config/routing/routes'
 import { Field } from '../../../../core/widgets/field'
 import { Spinner } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
@@ -134,7 +135,17 @@ export const HelperCard = ({ helper, job, isChecking, realm, onSend, onStop, onR
       <p class="card-note">
         <b>{t.guild.skills}</b> · {skillsText(helper.skills)}
       </p>
-      {realm !== null && (
+      {helper.id === 'tea-cide' ? (
+        // Tea-cide works from screenshots, so it takes no order here.
+        <div class="m-order">
+          <p class="card-note">{t.guild.workspaceLine}</p>
+          <div class="m-send">
+            <a class="btn primary" href={hrefOf(ROUTES.guildTeacide)}>
+              {t.guild.openWorkspace}
+            </a>
+          </div>
+        </div>
+      ) : realm !== null && (
         <form class="m-order" onSubmit={event => void submit(event)} noValidate>
           <Field label={t.guild.orderLabel(helper.name)} value={order} error={error} isRequired isLong onInput={setOrder} onBlur={() => setTouched(true)} />
           {problem !== null && (

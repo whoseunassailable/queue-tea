@@ -89,6 +89,13 @@ describe('sending a helper an order', () => {
     expect(data(await api.readHelpers())).toEqual(last())
   })
 
+  it('takes no order for Tea-cide, which runs only from its audit workspace with tools that read', async () => {
+    const answer = await api.sendHelper(KEY, 'tea-cide', 'Look at the Notes page')
+
+    expect(answer.ok ? null : answer.error.message).toBe(MESSAGES.helperTeacideOrder)
+    expect(requests).toEqual([])
+  })
+
   it('works in the worktree of the quest under way', async () => {
     const worktree = join(home, 'demo-wt')
     await mkdir(worktree)

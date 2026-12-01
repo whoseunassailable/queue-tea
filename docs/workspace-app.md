@@ -45,7 +45,7 @@ The terminal mod keeps working as it does today. The app and the mod read and wr
 | Look | Jade Peaks, from 28 Oct; Tea House before that | Rohan wanted a fun, game-style app with dragons and living, colourful backgrounds. The day takes its feel from Liyue in Genshin Impact; the night is a lantern-and-aurora sky. The art is original |
 | Game layer | Full: XP, levels, a growing dragon, streak, gold, badges, quests | Rohan's pick on 28 Oct. Worked out from the record, so nothing new is stored and the engine doesn't change |
 | Sky | Follows the clock; Settings can fix it | Rohan's ask: a pink morning, a blue day and so on, with the night on dark panels |
-| Guild Hall (the Tea Room) | In: each helper takes an order and works on it in the picked realm; helpers are still turned on or off per quest in the quest's panel | It carries the character, and a helper can be put to work without opening a terminal |
+| Guild Hall (the Tea Room) | In: each helper but Tea-cide takes an order and works on it in the picked realm; Tea-cide's card opens its audit workspace; helpers are still turned on or off per quest in the quest's panel | It carries the character, and a helper can be put to work without opening a terminal |
 | Single-letter keys | The terminal's letters, off inside text fields, a switch in Settings | Same muscle memory in both places |
 | Description and criteria | On every task, collapsed when empty | Any task becomes a feature once it has children |
 | VS Code | Open the folder, copy `claude`, toast "Paste it in VS Code's terminal" | The Claude Code extension (2.1.311) can't start a terminal from outside VS Code; its `vscode://anthropic.claude-code/open` URL opens the graphical panel |
@@ -114,7 +114,7 @@ Every 30 seconds a packaged app compares the version in its bundle's `Info.plist
 | You're using the window, minor or patch version | Waits |
 | You're using the window, new major version, and nothing is half done | Asks once: Restart now, or Later. Later waits like a minor one |
 
-Half done means a dialog is open, a text field holds the keyboard, an engine call that changes something is still running, or a helper is at work on an order from the Guild Hall. Calls that only read (`list-`, `read-`, `check-`) don't count: the window rereads every 30 seconds, so they would hold an update off for good. Before it exits, the app writes the window's screen and bounds to `restart.json` in its settings folder. The new copy reads it once, deletes it and opens the window there. With no window open, the new copy opens none until the Dock icon is clicked.
+Half done means a dialog is open, a text field holds the keyboard, an engine call that changes something is still running, or a helper is at work on an order from the Guild Hall or on a Tea-cide audit. Calls that only read (`list-`, `read-`, `check-`) don't count: the window rereads every 30 seconds, so they would hold an update off for good. Before it exits, the app writes the window's screen and bounds to `restart.json` in its settings folder. The new copy reads it once, deletes it and opens the window there. With no window open, the new copy opens none until the Dock icon is clicked.
 
 The app never restarts while an install is swapping a new copy in. A later push that is still queued or building, or whose build failed, doesn't hold a restart back: that build touches nothing installed until its own swap.
 
@@ -199,6 +199,18 @@ Added 2026-11-06. Each helper's card takes an order for the realm picked in the 
 - **`readHelpers()`** returns each helper's latest order, read when the Guild Hall opens.
 
 When an order fails, the card says why: the queue-tea plugin isn't installed in Claude Code, `claude` can't be found, the order ran 30 minutes and was stopped, or anything else, which asks Rohan to check that Claude Code is signed in. Main keeps the orders in memory only, so a restart forgets them, and an update waits while any helper is at work.
+
+### Tea-cide's audits
+
+Its workspace is at `/guild/tea-cide`, opened from its card. These engine API calls carry it, each by realm key:
+
+- **`readTeacide(key)`** returns the screenshots waiting in the tray, the audits newest first, and whether one is running. A store that doesn't read is set aside under a dated name, and the page says where.
+- **`addTeacideEvidence(key, input)`** and **`captureTeacide(key, label)`** put a screenshot in the tray, kept once by its content in the realm's notes vault. The tray holds 24. `removeTeacideEvidence(key, id)` takes one out.
+- **`runTeacideAudit(key, setup)`** checks the mode, what to look at (600 characters at most) and 1 to 8 screenshots. It then runs `claude -p --agent queue-tea:tea-cide` in the realm's folder, refusing every tool that writes, runs a command or goes online, for 10 minutes at most. `onAuditing(listener)` hears each step, and `stopTeacideAudit(key)` ends it. One audit runs per realm.
+- **`decideTeacideFinding(key, findingId, decision)`** saves Rohan's decision. A finding already sent keeps its decision.
+- **`sendTeacideFindings(key)`** writes every approved finding into one note in the realm's `Tea-cide` notes folder and marks them sent.
+
+`sendHelper` refuses Tea-cide: a free order would run it without the audit's read-only tools.
 
 ### Files in a quest's description
 

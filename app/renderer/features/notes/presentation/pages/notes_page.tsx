@@ -228,6 +228,10 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
     else if (asked.kind === 'open') {
       setShown('notes')
       pick(asked.id, true)
+    } else if (asked.kind === 'brew') {
+      setShown('notes')
+      pick(asked.id, false)
+      setBrewId(asked.id)
     } else {
       const input = captureOf(asked.text)
       if (input !== null) void create(input, asked.isOpening)

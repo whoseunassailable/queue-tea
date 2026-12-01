@@ -17,6 +17,9 @@ import { DesignsPage } from '../features/designs/presentation/pages/designs_page
 import { ConnectDialog } from '../features/github/presentation/widgets/connect_dialog'
 import { GithubChip } from '../features/github/presentation/widgets/github_chip'
 import { GuildPage } from '../features/guild/presentation/pages/guild_page'
+import { TeacidePage } from '../features/teacide/presentation/pages/teacide_page'
+import { tellTrayChanged } from '../features/teacide/presentation/state_management/tray_news'
+import { ask } from '../core/api/engine_client'
 import { HoardPage } from '../features/hoard/presentation/pages/hoard_page'
 import { HomePage } from '../features/home/presentation/pages/home_page'
 import { CalendarPage } from '../features/calendar/presentation/pages/calendar_page'
@@ -60,7 +63,7 @@ import { t } from '../l10n/en'
 const TABS: readonly { route: Route; label: string }[] = TAB_ORDER.map(tab => ({ route: ROUTES[tab], label: t.nav[tab] }))
 
 // The tab a route belongs to: the quest board is one of Plan's views.
-const tabOf = (route: Route): Route => (route === ROUTES.planBoard ? ROUTES.plan : route)
+const tabOf = (route: Route): Route => (route === ROUTES.planBoard ? ROUTES.plan : route === ROUTES.guildTeacide ? ROUTES.guild : route)
 
 const MORE_PAGES: readonly { route: Route; label: string }[] = [
   { route: ROUTES.guild, label: t.nav.guild },
@@ -97,10 +100,27 @@ const Content = ({ state, workspace, engine, route, edits, flows, actionsFor, sh
   const isCovered = sheet !== null || isPaletteOpen
   const { projects, project, game, selected } = state
   // These don't belong to a realm, so they don't wait for one to be picked.
-  if (route === ROUTES.guild) {
+  if (route === ROUTES.guild || route === ROUTES.guildTeacide) {
     const row = projects.status === 'ready' ? projects.data.find(p => p.key === selected) : undefined
+    const realm = row?.kind === 'readable' ? { key: row.key, name: row.name } : null
+    if (route === ROUTES.guildTeacide) {
+      return (
+        <TeacidePage
+          engine={engine}
+          realm={realm}
+          onSent={(key, sent) => {
+            workspace.say({ tone: 'success', text: t.teacide.sent(sent.count) })
+            // BrewQuest opens on the note, ready to draft its quests.
+            if (key === selected) {
+              askNotes({ kind: 'brew', id: sent.noteId })
+              window.location.hash = hrefOf(ROUTES.notes)
+            }
+          }}
+        />
+      )
+    }
 
-    return <GuildPage engine={engine} realm={row?.kind === 'readable' ? { key: row.key, name: row.name } : null} onCopy={onCopy} />
+    return <GuildPage engine={engine} realm={realm} onCopy={onCopy} />
   }
   if (route === ROUTES.hoard) return <HoardPage engine={engine} />
   if (route === ROUTES.library) return <LibraryPage engine={engine} />
@@ -370,7 +390,26 @@ export const App = ({ workspace, engine }: { workspace: Workspace; engine: Engin
     else if (item.kind === 'installCommand') void realms.install()
     else if (item.kind === 'showRecord') {
       if (state.selected !== null) void realms.show(state.selected)
-    } else window.dispatchEvent(menuKey(item.key, item.isMeta))
+    } else if (item.kind === 'captureTeacide') void captureForTeacide()
+    else window.dispatchEvent(menuKey(item.key, item.isMeta))
+  }
+  // ⌥⌘T: this window as it is, into the realm's Tea-cide tray.
+  const captureForTeacide = async () => {
+    const key = state.selected
+    if (key === null) {
+      workspace.say({ tone: 'error', text: t.teacide.captureNoRealm })
+
+      return
+    }
+    const page = [...TABS, ...MORE_PAGES].find(tab => tab.route === tabOf(route))?.label ?? t.teacide.title
+    const answer = await ask(engine, () => engine.captureTeacide(key, t.teacide.captureLabel(page)))
+    if (!answer.ok) {
+      workspace.say({ tone: 'error', text: answer.message })
+
+      return
+    }
+    tellTrayChanged(key)
+    workspace.say({ tone: 'success', text: t.teacide.captured(answer.data.label), ...(route === ROUTES.guildTeacide ? {} : { action: { label: t.teacide.openTray, run: () => go(ROUTES.guildTeacide) } }) })
   }
   useEffect(() => engine.onMenu(item => latestMenu.current(item)), [engine])
 

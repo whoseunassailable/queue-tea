@@ -66,6 +66,15 @@ describe('the menu bar', () => {
     expect(send).toHaveBeenCalledWith({ kind: 'showRecord' })
   })
 
+  it('captures the window for Tea-cide with ⌥⌘T, from any page', () => {
+    const send = vi.fn()
+    const item = named('View', 'Capture screen for Tea-cide', menu(false, send))!
+
+    expect(item.accelerator).toBe('Alt+CmdOrCtrl+T')
+    click(item)
+    expect(send).toHaveBeenCalledWith({ kind: 'captureTeacide' })
+  })
+
   it('numbers the tabs ⌘1 to ⌘9, with Designs third, Notes fourth and Plan last', () => {
     const tabs = items('View').filter(item => /^CmdOrCtrl\+\d$/.test(String(item.accelerator)))
 

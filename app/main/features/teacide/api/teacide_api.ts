@@ -21,13 +21,16 @@ import { withStatus } from '../domain/audit_shape'
 import { auditBriefOf, TEACIDE_CONTEXT_FILES } from '../domain/audit_brief'
 import { auditOfReply } from '../domain/audit_reply'
 import { BREW_NOTE_FOLDER, brewNoteBody, brewNoteTitle } from '../domain/brew_note'
+import { filedQuestsOf } from '../domain/filed_quests'
 
 // importImage: the notes vault's own import, which keeps a picture once by its
-// content. createNote: Notes' own new note. tell: what Tea-cide is doing.
+// content. createNote: Notes' own new note; readNotes: the realm's notes, for
+// the quests sent findings became. tell: what Tea-cide is doing.
 export type TeacideDeps = TasksDeps & {
   stream: typeof streamProcess
   importImage: (key: string, upload: NoteUpload) => Promise<Reply<NoteAttachment>>
   createNote: (key: string, input: NoteInput) => Promise<Reply<{ view: NotesView; id: string }>>
+  readNotes: (key: string) => Promise<Reply<NotesView>>
   tell: (progress: AuditProgress) => void
 }
 
@@ -84,10 +87,16 @@ export const teacideApi = (d: TeacideDeps) => {
 
   const readTeacide = (key: unknown): Promise<Reply<TeacideView>> =>
     reply(d.log, MESSAGES.readTeacide, async () => {
-      const realm = await realmOf(key)
+      const scope = await scopeOf(d, key)
+      const realm = scope.key
       const read = await inTurn(realm, () => store.read(realm))
+      const sent = read.store.audits.flatMap(a => a.findings).filter(f => f.status === 'sent')
+      // Notes that won't read only cost the link to the quest; the audits still show.
+      const notes = sent.length === 0 ? null : await d.readNotes(realm)
+      if (notes !== null && !notes.ok) d.log.warn(`tea-cide couldn't read notes for filed quests: ${notes.error.message}`)
+      const filed = notes?.ok === true ? filedQuestsOf(sent, notes.data.notes, scope.record.tasks) : {}
 
-      return { tray: read.store.tray, audits: read.store.audits, running: stops.has(realm), setAside: read.setAside === null ? null : MESSAGES.teacideSetAside(read.setAside) }
+      return { tray: read.store.tray, audits: read.store.audits, running: stops.has(realm), setAside: read.setAside === null ? null : MESSAGES.teacideSetAside(read.setAside), filed }
     })
 
   const addTeacideEvidence = (key: unknown, input: unknown): Promise<Reply<Evidence>> =>

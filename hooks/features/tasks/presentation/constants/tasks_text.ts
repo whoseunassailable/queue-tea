@@ -1,5 +1,6 @@
 import type { GitMode, HelperId, HelperNote, HelperReportsById, HelperVerdict, TaskStep, TestProfile, TestProfileId } from '../../../../../types'
 import { WORK_ORDER } from '../../../../shared/records/domain/services/helper_reports'
+import { MAX_ROUNDS } from '../../../../shared/records/domain/services/taste_test'
 import type { Recommendation } from '../../../../shared/records/domain/services/helper_reports'
 import type { CriteriaGroup } from '../../../../shared/backlog/domain/services/families'
 import { TEST_PROFILE_LIMITS } from '../../../../shared/records/domain/services/test_profile'
@@ -69,6 +70,10 @@ export const HELPER_NAMES: Record<HelperId, string> = {
 // In work order.
 export const HELPER_LINES: readonly (readonly [HelperId, string])[] = [
   ['mocha-mockup', 'Before writing code, work out the design with Mocha Mockup (`queue-tea:mocha-mockup`).'],
+  [
+    'tea-cide',
+    "If the quest changes what a screen shows, have Tea-cide (`queue-tea:tea-cide`) taste-test the design before Tea-DD verifies: first Mocha Mockup's mockups, before you write code, when Mocha Mockup ran; then the built screens, from screenshots you take of each changed screen at 1440 and 900 px wide into the folder below. Fix each finding it leaves on your list and take new screenshots for the next round, until none is left or after 3 rounds; then Tea-DD verifies. If verifying changes a screen, give Tea-cide one more round. Skip it when no screen changes.",
+  ],
   ['tea-dd', 'Have Tea-DD (`queue-tea:tea-dd`) write and run the tests for each feature or fix, at the test profile the change needs.'],
   ['chai-pter', 'When behaviour changes, have Chai-pter (`queue-tea:chai-pter`) update the docs.'],
   [
@@ -140,14 +145,22 @@ export const HELPER_PARTS: Record<HelperId, string> = {
   'chai-pter': 'Make the docs match the changed code. Leave the code and its tests alone.',
   'commit-chai-n': 'Split the finished work into commits and write their messages, for Rohan to commit. Change no files.',
   'tea-concile': 'Reconcile the merge and leave every choice between two legitimate sides to Rohan.',
-  'tea-cide': 'Audit the screens a person would use and recommend what should change. Change nothing, and leave the building to the quests Rohan approves.',
+  'tea-cide': "Taste-test the design as the people who will use it: Mocha Mockup's mockups before code, then the built screens. Say what is wrong, why it matters and what should change. Change nothing: Claude fixes, Tea-DD tests after you, Rohan decides.",
 }
 
 const VERDICT = (v: HelperVerdict | undefined): string =>
   v === undefined ? '' : v.implemented ? ' (carried out)' : ` (not carried out: ${v.evidence})`
 
+const DECIDED: Record<NonNullable<HelperNote['decision']>['choice'], string> = {
+  fix: 'Rohan: fix it here',
+  child: 'Rohan: filed as its own quest',
+  later: 'Rohan: later',
+  skip: 'Rohan: not doing it',
+  again: 'Rohan: look again',
+}
+
 const NOTE_LINE = (note: HelperNote): string =>
-  `- ${note.kind === 'recommendation' ? 'Recommends' : 'Found'}: ${note.text}${VERDICT(note.verdict)}`
+  `- ${note.kind === 'recommendation' ? 'Recommends' : 'Found'}${note.severity === undefined ? '' : ` (${note.severity})`}: ${note.text}${note.isFixed === true ? ' (fixed)' : note.isFixed === false ? ' (still there)' : ''}${note.decision === undefined ? '' : ` (${DECIDED[note.decision.choice]})`}${VERDICT(note.verdict)}`
 
 // The section Queue-tea adds to a helper's prompt: its part, the quest, and
 // what the helpers so far reported, so it builds on them instead of redoing them.
@@ -158,8 +171,12 @@ export const HELPER_CONTEXT = (c: {
   criteria: readonly string[]
   profile: TestProfile | undefined
   reports: HelperReportsById | undefined
+  taste?: { round: number; folder: string } | undefined
 }): string => {
-  const reported = WORK_ORDER.flatMap(id => {
+  // Tea-cide keeps fresh eyes: it sees Mocha Mockup's intended design and its
+  // own last round, never the other helpers' reports.
+  const sees = (id: HelperId) => c.helper !== 'tea-cide' || id === 'mocha-mockup' || id === 'tea-cide'
+  const reported = WORK_ORDER.filter(sees).flatMap(id => {
     const r = c.reports?.[id]
     if (r === undefined) return []
     const own = id === c.helper ? ' (your last run)' : ''
@@ -175,11 +192,24 @@ export const HELPER_CONTEXT = (c: {
     ...(c.criteria.length === 0 ? [] : ['Acceptance criteria:', ...c.criteria.map((line, i) => `${i + 1}. ${line}`)]),
     c.profile === undefined ? 'Test profile: not picked yet.' : `Test profile: ${PROFILE_NAMES[c.profile.id]}${c.profile.by === 'rohan' ? ', chosen by Rohan' : `: ${c.profile.reason}`}`,
     ...(reported.length === 0 ? [] : ["What the helpers reported so far on this quest. Build on it; don't redo it:", ...reported]),
+    ...(c.taste === undefined ? [] : [TASTE_LINE(c.taste.round, c.taste.folder)]),
     'End your report with the queue-tea-findings block your instructions describe.',
   ].join('\n')
 }
 
 export const CONTEXT_LIMITS = { description: 1_500 } as const
+
+// Which taste-test this run is, for Tea-cide's context.
+export const TASTE_LINE = (round: number, folder: string): string =>
+  round === 0
+    ? "This is the taste-test of Mocha Mockup's mockups, before any code: judge the intended design from its report and the mockup files it names."
+    : `This is round ${round} of ${MAX_ROUNDS} of the taste-test of the built screens. The screenshots are in ${folder}: read every image there, at 1440 and 900 px.${round > 1 ? ' First report each finding of your last round again, word for word, with "fixed": true when the screenshots show it fixed or "fixed": false when it is still there; then add what is new.' : ''}`
+
+// The brief's line saying where the screenshots of Tea-cide's next round go.
+export const SHOTS_LINE = (round: number, folder: string): string =>
+  round === 0
+    ? `Tea-cide's next taste-test is of the mockups. Screenshots of the built screens go in ${folder.replace(/round-0$/, 'round-1')}.`
+    : `Screenshots for Tea-cide's round ${round} go in ${folder}.`
 
 // What Claude reads when a helper's start is refused.
 export const SPAWN_DENIED: Record<'running' | 'off' | 'classify' | 'profile', (name: string, profile: string) => string> = {

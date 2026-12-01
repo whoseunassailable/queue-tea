@@ -15,6 +15,7 @@ import { applySaved, markUnreadable } from '../../../../shared/records/presentat
 import { isHelperId, isQuestHelperId } from '../../../../shared/records/domain/services/helpers'
 import { helperFindings, recommendationsOf } from '../../../../shared/records/domain/services/helper_reports'
 import { isQuickRoute, routeHelpers, spawnDecision } from '../../../../shared/records/domain/services/helper_policy'
+import { nextRound, realmKeyOf, shotsFolder, TASTE_HELPER, withDecisions } from '../../../../shared/records/domain/services/taste_test'
 import type { HelperRunSeen } from '../../../../shared/records/domain/services/helper_usage'
 import { criteriaAnswer, helperToRemind, recommendationAnswer } from '../../domain/services/task_rules'
 import { criteriaSetsOf } from '../../../../shared/backlog/domain/services/families'
@@ -31,7 +32,7 @@ import { startTaskUseCase } from '../../domain/usecases/start_task'
 import { switchToTaskUseCase } from '../../domain/usecases/switch_to_task'
 import { takeRequestUseCase } from '../../domain/usecases/take_request'
 import { tasksDepsOf } from '../../tasks_providers'
-import { ASKED, BACK_IN_BACKLOG, BLOCKED, CHECKPOINT_FAILED, CLASSIFY_LINE, CRITERIA_LINES, CRITERIA_REFUSED, CRITERIA_SUMMARY, CODEX_TIME_LOST, DIDNT_RUN, HELPER_CONTEXT, HELPER_LINES, HELPER_NAMES, PROFILE_LINE, PROFILE_NAMES, PROFILE_TEXT, QUICK_LINE, RECOMMENDATION_LINES, RECOMMENDATIONS_REFUSED, RECOMMENDATIONS_SUMMARY, REMIND, SPAWN_DENIED, SAVING_CHECKPOINT, TASK_LINE, WRONG_BRANCH } from '../constants/tasks_text'
+import { ASKED, BACK_IN_BACKLOG, BLOCKED, CHECKPOINT_FAILED, CLASSIFY_LINE, CRITERIA_LINES, CRITERIA_REFUSED, CRITERIA_SUMMARY, CODEX_TIME_LOST, DIDNT_RUN, HELPER_CONTEXT, HELPER_LINES, SHOTS_LINE, HELPER_NAMES, PROFILE_LINE, PROFILE_NAMES, PROFILE_TEXT, QUICK_LINE, RECOMMENDATION_LINES, RECOMMENDATIONS_REFUSED, RECOMMENDATIONS_SUMMARY, REMIND, SPAWN_DENIED, SAVING_CHECKPOINT, TASK_LINE, WRONG_BRANCH } from '../constants/tasks_text'
 import { clearHold } from './hold'
 import { gitModeOf } from '../../../../shared/records/domain/services/git_mode'
 
@@ -57,16 +58,21 @@ const helperLines = (t: Task): string[] => {
   const route = routeHelpers(t)
   const isOn = route.run.length + route.skipped.length > 0
   const lines = HELPER_LINES.filter(([id]) => route.run.includes(id)).map(([, line]) => line)
+  const shots = route.run.includes(TASTE_HELPER) && live.ctx !== null ? [SHOTS_LINE(nextRound(t), tasteFolder(live.ctx, t))] : []
   const quick = isQuickRoute(t) ? [QUICK_LINE(route.skipped.map(id => HELPER_NAMES[id]))] : []
 
   return [
     ...(isOn && t.testProfile === undefined ? [CLASSIFY_LINE] : []),
     ...quick,
     ...lines,
+    ...shots,
     ...(t.testProfile === undefined ? [] : [PROFILE_LINE(t.testProfile)]),
     ...RECOMMENDATION_LINES(recommendationsOf(t.helperReports)),
   ]
 }
+
+// The folder for the screenshots of Tea-cide's next round on the quest.
+const tasteFolder = (ctx: { home: string; file: string }, t: Task): string => shotsFolder(ctx.home, realmKeyOf(ctx.file), t.id, nextRound(t))
 
 // The git check, the branch, then a fresh conversation for the task.
 export const startTask = (p: Ports, ctx: Ctx, taskId: string): Promise<'started' | 'held' | 'failed'> =>
@@ -221,7 +227,8 @@ export const helperPrompt = async (p: Ports, call: HelperCall, prompt: string): 
   const task = record?.tasks.find(t => t.id === call.taskId)
   if (record === null || task === undefined || !isQuestHelperId(call.helper)) return prompt
   const criteria = criteriaSetsOf(task, record.tasks).flatMap(set => set.lines)
-  const context = HELPER_CONTEXT({ helper: call.helper, title: task.title, description: task.description, criteria, profile: task.testProfile, reports: task.helperReports })
+  const taste = call.helper === TASTE_HELPER && live.ctx !== null ? { round: nextRound(task), folder: tasteFolder(live.ctx, task) } : undefined
+  const context = HELPER_CONTEXT({ helper: call.helper, title: task.title, description: task.description, criteria, profile: task.testProfile, reports: task.helperReports, taste })
 
   return `${prompt}\n\n${context}`
 }
@@ -231,8 +238,10 @@ export const noteHelperReport = async (p: Ports, call: HelperCall, answer: strin
   const ctx = live.ctx
   if (ctx === null) return
   try {
-    const { report, problem } = helperFindings(answer, isoLocal(await p.now(), ctx.offsetMinutes))
+    const { report: read, problem } = helperFindings(answer, isoLocal(await p.now(), ctx.offsetMinutes))
     if (problem !== null) debug(p, `${call.helper}'s report had no readable findings`, problem)
+    const task = call.helper === TASTE_HELPER ? (await p.get('record'))?.tasks.find(t => t.id === call.taskId) : undefined
+    const report = task === undefined ? read : withDecisions({ ...read, round: nextRound(task) }, task.helperReports?.[TASTE_HELPER])
     await applySaved(p, ctx, await noteReportUseCase(tasksDepsOf(p, ctx), call.taskId, call.helper, report))
   } catch (err) {
     debug(p, 'saving the helper report failed', err)

@@ -47,3 +47,19 @@ The end-to-end test writes these when `QUEUE_TEA_SHOTS` is set: `teacide-1-guild
 ```
 cd app && npm run build && QUEUE_TEA_SHOTS=/tmp/teacide-shots npx playwright test teacide
 ```
+
+## The rebuild: Tea-cide's panel and sheet on a quest (Q13.14 to Q13.18)
+
+After Rohan's review of Phase 1 ("the look, the appeal, how it fits the workflow"), the design moved Tea-cide onto the quest, between Mocha Mockup and Tea-DD, and was put through its own loop.
+
+**Before code.** Tea-cide tasted the mockups. Its findings changed the plan: one "Not doing it" choice in place of two near-twins (reject and dismiss), a suggested choice on each finding, the order spelled out on the panel, and a 900 px sheet led by the finding.
+
+**After the build,** three rounds on screenshots at 1440 and 900 px:
+
+| Round | What Tea-cide found | What changed |
+| --- | --- | --- |
+| 1 | 5 Medium, 3 Low | All five choices became one button shape, only the chosen one filled; the sheet opens each finding on the screenshot it names; the panel shows a choice as a chip with › on every row; the settled line says who runs Tea-DD; the Guild card stopped repeating itself; the key hint stays at 900 px; the audits link became a plain link. The sheet also renders over the whole window, not inside the quest pane. |
+| 2 | All 8 fixed; 1 new Medium, 3 Low | At 900 px the screenshot lost its own scroll box (the whole sheet scrolls); undecided rows show a quiet "To decide" chip; the badge sits beside the name. |
+| 3 | Nothing Medium or higher; 3 new Low, 1 Low still there | The duplicated "Tea-DD next" left the subtitle; the sheet's thumbnails got 1440 px and 900 px labels. Kept as it is: the choices stay in the sheet's foot at 1440 px, so they sit in the same place on every finding (partly taste). |
+
+**Where the build differs from the criteria.** Tea-cide's Guild Hall card has no order box: it works from screenshots, so a free order would run without them. The card says so and links to audits without a quest. At 900 px the sheet's screenshot is not capped in height; Tea-cide's round 2 found the capped box hid the part a finding was about.

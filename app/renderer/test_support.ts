@@ -234,7 +234,7 @@ export const fakeEngine = (over: Partial<EngineApi> = {}) => {
   const brewListeners = new Set<(progress: BrewProgress) => void>()
   const auditListeners = new Set<(progress: AuditProgress) => void>()
   const menuListeners = new Set<(item: MenuItem) => void>()
-  const teacide: TeacideView = { tray: [], audits: [], running: false, setAside: null }
+  const teacide: TeacideView = { tray: [], audits: [], running: false, setAside: null, filed: {} }
   const engine: EngineApi = {
     readAppUpdate: async () => ({ ok: true, data: { running: { version: '1.5.2', commit: 'a'.repeat(40) }, installed: null, state: { phase: 'idle', commit: null, detail: null }, canRetry: false, canRestart: false } }),
     applyAppUpdate: vi.fn(async () => ({ ok: true as const, data: { running: { version: '1.5.2', commit: 'a'.repeat(40) }, installed: null, state: { phase: 'idle' as const, commit: null, detail: null }, canRetry: false, canRestart: false } })),
@@ -325,6 +325,8 @@ export const fakeEngine = (over: Partial<EngineApi> = {}) => {
     takeOpened: async () => ({ ok: true, data: [] }),
     readChoices: async () => ({ ok: true, data: { features: [], lone: [], parents: [], waitFor: [] } }),
     setPriority: vi.fn(reply),
+    decideTaste: vi.fn(reply),
+    readTasteShots: vi.fn(() => Promise.resolve({ ok: true as const, data: [] })),
     togglePlayNext: vi.fn(reply),
     fileQuest: vi.fn(reply),
     moveQuest: vi.fn(reply),

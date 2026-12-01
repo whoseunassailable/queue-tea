@@ -280,7 +280,8 @@ const Workspace = ({ engine, realm, onSent }: { engine: EngineApi; realm: Teacid
           </>
         ) : (
           <>
-            <button type="submit" class="btn primary">
+            {/* Once there are findings to decide, starting again steps back. */}
+            <button type="submit" class={hasFindings ? 'btn' : 'btn primary'}>
               {t.teacide.run(mode)}
             </button>
             <kbd class="card-note">{t.teacide.runKeys}</kbd>
@@ -374,6 +375,7 @@ const Workspace = ({ engine, realm, onSent }: { engine: EngineApi; realm: Teacid
                 realm={realm.key}
                 audit={shown}
                 finding={finding}
+                filed={data.filed[finding.id] ?? []}
                 position={`${ordered.indexOf(finding) + 1} of ${ordered.length}`}
                 isBusy={busy === finding.id}
                 problem={decideProblem?.id === finding.id ? decideProblem.message : null}

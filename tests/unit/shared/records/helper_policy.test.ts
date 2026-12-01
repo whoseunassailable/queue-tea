@@ -5,18 +5,17 @@ import { defaultHelpers, HELPER_IDS } from '../../../../hooks/shared/records/dom
 import { addRun, emptyUsage, helperRunOf } from '../../../../hooks/shared/records/domain/services/helper_usage'
 import type { HelperId, TestProfile } from '../../../../types'
 
-const ALL: HelperId[] = ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd']
+const ALL: HelperId[] = ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd', 'tea-cide']
 const task = (on: HelperId[], testProfile?: TestProfile) => ({ helpers: { on, ran: [], reminded: false }, ...(testProfile === undefined ? {} : { testProfile }) })
 
-test('every helper has an invocation policy: the four quest helpers are automatic, Tea-Concile and Tea-cide are manual', () => {
+test('every helper has an invocation policy: the five quest helpers are automatic, Tea-Concile is manual', () => {
   expect(Object.keys(HELPER_POLICIES).sort()).toEqual([...HELPER_IDS].sort())
   expect(HELPER_IDS.filter(id => HELPER_POLICIES[id] === 'automatic').sort()).toEqual([...ALL].sort())
   expect(HELPER_POLICIES['tea-concile']).toBe('manual')
-  expect(HELPER_POLICIES['tea-cide']).toBe('manual')
 })
 
 test('a new quest has every quest helper on, and never Tea-Concile', () => {
-  expect(defaultHelpers()).toEqual({ on: ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd'], ran: [], reminded: false })
+  expect(defaultHelpers()).toEqual({ on: ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd', 'tea-cide'], ran: [], reminded: false })
 })
 
 test('a Notes reorder at Quick runs no helper: Claude makes the change, checks it and proposes the commit itself', () => {
@@ -25,12 +24,12 @@ test('a Notes reorder at Quick runs no helper: Claude makes the change, checks i
   expect(route).toEqual({ run: [], skipped: ALL })
 })
 
-test('a Standard change skips the design and the commits, and keeps the tests and the docs', () => {
-  expect(routeHelpers(task(ALL, { id: 'standard', by: 'tea-dd', reason: 'a filter inside one feature' }))).toEqual({ run: ['chai-pter', 'tea-dd'], skipped: ['commit-chai-n', 'mocha-mockup'] })
+test('a Standard change skips the design and the commits, and keeps the taste-test, the tests and the docs', () => {
+  expect(routeHelpers(task(ALL, { id: 'standard', by: 'tea-dd', reason: 'a filter inside one feature' }))).toEqual({ run: ['chai-pter', 'tea-dd', 'tea-cide'], skipped: ['commit-chai-n', 'mocha-mockup'] })
 })
 
-test('a release designs nothing new, and keeps the tests, the docs and the commits', () => {
-  expect(routeHelpers(task(ALL, { id: 'release', by: 'rohan' }))).toEqual({ run: ['commit-chai-n', 'chai-pter', 'tea-dd'], skipped: ['mocha-mockup'] })
+test('a release designs and tastes nothing new, and keeps the tests, the docs and the commits', () => {
+  expect(routeHelpers(task(ALL, { id: 'release', by: 'rohan' }))).toEqual({ run: ['commit-chai-n', 'chai-pter', 'tea-dd'], skipped: ['mocha-mockup', 'tea-cide'] })
 })
 
 test('before a profile, and at Deep and Critical, whatever is on runs', () => {
@@ -87,8 +86,8 @@ test('once a profile is picked the route decides: a helper it skips is refused f
   const at = (id: 'quick' | 'standard' | 'deep' | 'critical' | 'release') => ALL.map(helper => [helper, spawnDecision(task(ALL, { id, by: 'rohan' }), helper, '')])
 
   expect(at('quick')).toEqual(ALL.map(helper => [helper, 'profile']))
-  expect(at('standard')).toEqual([['commit-chai-n', 'profile'], ['mocha-mockup', 'profile'], ['chai-pter', 'run'], ['tea-dd', 'run']])
-  expect(at('release')).toEqual([['commit-chai-n', 'run'], ['mocha-mockup', 'profile'], ['chai-pter', 'run'], ['tea-dd', 'run']])
+  expect(at('standard')).toEqual([['commit-chai-n', 'profile'], ['mocha-mockup', 'profile'], ['chai-pter', 'run'], ['tea-dd', 'run'], ['tea-cide', 'run']])
+  expect(at('release')).toEqual([['commit-chai-n', 'run'], ['mocha-mockup', 'profile'], ['chai-pter', 'run'], ['tea-dd', 'run'], ['tea-cide', 'profile']])
   expect(at('deep')).toEqual(ALL.map(helper => [helper, 'run']))
   expect(at('critical')).toEqual(ALL.map(helper => [helper, 'run']))
 })
@@ -106,9 +105,14 @@ test('a helper Rohan names in his last message runs, whatever its chip and the r
   expect(spawnDecision(task(ALL), 'commit-chai-n', 'have Tea-DD test it')).toBe('classify')
 })
 
-test("Tea-Concile and Tea-cide are never the quest's to decide: they always start", () => {
-  expect(spawnDecision(task([]), 'tea-cide', '')).toBe('run')
-  expect(spawnDecision(task(ALL, deep), 'tea-cide', '', true)).toBe('run')
+test("Tea-cide tastes the screens at Standard and up, and is skipped at Quick and Release unless Rohan names it", () => {
+  for (const id of ['standard', 'deep', 'critical'] as const) expect(spawnDecision(task(ALL, { id, by: 'rohan' }), 'tea-cide', '')).toBe('run')
+  for (const id of ['quick', 'release'] as const) expect(spawnDecision(task(ALL, { id, by: 'rohan' }), 'tea-cide', '')).toBe('profile')
+  expect(spawnDecision(task(ALL, { id: 'quick', by: 'rohan' }), 'tea-cide', 'have Tea-cide look at it')).toBe('run')
+  expect(spawnDecision(task(['tea-dd'], deep), 'tea-cide', '')).toBe('off')
+})
+
+test("Tea-Concile is never the quest's to decide: it always starts", () => {
   expect(spawnDecision(task([]), 'tea-concile', '')).toBe('run')
   expect(spawnDecision(task(ALL, { id: 'quick', by: 'rohan' }), 'tea-concile', '')).toBe('run')
   expect(spawnDecision(task(ALL, deep), 'tea-concile', '', true)).toBe('run')

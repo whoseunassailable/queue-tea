@@ -1,6 +1,7 @@
-import type { HelperId, HelperReport } from '../../../../../types'
+import type { HelperId, HelperReport, TasteDecision } from '../../../../../types'
 import { addRun } from '../../../../shared/records/domain/services/helper_usage'
 import type { HelperRunSeen } from '../../../../shared/records/domain/services/helper_usage'
+import { TASTE_HELPER } from '../../../../shared/records/domain/services/taste_test'
 import type { Deps } from './deps'
 
 // One helper run on the current task: its totals grow by the run, and a run
@@ -31,4 +32,21 @@ export const noteReportUseCase = (d: Pick<Deps, 'records'>, taskId: string, help
   d.records.update(r => ({
     ...r,
     tasks: r.tasks.map(t => (t.id !== taskId ? t : { ...t, helperReports: { ...t.helperReports, [helper]: report } })),
+  }))
+
+// Rohan's decision on one of Tea-cide's notes, from the quest's review sheet,
+// or none to undo it. Only Fix here keeps the note on Claude's list. A note
+// that is no longer there (Tea-cide reported again) changes nothing.
+export const decideTasteUseCase = (d: Pick<Deps, 'records'>, taskId: string, index: number, decision: TasteDecision | null) =>
+  d.records.update(r => ({
+    ...r,
+    tasks: r.tasks.map(t => {
+      const report = t.helperReports?.[TASTE_HELPER]
+      const note = report?.notes[index]
+      if (t.id !== taskId || report === undefined || note === undefined) return t
+      const { decision: _old, ...rest } = note
+      const notes = report.notes.map((n, i) => (i !== index ? n : decision === null ? rest : { ...rest, decision }))
+
+      return { ...t, helperReports: { ...t.helperReports, [TASTE_HELPER]: { ...report, notes } } }
+    }),
   }))

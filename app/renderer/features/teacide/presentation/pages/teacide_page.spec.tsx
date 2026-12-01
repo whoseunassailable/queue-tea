@@ -11,7 +11,7 @@ import { createWorkspace } from '../../../workspace/state_management/workspace_s
 import { audit, evidence, finding } from '../../test_fixtures'
 
 const REALM = 'a-000001'
-const view = (over: Partial<TeacideView> = {}): TeacideView => ({ tray: [], audits: [], running: false, setAside: null, ...over })
+const view = (over: Partial<TeacideView> = {}): TeacideView => ({ tray: [], audits: [], running: false, setAside: null, filed: {}, ...over })
 const reading = (data: TeacideView) => vi.fn(async () => ({ ok: true as const, data }))
 
 const open = async (over: Partial<EngineApi> = {}) => {
@@ -81,7 +81,7 @@ describe('the Tea-cide workspace', () => {
     expect(within(card).getByText('People wait for an autosave that never comes.')).toBeTruthy()
     expect(within(card).getByText('Give Save the primary colour.')).toBeTruthy()
     expect(within(card).queryByText('Save uses the primary colour in day and night themes.')).toBeNull()
-    expect(within(card).getByText(t.teacide.placeLine('Notes, note editor toolbar', ['E1'], 'medium'))).toBeTruthy()
+    expect(within(card).getByText(t.teacide.placeLine('Notes, note editor toolbar', ['E1']))).toBeTruthy()
     await act(() => void fireEvent.click(within(card).getByRole('button', { name: new RegExp(t.teacide.more) })))
     expect(within(card).getByText('Save uses the primary colour in day and night themes.')).toBeTruthy()
     expect(within(card).getByText('Drop the button and autosave')).toBeTruthy()
@@ -157,7 +157,56 @@ describe('the Tea-cide workspace', () => {
     await act(async () => tellMenu({ kind: 'captureTeacide' }))
 
     await waitFor(() => expect(engine.captureTeacide).toHaveBeenCalledWith(REALM, t.teacide.captureLabel(t.nav.guild)))
-    expect(await screen.findByText(t.teacide.captured('Notes page'))).toBeTruthy()
+    // On Tea-cide's own page the tray is read again and no toast sits over the panes.
+    await waitFor(() => expect(engine.readTeacide).toHaveBeenCalledTimes(2))
+    expect(screen.queryByText(t.teacide.captured('Notes page'))).toBeNull()
+  })
+
+  // What Tea-cide's own audit of this page found, refined.
+  it('puts Dismiss beside Reject, Investigate further as a link, and says what the pointed choice does', async () => {
+    const { engine } = await open({ readTeacide: reading(view({ audits: [audit()] })) })
+    const card = screen.getByRole('region', { name: 'Save button reads as disabled' })
+    const bar = within(card).getByRole('group', { name: t.teacide.decisionsLabel('Save button reads as disabled') })
+
+    expect(within(bar).getAllByRole('button').map(b => b.textContent)).toEqual(['Approve A', 'Reject R', 'Dismiss X', 'Defer D', t.teacide.decisions.investigate])
+    expect(within(bar).getByText(t.teacide.keysHint)).toBeTruthy()
+    await act(() => void fireEvent.focus(within(bar).getByRole('button', { name: /Dismiss/ })))
+    expect(within(bar).getByText(t.teacide.decisionMeanings.dismissed)).toBeTruthy()
+    await act(() => void fireEvent.mouseEnter(within(bar).getByRole('button', { name: /Reject/ })))
+    expect(within(bar).getByText(t.teacide.decisionMeanings.rejected)).toBeTruthy()
+    await act(() => void fireEvent.mouseLeave(within(bar).getByRole('button', { name: /Reject/ })))
+    expect(within(bar).getByText(t.teacide.keysHint)).toBeTruthy()
+    await act(async () => void fireEvent.click(within(bar).getByRole('button', { name: t.teacide.decisions.investigate })))
+    expect(engine.decideTeacideFinding).toHaveBeenCalledWith(REALM, 'f-test0001', 'investigate')
+  })
+
+  it('leads a finding with its title and tags, confidence among them, and keeps its id in More detail', async () => {
+    await open({ readTeacide: reading(view({ audits: [audit()] })) })
+    const card = screen.getByRole('region', { name: 'Save button reads as disabled' })
+
+    expect(within(card).getByText(t.teacide.confidences.medium)).toBeTruthy()
+    expect(within(card).queryByText('f-test0001')).toBeNull()
+    await act(() => void fireEvent.click(within(card).getByRole('button', { name: new RegExp(t.teacide.more) })))
+    expect(within(card).getByText('f-test0001')).toBeTruthy()
+  })
+
+  it('makes Send the loud button once something is approved, and Start the quiet one while findings wait', async () => {
+    await open({ readTeacide: reading(view({ audits: [audit()] })) })
+
+    expect(screen.getByRole('button', { name: t.teacide.run('quick') }).className).toBe('btn')
+    expect(screen.getByRole('button', { name: t.teacide.send(0) }).className).toBe('btn')
+    cleanup()
+    await open({ readTeacide: reading(view({ audits: [audit({ findings: [finding({ status: 'approved', decided: '2026-12-01T10:05:00Z' })] })] })) })
+    expect(screen.getByRole('button', { name: t.teacide.send(1) }).className).toBe('btn primary')
+  })
+
+  it('shows the quest a sent finding became, or that it is not filed yet', async () => {
+    const sent = finding({ status: 'sent', decided: '2026-12-01T10:05:00Z', note: { id: 'n-1', title: 'Tea-cide findings for alpha' } })
+    await open({ readTeacide: reading(view({ audits: [audit({ findings: [sent] })] })) })
+    expect(screen.getByText(t.teacide.notFiledYet)).toBeTruthy()
+    cleanup()
+    await open({ readTeacide: reading(view({ audits: [audit({ findings: [sent] })], filed: { [sent.id]: [{ id: 't-12', title: 'Give Save the primary colour', state: 'queued' }] } })) })
+    expect(screen.getByText(t.teacide.questLine('t-12', 'Give Save the primary colour', 'queued'))).toBeTruthy()
   })
 
   // Cases Tea-DD found missing when it reviewed these tests.

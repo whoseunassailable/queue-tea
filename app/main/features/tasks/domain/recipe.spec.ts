@@ -65,6 +65,27 @@ describe('a quest\'s recipe', () => {
     expect(stages({ helpers: { on: ['tea-dd'], ran: [], reminded: false }, testProfile: { id: 'deep', by: 'rohan' } })).not.toContain('design')
   })
 
+  it('tastes the mockups after the design and the built screens before Tea-DD verifies, when Tea-cide runs', () => {
+    const on: HelperId[] = ['mocha-mockup', 'tea-cide', 'tea-dd']
+    const stages = (over: Partial<Task>) => recipeOf(started({ helpers: { on, ran: [], reminded: false }, ...over }))!.stages.map(stage => stage.id)
+
+    expect(stages({ testProfile: { id: 'deep', by: 'rohan' } })).toEqual(['setOut', 'understand', 'design', 'tasteMockups', 'build', 'tasteScreens', 'verify', 'review'])
+    expect(stages({ testProfile: { id: 'standard', by: 'rohan' } })).toEqual(['setOut', 'understand', 'build', 'tasteScreens', 'verify', 'review'])
+    expect(stages({ testProfile: { id: 'quick', by: 'rohan' } })).toEqual(['setOut', 'understand', 'build', 'verify', 'review'])
+    expect(stages({ testProfile: { id: 'deep', by: 'rohan' }, helpers: { on: ['mocha-mockup', 'tea-dd'], ran: [], reminded: false } })).toEqual(['setOut', 'understand', 'design', 'build', 'verify', 'review'])
+  })
+
+  it("follows Tea-cide's rounds: the mockups before code, the screens after, and verifying once the checks run", () => {
+    const helpers = { on: ['mocha-mockup', 'tea-cide', 'tea-dd'] as HelperId[], ran: ['mocha-mockup', 'tea-cide'] as HelperId[], reminded: false }
+    const tasted = (round: number): Partial<Task> => ({ helpers, testProfile: { id: 'deep', by: 'rohan' }, helperReports: { 'tea-cide': { state: 'reported', at: AT, notes: [], round } } })
+
+    expect(now(started({ ...tasted(0), effort: { ...started().effort, filesRead: 3 }, step: step('read') }))).toBe('tasteMockups')
+    expect(now(started({ ...tasted(0), effort: { ...started().effort, filesChanged: 2 }, step: step('edit') }))).toBe('build')
+    expect(now(started({ ...tasted(1), effort: { ...started().effort, filesChanged: 2 }, step: step('read') }))).toBe('tasteScreens')
+    expect(now(started({ ...tasted(1), effort: { ...started().effort, filesChanged: 2 }, step: step('edit') }))).toBe('build')
+    expect(now(started({ ...tasted(2), effort: { ...started().effort, filesChanged: 2 }, step: step('test', 'running') }))).toBe('verify')
+  })
+
   it('designs once Mocha Mockup has run', () => {
     const designed = started({ helpers: { on: ['mocha-mockup'], ran: ['mocha-mockup'], reminded: false }, effort: { ...started().effort, filesRead: 3 }, step: step('read') })
 

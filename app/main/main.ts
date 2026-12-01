@@ -52,6 +52,7 @@ import { readPush, pushMerge } from './features/branches/api/push_api'
 import { nodeUserGit } from './features/branches/data/user_git'
 import * as setOut from './features/tasks/api/start_api'
 import * as tasks from './features/tasks/api/tasks_api'
+import * as taste from './features/tasks/api/taste_api'
 import { changePlan, readPlan } from './features/plan/api/plan_api'
 import { commitOfProvenance, relaunchArgv, restoredOf, versionOfPlist } from './features/update/data/bundle'
 import type { Restored } from './features/update/data/bundle'
@@ -194,6 +195,7 @@ const teacide = teacideApi({
   stream: streamProcess,
   importImage: (key, upload) => notes.attachNoteFile(key, null, upload),
   createNote: (key, input) => notes.createNote(key, input),
+  readNotes: key => notes.readNotes(key),
   tell: progress => {
     for (const window of BrowserWindow.getAllWindows()) window.webContents.send(CHANNELS.auditing, progress)
   },
@@ -323,6 +325,8 @@ const serveEngine = () => {
   handle(CHANNELS.takeOpened, () => reply(log, MESSAGES.openFolder, async () => takeOpened()))
   handle(CHANNELS.readChoices, (_, key: unknown, taskId: unknown) => tasks.readChoices(quests, key, taskId))
   handle(CHANNELS.setPriority, (_, key: unknown, taskId: unknown, priority: unknown) => tasks.setPriority(quests, key, taskId, priority))
+  handle(CHANNELS.decideTaste, (_, key: unknown, taskId: unknown, index: unknown, choice: unknown) => taste.decideTaste(quests, key, taskId, index, choice))
+  handle(CHANNELS.readTasteShots, (_, key: unknown, taskId: unknown, round: unknown) => taste.readTasteShots(quests, key, taskId, round))
   handle(CHANNELS.togglePlayNext, (_, key: unknown, taskId: unknown) => tasks.togglePlayNext(quests, key, taskId))
   handle(CHANNELS.fileQuest, (_, key: unknown, quest: unknown) => tasks.fileQuest(quests, key, quest))
   handle(CHANNELS.moveQuest, (_, key: unknown, taskId: unknown, parentIds: unknown) => tasks.moveQuest(quests, key, taskId, parentIds))

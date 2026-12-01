@@ -8,7 +8,7 @@ import type { Audit, AuditProgress, AuditSetup, Evidence, EvidenceSource, Findin
 import type { Note, NoteChange, NoteFiled, NoteInput, NoteSave, NotesExport, NotesRestore, NotesView, NoteVersion, QuestProposal } from './notes'
 import type { PlanChange, PlanRealm, PlanSnapshot, PlanView, SavedPlanView } from './plan'
 import type { BranchGraph, BranchReview, CommitRequest, CompleteRequest, FolderSpace, MergeRequest, MergeWorkspace, PushPreview, ResolveRequest, RestoreRequest, RunChecksRequest } from './branches'
-import type { Allowance, AppRequest, Difficulty, GitMode, HelperId, HelperReport, ParentPick, Platform, Priority, Task, TaskStep, TestProfile, TestProfileId } from '../../types'
+import type { Allowance, AppRequest, Difficulty, GitMode, HelperId, HelperReport, ParentPick, Platform, Priority, Task, TaskStep, TasteChoice, TestProfile, TestProfileId } from '../../types'
 import type { Options } from '../../hooks/core/env/env'
 import type { Progress } from '../../hooks/shared/backlog/domain/services/families'
 
@@ -287,7 +287,7 @@ export type Seal = { waitFor: string } | { reason: string }
 // checkpoint or handoff note Claude wrote. Nothing is stored for it, so every
 // record reads. Blockers and asks stay in attention, which every depth shows.
 export type RecipeDetail = 'compact' | 'detailed' | 'technical'
-export type RecipeStageId = 'setOut' | 'understand' | 'design' | 'build' | 'verify' | 'review'
+export type RecipeStageId = 'setOut' | 'understand' | 'design' | 'tasteMockups' | 'build' | 'tasteScreens' | 'verify' | 'review'
 export type RecipeMark = 'done' | 'now' | 'next'
 export type RecipeStage = { id: RecipeStageId; mark: RecipeMark }
 export type RecipeStep = { text: string; mark: RecipeMark }
@@ -298,6 +298,10 @@ export type RecipeCheck = { command: string; isOk: boolean; at: string; summary:
 export type RecipeNote = { kind: 'decisions' | 'rejected' | 'files' | 'note' | 'section'; heading: string | null; lines: string[] }
 // A helper on the quest: whether the route runs it, how often it ran, and its
 // last report. `runs` counts a Codex run, which isn't measured, as one.
+// One screenshot of a taste-test round, ready to show, and the width its name
+// says it was taken at.
+export type TasteShot = { name: string; width: 1440 | 900 | null; src: string }
+
 export type RecipeHelper = { helper: HelperId; route: 'runs' | 'notNeeded' | 'off'; runs: number; failed: number; report: HelperReport | null }
 export type Recipe = {
   phase: 'active' | 'paused' | 'complete'
@@ -533,6 +537,10 @@ export type EngineApi = {
   takeOpened: () => Promise<Reply<Opened[]>>
   readChoices: (key: string, taskId: string | null) => Promise<Reply<Choices>>
   setPriority: (key: string, taskId: string, priority: Priority) => Promise<Reply<ProjectView>>
+  // Rohan's decision on one of Tea-cide's notes on a quest; null undoes it.
+  decideTaste: (key: string, taskId: string, index: number, choice: TasteChoice | null) => Promise<Reply<ProjectView>>
+  // The screenshots Claude took for a round of Tea-cide's taste-test.
+  readTasteShots: (key: string, taskId: string, round: number) => Promise<Reply<TasteShot[]>>
   togglePlayNext: (key: string, taskId: string) => Promise<Reply<ProjectView>>
   fileQuest: (key: string, quest: NewQuest) => Promise<Reply<ProjectView>>
   // The sagas it is to be part of, in order; none puts it on its own.
@@ -670,6 +678,8 @@ export const CHANNELS = {
   opened: 'engine:opened',
   readChoices: 'engine:read-choices',
   setPriority: 'engine:set-priority',
+  decideTaste: 'engine:decide-taste',
+  readTasteShots: 'engine:read-taste-shots',
   togglePlayNext: 'engine:toggle-play-next',
   fileQuest: 'engine:file-quest',
   moveQuest: 'engine:move-quest',

@@ -3,10 +3,10 @@ import type { HelperId, TaskHelpers } from '../../../../../types'
 // One list that the mod, the app's main-process check and the Guild Hall all read.
 export const HELPER_IDS: readonly HelperId[] = ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd', 'tea-concile', 'tea-cide']
 
-// The helpers a quest can work with. Tea-Concile and Tea-cide aren't: one is
-// sent to a merge with conflicts in Branches, the other audits screens when
-// Rohan asks in the Guild Hall, never as part of a quest's own work.
-export const QUEST_HELPER_IDS: readonly HelperId[] = HELPER_IDS.filter(id => id !== 'tea-concile' && id !== 'tea-cide')
+// The helpers a quest can work with. Tea-Concile isn't: it is sent to a merge
+// with conflicts in Branches. Tea-cide is: it tastes a quest's mockups and
+// screens before Tea-DD verifies, and still audits screens without a quest.
+export const QUEST_HELPER_IDS: readonly HelperId[] = HELPER_IDS.filter(id => id !== 'tea-concile')
 
 export const isHelperId = (value: unknown): value is HelperId =>
   HELPER_IDS.includes(value as HelperId)

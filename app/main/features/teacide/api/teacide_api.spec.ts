@@ -7,13 +7,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { emptyRecord } from '../../../../../hooks/shared/records/data/datasources/record_source'
 import type { Reply } from '../../../../shared/engine_api'
-import type { NoteInput } from '../../../../shared/notes'
+import type { Note, NoteInput } from '../../../../shared/notes'
 import type { AuditProgress } from '../../../../shared/teacide'
 import { TEACIDE_BLOCK } from '../../../../shared/teacide'
 import { createLogger } from '../../../core/logger'
 import { MESSAGES } from '../../../core/messages'
 import { nodeHost } from '../../../core/node_host'
 import type { ProcessRequest, ProcessResult, streamProcess } from '../../../core/stream_process'
+import { makeTask } from '../../tasks/api/fixtures'
 import { TEACIDE_REFUSED_TOOLS, teacideApi } from './teacide_api'
 
 const KEY = 'demo-abc123'
@@ -31,6 +32,7 @@ let folder: string
 let told: AuditProgress[]
 let requests: ProcessRequest[]
 let notes: NoteInput[]
+let vault: Note[] | null
 let script: (request: ProcessRequest, out: (chunk: string) => void) => Promise<ProcessResult>
 let logged: string[]
 let makeNote: () => Reply<{ view: { notes: never[]; unreadable: never[]; folder: string }; id: string }>
@@ -64,6 +66,7 @@ beforeEach(async () => {
   told = []
   requests = []
   notes = []
+  vault = []
   script = async (_, out) => {
     out(INIT + READ.slice(0, 20))
     out(READ.slice(20) + answered())
@@ -103,6 +106,7 @@ beforeEach(async () => {
 
       return makeNote()
     },
+    readNotes: async () => (vault === null ? { ok: false, error: { message: 'Couldn’t read the notes.' } } : { ok: true, data: { notes: vault, unreadable: [], folder: '/n' } }),
     tell: progress => told.push(progress),
   })
 })
@@ -110,7 +114,7 @@ afterEach(() => rm(home, { recursive: true, force: true }))
 
 describe('the tray', () => {
   it('starts empty, and keeps a screenshot once however often it is added', async () => {
-    expect(data(await api.readTeacide(KEY))).toEqual({ tray: [], audits: [], running: false, setAside: null })
+    expect(data(await api.readTeacide(KEY))).toEqual({ tray: [], audits: [], running: false, setAside: null, filed: {} })
     const first = data(await shot())
     const again = data(await shot('copy.png'))
 
@@ -282,6 +286,32 @@ describe('deciding and sending', () => {
     expect(after).toMatchObject({ status: 'sent', note: { id: 'n-made0001', title: sent.title } })
     expect(refused(await api.decideTeacideFinding(KEY, id, 'open'))).toBe(MESSAGES.teacideAlreadySent)
     expect(refused(await api.sendTeacideFindings(KEY))).toBe(MESSAGES.teacideNothingApproved)
+  })
+
+  it('shows the quest a sent finding became once BrewQuest files it, and none before', async () => {
+    const id = (await audited()).findings[0]!.id
+    data(await api.decideTeacideFinding(KEY, id, 'approved'))
+    const sent = data(await api.sendTeacideFindings(KEY))
+
+    expect(data(await api.readTeacide(KEY)).filed).toEqual({})
+    const line = notes[0]!.body.split('\n').find(one => one.startsWith('- [ ] '))!.slice(6)
+    const record = { ...emptyRecord('demo', folder), tasks: [makeTask({ id: 't-7', title: 'Make Save look enabled', state: 'queued' }), makeTask({ id: 't-6', title: 'Tea-cide findings', state: 'queued' })] }
+    await writeFile(`${home}/.queue-tea/projects/${KEY}.json`, JSON.stringify(record))
+    vault = [{ id: sent.noteId, quests: [{ id: 't-6', item: null }, { id: 't-7', item: line }] } as unknown as Note]
+
+    expect(data(await api.readTeacide(KEY)).filed).toEqual({ [id]: [{ id: 't-7', title: 'Make Save look enabled', state: 'queued' }] })
+  })
+
+  it('still reads its audits when the notes do not read', async () => {
+    const id = (await audited()).findings[0]!.id
+    data(await api.decideTeacideFinding(KEY, id, 'approved'))
+    data(await api.sendTeacideFindings(KEY))
+    vault = null
+    const view = data(await api.readTeacide(KEY))
+
+    expect(view.audits[0]!.findings[0]!.status).toBe('sent')
+    expect(view.filed).toEqual({})
+    expect(logged.some(line => line.includes('couldn\'t read notes for filed quests'))).toBe(true)
   })
 })
 

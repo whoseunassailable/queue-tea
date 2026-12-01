@@ -102,7 +102,12 @@ export type AuditSetup = { mode: AuditMode; area: string; perspectives: Perspect
 // What Tea-cide is doing in a realm's audit, for every window.
 export type AuditProgress = { key: string; doing: HelperDoing | null; steps: number; done: boolean }
 
-export type TeacideView = { tray: Evidence[]; audits: Audit[]; running: boolean; setAside: string | null }
+// A quest BrewQuest filed from a sent finding, as the realm's queue has it now.
+export type FiledQuest = { id: string; title: string; state: 'queued' | 'current' | 'done' | 'removed' }
+
+// filed: the quests each sent finding became, by finding id; a sent finding
+// with none hasn't been filed yet.
+export type TeacideView = { tray: Evidence[]; audits: Audit[]; running: boolean; setAside: string | null; filed: Record<string, FiledQuest[]> }
 
 export const TEACIDE_LIMITS = {
   minutes: 10,

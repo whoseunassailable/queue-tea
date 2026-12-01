@@ -610,7 +610,7 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .tc-shot input{margin:0;accent-color:var(--accent)}
 .rm .tc-shot-text{display:flex;flex-direction:column;min-width:0}
 .rm .tc-shot-text b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rm .tc-shot-x{width:24px;height:24px;min-width:0}
+.rm .tc-shot-x{width:32px;height:32px;min-width:0;font-size:18px}
 .rm .tc-thumb{display:block;padding:0;border:0;border-radius:5px;background:var(--mb);overflow:hidden;aspect-ratio:16/10;cursor:zoom-in}
 .rm .tc-thumb img{display:block;width:100%;height:100%;object-fit:cover;object-position:top left}
 .rm .tc-foot{margin-top:auto;padding-top:12px;border-top:1px solid var(--line-soft);display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -630,11 +630,12 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .tc-rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;overflow:auto}
 .rm .tc-row{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;padding:10px 12px;border:0;border-radius:8px;background:var(--pn-solid);box-shadow:inset 0 0 0 1px var(--line-soft);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .rm .tc-row:hover{background:var(--hov)}
-.rm .tc-row.on{background:var(--sel);box-shadow:inset 3px 0 0 var(--gold)}
+.rm .tc-row.on{background:var(--au-b);box-shadow:inset 4px 0 0 var(--gold),inset 0 0 0 1px var(--gold)}
 .rm .tc-row.rejected .tc-row-title,.rm .tc-row.dismissed .tc-row-title{color:var(--ink3)}
 .rm .tc-row-title{font-size:13px;font-weight:800;line-height:18px;overflow-wrap:anywhere}
 .rm .tc-row-tags{grid-column:2;display:flex;flex-wrap:wrap;gap:4px}
-.rm .tc-bars{font-size:11px;letter-spacing:-1px;color:var(--hi-t);line-height:18px}
+.rm .tc-bars{font-size:11px;letter-spacing:-1px;color:var(--hi-t);line-height:18px;white-space:nowrap}
+.rm .tc-sev-word{margin-left:5px;letter-spacing:0;font-size:12px;font-weight:800}
 .rm .tc-bars.critical{color:var(--urg-t)}
 .rm .tc-bars.medium,.rm .tc-bars.low{color:var(--ink2)}
 .rm .tag.tc-kind,.rm .tag.tc-status,.rm .tag.tc-sev{height:22px;padding:0 10px;font-size:11px}
@@ -642,6 +643,8 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .tag.tc-kind.sure{background:var(--hi-b);color:var(--hi-t)}
 .rm .tag.tc-kind.guess{background:var(--card);color:var(--ink2);box-shadow:inset 0 0 0 1px var(--ink3)}
 .rm .tag.tc-sev{background:var(--card);color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line)}
+.rm .tag.tc-conf{height:22px;padding:0 10px;font-size:11px;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.rm .tag.tc-conf.low{color:var(--ink2);box-shadow:inset 0 0 0 1px var(--ink3)}
 .rm .tag.tc-sev.critical,.rm .tag.tc-sev.high{color:var(--hi-t);box-shadow:inset 0 0 0 1px var(--hi-t)}
 .rm .tag.tc-status{background:var(--au-b);color:var(--au-t)}
 .rm .tag.tc-status.approved,.rm .tag.tc-status.sent{background:var(--xp-b);color:var(--xp-t)}
@@ -649,6 +652,7 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .tag.tc-status.rejected,.rm .tag.tc-status.dismissed{background:var(--card);color:var(--ink2);box-shadow:inset 0 0 0 1px var(--ink3)}
 .rm .tc-send{margin-top:auto;padding-top:12px;border-top:1px solid var(--line-soft);display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .rm .tc-send .card-note,.rm .tc-send p{margin:0}
+.rm .tc-send-note{font-size:13px;color:var(--ink)}
 .rm .tc-detail{padding:0;gap:0}
 .rm .tc-detail-top{display:none;align-items:center;justify-content:space-between;gap:8px;padding:12px 18px 0}
 .rm .tc-detail-body{flex:1;display:flex;flex-direction:column;gap:10px;padding:16px 18px;overflow:auto}
@@ -657,7 +661,11 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .tc-banner.approved,.rm .tc-banner.sent{background:var(--xp-b);color:var(--xp-t);box-shadow:none}
 .rm .tc-banner.deferred{background:var(--au-b);color:var(--au-t);box-shadow:none}
 .rm .tc-banner.investigate{background:var(--mb);color:var(--m);box-shadow:none}
-.rm .tc-id{margin:0;font-family:var(--font-mono,ui-monospace,'SF Mono',monospace);font-size:12px;color:var(--ink2)}
+.rm .tc-id{font-family:var(--font-mono,ui-monospace,'SF Mono',monospace);font-size:12px;color:var(--ink2)}
+.rm .tc-filed{padding:10px 14px;border-radius:8px;background:var(--xp-b);color:var(--xp-t)}
+.rm .tc-filed h4,.rm .tc-filed .card-note{color:inherit}
+/* On Tea-cide's page a toast sits top right, clear of the panes' footers and their buttons. */
+.rm:has(.tc-page) .toasts{left:auto;right:24px;top:24px;bottom:auto;transform:none;align-items:flex-end}
 .rm .tc-chips{margin:0;display:flex;flex-wrap:wrap;gap:6px}
 .rm .tc-chips .tc-bars{color:inherit}
 .rm .tc-unverified{margin:0;padding:10px 14px;border-radius:8px;background:var(--mb);color:var(--m);font-weight:700}
@@ -676,8 +684,14 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .tc-decide-row:first-child{justify-content:flex-start}
 .rm .tc-decide .btn{height:36px;padding:0 18px}
 .rm .tc-decide .tc-approve{background:var(--xp-b);border-color:var(--xp);color:var(--xp-t)}
-.rm .tc-decide .link-btn{color:var(--urg-t);font-weight:800}
-.rm .tc-keys{font-size:12px}
+.rm .tc-decide .tc-investigate{margin-left:6px;font-size:13px}
+.rm .tc-key{display:inline-block;min-width:18px;height:18px;margin-left:6px;padding:0 4px;border-radius:4px;box-shadow:inset 0 0 0 1px currentColor;font:inherit;font-size:11px;line-height:18px;text-align:center}
+/* More opens over the finding, above the bar, so the panes keep their height. */
+.rm .tc-keys{margin:0;min-height:36px;font-size:13px;line-height:18px;color:var(--ink2)}
+.rm .tc-keys.tc-meaning{color:var(--ink)}
+/* Tea-cide's helper lines read at 13 px in the darker secondary ink. */
+.rm .tc-page .card-note{font-size:13px;color:var(--ink2)}
+.rm .tc-label-end{display:inline-flex;align-items:center;gap:8px}
 .rm .tc-history{flex:1;display:flex;flex-direction:column;gap:8px}
 .rm .tc-history ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .rm .tc-past{width:100%;display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:0;border-radius:8px;background:var(--pn-solid);box-shadow:inset 0 0 0 1px var(--line-soft);color:var(--ink);font:inherit;font-size:13px;text-align:left;cursor:pointer}
@@ -694,11 +708,26 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
   .rm .tc-grid.pane-findings .tc-left,.rm .tc-grid:not(.pane-findings) .tc-mid,.rm .tc-grid:not(.pane-findings) .tc-right{display:none}
   .rm .tc-grid.has-detail.detail-open .tc-mid,.rm .tc-grid.has-detail:not(.detail-open) .tc-right{display:none}
   .rm .tc-detail-top{display:flex}
+  /* Narrow, the finding gets the height: Tea-cide's card keeps its name, and
+     the decisions stay at the foot of the window while the finding scrolls. */
+  .rm .tc-head .card-note{display:none}
+  /* Only on this page: the realm's status keeps one short row, so the finding starts higher. */
+  .rm:has(.tc-page) .hud{gap:8px}
+  .rm:has(.tc-page) .hud-chip{min-height:40px;padding:4px 12px}
+  .rm:has(.tc-page) .hud-chip.lvl{flex:1 1 180px}
+  .rm:has(.tc-page) .hud-sub,.rm:has(.tc-page) .road-hook{display:none}
+  /* The finding card fits the window and scrolls inside, so the decisions are
+     its last row with nothing of the finding below them. */
+  .rm .tc-detail{max-height:calc(100vh - 24px);overflow:hidden}
+  .rm .tc-detail-body{min-height:0}
 }
 /* The three panes fill the window below the card and scroll inside, so Start,
    Send and the decisions stay in reach. */
 @media (min-width:1101px){
-  .rm .tc-grid{height:max(480px,calc(100vh - 256px))}
+  /* The row keeps the grid's height, so a long finding scrolls inside its pane
+     instead of stretching the page. */
+  .rm .tc-grid{height:max(480px,calc(100vh - 256px));grid-template-rows:minmax(0,1fr)}
+  .rm .tc-mid,.rm .tc-right,.rm .tc-left{min-height:0}
   .rm .tc-left,.rm .tc-list,.rm .tc-stage{overflow:auto}
   .rm .tc-detail{overflow:hidden}
   .rm .tc-foot{position:sticky;bottom:-16px;margin-bottom:-16px;padding-bottom:16px;background:var(--pn-solid);box-shadow:0 -10px 12px -8px var(--pn-solid)}

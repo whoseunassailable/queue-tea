@@ -289,7 +289,7 @@ const readFirst = (task: object) => {
 }
 
 test('an older task without helpers reads with every quest helper on', () => {
-  expect(readFirst({ title: 'Old', created: '2026-10-01' })?.helpers).toEqual({ on: ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd'], ran: [], reminded: false })
+  expect(readFirst({ title: 'Old', created: '2026-10-01' })?.helpers).toEqual({ on: ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd', 'tea-cide'], ran: [], reminded: false })
 })
 
 test('an older task that saved only Tea-DD on keeps just Tea-DD on', () => {
@@ -330,9 +330,10 @@ test('isHelperId knows only the six', () => {
   for (const v of ['general-purpose', '', 3, null]) expect(isHelperId(v)).toBe(false)
 })
 
-test('a quest can turn on every helper but Tea-Concile, which works on merges, and Tea-cide, which audits when asked', () => {
+test('a quest can turn on every helper but Tea-Concile, which works on merges', () => {
   expect(isQuestHelperId('tea-dd')).toBe(true)
-  for (const v of ['tea-concile', 'tea-cide', 'general-purpose', null]) expect(isQuestHelperId(v)).toBe(false)
+  expect(isQuestHelperId('tea-cide')).toBe(true)
+  for (const v of ['tea-concile', 'general-purpose', null]) expect(isQuestHelperId(v)).toBe(false)
 })
 
 test('a hand-edited helpers field keeps Tea-Concile off the quest, and still notes its run', () => {

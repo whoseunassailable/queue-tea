@@ -2,6 +2,7 @@ import type { CommandRun, HelperId, Task, TaskStep } from '../../../../../types'
 import { handoffSections } from '../../../../../hooks/shared/checkpoints/domain/services/card_note'
 import { routeHelpers } from '../../../../../hooks/shared/records/domain/services/helper_policy'
 import { WORK_ORDER } from '../../../../../hooks/shared/records/domain/services/helper_reports'
+import { TASTE_HELPER } from '../../../../../hooks/shared/records/domain/services/taste_test'
 import type { Recipe, RecipeAttention, RecipeCheck, RecipeHelper, RecipeMark, RecipeNote, RecipeStage, RecipeStageId, RecipeStep } from '../../../../shared/engine_api'
 
 // A quest's recipe, worked out from what its record already holds: the stages
@@ -11,12 +12,24 @@ import type { Recipe, RecipeAttention, RecipeCheck, RecipeHelper, RecipeMark, Re
 
 const DESIGNER: HelperId = 'mocha-mockup'
 
-// The stages in order. Design is there only when the quest's route runs
-// Mocha Mockup or it ran, so a recipe has five or six.
-const stagesFor = (task: Task): RecipeStageId[] => {
-  const hasDesign = routeHelpers(task).run.includes(DESIGNER) || task.helpers.ran.includes(DESIGNER)
+const isInRoute = (task: Task, helper: HelperId): boolean => routeHelpers(task).run.includes(helper) || task.helpers.ran.includes(helper)
 
-  return hasDesign ? ['setOut', 'understand', 'design', 'build', 'verify', 'review'] : ['setOut', 'understand', 'build', 'verify', 'review']
+// The stages in order. Design is there only when the quest's route runs
+// Mocha Mockup or it ran; Tea-cide's two taste-tests only when it runs or ran,
+// the mockups after the design and the built screens before Tea-DD verifies.
+const stagesFor = (task: Task): RecipeStageId[] => {
+  const hasDesign = isInRoute(task, DESIGNER)
+  const hasTaste = isInRoute(task, TASTE_HELPER)
+
+  return [
+    'setOut',
+    'understand',
+    ...(hasDesign ? (['design', ...(hasTaste ? (['tasteMockups'] as const) : [])] as const) : []),
+    'build',
+    ...(hasTaste ? (['tasteScreens'] as const) : []),
+    'verify',
+    'review',
+  ]
 }
 
 const testsSeen = (task: Task): CommandRun[] => (task.checkpoint?.seen?.commands ?? []).filter(command => command.isTest)
@@ -29,9 +42,12 @@ const reachedOf = (task: Task, stages: readonly RecipeStageId[]): RecipeStageId 
   const hasChanges = effort.filesChanged > 0 || kind === 'edit' || kind === 'write' || (checkpoint?.changes.length ?? 0) > 0
   const hasDesign = stages.includes('design') && helpers.ran.includes(DESIGNER)
   const hasLooked = effort.filesRead > 0 || effort.understandingMessages > 0 || kind === 'read'
+  const tasted = task.helperReports?.[TASTE_HELPER]?.round
   if (task.review !== null) return 'review'
   if (hasChecks) return 'verify'
+  if (stages.includes('tasteScreens') && tasted !== undefined && tasted >= 1) return 'tasteScreens'
   if (hasChanges) return 'build'
+  if (stages.includes('tasteMockups') && tasted === 0) return 'tasteMockups'
   if (hasDesign) return 'design'
 
   return hasLooked ? 'understand' : 'setOut'

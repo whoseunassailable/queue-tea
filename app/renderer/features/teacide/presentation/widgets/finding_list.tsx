@@ -33,7 +33,7 @@ export const FindingList = ({ audit, findings, shownId, approved, isSending, sen
       {findings.map(f => (
         <li key={f.id}>
           <button type="button" class={`tc-row ${f.status}${f.id === shownId ? ' on' : ''}`} aria-current={f.id === shownId ? 'true' : undefined} onClick={() => onShow(f.id)}>
-            <SeverityBars severity={f.severity} />
+            <SeverityBars severity={f.severity} word="shown" />
             <span class="tc-row-title">{f.title}</span>
             <span class="tc-row-tags">
               <span class={`tag tc-kind ${sureOf(f)}`}>{t.teacide.kinds[f.kind]}</span>
@@ -44,8 +44,9 @@ export const FindingList = ({ audit, findings, shownId, approved, isSending, sen
       ))}
     </ul>
     <footer class="tc-send">
-      <p class="card-note">{approved === 0 ? t.teacide.noneApproved : `${t.teacide.readyToSend(approved)} ${t.teacide.sendLine}`}</p>
-      <button type="button" class="btn primary" disabled={approved === 0 || isSending} onClick={onSend}>
+      <p class="tc-send-note">{approved === 0 ? t.teacide.noneApproved : `${t.teacide.readyToSend(approved)} ${t.teacide.sendLine}`}</p>
+      {/* The page's loudest button once something is approved; quiet until then. */}
+      <button type="button" class={approved === 0 ? 'btn' : 'btn primary'} disabled={approved === 0 || isSending} onClick={onSend}>
         {isSending ? t.teacide.sending : t.teacide.send(approved)}
       </button>
       {sendProblem !== null && (

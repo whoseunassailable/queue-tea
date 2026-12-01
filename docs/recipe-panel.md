@@ -40,14 +40,16 @@ It sits in the pane under the quest's title, above its facts, on the quest in ha
 
 ### The stages (Q07.2, Q07.3, Q07.5)
 
-Five stages, or six when the quest's route runs Mocha Mockup (it is on, and the profile needs it or none is picked yet) or it has run:
+Five stages, or six when the quest's route runs Mocha Mockup (it is on, and the profile needs it or none is picked yet) or it has run. When the route runs Tea-cide, or it has run, **Taste-test the screens** comes between Build and Verify, and **Taste the mockups** between Design and Build when there is a design (Q13.15):
 
 | Stage | Reached when the record shows |
 | --- | --- |
 | **Set out on the branch** | the quest has started |
 | **Understand the problem** | files read, understanding messages, or a read step |
 | **Design the solution** | Mocha Mockup has run (only when the route runs Mocha, or it ran) |
+| **Taste the mockups** | Tea-cide's report is of round 0, the mockups (only when Design shows and the route runs Tea-cide, or it ran) |
 | **Build the change** | files changed, an edit or write step, or changes in the checkpoint |
+| **Taste-test the screens** | Tea-cide's report is of round 1 or later, the built screens (only when the route runs Tea-cide, or it ran) |
 | **Verify the change** | a timed check, a test step, or a check in the checkpoint |
 | **Review & complete** | Claude said the quest looks done |
 
@@ -85,7 +87,7 @@ One line: the Tea-DD profile and its scope, with a tally of the checks seen ("Ve
 
 ### What the helpers did
 
-**Detailed** and **Technical** show a section under the steps with each quest helper that is on, has run or has reported, in work order. Tea-Concile isn't in it.
+**Detailed** and **Technical** show a section under the steps with each quest helper that is on, has run or has reported, in work order. Tea-Concile isn't in it. Tea-cide's findings also get their own panel under the recipe, with the round's screenshots and a sheet to decide each one ([tea-cide.md](tea-cide.md#on-a-quest)).
 
 ```
 What the helpers did

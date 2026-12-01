@@ -46,7 +46,12 @@ export const EvidenceTray = ({ realm, tray, picked, busy, problem, error, isLock
     >
       <legend class="tc-label">
         <span>{t.teacide.screens} *</span>
-        <span class="card-note">{t.teacide.screensCount(picked.size, TEACIDE_LIMITS.evidence)}</span>
+        <span class="tc-label-end">
+          <span class="card-note">{t.teacide.screensCount(picked.size, TEACIDE_LIMITS.evidence)}</span>
+          <button type="button" class="chip-btn" onClick={() => input.current?.click()}>
+            {t.teacide.addFiles}
+          </button>
+        </span>
       </legend>
       {tray.length === 0 ? (
         <p class="tc-tray-empty">{t.teacide.noScreens}</p>
@@ -54,7 +59,7 @@ export const EvidenceTray = ({ realm, tray, picked, busy, problem, error, isLock
         <ul class="tc-shots">
           {tray.map(shot => (
             <li key={shot.id} class={picked.has(shot.id) ? 'tc-shot on' : 'tc-shot'}>
-              <input type="checkbox" checked={picked.has(shot.id)} aria-label={t.teacide.useShot(shot.label)} onChange={() => onPick(shot.id)} />
+              <input type="checkbox" checked={picked.has(shot.id)} aria-label={t.teacide.useShot(shot.label)} title={t.teacide.useShot(shot.label)} onChange={() => onPick(shot.id)} />
               <button type="button" class="tc-thumb" aria-label={t.teacide.openShot(shot.label)} onClick={() => onZoom(shot)}>
                 <img src={noteFileUrl(realm, shot.path)} alt="" loading="lazy" />
               </button>
@@ -62,13 +67,14 @@ export const EvidenceTray = ({ realm, tray, picked, busy, problem, error, isLock
                 <b>{shot.label}</b>
                 <span class="card-note">{t.teacide.shotMeta(labels.get(shot.id) ?? '—', shot.source, shot.added)}</span>
               </span>
-              <button type="button" class="icon-btn tc-shot-x" aria-label={t.teacide.removeShot(shot.label)} onClick={() => onRemove(shot)}>
+              <button type="button" class="icon-btn tc-shot-x" aria-label={t.teacide.removeShot(shot.label)} title={t.teacide.removeShot(shot.label)} onClick={() => onRemove(shot)}>
                 ×
               </button>
             </li>
           ))}
         </ul>
       )}
+      {tray.length > 0 && <p class="card-note">{t.teacide.trayHow}</p>}
       {error !== undefined && (
         <p class="field-error" role="alert">
           {error}
@@ -85,9 +91,6 @@ export const EvidenceTray = ({ realm, tray, picked, busy, problem, error, isLock
         </p>
       )}
       <div class="tc-tray-actions">
-        <button type="button" class="chip-btn" onClick={() => input.current?.click()}>
-          {t.teacide.addFiles}
-        </button>
         {tray.length > 0 && <span class="card-note">{t.teacide.pasteHint}</span>}
         <input
           ref={input}

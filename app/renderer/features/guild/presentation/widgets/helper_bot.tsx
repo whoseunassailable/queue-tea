@@ -4,8 +4,8 @@ import type { HelperId } from '../../../../../../types'
 
 // What each helper holds, after its pun: Commit Chai-n swings a chain of
 // commits, Mocha Mockup holds up a mockup, Chai-pter reads a chapter, Tea-DD
-// shakes a test flask, and Tea-Concile holds up two branches joined into one,
-// drawn in pixels. The hand that holds it is drawn over it.
+// shakes a test flask, Tea-Concile holds up two branches joined into one,
+// drawn in pixels, and Tea-cide peers through a lens. The hand that holds it is drawn over it.
 // Tea-Concile's prop, cell by cell on a 4px grid: [part, column, row].
 const PIXELS: readonly (readonly ['a' | 'b' | 'j', number, number])[] = [
   ['a', 0, 0], ['a', 0, 1], ['a', 1, 2], ['a', 2, 3],
@@ -40,6 +40,14 @@ const PROPS: Record<HelperId, JSX.Element> = {
       <path class="tint" d="M93.5 96h19l2 4q2 5-3 5H94q-5 0-3-5z" />
       <circle class="tint" cx="101" cy="90" r="1.6" />
       <circle class="tint" cx="105" cy="85" r="1.2" />
+    </g>
+  ),
+  'tea-cide': (
+    <g class="prop">
+      <path d="M99 83l-3 8" />
+      <circle class="paper" cx="104" cy="72" r="10" />
+      <circle class="tint" cx="104" cy="72" r="6.5" />
+      <path d="M100 69q3-3 7 0" />
     </g>
   ),
   // The target's strand (a), the task's strand (b) and what they become (j).

@@ -63,6 +63,7 @@ export const HELPER_NAMES: Record<HelperId, string> = {
   'chai-pter': 'Chai-pter',
   'tea-dd': 'Tea-DD',
   'tea-concile': 'Tea-Concile',
+  'tea-cide': 'Tea-cide',
 }
 
 // In work order.
@@ -139,6 +140,7 @@ export const HELPER_PARTS: Record<HelperId, string> = {
   'chai-pter': 'Make the docs match the changed code. Leave the code and its tests alone.',
   'commit-chai-n': 'Split the finished work into commits and write their messages, for Rohan to commit. Change no files.',
   'tea-concile': 'Reconcile the merge and leave every choice between two legitimate sides to Rohan.',
+  'tea-cide': 'Audit the screens a person would use and recommend what should change. Change nothing, and leave the building to the quests Rohan approves.',
 }
 
 const VERDICT = (v: HelperVerdict | undefined): string =>

@@ -321,12 +321,13 @@ describe('Hoard', () => {
 })
 
 describe('Guild Hall', () => {
-  it('reads all five helpers from the agents folder', () => {
-    expect(HELPERS.map(h => h.id)).toEqual(['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd', 'tea-concile'])
+  it('reads all six helpers from the agents folder', () => {
+    expect(HELPERS.map(h => h.id)).toEqual(['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd', 'tea-concile', 'tea-cide'])
     expect(HELPERS[0]).toMatchObject({ name: 'Commit Chai-n', role: 'Git', mention: '@queue-tea:commit-chai-n', kind: 'git', skills: ['git-workflow-and-versioning'] })
     expect(HELPERS[1]!.skills.length).toBeGreaterThan(1)
     expect(HELPERS[4]).toMatchObject({ name: 'Tea-Concile', role: 'Merges', mention: '@queue-tea:tea-concile', kind: 'reconcile', skills: ['tea-concile'] })
     expect(HELPERS[4]!.summary.startsWith('Use when')).toBe(true)
+    expect(HELPERS[5]).toMatchObject({ name: 'Tea-cide', role: 'Decisions', mention: '@queue-tea:tea-cide', kind: 'decide' })
   })
 
   it('drops the sentence that only names the helper', () => {
@@ -357,8 +358,9 @@ describe('Guild Hall', () => {
 
     expect(await screen.findByText(t.guild.idle['tea-dd'])).toBeTruthy()
     expect(screen.getByText(t.guild.idle['tea-concile'])).toBeTruthy()
-    expect(screen.getAllByRole('textbox')).toHaveLength(5)
-    expect(document.querySelectorAll('.portrait.idle')).toHaveLength(5)
+    expect(screen.getByText(t.guild.idle['tea-cide'])).toBeTruthy()
+    expect(screen.getAllByRole('textbox')).toHaveLength(6)
+    expect(document.querySelectorAll('.portrait.idle')).toHaveLength(6)
   })
 
   it('says where orders go once a realm is picked', async () => {

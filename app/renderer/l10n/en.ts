@@ -1787,11 +1787,11 @@ export const t = {
   },
   guild: {
     title: 'Guild Hall',
-    where: 'A new quest has every helper on, and its test profile picks which of them run. Turn one off in the quest’s panel, or when you add it, to keep it out. Tea-Concile goes to a merge with conflicts, from Branches.',
-    line: 'Queue-tea keeps the quest board. These five travel with you in Claude Code. Give one an order here and watch it work, or @-mention it in your message.',
+    where: 'A new quest has every helper on, and its test profile picks which of them run. Turn one off in the quest’s panel, or when you add it, to keep it out. Tea-Concile goes to a merge with conflicts, from Branches. Tea-cide audits screens when you ask, in its workspace.',
+    line: 'Queue-tea keeps the quest board. These six travel with you in Claude Code. Give one an order here and watch it work, or @-mention it in your message.',
     cup: 'The Queue-tea cup',
     skills: 'Skills',
-    roles: { 'commit-chai-n': 'Git', 'mocha-mockup': 'Design', 'chai-pter': 'Docs', 'tea-dd': 'Tests', 'tea-concile': 'Merges' } satisfies Record<HelperId, string>,
+    roles: { 'commit-chai-n': 'Git', 'mocha-mockup': 'Design', 'chai-pter': 'Docs', 'tea-dd': 'Tests', 'tea-concile': 'Merges', 'tea-cide': 'Decisions' } satisfies Record<HelperId, string>,
     copy: (name: string) => `Copy the @-mention for ${name}`,
     checking: 'Checking on the helpers…',
     idle: {
@@ -1800,6 +1800,7 @@ export const t = {
       'chai-pter': 'Which chapter needs writing?',
       'tea-dd': 'Anything that needs a test?',
       'tea-concile': 'Two branches disagree? Send me to the merge.',
+      'tea-cide': 'Show me a screen, and I’ll say what a person would trip on.',
     } satisfies Record<HelperId, string>,
     orderLabel: (name: string) => `Order for ${name}`,
     orderRequired: 'Order is required.',

@@ -418,6 +418,7 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .member.git,.rm .helper-chip.git,.rm .bench-bot.git{--m:#0E7490;--mb:#E0F7FA}.rm .member.design,.rm .helper-chip.design,.rm .bench-bot.design{--m:#047857;--mb:#E3F8EF}.rm .member.docs,.rm .helper-chip.docs,.rm .bench-bot.docs{--m:#8A5300;--mb:#FEF6D8}.rm .member.tests,.rm .helper-chip.tests,.rm .bench-bot.tests{--m:#6D28D9;--mb:#F1ECFE}
 .rm.t-night .member.git,.rm.t-night .helper-chip.git,.rm.t-night .bench-bot.git{--m:#67E8F9;--mb:#0E3440}.rm.t-night .member.design,.rm.t-night .helper-chip.design,.rm.t-night .bench-bot.design{--m:#6EE7B7;--mb:#0F3A2E}.rm.t-night .member.docs,.rm.t-night .helper-chip.docs,.rm.t-night .bench-bot.docs{--m:#FCD34D;--mb:#3A3112}.rm.t-night .member.tests,.rm.t-night .helper-chip.tests,.rm.t-night .bench-bot.tests{--m:#C4B5FD;--mb:#2E2650}
 .rm .member.reconcile,.rm .helper-chip.reconcile,.rm .bench-bot.reconcile{--m:#BE123C;--mb:#FFE4E8}.rm.t-night .member.reconcile,.rm.t-night .helper-chip.reconcile,.rm.t-night .bench-bot.reconcile{--m:#FDA4AF;--mb:#3F1A22}
+.rm .member.decide,.rm .helper-chip.decide,.rm .bench-bot.decide{--m:#1D4ED8;--mb:#E3ECFF}.rm.t-night .member.decide,.rm.t-night .helper-chip.decide,.rm.t-night .bench-bot.decide{--m:#93C5FD;--mb:#172554}
 .rm .m-top{display:flex;align-items:flex-end;gap:16px;margin-top:-104px}
 .rm .m-top>div{padding-bottom:6px}
 .rm .portrait{flex:none;display:block}
@@ -493,6 +494,7 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .bot.done .whole{animation:ghop .9s ease-out 1,gfloat 4s ease-in-out .9s infinite}
 .rm .bot.failed .whole,.rm .bot.stopped .whole{animation:gshake .5s ease-in-out 1}
 .rm .reconcile .bot.idle *{animation-delay:-5.2s}
+.rm .decide .bot.idle *{animation-delay:-2.6s}
 .rm .bot.working .prop .px.a{animation:gpixel .8s steps(2,jump-none) infinite}
 .rm .bot.working .prop .px.b{animation:gpixel .8s steps(2,jump-none) .4s infinite}
 .rm .bot.asking .whole{animation:gtilt 2.4s ease-in-out infinite}

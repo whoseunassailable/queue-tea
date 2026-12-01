@@ -7,7 +7,7 @@ import { t } from '../../../l10n/en'
 const FILES = import.meta.glob('../../../../../agents/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 const LOGOS = import.meta.glob('../../../../../.claude-plugin/helpers/*.svg', { query: '?url', import: 'default', eager: true }) as Record<string, string>
 
-const KINDS: Record<HelperId, string> = { 'commit-chai-n': 'git', 'mocha-mockup': 'design', 'chai-pter': 'docs', 'tea-dd': 'tests', 'tea-concile': 'reconcile' }
+const KINDS: Record<HelperId, string> = { 'commit-chai-n': 'git', 'mocha-mockup': 'design', 'chai-pter': 'docs', 'tea-dd': 'tests', 'tea-concile': 'reconcile', 'tea-cide': 'decide' }
 
 export type Helper = { id: HelperId; name: string; role: string; kind: string; summary: string; skills: string[]; mention: string; logo: string }
 

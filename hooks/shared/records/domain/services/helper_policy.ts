@@ -12,6 +12,7 @@ export const HELPER_POLICIES: Record<HelperId, Invocation> = {
   'chai-pter': 'automatic',
   'commit-chai-n': 'automatic',
   'tea-concile': 'manual',
+  'tea-cide': 'manual',
 }
 
 // The helpers a profile has no stage for: the profile is the quest's nature.

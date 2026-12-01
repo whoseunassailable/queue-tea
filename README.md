@@ -18,7 +18,7 @@ A Claude Code mod that keeps one task per working folder, with parallel tasks in
 
 ## Commands
 
-These slash commands are registered in Claude Code. Codex uses the equivalent `$brew`, `$instant`, `$tea`, `$steep`, `$done`, `$feature` and `$queue-tea` skills with Queue-tea’s local MCP server. The five helpers are also available as Codex skills. See [Codex setup, behavior and limits](docs/codex-integration.md).
+These slash commands are registered in Claude Code. Codex uses the equivalent `$brew`, `$instant`, `$tea`, `$steep`, `$done`, `$feature` and `$queue-tea` skills with Queue-tea’s local MCP server. The six helpers are also available as Codex skills. See [Codex setup, behavior and limits](docs/codex-integration.md).
 
 | Command | Does |
 | --- | --- |
@@ -34,7 +34,7 @@ These slash commands are registered in Claude Code. Codex uses the equivalent `$
 
 ## Helpers
 
-Five subagents come with Queue-tea, each with a job, the skills for it and a logo of its own: a cup-bot in its colour, with its symbol rising where the steam would be. Ask for one by name ("have Commit Chai-n write the commits") or @-mention it. In the workspace app's Guild Hall you can also type an order on a helper's card and watch it work ([app/README.md](app/README.md)).
+Six subagents come with Queue-tea, each with a job, the skills for it and a logo of its own: a cup-bot in its colour, with its symbol rising where the steam would be. Ask for one by name ("have Commit Chai-n write the commits") or @-mention it. In the workspace app's Guild Hall you can also type an order on a helper's card and watch it work ([app/README.md](app/README.md)); Tea-cide's card opens its audit workspace instead.
 
 | | Helper | Its job | Skills it starts with |
 | --- | --- | --- | --- |
@@ -43,8 +43,9 @@ Five subagents come with Queue-tea, each with a job, the skills for it and a log
 | <img src=".claude-plugin/helpers/chai-pter.svg" width="72" alt="Chai-pter"> | **Chai-pter** (`queue-tea:chai-pter`) | Writing docs and keeping them true to the code, in plain writing that reads as a person wrote it. Uses `write-like-a-human`'s word and pattern lists when that skill is in `~/.claude/skills` | `documentation-and-adrs` |
 | <img src=".claude-plugin/helpers/tea-dd.svg" width="72" alt="Tea-DD"> | **Tea-DD** (`queue-tea:tea-dd`) | Tests for every feature and fix, in the project's own style; for a bug, the failing test first. It runs them and reports the results | `test-driven-development`, `verification-before-completion` |
 | <img src=".claude-plugin/helpers/tea-concile.svg" width="72" alt="Tea-Concile"> | **Tea-Concile** (`queue-tea:tea-concile`) | A merge that stopped on conflicts: it reads what both quests were for, keeps both where they fit, stages the result and leaves you each choice the quests made differently, marked on its file in Branches. It never commits | `tea-concile` |
+| <img src=".claude-plugin/helpers/tea-cide.svg" width="72" alt="Tea-cide"> | **Tea-cide** (`queue-tea:tea-cide`) | Design and decision audits on screenshots of your app: what's wrong for the person using it, why that matters and what should change. Each is a finding you approve, reject, defer, dismiss or send back for a closer look, and the approved ones go to BrewQuest as a note. It runs with read-only tools and never edits, runs or files anything. Its workspace is in the Guild Hall ([docs/tea-cide.md](docs/tea-cide.md)) | None |
 
-A sixth, **BrewQuest** (`queue-tea:brewquest`), isn't one to ask for. The workspace app's Notes page runs it on a note to draft quests for you to review, with read-only tools; nothing is filed until you press **File** ([docs/brewquest.md](docs/brewquest.md)).
+A seventh, **BrewQuest** (`queue-tea:brewquest`), isn't one to ask for. The workspace app's Notes page runs it on a note to draft quests for you to review, with read-only tools; nothing is filed until you press **File** ([docs/brewquest.md](docs/brewquest.md)).
 
 Queue-tea brings one skill of its own, **Tea-concile** (`queue-tea:tea-concile`), the procedure Tea-Concile follows. Branches in the app shows Tea-Concile beside a prepared merge with conflicts: press it or drag it onto the merge. Review work also says which files a merge would conflict in before you prepare it. Tea-Concile works only in that merge's folder, reads what each quest was for, keeps the higher version number, keeps both sides' rows in logs and lists, regenerates lockfiles and generated files, and combines code so both changes survive. Where the two quests really disagree, it leaves the file to you with its recommendation, shown on that file, and any resolution can go back to its conflict with **Put the conflict back** until you merge. For a merge you ran yourself, ask for Tea-Concile by name. It never commits. See [docs/tea-concile.md](docs/tea-concile.md). The other skills come from the agent-skills, superpowers and frontend-design plugins; a helper without one of them installed starts without it. Each helper's shell commands go through the same commit and push guard as Claude's.
 

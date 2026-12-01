@@ -8,10 +8,11 @@ import type { HelperId, TestProfile } from '../../../../types'
 const ALL: HelperId[] = ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd']
 const task = (on: HelperId[], testProfile?: TestProfile) => ({ helpers: { on, ran: [], reminded: false }, ...(testProfile === undefined ? {} : { testProfile }) })
 
-test('every helper has an invocation policy: the four quest helpers are automatic, Tea-Concile is manual', () => {
+test('every helper has an invocation policy: the four quest helpers are automatic, Tea-Concile and Tea-cide are manual', () => {
   expect(Object.keys(HELPER_POLICIES).sort()).toEqual([...HELPER_IDS].sort())
   expect(HELPER_IDS.filter(id => HELPER_POLICIES[id] === 'automatic').sort()).toEqual([...ALL].sort())
   expect(HELPER_POLICIES['tea-concile']).toBe('manual')
+  expect(HELPER_POLICIES['tea-cide']).toBe('manual')
 })
 
 test('a new quest has every quest helper on, and never Tea-Concile', () => {
@@ -105,7 +106,9 @@ test('a helper Rohan names in his last message runs, whatever its chip and the r
   expect(spawnDecision(task(ALL), 'commit-chai-n', 'have Tea-DD test it')).toBe('classify')
 })
 
-test("Tea-Concile is never the quest's to decide: it always starts", () => {
+test("Tea-Concile and Tea-cide are never the quest's to decide: they always start", () => {
+  expect(spawnDecision(task([]), 'tea-cide', '')).toBe('run')
+  expect(spawnDecision(task(ALL, deep), 'tea-cide', '', true)).toBe('run')
   expect(spawnDecision(task([]), 'tea-concile', '')).toBe('run')
   expect(spawnDecision(task(ALL, { id: 'quick', by: 'rohan' }), 'tea-concile', '')).toBe('run')
   expect(spawnDecision(task(ALL, deep), 'tea-concile', '', true)).toBe('run')

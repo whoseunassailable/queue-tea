@@ -28,7 +28,7 @@ export const createCodexServer = (context: CodexContext, log: Logger) => {
   const annotations = (readOnlyHint: boolean) => ({ readOnlyHint, destructiveHint: false, openWorldHint: false })
   const message = z.string().trim().min(1).max(CODEX_LIMITS.message)
   const taskId = z.string().trim().min(1).max(200)
-  const helper = z.enum(HELPER_IDS as ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd', 'tea-concile'])
+  const helper = z.enum(HELPER_IDS as ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd', 'tea-concile', 'tea-cide'])
   // Empty evidence passes the schema, so the review's refusal names what is missing instead of a schema error.
   const criterion = z.object({ met: z.boolean().describe(DONE_TOOL.met), evidence: z.string().trim().max(CODEX_LIMITS.checked).describe(DONE_TOOL.evidence) }).strict()
   const verdict = z.object({ implemented: z.boolean().describe(DONE_TOOL.implemented), evidence: z.string().trim().max(CODEX_LIMITS.checked).describe(DONE_TOOL.verdict) }).strict()

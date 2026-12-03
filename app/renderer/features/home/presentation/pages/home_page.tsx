@@ -149,8 +149,13 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
   const showDetail = !isFloating || isDetailOpen
 
   const list = useRef<HTMLDivElement>(null)
-  // The list keeps the picked card in view as the arrows move it.
+  // The list keeps the picked card in view as the arrows move it. Only the
+  // arrows: a pick that arrives with the page, or from a click, would scroll
+  // the whole screen and hide the tabs under the title bar.
+  const isMovedByKeys = useRef(false)
   useEffect(() => {
+    if (!isMovedByKeys.current) return
+    isMovedByKeys.current = false
     list.current?.querySelector('.hcard.on')?.scrollIntoView?.({ block: 'nearest' })
   }, [pickedId])
 
@@ -189,7 +194,10 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
     if (runFlowKey(key, inHand === null ? view : { ...view, active: inHand }, flow, actions)) return true
     if (key.kind === 'up' || key.kind === 'down') {
       const next = stepItem(visibleItemsOf(groups, remembered.folded, pages, pickedId), pickedId, key.kind === 'up' ? -1 : 1)
-      if (next !== null) pick(next.id)
+      if (next !== null) {
+        isMovedByKeys.current = true
+        pick(next.id)
+      }
     } else if (key.kind === 'detail' && picked !== null) setDetailOpen(true)
     else if (key.kind === 'start') {
       const quest = picked?.kind === 'row' && canStartRow(picked.row) ? picked.row.quest : nextUp

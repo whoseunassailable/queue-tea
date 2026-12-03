@@ -220,6 +220,24 @@ describe('a narrow window', () => {
 })
 
 describe('keys on Home', () => {
+  it('opening Home scrolls nothing, and the arrows keep the card they pick in view', async () => {
+    const scrolled = vi.fn()
+    Element.prototype.scrollIntoView = scrolled
+    try {
+      await open(inHand([MANA, RECIPE]))
+      expect(scrolled).not.toHaveBeenCalled()
+
+      await press(t.home.pick('Second quest'))
+      expect(scrolled).not.toHaveBeenCalled()
+
+      await key('ArrowDown')
+      expect(scrolled).toHaveBeenCalledTimes(1)
+      expect(scrolled.mock.contexts[0]).toBe(button(t.home.pick('Paused quest')).closest('li'))
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    }
+  })
+
   it('s starts the quest picked', async () => {
     const { engine } = await open(BOARD)
     await press(t.home.pick('Second quest'))

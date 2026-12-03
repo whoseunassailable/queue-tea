@@ -38,6 +38,13 @@ describe('the design tokens', () => {
     expect(hidden).toEqual([])
   })
 
+  it('keeps the scroll bar\'s room on every page, so the toolbar never moves between sections', () => {
+    const app = sheets.find(sheet => sheet.name.endsWith('app.css'))!.text
+    const main = app.match(/^\.rm \.main \{([^}]*)\}/m)?.[1] ?? ''
+
+    expect(main).toMatch(/scrollbar-gutter:\s*stable/)
+  })
+
   it('names the spacing, type, corner, width, layer and status tokens the screens share', () => {
     const names = [...tokens.matchAll(/(--[\w-]+)\s*:/g)].map(match => match[1])
 

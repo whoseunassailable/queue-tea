@@ -28,6 +28,9 @@ body,
   height: calc(100vh - var(--title-bar));
   padding-top: 0;
   overflow-y: auto;
+  /* The scroll bar's room is kept on every page, so the toolbar has the same
+     width whether a page scrolls or not and doesn't wrap on some pages only. */
+  scrollbar-gutter: stable;
 }
 
 /* The window drags from the strip across its top, which the panels start
@@ -869,6 +872,12 @@ body,
 .rm .detail-back {
   flex-basis: 100%;
   text-align: left;
+}
+
+/* With the scroll bar's room kept, the tabs give up 2 px a side, so at 1440 px
+   the tabs, the sky dial and + still share one line. */
+.rm .tab {
+  padding: 0 12px;
 }
 
 /* The dial's words go first, so the toolbar stays on one line. */

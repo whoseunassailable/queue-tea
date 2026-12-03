@@ -357,6 +357,19 @@ describe('filling a quest in from its checkpoint', () => {
 describe('Home\'s live lines', () => {
   const held = projectView(KEY, { active: activeQuest() })
 
+  it('shows a git note it could not read on a panel, and Try again reads git again', async () => {
+    const readLive = vi.fn(async (): Promise<Reply<LiveFacts>> => ({ ok: false, error: { message: "Couldn't check git for the active quest." } }))
+    await open('/home', held, { readLive })
+
+    const panel = (await screen.findByText("Couldn't check git for the active quest.")).closest('.live-note')
+    expect(panel?.classList.contains('panel')).toBe(true)
+    readLive.mockImplementation(live({ drift: ['The branch task/x is gone.'] }))
+    await act(() => void fireEvent.click(within(panel as HTMLElement).getByRole('button', { name: t.failed.tryAgain })))
+
+    expect(await screen.findByText('The branch task/x is gone.', { exact: false })).toBeTruthy()
+    expect(screen.queryByText("Couldn't check git for the active quest.")).toBeNull()
+  })
+
   it('shows drift under the card', async () => {
     await open('/home', held, { readLive: live({ drift: ['The branch task/x is gone.'] }) })
 

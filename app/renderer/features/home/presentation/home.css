@@ -46,6 +46,14 @@
   transform-origin: bottom center;
 }
 
+/* The dragon shrinks with its island and stands on it, so it stays inside the
+   smaller lair instead of rising over the HUD. */
+.rm .home .dragon {
+  bottom: 67px;
+  transform: scale(0.52);
+  transform-origin: 50% 100%;
+}
+
 .rm .home-quests {
   padding: 16px 18px 18px;
   display: flex;
@@ -196,4 +204,15 @@
   max-width: none;
   max-height: none;
   box-shadow: none;
+}
+
+/* When git can't be read, the note sits on a small panel, so it reads on any
+   sky, with Try again beside it. */
+.rm .home .live-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3h);
+  font-size: var(--text-small);
+  color: var(--ink2);
 }

@@ -70,7 +70,7 @@ const Glory = ({ view, game }: { view: ReadableView; game: Load<GameView> }) => 
   </section>
 )
 
-const LiveLines = ({ live, note, onSwitch }: { live: LiveFacts | null; note: string | null; onSwitch: () => void }) => (
+const LiveLines = ({ live, note, onSwitch, onRetry }: { live: LiveFacts | null; note: string | null; onSwitch: () => void; onRetry: () => void }) => (
   <>
     {live?.drift.map(line => (
       <p key={line} class="live-line">
@@ -87,7 +87,15 @@ const LiveLines = ({ live, note, onSwitch }: { live: LiveFacts | null; note: str
         )}
       </p>
     )}
-    {note !== null && <p class="hint">{note}</p>}
+    {note !== null && (
+      // On a panel, so it reads on any sky, with a way to look again.
+      <div class="live-note panel" role="status">
+        <span class="grow">{note}</span>
+        <button type="button" class="chip-btn" onClick={onRetry}>
+          {t.failed.tryAgain}
+        </button>
+      </div>
+    )}
   </>
 )
 
@@ -149,8 +157,13 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
   const showDetail = !isFloating || isDetailOpen
 
   const list = useRef<HTMLDivElement>(null)
-  // The list keeps the picked card in view as the arrows move it.
+  // The list keeps the picked card in view as the arrows move it. Only the
+  // arrows: a pick that arrives with the page, or from a click, would scroll
+  // the whole screen and hide the tabs under the title bar.
+  const isMovedByKeys = useRef(false)
   useEffect(() => {
+    if (!isMovedByKeys.current) return
+    isMovedByKeys.current = false
     list.current?.querySelector('.hcard.on')?.scrollIntoView?.({ block: 'nearest' })
   }, [pickedId])
 
@@ -189,7 +202,10 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
     if (runFlowKey(key, inHand === null ? view : { ...view, active: inHand }, flow, actions)) return true
     if (key.kind === 'up' || key.kind === 'down') {
       const next = stepItem(visibleItemsOf(groups, remembered.folded, pages, pickedId), pickedId, key.kind === 'up' ? -1 : 1)
-      if (next !== null) pick(next.id)
+      if (next !== null) {
+        isMovedByKeys.current = true
+        pick(next.id)
+      }
     } else if (key.kind === 'detail' && picked !== null) setDetailOpen(true)
     else if (key.kind === 'start') {
       const quest = picked?.kind === 'row' && canStartRow(picked.row) ? picked.row.quest : nextUp
@@ -237,7 +253,7 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
           ) : (
             <FlowCard flow={flow} actions={actions} />
           )}
-          <LiveLines live={live} note={failure} onSwitch={switchBranch} />
+          <LiveLines live={live} note={failure} onSwitch={switchBranch} onRetry={read.refresh} />
           <section class="home-quests panel" aria-labelledby="home-list-title">
             <div class="sec-h">
               <h2 id="home-list-title">{t.home.list(view.name)}</h2>

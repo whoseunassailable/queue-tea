@@ -178,6 +178,8 @@ test('BrewQuest reads a note with Claude Code, read-only, and files its draft un
     questions: ['Is the mobile app in scope?'],
     files: ['CLAUDE.md'],
   })
+  // The test before leaves on Quests, from the note's link to its quest.
+  await page.getByRole('link', { name: 'Notes', exact: true }).click()
   await page.getByRole('navigation', { name: 'Notes' }).getByRole('button', { name: /^Threat model/ }).click()
   await page.getByRole('button', { name: 'Turn into quests…' }).click()
   const sheet = page.getByRole('dialog', { name: 'Turn Threat model into quests' })

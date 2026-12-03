@@ -188,7 +188,11 @@ export const t = {
     calendar: "Reading this realm's calendar…",
     plan: 'Reading your backlog…',
   },
-  failed: { tryAgain: 'Try again', noAnswer: "Couldn't reach the app's engine. Try again, and restart the app if it keeps happening." },
+  failed: {
+    tryAgain: 'Try again',
+    noAnswer: "Couldn't reach the app's engine. Try again, and restart the app if it keeps happening.",
+    notShown: "Couldn't show this page. Try again, and restart the app if it keeps happening.",
+  },
   empty: {
     pickTitle: 'Pick a realm',
     pickLine: 'Choose one from the list to see its quests.',
@@ -1094,7 +1098,7 @@ export const t = {
     search: 'Search the backlog',
     searchHint: 'Titles and tags',
     filter: { status: 'Status', priority: 'Priority', difficulty: 'Difficulty', realm: 'Realm', tags: 'Tags', openRealm: (name: string) => `${name} (open now)`, noTags: 'No quest has a tag yet.' },
-    status: { ready: 'Ready', blocked: 'Blocked', active: 'Active', review: 'Review', done: 'Done' } satisfies Record<PlanStatus, string>,
+    status: { ready: 'Ready', blocked: 'Sealed', active: 'Active', review: 'Review', done: 'Done' } satisfies Record<PlanStatus, string>,
     statusHint: 'No status ticked shows every open quest.',
     views: {
       label: 'Saved views',

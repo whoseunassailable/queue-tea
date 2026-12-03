@@ -11,8 +11,11 @@
 /* The list */
 .rm .nt-list { display: flex; flex-direction: column; gap: 10px; padding: 14px; min-width: 0; max-height: calc(100vh - var(--title-bar) - 178px); overflow-y: auto; box-sizing: border-box; }
 .rm .nt-list .input { width: 100%; box-sizing: border-box; }
-.rm .nt-list-head { display: flex; align-items: center; gap: 8px; }
-.rm .nt-list-head h2 { margin: 0 auto 0 0; font-size: 20px; }
+.rm .nt-list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+/* The buttons stay whole and drop to a second row only when the column is too
+   narrow, so New note never breaks inside its pill. */
+.rm .nt-list-head h2 { margin: 0 auto 0 0; font-size: 20px; white-space: nowrap; }
+.rm .nt-list-head .chip-btn { white-space: nowrap; }
 .rm .nt-list-head h2 .sub { font-family: 'Nunito Sans', sans-serif; font-size: 12px; }
 .rm .nt-folders { min-height: 0; overflow-y: auto; }
 .rm .nt-paging { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

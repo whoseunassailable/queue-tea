@@ -60,6 +60,8 @@ const FIRST = [
 ]
 
 const recordFile = () => join(home, '.queue-tea/projects', `${KEY}.json`)
+// Home's list of the realm's quests.
+const homeQuests = () => page.getByRole('region', { name: "Demo realm's quests" })
 
 // The way the engine writes: a temp file swapped over the record.
 const replaceRecord = async (tasks: Task[]) => {
@@ -121,6 +123,15 @@ test('Home shows the record, the session and the game', async () => {
   await expect(page.getByText('38% mana')).toBeVisible()
 })
 
+test('on Home the dragon stands inside its lair, clear of the HUD', async () => {
+  const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!
+  const [lair, art, hud] = [await box('.home .lair'), await box('.home .dragon svg'), await box('.hud')]
+
+  expect(art.y).toBeGreaterThanOrEqual(lair.y)
+  expect(art.y + art.height).toBeLessThanOrEqual(lair.y + lair.height)
+  expect(art.y).toBeGreaterThanOrEqual(hud.y + hud.height)
+})
+
 test('Quests shows the board, with the sealed quest apart', async () => {
   await page.getByRole('link', { name: 'Quests', exact: true }).click()
   await expect(page.locator('.board-list .qc-title').first()).toHaveText('Fix the documentation')
@@ -131,11 +142,11 @@ test('Quests shows the board, with the sealed quest apart', async () => {
 test('a change on disk reaches the window', async () => {
   await replaceRecord([...FIRST, task({ id: 'new', title: 'Filed from a session', priority: 'urgent', created: '2026-10-19T09:00:00+02:00' })])
 
-  await expect(page.locator('.board').getByText('Filed from a session')).toBeVisible({ timeout: 8_000 })
+  await expect(homeQuests().getByText('Filed from a session')).toBeVisible({ timeout: 8_000 })
 })
 
 test('the sky can be fixed, and the panels stay where they are', async () => {
-  const panel = page.locator('.board')
+  const panel = homeQuests()
   await page.getByRole('button', { name: 'Day sky' }).click()
   await expect(page.locator('.rm')).toHaveClass(/t-day/)
   const before = await panel.boundingBox()

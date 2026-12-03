@@ -68,6 +68,16 @@ test.afterAll(async () => {
   await rm(home, { recursive: true, force: true })
 })
 
+test("each helper's name sits inside its card, under the top border", async () => {
+  // Wait for Guild Hall to draw its cards, so an empty page can't pass.
+  await expect(page.locator('.member').first()).toBeVisible()
+  const cards = await page.locator('.member').all()
+  for (const card of cards) {
+    const [box, name] = [(await card.boundingBox())!, (await card.locator('.m-name').boundingBox())!]
+    expect(name.y - box.y).toBeGreaterThanOrEqual(8)
+  }
+})
+
 test('an empty order is caught before anything is sent', async () => {
   await card('Tea-DD').getByRole('button', { name: 'Send' }).click()
 

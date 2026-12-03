@@ -75,13 +75,25 @@ describe('the Designs page', () => {
     expect(await screen.findByRole('heading', { name: '5.4.3' })).toBeTruthy()
   })
 
+  it('shows a failed read as the full-width failed slot, keeping Show in Finder in the header', async () => {
+    const { engine } = await open({ readDesigns: async () => ({ ok: false, error: { message: "Couldn't read this realm's designs." } }) })
+
+    const slot = (await screen.findByRole('heading', { name: t.designs.failedTitle('a') })).closest('.state-slot') as HTMLElement
+    expect(slot).toBeTruthy()
+    expect(slot.textContent).toContain("Couldn't read this realm's designs.")
+    expect(within(slot).getAllByRole('button').map(button => button.textContent)).toEqual([t.failed.tryAgain])
+    const header = document.querySelector<HTMLElement>('header.page-h')!
+    await press(t.designs.showInFinder, header)
+    expect(engine.showDesigns).toHaveBeenCalledWith(KEY)
+  })
+
   it('heads a realm with no versions with Designs, its meta, Show in Finder and File design quest last, and no history rail', async () => {
     await open()
 
     const slot = (await screen.findByRole('heading', { name: t.designs.emptyTitle('a') })).closest('.state-slot') as HTMLElement
     const header = document.querySelector<HTMLElement>('header.page-h')!
     expect(within(header).getByRole('heading', { level: 1 }).textContent).toBe(t.designs.title)
-    expect(within(header).getByText(t.designs.pageMeta('a', 0, 0)).textContent).toBe('a · no versions yet · docs/designs/')
+    expect(within(header).getByText(t.designs.pageMeta('a', 0, 0)).textContent).toBe('a · docs/designs/')
     const buttons = within(header).getAllByRole('button')
     expect(buttons.map(button => button.textContent)).toEqual([t.designs.showInFinder, t.designs.fileDesignQuest])
     expect(buttons.at(-1)!.classList.contains('primary')).toBe(true)
@@ -94,7 +106,8 @@ describe('the Designs page', () => {
   it('counts the versions in the header once there are some, leaving Next version as the primary', async () => {
     await open({ readDesigns: designsOf([row('5.4.3'), row('5.4.2')]), readDesignVersion: versionOf(), readDesign: readEach })
 
-    await screen.findByRole('heading', { name: '5.4.3' })
+    await screen.findByRole('heading', { name: '5.4.3', level: 2 })
+    expect(screen.getAllByRole('heading', { level: 1 }).map(heading => heading.textContent)).toEqual([t.designs.title])
     const header = document.querySelector<HTMLElement>('header.page-h')!
     expect(within(header).getByText(t.designs.pageMeta('a', 2, 0)).textContent).toBe('a · 2 versions · docs/designs/')
     expect(within(header).getAllByRole('button').map(button => button.textContent)).toEqual([t.designs.showInFinder])
@@ -607,7 +620,7 @@ describe('moving between designs in the editor', () => {
 
     await press('‹ 5.4.3')
 
-    expect(await screen.findByRole('heading', { name: '5.4.3', level: 1 })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: '5.4.3', level: 2 })).toBeTruthy()
     expect(screen.getByRole('button', { name: t.designs.nextVersion })).toBeTruthy()
     expect(vi.mocked(engine.readDesignVersion).mock.calls.length).toBeGreaterThan(reads)
   })

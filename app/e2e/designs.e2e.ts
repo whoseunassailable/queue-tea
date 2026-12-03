@@ -109,7 +109,7 @@ test.afterAll(async () => {
 test('⌘3 opens Designs at the newest version that reads', async () => {
   await page.keyboard.press('Meta+3')
 
-  await expect(page.getByRole('heading', { name: '5.4.3', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '5.4.3', level: 2 })).toBeVisible()
   expect(page.url()).toContain('#/designs')
   await expect(page.getByRole('button', { name: /^Welcome/ })).toBeVisible()
   await expect(page.getByText('docs/designs/5.4.3/live-walk.design.json: It has a mistake near line 5.', { exact: false })).toBeVisible()
@@ -119,7 +119,7 @@ test('a version in the history rail shows its designs, and one that does not rea
   const rail = page.getByRole('complementary', { name: 'History' })
 
   await rail.getByRole('button', { name: /^Onboarding pass 2/ }).click()
-  await expect(page.getByRole('heading', { name: 'Onboarding pass 2', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Onboarding pass 2', level: 2 })).toBeVisible()
   await expect(page.locator('.dz-cards').getByRole('button')).toHaveCount(1)
 
   await rail.getByRole('button', { name: /^5\.4\.2/ }).click()
@@ -127,7 +127,7 @@ test('a version in the history rail shows its designs, and one that does not rea
   await expect(page.getByText('It has a mistake near line 3.', { exact: false })).toBeVisible()
 
   await rail.getByRole('button', { name: /^5\.4\.3/ }).click()
-  await expect(page.getByRole('heading', { name: '5.4.3', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '5.4.3', level: 2 })).toBeVisible()
 })
 
 test('Approve version names Rohan and the time, badges the rail, and keeps the rest of version.json', async () => {
@@ -267,7 +267,7 @@ test('the last design, which does not read, has Next off, and Previous goes back
 
 test('Next version files a quest from the open comments and shows the version coming', async () => {
   await page.getByRole('button', { name: '‹ 5.4.3' }).click()
-  await expect(page.getByRole('heading', { name: '5.4.3', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '5.4.3', level: 2 })).toBeVisible()
   await expect(page.getByText('3 open comments on 1 design.', { exact: false })).toBeVisible()
 
   await page.getByRole('button', { name: 'Next version…' }).click()

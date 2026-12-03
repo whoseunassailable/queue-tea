@@ -4,7 +4,7 @@ import type { Priority } from '../../../../../../types'
 import type { ActiveQuest, EngineApi } from '../../../../../shared/engine_api'
 import { dayOf } from '../../../../core/domain/format'
 import { PageHeader } from '../../../../core/widgets/page_header'
-import { Spinner } from '../../../../core/widgets/states'
+import { Empty, Spinner } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
 import { useWindowWidth } from '../../../../core/widgets/window_width'
 import { t } from '../../../../l10n/en'
@@ -72,6 +72,8 @@ export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, sa
   const rows = [...ready, ...sealed]
   const open = openRow(rows, picked)
   const isEmpty = view.ready.length === 0 && view.sealed.length === 0
+  // A realm with no quests at all has nothing to search or filter.
+  const hasNoQuests = isEmpty && view.activeQuests.length === 0
   // The pane shows the quest in hand once it's picked, and while it stays so.
   const activeOpen = view.activeQuests.find(quest => quest.id === picked) ?? null
   const search = shown.search.trim()
@@ -214,8 +216,15 @@ export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, sa
           ? showsSection(filters, 'judgement') && <JudgementCard key={active.id} active={active} session={active.session ?? view.session} actions={actions} kind="compact" />
           : showsSection(filters, 'active') && <ActiveCard key={active.id} active={active} session={active.session ?? view.session} actions={actions} kind="compact" onDetail={() => openDetail(active.id)} />)}
         {/* With the board filtered away, the search and filters stay where they can bring it back. */}
-        {!showsSection(filters, 'ready') && tools}
-        {showsSection(filters, 'ready') && <section class="board-list panel" aria-labelledby="qb-h">
+        {!hasNoQuests && !showsSection(filters, 'ready') && tools}
+        {hasNoQuests && (
+          <Empty isSlot title={t.empty.boardTitle} line={t.empty.boardLine}>
+            <button type="button" class="btn" onClick={() => onSheet({ kind: 'new', parentId: null })}>
+              {t.empty.fileOne}
+            </button>
+          </Empty>
+        )}
+        {!hasNoQuests && showsSection(filters, 'ready') && <section class="board-list panel" aria-labelledby="qb-h">
           <div class="sec-row">
             <h2 id="qb-h">{t.board.title}</h2>
             <span class="sec-sub">{t.board.counts(view.canStart, view.sealedCount)}</span>

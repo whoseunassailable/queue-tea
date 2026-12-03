@@ -24,6 +24,7 @@ const weekRange = (first: string, last: string) => (first.slice(5, 7) === last.s
 const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const WEEKDAYS_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const weekdayNameOf = (day: string) => WEEKDAYS_LONG[(new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7] ?? ''
+const NEW_NOTE_KEYS = '⇧⌘N'
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 // "in 3 days", "today", "2 days ago", from a count of days.
 const daysAway = (n: number) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : n === -1 ? 'yesterday' : n > 0 ? `in ${n} days` : `${-n} days ago`)
@@ -379,7 +380,8 @@ export const t = {
     loadingWhere: (realm: string) => `Looking in docs/designs/ in ${realm}`,
     title: 'Designs',
     // Beside the page's title: the realm, its versions and where they're kept.
-    pageMeta: (realm: string, n: number, coming: number) => `${realm} · ${n === 0 ? 'no versions yet' : plural(n, 'version', 'versions')}${coming > 0 ? ` · ${coming} coming` : ''} · docs/designs/`,
+    // With no versions the empty slot says so, so the meta leaves it out.
+    pageMeta: (realm: string, n: number, coming: number) => `${realm}${n === 0 ? '' : ` · ${plural(n, 'version', 'versions')}`}${coming > 0 ? ` · ${coming} coming` : ''} · docs/designs/`,
     history: 'History',
     versions: (n: number, coming: number) => `${n} ${n === 1 ? 'version' : 'versions'}${coming > 0 ? ` · ${coming} coming` : ''}`,
     railEmpty: 'No versions yet. They appear here as Claude drafts them.',
@@ -419,6 +421,7 @@ export const t = {
     fixLine: 'Fix the file, or ask Claude to, then try again.',
     othersWork: (n: number) => `The other ${n} ${n === 1 ? 'version still works' : 'versions still work'}. Pick one from the history.`,
     emptyTitle: (realm: string) => `No designs in ${realm} yet`,
+    failedTitle: (realm: string) => `Couldn't read ${realm}'s designs`,
     emptyLine: { before: 'Use ', action: 'File design quest', after: ' to have Claude draft the first version. It shows here once its branch is merged.' },
     fileDesignQuest: 'File design quest…',
     emptyHint: 'Already have designs somewhere else? Move them into docs/designs/ and they show up here.',
@@ -576,12 +579,12 @@ export const t = {
     emptyHint: 'Notes are plain Markdown files, so Obsidian can open them too.',
     // Beside the page's title: the realm and how many notes it holds.
     meta: (realm: string, n: number) => `${realm} · ${plural(n, 'note', 'notes')}`,
-    newNoteTitle: 'New note (⇧⌘N)',
+    newNoteTitle: `New note (${NEW_NOTE_KEYS})`,
     captureHint: 'Ideas you jot here land in Inbox.',
     loadingWhere: (folder: string) => `Looking in ${folder}`,
     failedTitle: (realm: string) => `Couldn't read ${realm}'s notes`,
     showInFinder: 'Show in Finder',
-    newNoteKeys: '⇧⌘N',
+    newNoteKeys: NEW_NOTE_KEYS,
     archivedHeader: 'Archived',
     details: 'Details',
     showList: 'Notes',
@@ -1441,6 +1444,8 @@ export const t = {
     switched: (branch: string) => `Switched to ${branch}`,
     warningLabel: 'A commit appeared',
     couldntCheck: "Couldn't check git for this quest.",
+    // Outside the quest's own card, the notice names the quest it's about.
+    couldntCheckFor: (title: string | null) => (title === null ? "Couldn't check git for the active quest." : `Couldn't check git for ${title}.`),
   },
   terminal: { terminal: 'Terminal', iterm: 'iTerm2', vscode: 'VS Code' } satisfies Record<TerminalChoice, string>,
   flow: {

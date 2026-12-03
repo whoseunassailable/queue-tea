@@ -118,8 +118,11 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
   const read = useEngineRead(engine, () => engine.readLive(view.key), [view.key, view.active?.id, view.active?.branch])
   const [dismissed, setDismissed] = useState<string | null>(null)
   const live = read.load.status === 'ready' ? read.load.data : null
-  // A git read that failed, now or on a refresh, in plain words with Try again.
-  const gitNotice = read.note !== null || read.load.status === 'failed' ? <Notice line={t.live.couldntCheck} onRetry={read.refresh} /> : null
+  // A git read that failed, now or on a refresh, in plain words with Try again,
+  // and the engine's own words on hover. In the quest's card it's "this quest";
+  // elsewhere it names the quest, so it can't read as the one above it.
+  const gitDetail = read.note ?? (read.load.status === 'failed' ? read.load.message : null)
+  const gitNoticeOf = (line: string) => (gitDetail === null ? null : <Notice line={line} detail={gitDetail} onRetry={read.refresh} />)
   const warning = live?.warning != null && live.warning !== dismissed ? live.warning : null
   const switchBranch = () => {
     if (live?.mismatch?.uncommitted === null) void onSwitch(live.mismatch.branch).then(isDone => isDone && read.refresh())
@@ -218,7 +221,7 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
   const isOn = (id: string) => id === pickedId
   // The git notice belongs to the quest in hand's card; when that card isn't
   // on screen, it sits at the top of the realm's quests instead.
-  const isNoticeInCard = showDetail && picked?.kind === 'active' && picked.quest.review === null
+  const isNoticeInCard = showDetail && picked?.kind === 'active' && picked.quest.id === view.active?.id && picked.quest.review === null
   const isEmpty = view.ready.length === 0 && view.sealed.length === 0
   const isNothing = dashboard.isNarrowed && items.length === 0
   const shown = (group: HomeGroup) => shownOf(groups[group], pages[group], pickedId)
@@ -255,7 +258,7 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
               <h2 id="home-list-title">{t.home.list(view.name)}</h2>
               <span class="sec-sub">{t.home.counts(view.activeQuests.length, view.canStart, view.sealedCount)}</span>
             </div>
-            {!isNoticeInCard && gitNotice}
+            {!isNoticeInCard && gitNoticeOf(t.live.couldntCheckFor(view.active?.title ?? null))}
             <SearchAndFilters view={board} hasTime={view.budget !== null} searchBox={searchBox} onChange={patch => setBoard({ ...board, ...patch })} onClear={() => setBoard({ ...board, filters: EMPTY_BOARD.filters })} />
             {isNothing && (
               <p class="hint">
@@ -304,7 +307,7 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
           {isPaged ? t.home.back : '✕'}
         </button>
       )}
-      {showDetail && <HomeDetail engine={engine} view={view} picked={picked} flow={flow} actions={homeActions} edits={edits} questNotes={questNotes} savedQuest={savedQuest} onSheet={onSheet} liveNotice={isNoticeInCard ? gitNotice : null} />}
+      {showDetail && <HomeDetail engine={engine} view={view} picked={picked} flow={flow} actions={homeActions} edits={edits} questNotes={questNotes} savedQuest={savedQuest} onSheet={onSheet} liveNotice={isNoticeInCard ? gitNoticeOf(t.live.couldntCheck) : null} />}
     </main>
   )
 }

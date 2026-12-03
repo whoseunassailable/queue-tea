@@ -93,9 +93,10 @@ export const ActionLine = ({ parts }: { parts: { before: string; action: string;
 )
 
 // A part of the page failed while the rest drew: one row, inside the panel the
-// failed part belongs to, never loose between panels.
-export const Notice = ({ line, onRetry }: { line: string; onRetry: () => void }) => (
-  <div class="state-notice" role="alert">
+// failed part belongs to, never loose between panels. A detail that says more
+// than the line, such as the engine's own words, shows on hover.
+export const Notice = ({ line, detail, onRetry }: { line: string; detail?: string | null; onRetry: () => void }) => (
+  <div class="state-notice" role="alert" title={detail != null && detail !== line ? detail : undefined}>
     <Mark />
     <span>{line}</span>
     <button type="button" class="chip-btn" onClick={onRetry}>

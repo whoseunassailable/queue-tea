@@ -357,12 +357,13 @@ describe('filling a quest in from its checkpoint', () => {
 describe('Home\'s live lines', () => {
   const held = projectView(KEY, { active: activeQuest() })
 
-  it('shows git it could not read as a notice in the active quest\'s card, never the engine\'s words, and Try again reads git again', async () => {
+  it('shows git it could not read as a notice in the active quest\'s card, the engine\'s words only on hover, and Try again reads git again', async () => {
     const readLive = vi.fn(async (): Promise<Reply<LiveFacts>> => ({ ok: false, error: { message: "Couldn't check git for the active quest." } }))
     await open('/home', held, { readLive })
 
     const notice = (await screen.findByText(t.live.couldntCheck)).closest('.state-notice') as HTMLElement
     expect(notice.closest('section.quest')).toBeTruthy()
+    expect(notice.getAttribute('title')).toBe("Couldn't check git for the active quest.")
     expect(notice.previousElementSibling?.classList.contains('q-status')).toBe(true)
     expect(screen.queryByText("Couldn't check git for the active quest.")).toBeNull()
     expect(document.querySelector('header.page-h')).toBeNull()
@@ -380,9 +381,18 @@ describe('Home\'s live lines', () => {
 
     await press(t.home.pick('Other quest'))
 
-    const notice = (await screen.findByText(t.live.couldntCheck)).closest('.state-notice') as HTMLElement
+    // Outside the card it names the quest in hand, so it can't read as the one picked.
+    const notice = (await screen.findByText("Couldn't check git for Active one.")).closest('.state-notice') as HTMLElement
     expect(notice.closest('.home-quests')).toBeTruthy()
-    expect(screen.getAllByText(t.live.couldntCheck)).toHaveLength(1)
+    expect(screen.queryByText(t.live.couldntCheck)).toBeNull()
+    expect(screen.getAllByText(t.live.couldntCheckFor('Active one'))).toHaveLength(1)
+  })
+
+  it('gives no hover detail when the engine says no more than the notice does', async () => {
+    await open('/home', held, { readLive: async () => ({ ok: false, error: { message: t.live.couldntCheck } }) })
+
+    const notice = (await screen.findByText(t.live.couldntCheck)).closest('.state-notice') as HTMLElement
+    expect(notice.hasAttribute('title')).toBe(false)
   })
 
   it('shows drift under the card', async () => {
@@ -482,5 +492,17 @@ describe('the Quests page header', () => {
 
     expect(screen.queryByRole('region', { name: t.board.title })).toBeNull()
     expect(screen.getByRole('searchbox', { name: t.filters.search })).toBeTruthy()
+  })
+
+  it('shows a realm with no quests as a full-width empty slot, with no search or filters over it', async () => {
+    await open('/quests', projectView(KEY))
+
+    const slot = screen.getByRole('heading', { name: t.empty.boardTitle }).closest('.state-slot') as HTMLElement
+    expect(slot).toBeTruthy()
+    expect(within(slot).getByText(t.empty.boardLine)).toBeTruthy()
+    expect(screen.queryByRole('searchbox', { name: t.filters.search })).toBeNull()
+    expect(screen.queryByRole('region', { name: t.board.title })).toBeNull()
+    await act(() => void fireEvent.click(within(slot).getByRole('button', { name: t.empty.fileOne })))
+    expect(await screen.findByRole('dialog')).toBeTruthy()
   })
 })

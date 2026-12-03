@@ -226,7 +226,7 @@ const VersionScope = ({ engine, realm, name, row, view, rail, filed, onFiled, on
         )}
         <header class="dz-head panel">
           <div>
-            <h1>{row.label}</h1>
+            <h2>{row.label}</h2>
             <p class="sub">
               <b>{t.designs.by(row.by)}</b> · {t.designs.meta(row.made, row.from, data.designs.length)}
             </p>
@@ -398,6 +398,15 @@ export const DesignsPage = ({ engine, realm, name, onQuests }: { engine: EngineA
     />
   )
 
+  if (list.load.status === 'failed') {
+    // Show in Finder stays in the header, so the slot only offers Try again.
+    return (
+      <main class="page dz-page">
+        {header}
+        <Failed isSlot title={t.designs.failedTitle(name)} message={list.load.message} onRetry={list.retry} />
+      </main>
+    )
+  }
   if (view === null) {
     return (
       <main class="page dz-page">

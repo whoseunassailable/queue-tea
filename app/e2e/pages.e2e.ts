@@ -220,3 +220,20 @@ test('the pages with the one header name themselves, keep one primary last, and 
     await sizeTo(1440, 900)
   }
 })
+
+test("a longer meta shortens itself rather than moving the header's buttons", async () => {
+  await sizeTo(920, 900)
+  try {
+    await page.evaluate(() => void (window.location.hash = '#/chronicle'))
+    const all = page.locator('header.page-h').getByRole('button', { name: 'All realms', exact: true })
+    const before = await all.boundingBox()
+    await all.click()
+    await expect(page.locator('header.page-h .page-h-meta')).toHaveText('Across all realms')
+    const after = await all.boundingBox()
+    expect(after!.y).toBeCloseTo(before!.y, 0)
+    expect(after!.x).toBeCloseTo(before!.x, 0)
+    await page.locator('header.page-h').getByRole('button', { name: 'This realm', exact: true }).click()
+  } finally {
+    await sizeTo(1440, 900)
+  }
+})

@@ -31,7 +31,8 @@ const open = async (hash: string, over: Partial<EngineApi> = {}) => {
     render(<App workspace={workspace} engine={engine} />)
     await workspace.start()
   })
-  await screen.findByRole('heading', { level: 1, name: p.title })
+  // The view switch is drawn only once the plan is read.
+  await screen.findByRole('group', { name: p.modes })
 
   return { engine, changePlan: (over.changePlan ?? changePlan) as typeof changePlan }
 }
@@ -55,7 +56,9 @@ describe('the backlog', () => {
 
     await act(() => void fireEvent.keyDown(document.body, { key: '9', metaKey: true }))
     await waitFor(() => expect(window.location.hash).toBe('#/plan'))
-    expect(await screen.findByRole('heading', { level: 1, name: p.title })).toBeTruthy()
+    // The header draws its name before the plan is read, so wait for the summary.
+    expect(await screen.findByText(p.summary(5, 7, 2))).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: p.title })).toBeTruthy()
     expect(screen.getByRole('link', { name: t.nav.plan }).getAttribute('aria-current')).toBe('page')
 
     expect(rowOf('Billing saga').className).toContain('d0')
@@ -64,6 +67,18 @@ describe('the backlog', () => {
     expect(screen.queryByRole('button', { name: p.row.open('Write docs') })).toBeNull()
     expect(screen.getByText(p.summary(5, 7, 2))).toBeTruthy()
     expect(within(rowOf('Payment reminders')).getByText(p.row.waitsFor('Send invoices'))).toBeTruthy()
+  })
+
+  it('names itself in its header while the plan is still being read', async () => {
+    window.location.hash = '#/plan'
+    const { engine } = fakeEngine({ readProject: async key => ok(projectView(key, VIEW)), readPlan: () => new Promise(() => {}) })
+    const workspace = createWorkspace(engine)
+    await act(async () => {
+      render(<App workspace={workspace} engine={engine} />)
+      await workspace.start()
+    })
+    expect(await screen.findByText(t.loading.plan)).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: p.title })).toBeTruthy()
   })
 
   it('filters by search and saves the view, which reopens as it was saved', async () => {

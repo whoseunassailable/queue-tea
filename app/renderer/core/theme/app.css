@@ -1249,7 +1249,9 @@ body,
 }
 
 /* Quest branches remain legible with long branch names and narrow windows. */
-.rm .branch-page { display: grid; gap: var(--space-3h); min-width: 0; max-width: var(--width-page); margin: auto; padding: var(--space-4) var(--space-6); }
+/* It starts under the HUD at full width, like every other page, rather than
+   floating in the middle of the window. */
+.rm .branch-page { display: grid; align-content: start; gap: var(--space-3h); min-width: 0; }
 .rm .branch-card { padding: var(--space-5); }
 .rm .branch-heading { padding: var(--space-4) var(--space-5); }
 .rm .branch-heading h1, .rm .branch-card h3 { margin: 0 0 var(--space-2h); }
@@ -1322,7 +1324,6 @@ body,
 .rm .branch-review .conflict-result { min-height: 180px; font-family: var(--font-mono); }
 .rm .branch-heading .sec-row { justify-content: space-between; }
 .rm .branch-heading p { margin: var(--space-2) 0; }
-@media (max-width: 700px) { .rm .branch-page { padding: var(--space-3); } }
 
 .rm .live-terminal { white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; max-height: 300px; padding: var(--space-3h); background: #071a20; color: #d1f0dc; border: 1px solid var(--line-soft); border-radius: var(--radius); font: var(--text-small)/1.6 var(--font-mono); }
 .rm .check-runs { padding-left: var(--space-5); }
@@ -1332,12 +1333,14 @@ body,
   grid-template-columns: 1fr auto;
   align-items: center;
   gap: var(--space-1h);
-  margin: 0 var(--space-2);
+  margin: 0;
   color: var(--ink2);
 }
-.rm .app-update > .side-link { margin: 0; padding: var(--space-1h) 0; display: flex; gap: var(--space-2); align-items: baseline; }
+/* Settings keeps the same 12 px inset as the sidebar links above it, so its
+   highlight spans the row and its word lines up with Library. */
+.rm .app-update > .side-link { margin: 0; padding: var(--space-1h) 12px; display: flex; gap: var(--space-2); align-items: baseline; }
 .rm .app-version { font-variant-numeric: tabular-nums; font-size: var(--text-small); white-space: nowrap; color: var(--ink3); }
-.rm .app-update p { grid-column: 1 / -1; margin: 0; font-size: var(--text-caption); line-height: var(--leading-caption); overflow-wrap: anywhere; }
+.rm .app-update p { grid-column: 1 / -1; margin: 0; padding: 0 12px; font-size: var(--text-caption); line-height: var(--leading-caption); overflow-wrap: anywhere; }
 .rm .app-update .spinner { width: 13px; height: 13px; margin-right: var(--space-1); vertical-align: middle; }
 .rm .update-button {
   display: inline-flex;

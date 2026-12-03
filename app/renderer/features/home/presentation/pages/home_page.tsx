@@ -70,7 +70,7 @@ const Glory = ({ view, game }: { view: ReadableView; game: Load<GameView> }) => 
   </section>
 )
 
-const LiveLines = ({ live, note, onSwitch }: { live: LiveFacts | null; note: string | null; onSwitch: () => void }) => (
+const LiveLines = ({ live, note, onSwitch, onRetry }: { live: LiveFacts | null; note: string | null; onSwitch: () => void; onRetry: () => void }) => (
   <>
     {live?.drift.map(line => (
       <p key={line} class="live-line">
@@ -87,7 +87,15 @@ const LiveLines = ({ live, note, onSwitch }: { live: LiveFacts | null; note: str
         )}
       </p>
     )}
-    {note !== null && <p class="hint">{note}</p>}
+    {note !== null && (
+      // On a panel, so it reads on any sky, with a way to look again.
+      <div class="live-note panel" role="status">
+        <span class="grow">{note}</span>
+        <button type="button" class="chip-btn" onClick={onRetry}>
+          {t.failed.tryAgain}
+        </button>
+      </div>
+    )}
   </>
 )
 
@@ -245,7 +253,7 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
           ) : (
             <FlowCard flow={flow} actions={actions} />
           )}
-          <LiveLines live={live} note={failure} onSwitch={switchBranch} />
+          <LiveLines live={live} note={failure} onSwitch={switchBranch} onRetry={read.refresh} />
           <section class="home-quests panel" aria-labelledby="home-list-title">
             <div class="sec-h">
               <h2 id="home-list-title">{t.home.list(view.name)}</h2>

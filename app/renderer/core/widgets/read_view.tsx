@@ -6,8 +6,8 @@ import { t } from '../../l10n/en'
 import { Failed, Loading } from './states'
 
 // A page that throws while it draws says so, instead of going blank. Try again
-// reads once more and draws again.
-class Drawn extends Component<{ onRetry: () => void; children: ComponentChildren }, { hasFailed: boolean }> {
+// reads once more and draws again, and so does a fresh read that arrives.
+class Drawn extends Component<{ data: unknown; onRetry: () => void; children: ComponentChildren }, { hasFailed: boolean }> {
   state = { hasFailed: false }
 
   static getDerivedStateFromError() {
@@ -16,6 +16,10 @@ class Drawn extends Component<{ onRetry: () => void; children: ComponentChildren
 
   componentDidCatch(error: unknown) {
     console.error(error)
+  }
+
+  componentDidUpdate(before: { data: unknown }) {
+    if (this.state.hasFailed && before.data !== this.props.data) this.setState({ hasFailed: false })
   }
 
   render() {
@@ -42,7 +46,7 @@ export const ReadView = <T,>({ read, line, children }: { read: EngineRead<T>; li
           {note}
         </p>
       )}
-      <Drawn onRetry={retry}>{children(load.data)}</Drawn>
+      <Drawn data={load.data} onRetry={retry}>{children(load.data)}</Drawn>
     </>
   )
 }

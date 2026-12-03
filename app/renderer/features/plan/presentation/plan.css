@@ -53,8 +53,14 @@
   align-self: flex-end;
 }
 
+/* On a pill of its own, so it reads over the sky like every other line. */
 .rm .pl-summary {
+  width: fit-content;
   margin: 0;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--pn);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
   font-size: 12px;
   font-weight: 700;
   color: var(--ink2);
@@ -209,7 +215,7 @@
   border-radius: 999px;
   font-size: 11px;
   font-weight: 800;
-  background: var(--card);
+  background: var(--pn);
   color: var(--ink2);
   box-shadow: inset 0 0 0 1px var(--line-soft);
 }
@@ -404,7 +410,7 @@
 
 /* The quest board */
 .rm .pl-lanes {
-  align-self: flex-start;
+  width: fit-content;
   align-items: center;
 }
 
@@ -542,7 +548,7 @@
 }
 
 .rm .pl-blocker.reason {
-  background: var(--card);
+  background: var(--pn);
   color: var(--ink2);
   box-shadow: inset 0 0 0 1px var(--line-soft);
 }

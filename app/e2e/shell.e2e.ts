@@ -208,6 +208,14 @@ test('below 1180 px the detail floats over the list, and closes', async () => {
   await expect(page.locator('.detail')).toBeHidden()
 })
 
+test('between 900 and 1179 px the HUD keeps to one row', async () => {
+  await resize(1000, 700)
+  const tops = await page.locator('.top > .hud > .hud-chip').evaluateAll(chips => chips.map(chip => Math.round(chip.getBoundingClientRect().top)))
+
+  expect(tops.length).toBeGreaterThan(2)
+  expect(new Set(tops).size).toBe(1)
+})
+
 test('below 900 px the sidebar goes, the tabs are a menu and the detail is a page', async () => {
   await resize(760, 600)
 

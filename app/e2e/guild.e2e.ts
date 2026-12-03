@@ -69,7 +69,9 @@ test.afterAll(async () => {
 })
 
 test("each helper's name sits inside its card, under the top border", async () => {
-  for (const card of await page.locator('.member').all()) {
+  const cards = await page.locator('.member').all()
+  expect(cards.length).toBeGreaterThan(0)
+  for (const card of cards) {
     const [box, name] = [(await card.boundingBox())!, (await card.locator('.m-name').boundingBox())!]
     expect(name.y - box.y).toBeGreaterThanOrEqual(8)
   }

@@ -90,7 +90,7 @@ test('the art bundled from outside the app folder is there', async () => {
   await page.getByRole('link', { name: 'Guild Hall' }).click()
 
   await expect(page.locator('.member')).toHaveCount(4)
-  for (const img of await page.locator('.portrait img, .guild-h img').all()) {
+  for (const img of await page.locator('.portrait img').all()) {
     await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
   }
   await page.getByRole('link', { name: 'Home', exact: true }).click()

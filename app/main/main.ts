@@ -353,6 +353,7 @@ const serveEngine = () => {
   handle(CHANNELS.runMergeChecks, (_, key, request) => runMergeChecks(branchActions, key, request))
   handle(CHANNELS.cancelMergeChecks, (_, key, id) => cancelMergeChecks(branchActions, key, id))
   handle(CHANNELS.openMergeFolder, (_, key, id) => branches.openMergeFolder(branchActions, key, id))
+  handle(CHANNELS.showBranchFolder, (_, key) => branches.showBranchFolder(branchActions, key))
   handle(CHANNELS.commitBranchFiles, (_, key, request) => commitBranchFiles(branchActions, key, request))
   handle(CHANNELS.readPush, (_, key, id, remote) => readPush(quests, key, id, remote))
   handle(CHANNELS.pushMerge, (_, key, request) => pushMerge(branchActions, key, request))

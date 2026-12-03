@@ -36,7 +36,12 @@ describe('the Tea-cide workspace', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: t.teacide.title })).toBeTruthy()
     expect(screen.getByText(/Nothing becomes a quest until you approve it/)).toBeTruthy()
-    expect(screen.getByRole('link', { name: `‹ ${t.teacide.back}` }).getAttribute('href')).toBe('#/guild')
+    const back = within(document.querySelector('header.page-h') as HTMLElement).getByRole('link', { name: t.teacide.back })
+    expect(back.getAttribute('href')).toBe('#/guild')
+    expect(back.parentElement!.firstElementChild).toBe(back)
+    expect(screen.getByText(t.teacide.line('a'))).toBeTruthy()
+    expect(document.querySelector('header.page-h .page-h-meta')!.textContent).toBe(`${t.guild.roles['tea-cide']} ${t.guild.states.idle}`)
+    expect(document.querySelector('.tc-stage .portrait')).not.toBeNull()
     expect(screen.getByText(t.teacide.noScreens)).toBeTruthy()
     expect(screen.getByRole('heading', { name: t.teacide.readyTitle('quick') })).toBeTruthy()
     expect(screen.getByText(t.teacide.readyShots([]))).toBeTruthy()

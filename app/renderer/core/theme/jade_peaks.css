@@ -410,9 +410,6 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .bdg .track span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#8FE3C2,#2E9C7E)}
 
 /* guild hall */
-.rm .guild-h{display:flex;flex-wrap:wrap;align-items:center;gap:18px}
-.rm .guild-h img{display:block;border-radius:20px;box-shadow:0 0 0 2px var(--line),0 8px 20px rgba(0,0,0,.2)}
-.rm .guild-h p{margin:6px 0 0;max-width:560px;color:var(--ink2)}
 .rm .party{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:96px 18px;padding-top:84px}
 .rm .member{--m:#0E7490;--mb:#E0F7FA;padding:18px 20px;display:flex;flex-direction:column;gap:10px}
 .rm .member.git,.rm .helper-chip.git,.rm .bench-bot.git{--m:#0E7490;--mb:#E0F7FA}.rm .member.design,.rm .helper-chip.design,.rm .bench-bot.design{--m:#047857;--mb:#E3F8EF}.rm .member.docs,.rm .helper-chip.docs,.rm .bench-bot.docs{--m:#8A5300;--mb:#FEF6D8}.rm .member.tests,.rm .helper-chip.tests,.rm .bench-bot.tests{--m:#6D28D9;--mb:#F1ECFE}
@@ -576,13 +573,7 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 /* Tea-cide's workspace, after Mocha Mockup's "Tea-cide 1": its card on top, then
    setup or history | findings | the finding shown. A narrow window shows one pane. */
 .rm .tc-page{--m:#1D4ED8;--mb:#E3ECFF}.rm.t-night .tc-page{--m:#93C5FD;--mb:#172554}
-.rm .tc-head{display:flex;align-items:center;gap:14px;padding:8px 18px 8px 12px}
-.rm .tc-head .portrait::after{display:none}
-.rm .tc-head-text{flex:1;min-width:0}
-.rm .tc-head-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.rm .tc-head-top .m-class,.rm .tc-head-top .m-state{margin-top:0}
-.rm .tc-head .card-note{margin:2px 0 0}
-.rm .tc-head-back{flex:none;text-decoration:none}
+.rm .page-h-meta .m-class,.rm .page-h-meta .m-state{margin-top:0;vertical-align:middle}
 .rm .tc-panes{display:none;align-self:flex-start}
 .rm .tc-grid{display:grid;grid-template-columns:minmax(300px,340px) minmax(0,1fr);gap:16px;align-items:stretch;min-height:0}
 .rm .tc-grid.has-detail{grid-template-columns:minmax(300px,340px) minmax(280px,360px) minmax(0,1fr)}
@@ -708,9 +699,9 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
   .rm .tc-grid.pane-findings .tc-left,.rm .tc-grid:not(.pane-findings) .tc-mid,.rm .tc-grid:not(.pane-findings) .tc-right{display:none}
   .rm .tc-grid.has-detail.detail-open .tc-mid,.rm .tc-grid.has-detail:not(.detail-open) .tc-right{display:none}
   .rm .tc-detail-top{display:flex}
-  /* Narrow, the finding gets the height: Tea-cide's card keeps its name, and
+  /* Narrow, the finding gets the height: the header keeps its name, and
      the decisions stay at the foot of the window while the finding scrolls. */
-  .rm .tc-head .card-note{display:none}
+  .rm .tc-page .page-h-lede{display:none}
   /* Only on this page: the realm's status keeps one short row, so the finding starts higher. */
   .rm:has(.tc-page) .hud{gap:8px}
   .rm:has(.tc-page) .hud-chip{min-height:40px;padding:4px 12px}

@@ -852,11 +852,6 @@ body,
   font-weight: var(--weight-heavy);
 }
 
-.rm .guild-h.panel-pad {
-  flex-direction: row;
-  flex-wrap: nowrap;
-}
-
 /* First run, and tabs that can't be used. */
 .rm .first-run {
   flex: 1;
@@ -1573,8 +1568,7 @@ body,
    floating in the middle of the window. */
 .rm .branch-page { display: grid; align-content: start; gap: var(--space-3h); min-width: 0; }
 .rm .branch-card { padding: var(--space-5); }
-.rm .branch-heading { padding: var(--space-4) var(--space-5); }
-.rm .branch-heading h1, .rm .branch-card h3 { margin: 0 0 var(--space-2h); }
+.rm .branch-card h3 { margin: 0 0 var(--space-2h); }
 .rm .branch-path, .rm .branch-card .mono { overflow-wrap: anywhere; }
 .rm .space-list { list-style: none; margin: var(--space-3) 0; padding: 0; display: grid; gap: var(--space-2h); }
 .rm .space-row { padding: var(--space-3h) var(--space-4); }
@@ -1642,8 +1636,6 @@ body,
 }
 .rm .branch-review textarea { min-height: 80px; resize: vertical; }
 .rm .branch-review .conflict-result { min-height: 180px; font-family: var(--font-mono); }
-.rm .branch-heading .sec-row { justify-content: space-between; }
-.rm .branch-heading p { margin: var(--space-2) 0; }
 
 .rm .live-terminal { white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; max-height: 300px; padding: var(--space-3h); background: #071a20; color: #d1f0dc; border: 1px solid var(--line-soft); border-radius: var(--radius); font: var(--text-small)/1.6 var(--font-mono); }
 .rm .check-runs { padding-left: var(--space-5); }
@@ -1698,4 +1690,23 @@ body,
    tags sit inside the card instead of on the border line. */
 .rm .m-top {
   margin-top: -80px;
+}
+
+/* The Guild Hall: how helpers work, folded under the party. */
+.rm .page-more {
+  padding: var(--space-3) var(--space-4h);
+}
+
+.rm .page-more > summary {
+  cursor: pointer;
+  font-family: var(--font-title);
+  font-size: var(--text-lead);
+  line-height: var(--leading-section);
+  color: var(--ink);
+}
+
+.rm .page-more > p {
+  margin: var(--space-2) 0 0;
+  max-width: 80ch;
+  color: var(--ink2);
 }

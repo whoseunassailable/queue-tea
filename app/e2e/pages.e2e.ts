@@ -157,7 +157,6 @@ test('the Guild Hall shows the six helpers with their logos', async () => {
   for (const img of await page.locator('.portrait img').all()) {
     expect(await img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true)
   }
-  expect(await page.locator('.guild-h img').evaluate((el: HTMLImageElement) => el.naturalWidth > 0)).toBe(true)
   await shot('guild')
 
   await page.getByRole('button', { name: 'Copy the @-mention for Tea-DD' }).click()
@@ -165,7 +164,7 @@ test('the Guild Hall shows the six helpers with their logos', async () => {
   await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('@queue-tea:tea-dd')
 })
 
-// The seven pages on the one page header: one header named for the page, at
+// The pages on the one page header: one header named for the page, at
 // most one primary action and that one last, and nothing past the window's
 // right edge when it's narrow.
 const HEADED = [
@@ -176,6 +175,9 @@ const HEADED = [
   ['#/calendar', 'Calendar'],
   ['#/chronicle', 'Chronicle'],
   ['#/plan', 'Plan'],
+  ['#/branches', 'Branches'],
+  ['#/guild', 'Guild Hall'],
+  ['#/guild/tea-cide', 'Tea-cide'],
 ] as const
 
 const sizeTo = async (w: number, h: number) => {
@@ -205,7 +207,7 @@ const checkHeaders = async (isNarrow: boolean) => {
   }
 }
 
-test('the seven pages with the one header name themselves, keep one primary last, and fit a narrow window', async () => {
+test('the pages with the one header name themselves, keep one primary last, and fit a narrow window', async () => {
   await checkHeaders(false)
   await sizeTo(760, 900)
   try {

@@ -239,6 +239,15 @@ export const abandonMerge = (d: BranchDeps, key: unknown, id: unknown): Promise<
   })
 })
 
+// The realm's project folder, for when its branch history won't read. By key
+// and never by path: the window can't ask for anything but a realm.
+export const showBranchFolder = (d: BranchDeps, key: unknown): Promise<Reply<null>> => reply(d.log, BRANCH_TEXT.folderGone, async () => {
+  const folder = (await scopeOf(d, key)).ctx.projectPath
+  if (!d.reveal || !(await d.host.exists(folder))) throw new Refusal(BRANCH_TEXT.folderGone)
+  d.reveal(folder)
+  return null
+})
+
 export const openMergeFolder = (d: BranchDeps, key: unknown, id: unknown): Promise<Reply<null>> => reply(d.log, BRANCH_TEXT.action, async () => {
   const scope = await scopeOf(d, key)
   const op = await loadOperation(d, scope.key, id)

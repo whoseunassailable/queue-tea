@@ -10,6 +10,7 @@ export const BRANCH_TEXT = {
   dirty: 'Commit the source changes before preparing the merge. The destination must also have a clean working folder.',
   writer: 'A session is still working in one of these folders. Stop it before continuing.',
   idle: 'Confirm that agents and editors have stopped changing the source and destination folders.',
+  folderGone: "The project folder isn't where this realm says it is. Move it back, or add the realm again from its new place.",
   missing: 'This branch or its working folder is unavailable. Restore it, then refresh.',
   invalid: 'This selection is no longer valid. Refresh the branch review and try again.',
   pending: 'This folder already has a merge, rebase, or cherry-pick in progress. Finish it before continuing.',

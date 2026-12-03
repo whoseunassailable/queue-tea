@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'preact/hooks'
 import type { BranchState } from '../../../../../shared/branches'
 import type { EngineApi } from '../../../../../shared/engine_api'
-import { hrefOf, ROUTES } from '../../../../config/routing/routes'
+import { ask } from '../../../../core/api/engine_client'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
+import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
+import { Empty, Failed } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 import { openLabel } from '../../../quests/domain/flow_lines'
 import type { QuestActions } from '../../../quests/presentation/state_management/flow_keys'
@@ -20,18 +22,26 @@ export const BranchesPage = ({ view, actions, engine, flow, onOpen }: { view: Re
   const [isFreeing, setFreeing] = useState(false)
   const read = useEngineRead(engine, () => engine.readBranches(view.key), [view.key])
   useEffect(() => { if (selected || isFreeing) return; const timer = window.setInterval(read.refresh, BRANCH_POLL_MS); return () => window.clearInterval(timer) }, [read.refresh, selected, isFreeing])
-  useEffect(() => { setSelected(null); setFreeing(false) }, [view.key])
+  const [showProblem, setShowProblem] = useState<string | null>(null)
+  useEffect(() => { setSelected(null); setFreeing(false); setShowProblem(null) }, [view.key])
+  const hasFailed = read.load.status === 'failed'
+  const showFolder = () => void ask(engine, () => engine.showBranchFolder(view.key)).then(answer => setShowProblem(answer.ok ? null : answer.message))
   return <main class="branch-page">
-    <header class="panel branch-heading">
-      <div class="sec-row"><h1>{t.branches.title}</h1><button type="button" class="btn" onClick={read.refresh}>{t.branches.refresh}</button></div>
-      <p>{t.branches.line}</p>
-      <p class="hint">{t.branches.active(view.activeQuests.length)}</p>
-      <div class="q-actions"><a class="btn" href={hrefOf(ROUTES.quests)}>{t.nav.quests}</a><button type="button" class="btn" onClick={() => setFreeing(true)}>{t.branches.space.open}</button></div>
-    </header>
+    <PageHeader
+      title={t.branches.title}
+      meta={read.load.status === 'ready' ? t.branches.active(view.activeQuests.length) : undefined}
+      actions={<>
+        <button type="button" class="btn" onClick={() => setFreeing(true)}>{t.branches.space.open}</button>
+        {!hasFailed && <button type="button" class="btn" onClick={read.refresh}>{t.branches.reread}</button>}
+      </>}
+      lede={t.branches.line}
+    />
     {flow && <FlowCard flow={flow} actions={actions} />}
-    <ReadView read={read} line={t.branches.reading}>{graph => <>
+    {hasFailed ? <Failed isSlot title={t.branches.failedTitle} message={t.branches.failedLine} hint={showProblem ?? undefined} onRetry={() => { setShowProblem(null); read.retry() }}>
+      <button type="button" class="btn" onClick={showFolder}>{t.branches.showInFinder}</button>
+    </Failed> : <ReadView read={read} line={t.branches.reading}>{graph => <>
       <p class="hint" role="status">{t.branches.observed(graph.at)}</p>
-      {graph.tasks.length === 0 ? <p class="panel branch-heading">{t.branches.empty}</p> : <>
+      {graph.tasks.length === 0 ? <Empty isSlot title={t.branches.emptyTitle} line={t.branches.emptyLine} /> : <>
         <BranchGraph graph={graph} onSelect={setSelected} />
         <label class="branch-filter">{t.branches.filter}<select value={filter} onChange={e => setFilter(e.currentTarget.value as BranchState | 'all')}><option value="all">{t.branches.all}</option>{(Object.keys(t.branches.states) as BranchState[]).map(state => <option key={state} value={state}>{t.branches.states[state]}</option>)}</select></label>
         <ul class="branch-cards">{graph.tasks.filter(q => filter === 'all' || q.state === filter).map(quest => {
@@ -52,7 +62,7 @@ export const BranchesPage = ({ view, actions, engine, flow, onOpen }: { view: Re
         })}</ul>
         {!graph.tasks.some(q => filter === 'all' || q.state === filter) && <p>{t.branches.noMatch}</p>}
       </>}
-    </>}</ReadView>
+    </>}</ReadView>}
     {isFreeing && <FreeSpace engine={engine} realm={view.key} onClose={() => { setFreeing(false); read.refresh() }} />}
     {selected && <BranchReview key={selected} engine={engine} realm={view.key} id={selected} onClose={() => { setSelected(null); read.refresh() }} />}
   </main>

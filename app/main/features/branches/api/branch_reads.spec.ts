@@ -4,7 +4,8 @@ import { createLogger } from '../../../core/logger'
 import { scopeOf, type TasksDeps } from '../../tasks/api/scope'
 import { graphOf, reviewOf } from '../data/branch_source'
 import { mergePreview, workspaceOf } from '../data/merge_workspace'
-import { readBranch, readBranches, readMergeWorkspace } from './branch_api'
+import { readBranch, readBranches, readMergeWorkspace, showBranchFolder } from './branch_api'
+import type { BranchDeps } from './branch_api'
 import { branchReview, SOURCE, TARGET } from '../../../../renderer/features/branches/test_fixtures'
 
 vi.mock('../../tasks/api/scope', () => ({ scopeOf: vi.fn(async (_d, key) => ({ key, ctx: { projectPath: '/repo' }, record: { tasks: [{ id: 'one', branch: 'task/one', baseBranch: 'main' }] } })) }))
@@ -96,5 +97,21 @@ describe('Claude\'s proposal in a branch review', () => {
 
   it('carries none once the branch has a newer commit than the proposal', async () => {
     expect(await reading({ tasks: [task()] }, TARGET)).toBeNull()
+  })
+})
+
+describe('Show in Finder when the branch history fails', () => {
+  const deps = (isThere: boolean) => ({ log: createLogger('dev', () => {}), host: { exists: vi.fn(async () => isThere) }, reveal: vi.fn() }) as unknown as BranchDeps & { reveal: ReturnType<typeof vi.fn> }
+
+  it("reveals the realm's project folder, found by its key", async () => {
+    const d = deps(true)
+    expect(await showBranchFolder(d, 'realm')).toEqual({ ok: true, data: null })
+    expect(d.reveal).toHaveBeenCalledWith('/repo')
+  })
+
+  it('says the folder has gone instead of revealing nothing', async () => {
+    const d = deps(false)
+    expect(await showBranchFolder(d, 'realm')).toMatchObject({ ok: false, error: { message: expect.stringContaining('Move it back') } })
+    expect(d.reveal).not.toHaveBeenCalled()
   })
 })

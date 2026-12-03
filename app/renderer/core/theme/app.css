@@ -94,6 +94,17 @@ body,
   transform-origin: 50% 100%;
 }
 
+/* The egg's button is the drawing's full 270 px square, which reaches up over
+   the sky dial. Only the painted dragon takes a click, so the buttons under
+   its empty corners still work. */
+.rm .dragon {
+  pointer-events: none;
+}
+
+.rm .dragon .dragon-svg {
+  pointer-events: visiblePainted;
+}
+
 .rm .dial-btn {
   font-size: 15px;
 }

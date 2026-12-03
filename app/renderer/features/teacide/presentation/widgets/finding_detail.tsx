@@ -2,11 +2,14 @@ import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 
 import { noteFileUrl } from '../../../../../shared/note_attachments'
-import type { Audit, Evidence, Finding, FindingDecision } from '../../../../../shared/teacide'
+import type { Audit, Evidence, FiledQuest, Finding, FindingDecision } from '../../../../../shared/teacide'
 import { t } from '../../../../l10n/en'
 import { choicesOf, shotsOf } from '../../domain/teacide_form'
 import { sureOf } from './finding_list'
 import { SeverityBars } from './severity_bars'
+
+// Approve, then the two that leave it out of later audits side by side, then Defer.
+const DECISION_ORDER: readonly FindingDecision[] = ['approved', 'rejected', 'dismissed', 'deferred', 'investigate', 'open']
 
 const Part = ({ title, children }: { title: string; children: ComponentChildren }) => (
   <div class="tc-part">
@@ -31,6 +34,7 @@ type Props = {
   realm: string
   audit: Audit
   finding: Finding
+  filed: readonly FiledQuest[]
   position: string
   isBusy: boolean
   problem: string | null
@@ -41,11 +45,21 @@ type Props = {
 
 // One finding, three parts first: what's wrong, why it matters, what should
 // change. The rest is a press away, and the decision is Rohan's.
-export const FindingDetail = ({ realm, audit, finding: f, position, isBusy, problem, onDecide, onZoom, onBack }: Props) => {
+export const FindingDetail = ({ realm, audit, finding: f, filed, position, isBusy, problem, onDecide, onZoom, onBack }: Props) => {
   const [isOpen, setOpen] = useState(false)
+  const [pointed, setPointed] = useState<FindingDecision | null>(null)
   const shots = shotsOf(f, audit)
   const choices = choicesOf(f)
-  const main = choices.filter(choice => choice !== 'investigate')
+  // Approve, Reject, Dismiss and Defer as buttons, Investigate further as a link;
+  // the line under them says what the pointed or focused one does.
+  const main = DECISION_ORDER.filter(choice => choices.includes(choice) && choice !== 'investigate')
+  const isInvestigateOffered = choices.includes('investigate')
+  const pointAt = (choice: FindingDecision) => ({
+    onMouseEnter: () => setPointed(choice),
+    onMouseLeave: () => setPointed(null),
+    onFocus: () => setPointed(choice),
+    onBlur: () => setPointed(null),
+  })
 
   return (
     <section class="tc-detail panel" aria-labelledby="tc-detail-h">
@@ -61,15 +75,29 @@ export const FindingDetail = ({ realm, audit, finding: f, position, isBusy, prob
             {f.status === 'sent' ? (f.note === null ? t.teacide.statuses.sent : t.teacide.sentTo(f.note.title)) : t.teacide.banners[f.status]}
           </p>
         )}
-        <p class="tc-id">{f.id}</p>
         <p class="tc-chips">
           <span class={`tag tc-kind ${sureOf(f)}`}>{t.teacide.kinds[f.kind]}</span>
           <span class={`tag tc-sev ${f.severity}`}>
-            <SeverityBars severity={f.severity} /> {t.teacide.severities[f.severity]}
+            <SeverityBars severity={f.severity} word="none" /> {t.teacide.severities[f.severity]}
           </span>
+          <span class={`tag tc-conf ${f.confidence}`}>{t.teacide.confidences[f.confidence]}</span>
         </p>
         <h2 id="tc-detail-h">{f.title}</h2>
-        <p class="card-note">{t.teacide.placeLine(f.place, shots.map(one => one.label), f.confidence)}</p>
+        <p class="card-note">{t.teacide.placeLine(f.place, shots.map(one => one.label))}</p>
+        {f.status === 'sent' && (
+          <div class="tc-part tc-filed">
+            <h4>{t.teacide.becameQuests}</h4>
+            {filed.length === 0 ? (
+              <p class="card-note">{t.teacide.notFiledYet}</p>
+            ) : (
+              <ul>
+                {filed.map(q => (
+                  <li key={q.id}>{t.teacide.questLine(q.id, q.title, t.teacide.questStates[q.state])}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         {f.kind === 'hypothesis' && <p class="tc-unverified">{t.teacide.unverified}</p>}
         <Part title={t.teacide.wrong}>{f.wrong}</Part>
         <Part title={t.teacide.matters}>{f.matters}</Part>
@@ -122,26 +150,31 @@ export const FindingDetail = ({ realm, audit, finding: f, position, isBusy, prob
             {f.test !== null && <Part title={t.teacide.test}>{f.test}</Part>}
             <List title={t.teacide.sources} items={f.sources} />
             {f.perspectives.length > 0 && <Part title={t.teacide.seenBy}>{f.perspectives.map(p => t.teacide.perspectiveNames[p]).join(', ')}</Part>}
+            <Part title={t.teacide.findingId}>
+              <code class="tc-id">{f.id}</code>
+            </Part>
           </div>
         )}
       </div>
       {choices.length > 0 && (
-        <footer class="tc-decide" role="group" aria-label={t.teacide.decisionsLabel(f.title)}>
+        <footer
+          class="tc-decide"
+          role="group"
+          aria-label={t.teacide.decisionsLabel(f.title)}
+        >
           <div class="tc-decide-row">
             {main.map(choice => (
-              <button key={choice} type="button" class={choice === 'approved' ? 'btn tc-approve' : 'btn'} title={t.teacide.decisionHints[choice]} aria-keyshortcuts={t.teacide.decisionKeys[choice].toUpperCase()} disabled={isBusy} onClick={() => onDecide(choice)}>
-                {t.teacide.decisions[choice]}
+              <button key={choice} type="button" class={choice === 'approved' ? 'btn tc-approve' : 'btn'} title={t.teacide.decisionHints[choice]} aria-keyshortcuts={t.teacide.decisionKeys[choice].toUpperCase()} disabled={isBusy} onClick={() => onDecide(choice)} {...pointAt(choice)}>
+                {t.teacide.decisions[choice]} <kbd class="tc-key" aria-hidden="true">{t.teacide.decisionKeys[choice].toUpperCase()}</kbd>
               </button>
             ))}
-          </div>
-          <div class="tc-decide-row">
-            {choices.includes('investigate') && (
-              <button type="button" class="link-btn" title={t.teacide.decisionHints.investigate} aria-keyshortcuts="I" disabled={isBusy} onClick={() => onDecide('investigate')}>
+            {isInvestigateOffered && (
+              <button type="button" class="link-btn tc-investigate" title={t.teacide.decisionHints.investigate} aria-keyshortcuts="I" disabled={isBusy} onClick={() => onDecide('investigate')} {...pointAt('investigate')}>
                 {t.teacide.decisions.investigate}
               </button>
             )}
-            <span class="card-note tc-keys">{t.teacide.keysHint}</span>
           </div>
+          <p class={pointed === null ? 'card-note tc-keys' : 'card-note tc-keys tc-meaning'}>{pointed === null ? t.teacide.keysHint : t.teacide.decisionMeanings[pointed]}</p>
           {problem !== null && (
             <p class="field-error" role="alert">
               {problem}

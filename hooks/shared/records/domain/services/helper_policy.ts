@@ -12,7 +12,7 @@ export const HELPER_POLICIES: Record<HelperId, Invocation> = {
   'chai-pter': 'automatic',
   'commit-chai-n': 'automatic',
   'tea-concile': 'manual',
-  'tea-cide': 'manual',
+  'tea-cide': 'automatic',
 }
 
 // The helpers a profile has no stage for: the profile is the quest's nature.
@@ -21,12 +21,14 @@ export const HELPER_POLICIES: Record<HelperId, Invocation> = {
 // one commit (in a Manual one Rohan commits it). Standard
 // (logic in one feature) has no new shape to design and one commit to make.
 // A release designs nothing new. Deep and Critical get the whole pipeline.
+// Tea-cide tastes the screens at Standard and up; a Quick change is a look at
+// the screen Claude takes itself, and a release changes no screen.
 const SKIPPED_AT: Record<TestProfileId, readonly HelperId[]> = {
-  quick: ['mocha-mockup', 'tea-dd', 'chai-pter', 'commit-chai-n'],
+  quick: ['mocha-mockup', 'tea-cide', 'tea-dd', 'chai-pter', 'commit-chai-n'],
   standard: ['mocha-mockup', 'commit-chai-n'],
   deep: [],
   critical: [],
-  release: ['mocha-mockup'],
+  release: ['mocha-mockup', 'tea-cide'],
 }
 
 // Which of the quest's helpers run, and which its profile skips. Before a

@@ -1,0 +1,84 @@
+/* Tea-cide's taste-test on a quest: its panel in the quest pane and the sheet
+   Rohan decides each finding in. Tea-cide's colour is the decide blue. */
+.rm .tq{--m:#1D4ED8;--mb:#E3ECFF;display:flex;flex-direction:column;gap:10px;margin:10px 0 4px;padding:14px 16px;border-radius:12px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line-soft)}
+.rm.t-night .tq,.rm.t-night .tq-sheet{--m:#93C5FD;--mb:#172554}
+.rm .tq-head{display:flex;align-items:center;gap:10px}
+.rm .tq-face{width:44px;height:44px;border-radius:12px;background:var(--mb);padding:4px;flex:none;box-sizing:border-box}
+.rm .tq-head-text{min-width:0;flex:1}
+.rm .tq-title{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
+.rm .tq-name{margin:0;font-family:Marcellus,serif;font-size:20px;font-weight:400;line-height:24px;letter-spacing:normal;text-transform:none;color:var(--ink)}
+.rm .tq-meta{margin:0;font-size:13px;line-height:18px;color:var(--ink2)}
+.rm .tq-title .tag{flex:none}
+.rm .tag.tq-decide{background:var(--mb);color:var(--m)}
+.rm .tag.tq-fix{background:var(--hi-b);color:var(--hi-t)}
+.rm .tag.tq-settled{background:var(--xp-b);color:var(--xp-t)}
+.rm .tq .bubble{margin:4px 0 0;font-size:14px;line-height:20px}
+.rm .tq .bubble::before{left:20px}
+.rm .tq-strip{display:flex;gap:8px;margin:0;padding:0;list-style:none}
+.rm .tq-strip li{flex:1;min-width:0}
+.rm .tq-strip button{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;text-align:left}
+.rm .tq-strip img{display:block;width:100%;height:72px;object-fit:cover;object-position:top left;border-radius:6px;box-shadow:0 0 0 1px var(--line-soft)}
+.rm .tq-strip span{display:block;margin-top:3px;font-size:12px;font-weight:700;color:var(--ink2)}
+.rm .tq-rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rm .tq-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:8px 10px;border:0;border-radius:8px;background:var(--pn-solid);box-shadow:inset 0 0 0 1px var(--line-soft);font:inherit;font-size:13px;line-height:18px;font-weight:600;color:var(--ink);text-align:left;cursor:pointer}
+.rm .tq-row:hover{background:var(--hov)}
+.rm .tq-row.minor{font-weight:500;color:var(--ink2)}
+.rm .tq-row .tq-go{color:var(--ink3);font-size:16px}
+.rm .tq-row-text{overflow-wrap:anywhere}
+.rm .tq-row-text .tq-sev{display:block;margin-bottom:2px}
+.rm .tq-row-end{display:flex;align-items:center;gap:6px}
+.rm .tag.tq-row-choice.open{background:transparent;color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line);font-weight:600}
+.rm .tag.tq-row-choice{height:20px;padding:0 8px;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-soft);font-weight:700}
+.rm .tq-sev{font-size:12px;font-weight:800;white-space:nowrap;color:var(--hi-t)}
+.rm .tq-sev.critical{color:var(--urg-t)}
+.rm .tq-sev.medium{color:var(--ink)}
+.rm .tq-sev.low,.rm .tq-sev.none{color:var(--ink2)}
+.rm .tq-fixed{font-size:13px}
+.rm .tq-fixed summary{cursor:pointer;font-weight:700;color:var(--xp-t)}
+.rm .tq-fixed ul{margin:6px 0 0;padding-left:18px;color:var(--ink2)}
+.rm .tq-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rm .tq-next{margin:0;font-size:13px;line-height:18px;color:var(--ink2);flex:1;min-width:180px}
+
+/* The sheet: the screenshot first, the finding beside it, the choices at the foot. */
+.rm .scrim:has(.tq-sheet){align-items:center;padding:16px}
+.rm .sheet.tq-sheet{max-width:1100px;max-height:calc(100vh - 32px);padding:0;gap:0;overflow:hidden}
+.rm .tq-sheet-head{display:flex;align-items:center;gap:12px;padding:16px 22px 10px;flex:none}
+.rm .tq-sheet-head .sheet-title{margin:0}
+.rm .tq-sheet-head .btn{margin-left:auto}
+.rm .tq-nav{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:var(--ink2)}
+.rm .tq-sheet-body{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px;padding:6px 22px 16px;overflow:auto;min-height:0}
+.rm .tq-shot{margin:0;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px var(--line);background:#fff;position:relative}
+.rm .tq-shot img{display:block;width:100%}
+.rm .tq-shot figcaption{position:absolute;left:8px;top:8px;padding:2px 8px;border-radius:999px;background:var(--pn-solid);color:var(--ink);font-size:12px;font-weight:800;box-shadow:0 0 0 1px var(--line-soft)}
+.rm .tq-noshot{margin:0;padding:24px;border-radius:10px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line-soft);font-size:13px;color:var(--ink2)}
+.rm .tq-thumbs{display:flex;gap:8px;margin:8px 0 0;padding:0;list-style:none;flex-wrap:wrap}
+.rm .tq-thumbs button{padding:0;border:0;background:none;cursor:pointer;border-radius:6px;text-align:left}
+.rm .tq-thumbs span{display:block;margin-top:3px;font-size:12px;font-weight:700;color:var(--ink2)}
+.rm .tq-thumbs img{display:block;width:84px;height:52px;object-fit:cover;object-position:top left;border-radius:6px;box-shadow:0 0 0 1px var(--line-soft)}
+.rm .tq-thumbs button[aria-pressed='true'] img{box-shadow:0 0 0 2px var(--gold)}
+.rm .tq-read{display:flex;flex-direction:column;gap:10px;min-width:0}
+.rm .tq-read h3{margin:0;font-family:Marcellus,serif;font-weight:400;font-size:22px;line-height:29px;letter-spacing:normal;text-transform:none;color:var(--ink);overflow-wrap:anywhere}
+.rm .tq-chips{display:flex;flex-wrap:wrap;gap:6px}
+.rm .tq-sheet-foot{display:flex;flex-direction:column;gap:8px;padding:14px 22px 16px;border-top:1px solid var(--line-soft);flex:none}
+.rm .tq-choices{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.rm .tq-choices .btn{height:38px;padding:0 14px}
+.rm .tq-choices .btn.tq-suggested{box-shadow:0 0 0 2px var(--gold)}
+.rm .tq-choices .link-btn{font-size:13px;color:var(--ink2);white-space:nowrap}
+.rm .tq-key{display:inline-block;min-width:18px;height:18px;margin-left:8px;padding:0 4px;border-radius:4px;box-shadow:inset 0 0 0 1px currentColor;font-size:11px;line-height:18px;text-align:center;box-sizing:border-box}
+.rm .tq-meaning{margin:0;font-size:13px;line-height:19px;color:var(--ink)}
+.rm .tq-keys{margin:0;font-size:12px;color:var(--ink2)}
+.rm .tq-status{margin:0;font-size:13px;color:var(--ink2)}
+
+/* A narrow window stacks: the title first, the screenshot under it, capped so
+   the choices stay in view. */
+@media (max-width: 960px){
+  .rm .sheet.tq-sheet{max-height:calc(100vh - 24px)}
+  .rm .tq-sheet-body{overscroll-behavior:contain}
+  .rm .tq-sheet-head,.rm .tq-sheet-body,.rm .tq-sheet-foot{padding-left:16px;padding-right:16px}
+  .rm .tq-sheet-body{grid-template-columns:minmax(0,1fr);gap:12px}
+  .rm .tq-read h3{font-size:19px;line-height:25px}
+  .rm .tq-read{order:-1}
+  .rm .tq-thumbs img{width:64px;height:40px}
+  .rm .tq-sheet-head{flex-wrap:wrap}
+}
+.rm .tq-since{font-weight:800;color:var(--ink2)}

@@ -61,8 +61,16 @@ export type HelperUsageById = Partial<Record<HelperId, HelperUsage>>
 // the done question, says whether it was carried out and what shows it.
 // `unread`: the report came back without a readable block.
 export type HelperVerdict = { implemented: boolean; evidence: string; at: string }
-export type HelperNote = { kind: 'finding' | 'recommendation'; text: string; verdict?: HelperVerdict }
-export type HelperReport = { state: 'reported' | 'unread'; at: string; notes: HelperNote[] }
+// Tea-cide's notes also carry how much a problem costs a person, whether an
+// earlier one is now fixed, and what Rohan decided in its review sheet: only
+// Fix here keeps a note on Claude's list (taste_test.ts).
+export type NoteSeverity = 'critical' | 'high' | 'medium' | 'low'
+export type TasteChoice = 'fix' | 'child' | 'later' | 'skip' | 'again'
+export type TasteDecision = { choice: TasteChoice; at: string }
+export type HelperNote = { kind: 'finding' | 'recommendation'; text: string; verdict?: HelperVerdict; severity?: NoteSeverity; isFixed?: boolean; decision?: TasteDecision }
+// `round`: Tea-cide's taste-test round, 0 for Mocha Mockup's mockups and 1 to 3
+// for the built screens.
+export type HelperReport = { state: 'reported' | 'unread'; at: string; notes: HelperNote[]; round?: number }
 export type HelperReportsById = Partial<Record<HelperId, HelperReport>>
 
 // How much checking a quest's change gets, from a look at the screen to the

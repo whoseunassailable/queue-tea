@@ -143,7 +143,7 @@ describe('the quest it files', () => {
 
 describe('the helpers on the quest', () => {
   it('turns on Mocha Mockup, who knows the design format, beside the defaults', () => {
-    expect(questOfNext(form()).helpers).toEqual(['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd'])
+    expect(questOfNext(form()).helpers).toEqual(['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd', 'tea-cide'])
   })
 })
 

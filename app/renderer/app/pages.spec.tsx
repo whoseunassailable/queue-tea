@@ -361,7 +361,11 @@ describe('Guild Hall', () => {
     expect(screen.getByText(t.guild.idle['tea-cide'])).toBeTruthy()
     // Tea-cide works from screenshots: its card opens its workspace instead of taking an order.
     expect(screen.getAllByRole('textbox')).toHaveLength(5)
-    expect(screen.getByRole('link', { name: t.guild.openWorkspace }).getAttribute('href')).toBe('#/guild/tea-cide')
+    expect(screen.getByRole('link', { name: `${t.guild.openWorkspace} ›` }).getAttribute('href')).toBe('#/guild/tea-cide')
+    // It says when it runs on a quest, and shows no Skills line with none to list.
+    const card = screen.getByRole('article', { name: 'Tea-cide' })
+    expect(within(card).getByText(/On a quest, use it to taste-test the design before Tea-DD verifies/)).toBeTruthy()
+    expect(within(card).queryByText(t.guild.skills)).toBeNull()
     expect(document.querySelectorAll('.portrait.idle')).toHaveLength(6)
   })
 

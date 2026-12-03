@@ -1,4 +1,4 @@
-import type { HelperId, HelperNote, HelperReport, HelperReportsById, HelperVerdict } from '../../../../../types'
+import type { HelperId, HelperNote, HelperReport, HelperReportsById, HelperVerdict, NoteSeverity, TasteDecision } from '../../../../../types'
 import { HELPER_IDS, isHelperId } from './helpers'
 
 // Each quest helper ends its report with a fenced `queue-tea-findings` block:
@@ -20,12 +20,21 @@ const clip = (value: unknown, max: number): string => {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 
+const SEVERITIES: readonly NoteSeverity[] = ['critical', 'high', 'medium', 'low']
+
+// A note's kind and text, and the severity and fixed mark Tea-cide adds
+// (fixed, or still there when false); the other helpers give neither, and an
+// unknown severity is left off.
 const noteOf = (value: unknown): HelperNote | null => {
   if (!isObject(value)) return null
   const kind = KINDS.find(k => k === value.kind)
   const text = clip(value.text, REPORT_LIMITS.text)
+  if (kind === undefined || text === '') return null
+  const severity = SEVERITIES.find(s => s === value.severity)
 
-  return kind === undefined || text === '' ? null : { kind, text }
+  const fixed = value.fixed ?? value.isFixed
+
+  return { kind, text, ...(severity === undefined ? {} : { severity }), ...(typeof fixed === 'boolean' ? { isFixed: fixed } : {}) }
 }
 
 // The notes, unknown kinds, empty text and repeats dropped, at most the limit.
@@ -36,6 +45,15 @@ const notesOf = (list: unknown[]): HelperNote[] => {
   }
 
   return kept.slice(0, REPORT_LIMITS.notes)
+}
+
+const CHOICES: readonly TasteDecision['choice'][] = ['fix', 'child', 'later', 'skip', 'again']
+
+const decisionOf = (value: unknown): TasteDecision | undefined => {
+  if (!isObject(value)) return undefined
+  const choice = CHOICES.find(c => c === value.choice)
+
+  return choice === undefined || typeof value.at !== 'string' ? undefined : { choice, at: value.at }
 }
 
 // The report a helper's answer gives, read from its last findings block.
@@ -71,24 +89,33 @@ export const readHelperReports = (value: unknown): HelperReportsById | undefined
     const notes = r.notes.flatMap(n => {
       const note = noteOf(n)
       const verdict = isObject(n) ? verdictOf(n.verdict) : undefined
+      const decision = isObject(n) ? decisionOf(n.decision) : undefined
 
-      return note === null ? [] : [verdict === undefined ? note : { ...note, verdict }]
+      return note === null ? [] : [{ ...note, ...(verdict === undefined ? {} : { verdict }), ...(decision === undefined ? {} : { decision }) }]
     })
-    kept[id] = { state: r.state, at: r.at, notes: notes.slice(0, REPORT_LIMITS.notes) }
+    const round = typeof r.round === 'number' && Number.isInteger(r.round) && r.round >= 0 ? { round: r.round } : {}
+    kept[id] = { state: r.state, at: r.at, notes: notes.slice(0, REPORT_LIMITS.notes), ...round }
   }
 
   return HELPER_IDS.some(id => kept[id] !== undefined) ? kept : undefined
 }
 
-// The helpers' work order, the brief's and the done question's.
-export const WORK_ORDER: readonly HelperId[] = ['mocha-mockup', 'tea-dd', 'chai-pter', 'commit-chai-n']
+// The helpers' work order, the brief's and the done question's. Tea-cide
+// tastes Mocha Mockup's mockups and then the built screens before Tea-DD
+// verifies, so a design problem is fixed before the tests are written.
+export const WORK_ORDER: readonly HelperId[] = ['mocha-mockup', 'tea-cide', 'tea-dd', 'chai-pter', 'commit-chai-n']
+
+// Whether Claude must answer for a note at done: a recommendation Rohan hasn't
+// waved off, or any note he chose to have fixed here. A fixed one is history.
+export const isOnClaudesList = (note: HelperNote): boolean =>
+  note.isFixed !== true && (note.decision === undefined ? note.kind === 'recommendation' : note.decision.choice === 'fix')
 
 // Every recommendation on the quest, numbered in work order: the list Claude
 // answers for at done. `index` is the note's place in its helper's report.
 export type Recommendation = { helper: HelperId; index: number; text: string }
 
 export const recommendationsOf = (reports: HelperReportsById | undefined): Recommendation[] =>
-  WORK_ORDER.flatMap(helper => (reports?.[helper]?.notes ?? []).flatMap((note, index) => (note.kind === 'recommendation' ? [{ helper, index, text: note.text }] : [])))
+  WORK_ORDER.flatMap(helper => (reports?.[helper]?.notes ?? []).flatMap((note, index) => (isOnClaudesList(note) ? [{ helper, index, text: note.text }] : [])))
 
 // The reports with Claude's verdicts set on the recommendations, in the order
 // recommendationsOf numbers them.

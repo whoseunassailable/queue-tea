@@ -12,6 +12,7 @@ import { HelperToggles } from './helper_toggles'
 import { PriorityControl } from './priority_control'
 import { QuestNotes } from './quest_notes'
 import { RecipePanel } from './recipe_panel'
+import { TastePanel } from './taste_panel'
 import { TestProfileControl } from './test_profile_control'
 
 // Testing time is the checks' own run; building time is the clock's minutes
@@ -96,6 +97,7 @@ export const ActiveDetail = ({ engine, realm, active, isSaved, edits }: Props) =
         {read.isRefreshing && <Spinner />}{read.isRefreshing ? t.detail.refreshing : t.detail.refresh}
       </button>
       {facts?.recipe != null && <RecipePanel engine={engine} recipe={facts.recipe} session={active.session?.state ?? 'none'} isWithCodex={active.codexSince !== null} />}
+      {facts?.recipe != null && <TastePanel engine={engine} realm={realm} questId={active.id} questTitle={active.title} recipe={facts.recipe} onChanged={read.refresh} />}
       {facts?.active != null && <Facts facts={facts.active} active={active} />}
       {facts?.active?.git != null && <NotCommitted git={facts.active.git} />}
       {facts !== null && <QuestNotes facts={facts} />}

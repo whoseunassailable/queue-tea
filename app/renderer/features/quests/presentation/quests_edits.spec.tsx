@@ -181,7 +181,7 @@ describe('New quest', () => {
     fireEvent.click(within(dialog()).getByRole('button', { name: t.helpers.use('Tea-DD') }))
     submit()
 
-    await waitFor(() => expect(engine.fileQuest).toHaveBeenCalledWith(KEY, expect.objectContaining({ helpers: ['mocha-mockup', 'chai-pter'] })))
+    await waitFor(() => expect(engine.fileQuest).toHaveBeenCalledWith(KEY, expect.objectContaining({ helpers: ['mocha-mockup', 'chai-pter', 'tea-cide'] })))
   })
 
   it('opens with ⌘N too', async () => {

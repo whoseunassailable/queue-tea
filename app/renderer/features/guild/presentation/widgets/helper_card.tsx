@@ -132,18 +132,20 @@ export const HelperCard = ({ helper, job, isChecking, realm, onSend, onStop, onR
       </div>
       <Bubble helper={helper} job={job} isChecking={isChecking} onRetry={last => void onRetry(last).then(setProblem)} />
       <p class="m-desc">{helper.summary}</p>
-      <p class="card-note">
-        <b>{t.guild.skills}</b> · {skillsText(helper.skills)}
-      </p>
+      {helper.skills.length > 0 && (
+        <p class="card-note">
+          <b>{t.guild.skills}</b> · {skillsText(helper.skills)}
+        </p>
+      )}
       {helper.id === 'tea-cide' ? (
-        // Tea-cide works from screenshots, so it takes no order here.
+        // Tea-cide works from screenshots, so it takes no order here: its
+        // summary says when it runs on a quest, and without one it audits in
+        // its own space.
         <div class="m-order">
-          <p class="card-note">{t.guild.workspaceLine}</p>
-          <div class="m-send">
-            <a class="btn primary" href={hrefOf(ROUTES.guildTeacide)}>
-              {t.guild.openWorkspace}
-            </a>
-          </div>
+          <p class="card-note">{t.guild.noOrder}</p>
+          <p class="m-send">
+            <a href={hrefOf(ROUTES.guildTeacide)}>{t.guild.openWorkspace} ›</a>
+          </p>
         </div>
       ) : realm !== null && (
         <form class="m-order" onSubmit={event => void submit(event)} noValidate>

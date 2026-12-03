@@ -90,7 +90,7 @@ test('filing without helpers gives every quest helper on', async () => {
 
   await fileTaskUseCase(deps, CTX, { text: 'x', title: 'X', priority: 'mid', difficulty: 'medium', intent: 'improving' })
 
-  expect(onDisk(mem).tasks[0]?.helpers).toEqual({ on: ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd'], ran: [], reminded: false })
+  expect(onDisk(mem).tasks[0]?.helpers).toEqual({ on: ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd', 'tea-cide'], ran: [], reminded: false })
 })
 
 test('filing with helpers saves them as the on list', async () => {

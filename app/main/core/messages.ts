@@ -219,6 +219,8 @@ export const MESSAGES = {
   badValue: "That value isn't one Queue-tea can use. Pick another.",
   dueBad: 'Pick a due date from the calendar, or clear it.',
   setPriority: "Couldn't save the priority. Try again.",
+  decideTaste: "Couldn't save your decision on Tea-cide's finding. Try again.",
+  readTasteShots: "Couldn't read the screenshots of Tea-cide's round. Try again.",
   togglePlayNext: "Couldn't save Play next. Try again.",
   fileQuest: "Couldn't save the quest. Try Save again.",
   moveQuest: "Couldn't move the quest. Try again.",

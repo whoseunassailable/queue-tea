@@ -12,10 +12,21 @@ This page is the epic's plan (Q13), its decisions, and where each part stands. I
 | Phase 2: driving a running app (click, scroll, resize, capture) | Planned (Q13.7, Q13.8) |
 | Phase 3: perspectives in depth, alternatives, Decision Review, Fresh Eyes | Partly: perspectives and alternatives are in the finding model and the order; Decision Review and Fresh Eyes are planned (Q13.9) |
 | Phase 4: regression and competitive reviews, accessibility checks, Tea-DD tests | Planned (Q13.10 to Q13.13); a suggested test on a confirmed defect is already carried |
+| Rebuild: Tea-cide as a quest's taste-test, between Mocha Mockup and Tea-DD | Built (Q13.14 to Q13.18), and tasted by Tea-cide itself in 3 rounds |
 
 "Built" means the code is in, tested by unit, component and end-to-end tests with a stand-in for Claude Code, and run once for real against Queue-tea's own screens. It does not mean Rohan has used it on his Mac yet.
 
 ## How it works
+
+### On a quest
+
+1. Tea-cide's chip is on for new quests. At Standard, Deep and Critical, when the quest changes what a screen shows, the brief puts it between Mocha Mockup and Tea-DD.
+2. When Mocha Mockup ran, Tea-cide tastes its mockups before any code is written, so a misplaced button is fixed in the design, not after the build.
+3. After the build, Claude screenshots each changed screen at 1440 and 900 px into the quest's round folder (`~/.queue-tea/teacide/shots/<realm key>/<quest id>/round-N`). Tea-cide reads them and reports findings with a severity.
+4. Claude fixes each Medium-or-higher finding, takes new screenshots and asks for the next round, for 3 rounds at most. From round 2, Tea-cide reports each earlier finding again marked fixed or still there. Then Tea-DD verifies once; if verifying changes a screen, Tea-cide gets one more round.
+5. The quest pane shows Tea-cide's panel: where it is in the order, the round's screenshots, and the findings, open ones first and fixed ones folded. **Review findings** opens a sheet with the screenshot each finding names and five choices: Fix here (F), Child quest (C), Later (L), Not doing it (N), Look again (A), with U to undo. Medium-or-higher findings start as Fix here; the rest start as To decide. Rohan's choice carries into the next round. Child quest opens BrewQuest's review on a note; nothing is filed before File.
+
+### Audits without a quest
 
 1. Rohan opens the Guild Hall, picks a realm in the sidebar and opens Tea-cide's audit workspace from its card.
 2. He adds the screens to look at: image files, a picture pasted from the clipboard, or **View ▸ Capture screen for Tea-cide** (⌥⌘T) on any page of Queue-tea, which captures the window and names the page it was on.
@@ -36,7 +47,7 @@ These answer the questions BrewQuest raised when it drafted the epic.
 | Where does Tea-cide live in the app? | A sixth card in the Guild Hall, and its audit workspace at `/guild/tea-cide`, reached from that card. No new tab or sidebar entry. | The note asks to use the helper workspace and avoid new pages. A card is 440 by 236 points, too small to review findings with screenshots, and a sheet over the Guild Hall would hide the card it came from and couldn't keep its place while Rohan captures other pages. A page inside the Guild Hall keeps both. Rejected: a sheet like BrewQuest's review; a new tab. |
 | Where do screenshots come from in Phase 1? | Files Rohan picks, a pasted picture, or a capture of Queue-tea's own window. | Electron can capture its own window with no new dependency. Driving another app is Phase 2's adapter. |
 | Which realms? | Any realm. Captures only show Queue-tea; files and pastes can show any app. | Findings belong to the realm picked in the sidebar. |
-| Quest helper or manual? | Manual, like Tea-Concile: no chip on a quest, no test-profile policy. Its card in the Guild Hall opens the workspace instead of taking an order, and the engine refuses one sent anyway, since a free order would run without the audit's read-only tools. | An audit is Rohan's deliberate choice, and the note says deep audits must never start on their own. |
+| Quest helper or manual? | Both, since the rebuild. On a quest it is a default helper that runs on its own between Mocha Mockup and Tea-DD, and is skipped at Quick and Release. Its Guild Hall card takes no order (it works from screenshots) and links to audits without a quest, which stay manual. | Rohan's review of Phase 1: design problems such as a misplaced button cost less when caught before the build and before Tea-DD verifies. The engine still refuses a free order, since it would run without the audit's read-only tools. |
 | Which commit is the major one? | The first, which adds Tea-cide's design and plan (`large: added Tea-cide's …`), so all of Tea-cide is 3.x. | Rohan asked for the jump from 2 to 3. |
 | What about the note's sections 21 and 22? | Done in the PR's description, not as quests. | They are instructions to whoever builds it. |
 | The seven example scenarios? | Left alone; they are examples of what Tea-cide should notice. | The note says not to redesign them in this epic. |
@@ -244,6 +255,50 @@ Low, medium, 3 points. Waits for Q13.6. Partly built: a confirmed defect can car
 - [x] Preferences, observations and hypotheses carry no suggested test.
 - [ ] A quest filed from a finding with a suggested test hands it to Tea-DD in its criteria, and the finding shows the quest it became.
 - [x] No audit runs the end-to-end suite.
+
+### Q13.14 Tea-cide joins a quest's helpers, between Mocha Mockup and Tea-DD
+
+High, medium, 5 points. Rebuild, after Rohan's review of Phase 1: design problems are caught before Tea-DD verifies, not after.
+
+- [x] New quests have Tea-cide's chip on. It runs at Standard, Deep and Critical when the quest changes what a screen shows, and is skipped at Quick and Release unless Rohan names it.
+- [x] The brief and the done list run the helpers in this order: Mocha Mockup, Tea-cide, Tea-DD, Chai-pter, Commit Chai-n.
+- [x] The brief asks for two taste-tests: Mocha Mockup's mockups before any code (when Mocha ran), then the built screens, with screenshots Claude takes of each changed screen at 1440 and 900 px into the quest's round folder. Claude fixes each Medium-or-higher finding and takes new screenshots, for 3 rounds at most, before Tea-DD verifies. If verifying changes a screen, one more round follows.
+- [x] Tea-cide's context holds the quest's title, description and criteria, Mocha Mockup's report, its own last run and the round's screenshot folder, and no other helper's report. A test checks the text.
+- [x] Each Medium-or-higher finding is a recommendation Claude answers for at done. Low findings and matters of taste are findings only.
+
+### Q13.15 The recipe shows both taste-tests
+
+Medium, easy, 3 points. Waits for Q13.14.
+
+- [x] A quest that designs shows Design, Taste the mockups, Build, Taste-test the screens, Verify and Review. A quest that doesn't design shows Build, Taste-test the screens, Verify and Review.
+- [x] Neither taste stage shows when Tea-cide is off or not needed at the quest's profile.
+- [x] The stages tick from what the record already holds: Tea-cide's runs and report. Old records read as before.
+
+### Q13.16 Tea-cide's panel and review sheet on the quest
+
+High, hard, 8 points. Waits for Q13.14.
+
+- [x] The quest pane shows Tea-cide's latest report with where it sits in the order ("Taste-test the screens · round 1 of 3 · Claude fixes next", and "settled" once nothing Medium or higher is open), the round's screenshots, and each finding with its severity, open ones first and fixed ones folded.
+- [x] Review findings opens a sheet with the screenshot first. At 900 px it stacks the finding, then the screenshot (the whole sheet scrolls, so the image shows whole), and the choices stay in view at the foot.
+- [x] The choices: Fix here (F), Child quest (C), Later (L), Not doing it (N) and Look again (A), with U to undo. Medium-or-higher findings start as Fix here and say so; the others start undecided. Only Fix here stays on Claude's list.
+- [x] Child quest opens BrewQuest's review on a note with that finding; nothing is filed before File.
+- [x] Round 2 and later mark each earlier finding Fixed or Still there. When no Medium-or-higher finding is open the panel says it is settled and that Tea-DD verifies next, in Claude Code.
+- [x] Every word is in `l10n/en.ts`, and the panel and sheet reuse the app's panels, buttons and tokens.
+
+### Q13.17 Tea-cide's agent on a quest, its Guild Hall card, and the audits without a quest
+
+Medium, medium, 3 points. Waits for Q13.14.
+
+- [x] Tea-cide's instructions say how to taste mockups and screens on a quest, how rounds work, and how its findings block marks severity.
+- [x] Its Guild Hall card says when it runs on a quest, like its neighbours, and links to audits without a quest.
+- [x] The audits without a quest keep the fixes from Tea-cide's first self-audits: Dismiss beside Reject, Investigate further as a link, severity words, and the narrow layout.
+
+### Q13.18 Taste-test Tea-cide's own rebuild
+
+Medium, easy, 2 points. Waits for Q13.15 to Q13.17.
+
+- [x] Tea-cide tasted these mockups before code. Its findings changed the plan: one "Not doing it" in place of two near-twins, a suggested choice, the order spelled out on the panel, and the 900 px sheet led by the finding.
+- [x] After the build, Tea-cide taste-tested the real screens at 1440 and 900 px until nothing Medium or higher was open, in 3 rounds at most, and then the full checks ran once.
 
 ## Filing these quests in Queue-tea
 

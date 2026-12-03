@@ -7,7 +7,8 @@ import { firstMessage } from '../../../hooks/shared/checkpoints/domain/services/
 import { onMessage } from '../../../hooks/features/message_check/presentation/state_management/message_check_controller'
 import { shouldCheck } from '../../../hooks/features/message_check/domain/services/check_prompt'
 import { emptyRecord } from '../../../hooks/shared/records/data/datasources/record_source'
-import { ASKED, CLASSIFY_LINE, CRITERIA_SUMMARY, DIDNT_RUN, HELPER_LINES, PROFILE_LINE, QUICK_LINE, REMIND, TASK_LINE } from '../../../hooks/features/tasks/presentation/constants/tasks_text'
+import { ASKED, CLASSIFY_LINE, CRITERIA_SUMMARY, DIDNT_RUN, HELPER_LINES, PROFILE_LINE, QUICK_LINE, REMIND, SHOTS_LINE, TASK_LINE } from '../../../hooks/features/tasks/presentation/constants/tasks_text'
+import { realmKeyOf, shotsFolder } from '../../../hooks/shared/records/domain/services/taste_test'
 import { criteriaAnswer, helperToRemind } from '../../../hooks/features/tasks/domain/services/task_rules'
 import { live } from '../../../hooks/core/session/live'
 import type { HelperId, ProjectRecord } from '../../../types'
@@ -377,13 +378,17 @@ test('a Standard change keeps the Tea-DD and Chai-pter lines, and leaves out the
   )
 })
 
-test('a Deep change keeps every helper that is on, in work order', () => {
+test('a Deep change keeps every helper that is on, in work order, and says where Tea-cide\'s screenshots go', () => {
+  live.ctx = CTX
   const profile = { id: 'deep' as const, by: 'tea-dd' as const, reason: 'a new shared piece' }
-  const current = makeTask({ title: 'Reports', state: 'current', helpers: { on: ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd'], ran: [], reminded: false }, testProfile: profile })
+  const current = makeTask({ title: 'Reports', state: 'current', helpers: { on: ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd', 'tea-cide'], ran: [], reminded: false }, testProfile: profile })
+  const folder = shotsFolder(CTX.home, realmKeyOf(CTX.file), current.id, 0)
 
   expect(taskSection({ ...emptyRecord('p', '/p'), tasks: [current] })?.text).toBe(
-    [TASK_LINE('Reports', 'assisted'), ...HELPER_LINES.map(([, l]) => l), PROFILE_LINE(profile)].join('\n'),
+    [TASK_LINE('Reports', 'assisted'), ...HELPER_LINES.map(([, l]) => l), SHOTS_LINE(0, folder), PROFILE_LINE(profile)].join('\n'),
   )
+  expect(HELPER_LINES.map(([id]) => id)).toEqual(['mocha-mockup', 'tea-cide', 'tea-dd', 'chai-pter', 'commit-chai-n'])
+  expect(SHOTS_LINE(0, folder)).toContain('round-1')
 })
 
 test("a profile Tea-DD picked closes the compose section, with its reason", () => {

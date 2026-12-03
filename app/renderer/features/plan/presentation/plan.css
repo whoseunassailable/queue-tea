@@ -186,7 +186,7 @@
 }
 
 .rm .pl-title {
-  flex: 1 1 200px;
+  flex: 1 1 140px;
   min-width: 0;
 }
 
@@ -258,7 +258,10 @@
   box-shadow: inset 0 0 0 1px var(--line-soft);
 }
 
+/* Why a quest waits goes on its own line under the row, after Add child quest,
+   so every row keeps its link on the first line. */
 .rm .pl-waits {
+  order: 1;
   flex-basis: 100%;
   padding-left: 52px;
   font-size: 12px;

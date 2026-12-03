@@ -68,6 +68,15 @@ test.afterAll(async () => {
   await rm(home, { recursive: true, force: true })
 })
 
+test("each helper's name sits inside its card, under the top border", async () => {
+  const cards = await page.locator('.member').all()
+  expect(cards.length).toBeGreaterThan(0)
+  for (const card of cards) {
+    const [box, name] = [(await card.boundingBox())!, (await card.locator('.m-name').boundingBox())!]
+    expect(name.y - box.y).toBeGreaterThanOrEqual(8)
+  }
+})
+
 test('an empty order is caught before anything is sent', async () => {
   await card('Tea-DD').getByRole('button', { name: 'Send' }).click()
 

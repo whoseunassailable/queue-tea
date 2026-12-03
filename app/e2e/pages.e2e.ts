@@ -139,6 +139,16 @@ test('Mana & time shows the orb, the week and the boss', async () => {
   await shot('mana')
 })
 
+test("titles in Marcellus are never smeared into a bold it doesn't have", async () => {
+  // Marcellus is loaded at one weight, so a bold title must not be faked.
+  const headings = await page.locator('h1, h2').evaluateAll(els =>
+    els.map(el => ({ font: getComputedStyle(el).fontFamily, synth: getComputedStyle(el).fontSynthesisWeight })),
+  )
+  const titles = headings.filter(h => h.font.startsWith('Marcellus'))
+  expect(titles.length).toBeGreaterThan(0)
+  for (const h of titles) expect(h.synth).toBe('none')
+})
+
 test('the Hoard counts every realm that reads', async () => {
   await page.getByRole('link', { name: 'Hoard', exact: true }).click()
 

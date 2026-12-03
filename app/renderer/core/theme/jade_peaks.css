@@ -13,6 +13,8 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 --urg-b:#4A1A16;--urg-t:#FFAA9C;--hi-b:#4A3216;--hi-t:#FFC88E;--xp-b:#123B32;--xp-t:#9CE6C8;--au-b:#43381A;--au-t:#F3D27A}
 .rm.t-night a{color:#F2C66B}
 .rm h1,.rm h2,.rm .tab,.rm .plaque-name,.rm .win-title,.rm .win-kicker,.rm .side-h,.rm .lvl-badge{font-family:'Marcellus',Georgia,'Times New Roman',serif}
+/* Marcellus ships one weight, so a bold heading would be smeared by the browser. */
+.rm h1,.rm h2,.rm .plaque-name,.rm .win-title{font-synthesis-weight:none}
 .rm button{font-family:inherit;cursor:pointer}
 .rm :focus-visible{outline:2px solid var(--line);outline-offset:3px}
 .rm .mono{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:12px}

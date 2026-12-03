@@ -101,7 +101,7 @@ test.beforeAll(async () => {
     env: { ...process.env, HOME: home, QUEUE_TEA_USER_DATA: join(home, 'user-data'), QUEUE_TEA_FLAVOR: 'stage' },
   })
   page = await app.firstWindow()
-  await expect(page.getByRole('button', { name: /^Start ★/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start ★ Mend the gate', exact: true })).toBeVisible()
 })
 
 test.afterAll(async () => {

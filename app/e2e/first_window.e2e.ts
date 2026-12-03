@@ -60,6 +60,8 @@ const FIRST = [
 ]
 
 const recordFile = () => join(home, '.queue-tea/projects', `${KEY}.json`)
+// Home's list of the realm's quests.
+const homeQuests = () => page.getByRole('region', { name: "Demo realm's quests" })
 
 // The way the engine writes: a temp file swapped over the record.
 const replaceRecord = async (tasks: Task[]) => {
@@ -131,11 +133,11 @@ test('Quests shows the board, with the sealed quest apart', async () => {
 test('a change on disk reaches the window', async () => {
   await replaceRecord([...FIRST, task({ id: 'new', title: 'Filed from a session', priority: 'urgent', created: '2026-10-19T09:00:00+02:00' })])
 
-  await expect(page.locator('.board').getByText('Filed from a session')).toBeVisible({ timeout: 8_000 })
+  await expect(homeQuests().getByText('Filed from a session')).toBeVisible({ timeout: 8_000 })
 })
 
 test('the sky can be fixed, and the panels stay where they are', async () => {
-  const panel = page.locator('.board')
+  const panel = homeQuests()
   await page.getByRole('button', { name: 'Day sky' }).click()
   await expect(page.locator('.rm')).toHaveClass(/t-day/)
   const before = await panel.boundingBox()

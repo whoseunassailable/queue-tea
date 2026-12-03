@@ -6,6 +6,7 @@ import type { BulkOp, PlanChange, PlanLanes, PlanQuest, PlanRealm, PlanStatus, P
 import { hrefOf, ROUTES } from '../../../../config/routing/routes'
 import type { Route } from '../../../../config/routing/routes'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
+import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
 import { Empty } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
@@ -134,15 +135,14 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
       />
     ) : null
 
-  const backlog = () => {
-    const { groups, matches } = backlogOf(shown, state.filters, state.search, folded)
-    const sum = pointsOf(matches)
+  // The backlog's tree, and its count beside the page's title.
+  const tree = isBoard ? null : backlogOf(shown, state.filters, state.search, folded)
+  const sum = tree === null ? null : pointsOf(tree.matches)
+  const names = shown.map(r => r.name).join(', ')
 
+  const backlog = (groups: NonNullable<typeof tree>['groups']) => {
     return (
       <>
-        <p class="pl-summary" role="status">
-          {t.plan.summary(sum.quests, sum.points, sum.unestimated)}
-        </p>
         {pickedRealm !== undefined && pickedIds.length > 0 && <BulkBar realm={pickedRealm} picked={pickedIds} isBusy={isBusy} onBulk={(op, said) => void bulk(op, said)} onClear={() => setPicked(null)} />}
         {groups.length === 0 ? (
           <NoMatch isFiltered={isFilteredNow} onClear={() => setState({ ...state, filters: NO_FILTERS, search: '' })} />
@@ -253,17 +253,27 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
 
   return (
     <>
-      <div class="page-h panel pl-head">
-        <h1>{t.plan.title}</h1>
-        <div class="seg" role="group" aria-label={t.plan.modes}>
-          <button type="button" class={isBoard ? undefined : 'on'} aria-pressed={!isBoard} onClick={() => (window.location.hash = hrefOf(ROUTES.plan))}>
-            {t.plan.backlog}
-          </button>
-          <button type="button" class={isBoard ? 'on' : undefined} aria-pressed={isBoard} onClick={() => (window.location.hash = hrefOf(ROUTES.planBoard))}>
-            {t.plan.board}
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title={t.plan.title}
+        meta={
+          <>
+            {names}
+            {names !== '' && sum !== null && !isEmpty && ' · '}
+            {sum !== null && !isEmpty && <span role="status">{t.plan.summary(sum.quests, sum.points, sum.unestimated)}</span>}
+          </>
+        }
+        actions={
+          <div class="seg" role="group" aria-label={t.plan.modes}>
+            <button type="button" class={isBoard ? undefined : 'on'} aria-pressed={!isBoard} onClick={() => (window.location.hash = hrefOf(ROUTES.plan))}>
+              {t.plan.backlog}
+            </button>
+            <button type="button" class={isBoard ? 'on' : undefined} aria-pressed={isBoard} onClick={() => (window.location.hash = hrefOf(ROUTES.planBoard))}>
+              {t.plan.board}
+            </button>
+          </div>
+        }
+        tools={isEmpty ? undefined : filterBar}
+      />
       {plan.unreadable > 0 && (
         <p class="note panel" role="status">
           {t.plan.unreadable(plan.unreadable)}
@@ -273,9 +283,8 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
         <Empty title={t.plan.emptyTitle} line={t.plan.emptyLine} />
       ) : (
         <>
-          {filterBar}
           <div class={pane === null ? 'pl-body' : 'pl-body has-pane'}>
-            <div class="pl-main">{isBoard ? board() : backlog()}</div>
+            <div class="pl-main">{tree === null ? board() : backlog(tree.groups)}</div>
             {pane}
           </div>
         </>

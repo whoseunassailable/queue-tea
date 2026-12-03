@@ -5,8 +5,9 @@ import { ask } from '../../../../core/api/engine_client'
 import type { Answer } from '../../../../core/api/engine_client'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
 import { Dialog } from '../../../../core/widgets/dialog'
+import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
-import { Empty } from '../../../../core/widgets/states'
+import { ActionLine, Empty } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 import { AddBookSheet } from '../widgets/add_book_sheet'
 import { BookCard } from '../widgets/book_card'
@@ -58,8 +59,19 @@ const FinishedBook = ({ book, onRemove }: { book: Book; onRemove: (book: Book) =
   </div>
 )
 
+const isEmpty = (view: LibraryView): boolean => view.reading.length === 0 && view.finished.length === 0
+
+// Beside the title once there's a book: what's finished, and the pace.
+const Stats = ({ view }: { view: LibraryView }) => (
+  <>
+    <span>{t.library.stats(view.finishedCount, view.pagesRead)}</span>
+    {' · '}
+    <span>{t.library.pace(view.pagesToday, view.pagesThisWeek)}</span>
+  </>
+)
+
 const Shelf = ({ view, actions }: { view: LibraryView; actions: ShelfActions }) => {
-  if (view.reading.length === 0 && view.finished.length === 0) return <Empty title={t.library.emptyTitle} line={t.library.empty} />
+  if (isEmpty(view)) return <Empty isSlot title={t.library.emptyTitle} line={<ActionLine parts={t.library.emptyLine} />} />
 
   return (
     <>
@@ -107,24 +119,17 @@ export const LibraryPage = ({ engine }: { engine: EngineApi }) => {
 
   return (
     <main class="page lib">
+      <PageHeader
+        title={t.library.title}
+        meta={read.load.status === 'ready' && !isEmpty(read.load.data) ? <Stats view={read.load.data} /> : undefined}
+        actions={
+          <button type="button" class="btn primary" onClick={() => setAdding(true)}>
+            {t.library.add}
+          </button>
+        }
+      />
       <ReadView read={read} line={t.loading.library}>
-        {view => (
-          <>
-            <div class="page-h panel">
-              <h1>{t.library.title}</h1>
-              {view.reading.length + view.finished.length > 0 && (
-                <p class="lib-stats">
-                  <b>{t.library.stats(view.finishedCount, view.pagesRead)}</b>
-                  <span class="sub">{t.library.pace(view.pagesToday, view.pagesThisWeek)}</span>
-                </p>
-              )}
-              <button type="button" class="btn primary" onClick={() => setAdding(true)}>
-                {t.library.add}
-              </button>
-            </div>
-            <Shelf view={view} actions={actions} />
-          </>
-        )}
+        {view => <Shelf view={view} actions={actions} />}
       </ReadView>
       {isAdding && <AddBookSheet onAdd={(book: BookInput) => change(() => engine.addBook(book))} onClose={() => setAdding(false)} />}
       {removing !== null && <RemoveBook book={removing} onRemove={book => change(() => engine.removeBook(book.id))} onClose={() => setRemoving(null)} />}

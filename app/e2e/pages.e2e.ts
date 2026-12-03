@@ -164,3 +164,53 @@ test('the Guild Hall shows the six helpers with their logos', async () => {
 
   await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('@queue-tea:tea-dd')
 })
+
+// The seven pages on the one page header: one header named for the page, at
+// most one primary action and that one last, and nothing past the window's
+// right edge when it's narrow.
+const HEADED = [
+  ['#/hoard', 'Hoard'],
+  ['#/settings', 'Settings'],
+  ['#/mana', 'Mana & time'],
+  ['#/library', 'Library'],
+  ['#/calendar', 'Calendar'],
+  ['#/chronicle', 'Chronicle'],
+  ['#/plan', 'Plan'],
+] as const
+
+const sizeTo = async (w: number, h: number) => {
+  await app.evaluate(({ BrowserWindow }, s) => BrowserWindow.getAllWindows()[0]!.setContentSize(s.w, s.h), { w, h })
+  await page.waitForFunction(width => window.innerWidth === width, w)
+}
+
+const checkHeaders = async (isNarrow: boolean) => {
+  for (const [hash, name] of HEADED) {
+    await page.evaluate(to => void (window.location.hash = to), hash)
+    const header = page.locator('header.page-h')
+    await expect(header.locator('h1')).toHaveText(name)
+    await expect(header).toHaveCount(1)
+    const primaries = header.locator('.btn.primary')
+    expect(await primaries.count(), name).toBeLessThanOrEqual(1)
+    if ((await primaries.count()) === 1) {
+      expect(await primaries.evaluate(el => el.parentElement?.classList.contains('page-h-actions') === true && el.nextElementSibling === null), `${name}: the primary is the last action`).toBe(true)
+    }
+    if (!isNarrow) continue
+    await page.waitForTimeout(100)
+    const over = await page.evaluate(() => {
+      const main = document.querySelector('.main')!
+      const edge = main.getBoundingClientRect().left + main.clientLeft + main.clientWidth
+      return [...document.querySelectorAll('.page-h, .page-h *')].map(el => el.getBoundingClientRect()).filter(box => box.width > 0 && box.right > edge + 0.5).length
+    })
+    expect(over, `${name} at 760 px`).toBe(0)
+  }
+}
+
+test('the seven pages with the one header name themselves, keep one primary last, and fit a narrow window', async () => {
+  await checkHeaders(false)
+  await sizeTo(760, 900)
+  try {
+    await checkHeaders(true)
+  } finally {
+    await sizeTo(1440, 900)
+  }
+})

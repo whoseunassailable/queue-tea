@@ -241,7 +241,7 @@ test('Settings lists the accounts and this realm\'s own', async () => {
 
 test('the Library keeps your place, apart from every realm', async () => {
   await page.getByRole('link', { name: 'Library' }).click()
-  await expect(page.getByText("No books yet. Add what you're reading, and it keeps your place.")).toBeVisible()
+  await expect(page.getByText("Add what you're reading with Add a book, and it keeps your place.")).toBeVisible()
   await shot('library-empty')
 
   await page.getByRole('button', { name: 'Add a book…' }).click()
@@ -279,6 +279,6 @@ test('the Library comes back as it was left', async () => {
   await page.getByRole('button', { name: 'Remove Dune' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Remove book' }).click()
 
-  await expect(page.getByText("No books yet. Add what you're reading, and it keeps your place.")).toBeVisible()
+  await expect(page.getByText("Add what you're reading with Add a book, and it keeps your place.")).toBeVisible()
   expect(JSON.parse(await readFile(join(home, '.queue-tea/library.json'), 'utf8')).books).toEqual([])
 })

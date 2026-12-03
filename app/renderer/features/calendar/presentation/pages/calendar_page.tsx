@@ -8,8 +8,9 @@ import type { Answer } from '../../../../core/api/engine_client'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
 import { CALENDAR_CLOCK_MS } from '../../../../core/constants/constants'
 import { Dialog } from '../../../../core/widgets/dialog'
+import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
-import { Empty, Spinner } from '../../../../core/widgets/states'
+import { ActionLine, Empty, Spinner } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 import { CALENDAR_MODES, rangeOf, stepOf, todayIn } from '../../domain/calendar_days'
 import type { CalendarMode } from '../../domain/calendar_days'
@@ -109,11 +110,14 @@ export const CalendarPage = ({ engine, realm, onOpenQuest, onOpenNote, onSay, no
 
   return (
     <main class="page cal">
-      <ReadView read={read} line={t.loading.calendar}>
-        {view => (
+      <PageHeader
+        title={t.calendar.title}
+        meta={realm.name}
+        metaIsScope
+        actions={
           <>
-            <div class="page-h panel">
-              <h1>{t.calendar.title}</h1>
+            {/* The views only switch something once there's something to show. */}
+            {items.length > 0 && (
               <div class="seg" role="group" aria-label={t.calendar.views}>
                 {CALENDAR_MODES.map(each => (
                   <button key={each} type="button" class={each === mode ? 'on' : undefined} aria-pressed={each === mode} onClick={() => setMode(each)}>
@@ -121,13 +125,17 @@ export const CalendarPage = ({ engine, realm, onOpenQuest, onOpenNote, onSay, no
                   </button>
                 ))}
               </div>
-              <div class="cal-actions">
-                {files.controls}
-                <button type="button" class="btn primary" onClick={() => add(addDay)}>
-                  {t.calendar.newEvent}
-                </button>
-              </div>
-            </div>
+            )}
+            {files.controls}
+            <button type="button" class="btn primary" onClick={() => add(addDay)}>
+              {t.calendar.newEvent}
+            </button>
+          </>
+        }
+      />
+      <ReadView read={read} line={t.loading.calendar}>
+        {view => (
+          <>
             {view.unreadable > 0 && (
               <p class="note panel" role="status">
                 {t.calendar.unreadable(view.unreadable)}
@@ -147,11 +155,7 @@ export const CalendarPage = ({ engine, realm, onOpenQuest, onOpenNote, onSay, no
               </p>
             )}
             {items.length === 0 ? (
-              <Empty title={t.calendar.emptyTitle} line={t.calendar.empty}>
-                <button type="button" class="btn primary" onClick={() => add(today)}>
-                  {t.calendar.newEvent}
-                </button>
-              </Empty>
+              <Empty isSlot title={t.calendar.emptyTitle} line={<ActionLine parts={t.calendar.emptyLine} />} />
             ) : (
               <>
                 <div class="cal-bar">

@@ -435,7 +435,11 @@ describe('the Library', () => {
   it('says what to do with an empty shelf', async () => {
     await open('/library', { readLibrary: reply() })
 
-    expect(await screen.findByText(t.library.empty)).toBeTruthy()
+    const { before, action, after } = t.library.emptyLine
+    const line = await screen.findByText((_, el) => el?.classList.contains('state-line') === true && el.textContent === `${before}${action}${after}`)
+    // It names the header's button in bold, without repeating the button.
+    expect(line.querySelector('b')?.textContent).toBe(action)
+    expect(screen.getAllByRole('button', { name: t.library.add })).toHaveLength(1)
   })
 
   it('shows how far through a book you are', async () => {
@@ -544,7 +548,7 @@ describe('the Library', () => {
   describe('adding a book', () => {
     const sheet = async (over: Partial<EngineApi> = {}) => {
       const opened = await open('/library', { readLibrary: reply(), addBook: vi.fn(async () => ({ ok: true as const, data: shelf({ reading: [DUNE] }) })), ...over })
-      await screen.findByText(t.library.empty)
+      await screen.findByRole('heading', { name: t.library.emptyTitle })
       await press(t.library.add)
 
       return opened

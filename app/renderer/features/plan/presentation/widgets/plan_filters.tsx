@@ -52,7 +52,7 @@ export const PlanFilterBar = ({ state, realms, openRealm, tags, views, viewId, o
   }
 
   return (
-    <div class="pl-tools panel">
+    <div class="pl-tools">
       <div class="pl-tools-row">
         <label class="sr" for={searchId}>
           {t.plan.search}

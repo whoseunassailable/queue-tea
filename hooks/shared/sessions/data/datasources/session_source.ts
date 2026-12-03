@@ -1,4 +1,5 @@
 import type { Host } from '../../../../core/host/host'
+import { readOptions } from '../../../../core/session/options'
 import type { SessionFile, SessionTerminal } from '../../domain/entities/session_file'
 import { parseSession, sessionPath, sessionsFolder, terminalOf } from '../../domain/services/session_rules'
 
@@ -20,6 +21,8 @@ export const removeSessionFile = async (host: Host, home: string, id: string): P
   if (removed.exitCode !== 0) throw new Error(`rm of the session file failed: ${removed.stderr}`)
 }
 
+const optionsIn = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {})
+
 // Every session file that reads, fresh or not. One the session removed since
 // the folder was listed is skipped: it has ended, which is what it would say.
 export const readSessions = async (host: Host, home: string): Promise<SessionFile[]> => {
@@ -28,7 +31,9 @@ export const readSessions = async (host: Host, home: string): Promise<SessionFil
   for (const name of (await host.list(folder)).filter(n => n.endsWith('.json')).sort()) {
     try {
       const session = parseSession(await host.read(`${folder}/${name}`))
-      if (session !== null) sessions.push(session)
+      // Its options are read as the mod reads its own, so a file from an older
+      // mod, short of an option, gets that option's default.
+      if (session !== null) sessions.push({ ...session, options: readOptions(optionsIn(session.options)) })
     } catch {
       continue
     }

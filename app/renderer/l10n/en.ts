@@ -188,7 +188,11 @@ export const t = {
     calendar: "Reading this realm's calendar…",
     plan: 'Reading your backlog…',
   },
-  failed: { tryAgain: 'Try again', noAnswer: "Couldn't reach the app's engine. Try again, and restart the app if it keeps happening." },
+  failed: {
+    tryAgain: 'Try again',
+    noAnswer: "Couldn't reach the app's engine. Try again, and restart the app if it keeps happening.",
+    notShown: "Couldn't show this page. Try again, and restart the app if it keeps happening.",
+  },
   empty: {
     pickTitle: 'Pick a realm',
     pickLine: 'Choose one from the list to see its quests.',

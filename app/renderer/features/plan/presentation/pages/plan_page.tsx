@@ -280,7 +280,7 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
         </p>
       )}
       {isEmpty ? (
-        <Empty title={t.plan.emptyTitle} line={t.plan.emptyLine} />
+        <Empty isSlot title={t.plan.emptyTitle} line={t.plan.emptyLine} />
       ) : (
         <>
           <div class={pane === null ? 'pl-body' : 'pl-body has-pane'}>
@@ -330,6 +330,8 @@ export const PlanPage = (props: Props) => {
 
   return (
     <main class="page pl">
+      {/* Until the plan is read the header has only its name; Body draws the full one. */}
+      {read.load.status !== 'ready' && <PageHeader title={t.plan.title} />}
       <ReadView read={read} line={t.loading.plan}>
         {plan => <Body plan={plan} props={props} onChange={change} isBusy={busy > 0} />}
       </ReadView>

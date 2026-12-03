@@ -61,6 +61,20 @@ test('an unreadable session file is skipped, the rest still read', async () => {
   expect((await readSessions(mem.host, '/h')).map(s => s.id)).toEqual(['s-1'])
 })
 
+test('a session file from an older mod gets the default for each option it lacks', async () => {
+  const folder = sessionsFolder('/h')
+  const { options: _, ...noOptions } = session({ id: 'old' })
+  const files = {
+    [`${folder}/old.json`]: JSON.stringify(noOptions),
+    [`${folder}/part.json`]: JSON.stringify(session({ id: 'part', options: { handoffAtPercent: 80 } as SessionFile['options'] })),
+  }
+
+  const [old, part] = await readSessions(memoryHost({ files }).host, '/h')
+
+  expect(old?.options).toEqual({ idleGapMinutes: 15, freshAtTokens: 100000, handoffAtPercent: 90, checkTimeoutSeconds: 10 })
+  expect(part?.options).toEqual({ idleGapMinutes: 15, freshAtTokens: 100000, handoffAtPercent: 80, checkTimeoutSeconds: 10 })
+})
+
 test('a beat writes where the session is, and its current task', async () => {
   fresh()
   const current = makeTask({ state: 'current' })

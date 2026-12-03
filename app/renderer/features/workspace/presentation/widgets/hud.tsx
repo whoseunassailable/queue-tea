@@ -29,7 +29,7 @@ const Level = ({ game, quest }: { game: GameView; quest: QuestAhead | null }) =>
   const momentum = momentumOf(game, quest)
 
   return (
-    <a class={momentum.isClose ? 'hud-chip panel lvl close' : 'hud-chip panel lvl'} href={hrefOf(ROUTES.hoard)} aria-label={t.hud.levelLink(game.level, momentum.headline, momentum.hook)}>
+    <a class={momentum.isClose ? 'hud-chip panel lvl close' : 'hud-chip panel lvl'} href={hrefOf(ROUTES.hoard)} aria-label={t.hud.levelLink(game.level, momentum.headline, momentum.hook)} title={momentum.hook}>
       <span class="lvl-badge">{t.hud.level(game.level)}</span>
       <span class="road-stack">
         <span class="road-head">
@@ -43,7 +43,7 @@ const Level = ({ game, quest }: { game: GameView; quest: QuestAhead | null }) =>
 }
 
 const Streak = ({ game }: { game: GameView }) => (
-  <a class={isStreakAtRisk(game) ? 'hud-chip panel risk' : 'hud-chip panel'} href={hrefOf(ROUTES.chronicle)} aria-label={t.hud.streakLink(game.streak, game.bestStreak)}>
+  <a class={isStreakAtRisk(game) ? 'hud-chip panel risk' : 'hud-chip panel'} href={hrefOf(ROUTES.chronicle)} aria-label={t.hud.streakLink(game.streak, game.bestStreak)} title={t.hud.best(game.bestStreak)}>
     <svg class="ico flame" width="22" height="22" viewBox="0 0 16 16" aria-hidden="true">
       <path d={FLAME} />
     </svg>

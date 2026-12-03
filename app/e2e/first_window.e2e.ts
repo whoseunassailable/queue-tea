@@ -123,6 +123,15 @@ test('Home shows the record, the session and the game', async () => {
   await expect(page.getByText('38% mana')).toBeVisible()
 })
 
+test('on Home the dragon stands inside its lair, clear of the HUD', async () => {
+  const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!
+  const [lair, art, hud] = [await box('.home .lair'), await box('.home .dragon svg'), await box('.hud')]
+
+  expect(art.y).toBeGreaterThanOrEqual(lair.y)
+  expect(art.y + art.height).toBeLessThanOrEqual(lair.y + lair.height)
+  expect(art.y).toBeGreaterThanOrEqual(hud.y + hud.height)
+})
+
 test('Quests shows the board, with the sealed quest apart', async () => {
   await page.getByRole('link', { name: 'Quests', exact: true }).click()
   await expect(page.locator('.board-list .qc-title').first()).toHaveText('Fix the documentation')

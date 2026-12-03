@@ -1098,7 +1098,7 @@ export const t = {
     search: 'Search the backlog',
     searchHint: 'Titles and tags',
     filter: { status: 'Status', priority: 'Priority', difficulty: 'Difficulty', realm: 'Realm', tags: 'Tags', openRealm: (name: string) => `${name} (open now)`, noTags: 'No quest has a tag yet.' },
-    status: { ready: 'Ready', blocked: 'Blocked', active: 'Active', review: 'Review', done: 'Done' } satisfies Record<PlanStatus, string>,
+    status: { ready: 'Ready', blocked: 'Sealed', active: 'Active', review: 'Review', done: 'Done' } satisfies Record<PlanStatus, string>,
     statusHint: 'No status ticked shows every open quest.',
     views: {
       label: 'Saved views',

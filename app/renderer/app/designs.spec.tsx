@@ -93,7 +93,7 @@ describe('the Designs page', () => {
     const slot = (await screen.findByRole('heading', { name: t.designs.emptyTitle('a') })).closest('.state-slot') as HTMLElement
     const header = document.querySelector<HTMLElement>('header.page-h')!
     expect(within(header).getByRole('heading', { level: 1 }).textContent).toBe(t.designs.title)
-    expect(within(header).getByText(t.designs.pageMeta('a', 0, 0)).textContent).toBe('a · docs/designs/')
+    expect(within(header).getByText(t.designs.pageMeta('a', 0, 0)).textContent).toBe('docs/designs/ · a')
     const buttons = within(header).getAllByRole('button')
     expect(buttons.map(button => button.textContent)).toEqual([t.designs.showInFinder, t.designs.fileDesignQuest])
     expect(buttons.at(-1)!.classList.contains('primary')).toBe(true)
@@ -109,7 +109,7 @@ describe('the Designs page', () => {
     await screen.findByRole('heading', { name: '5.4.3', level: 2 })
     expect(screen.getAllByRole('heading', { level: 1 }).map(heading => heading.textContent)).toEqual([t.designs.title])
     const header = document.querySelector<HTMLElement>('header.page-h')!
-    expect(within(header).getByText(t.designs.pageMeta('a', 2, 0)).textContent).toBe('a · 2 versions · docs/designs/')
+    expect(within(header).getByText(t.designs.pageMeta('a', 2, 0)).textContent).toBe('docs/designs/ · a · 2 versions')
     expect(within(header).getAllByRole('button').map(button => button.textContent)).toEqual([t.designs.showInFinder])
     expect(screen.getByRole('complementary', { name: t.designs.history })).toBeTruthy()
   })

@@ -381,7 +381,8 @@ export const t = {
     title: 'Designs',
     // Beside the page's title: the realm, its versions and where they're kept.
     // With no versions the empty slot says so, so the meta leaves it out.
-    pageMeta: (realm: string, n: number, coming: number) => `${realm}${n === 0 ? '' : ` · ${plural(n, 'version', 'versions')}`}${coming > 0 ? ` · ${coming} coming` : ''} · docs/designs/`,
+    // The folder leads, so a narrow window cuts the realm the sidebar already names, not where the designs live.
+    pageMeta: (realm: string, n: number, coming: number) => `docs/designs/ · ${realm}${n === 0 ? '' : ` · ${plural(n, 'version', 'versions')}`}${coming > 0 ? ` · ${coming} coming` : ''}`,
     history: 'History',
     versions: (n: number, coming: number) => `${n} ${n === 1 ? 'version' : 'versions'}${coming > 0 ? ` · ${coming} coming` : ''}`,
     railEmpty: 'No versions yet. They appear here as Claude drafts them.',

@@ -5,7 +5,12 @@
 .rm .dz-page {
   flex: 1 1 auto;
   min-height: 0;
-  gap: 12px;
+}
+
+/* An open design's editor has its own title and way back, and fills the
+   window's height, so the page's header steps aside while it's open. */
+.rm .dz-page:has(.dz-editor) > .page-h {
+  display: none;
 }
 
 .rm .dz-page .sub,
@@ -137,17 +142,6 @@
   color: var(--urg-t);
 }
 
-.rm .dz-rail-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 6px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line-soft);
-  font-size: 12px;
-}
-
-.rm .dz-rail-foot code,
 .rm .dz-broken code {
   font-size: 12px;
   color: var(--ink2);
@@ -160,10 +154,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
-}
-
-.rm .dz-vmenu .field-error {
-  flex-basis: 100%;
 }
 
 .rm .dz-vmenu-list {

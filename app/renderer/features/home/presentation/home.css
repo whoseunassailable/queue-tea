@@ -206,13 +206,3 @@
   box-shadow: none;
 }
 
-/* When git can't be read, the note sits on a small panel, so it reads on any
-   sky, with Try again beside it. */
-.rm .home .live-note {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3h);
-  font-size: var(--text-small);
-  color: var(--ink2);
-}

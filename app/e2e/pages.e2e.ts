@@ -165,9 +165,9 @@ test('the Guild Hall shows the six helpers with their logos', async () => {
   await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('@queue-tea:tea-dd')
 })
 
-// The seven pages on the one page header: one header named for the page, at
-// most one primary action and that one last, and nothing past the window's
-// right edge when it's narrow.
+// The pages on the one page header: one header named for the page, at most
+// one primary action and that one last, and nothing past the window's right
+// edge when it's narrow. Home has none.
 const HEADED = [
   ['#/hoard', 'Hoard'],
   ['#/settings', 'Settings'],
@@ -176,6 +176,9 @@ const HEADED = [
   ['#/calendar', 'Calendar'],
   ['#/chronicle', 'Chronicle'],
   ['#/plan', 'Plan'],
+  ['#/notes', 'Notes'],
+  ['#/designs', 'Designs'],
+  ['#/quests', 'Quests'],
 ] as const
 
 const sizeTo = async (w: number, h: number) => {
@@ -203,9 +206,12 @@ const checkHeaders = async (isNarrow: boolean) => {
     })
     expect(over, `${name} at 760 px`).toBe(0)
   }
+  await page.evaluate(() => void (window.location.hash = '#/home'))
+  await expect(page.locator('main.home')).toBeVisible()
+  await expect(page.locator('header.page-h')).toHaveCount(0)
 }
 
-test('the seven pages with the one header name themselves, keep one primary last, and fit a narrow window', async () => {
+test('the pages with the one header name themselves, keep one primary last, and fit a narrow window', async () => {
   await checkHeaders(false)
   await sizeTo(760, 900)
   try {

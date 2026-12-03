@@ -1,3 +1,5 @@
+import type { ComponentChildren } from 'preact'
+
 import type { ActiveQuest, SessionInfo } from '../../../../../shared/engine_api'
 import { dayAndTime, formatMinutes } from '../../../../core/domain/format'
 import { Spinner } from '../../../../core/widgets/states'
@@ -7,10 +9,11 @@ import { askingLine, openLabel } from '../../domain/flow_lines'
 import { ClaudeOut } from './claude_out'
 import type { QuestActions } from '../state_management/flow_keys'
 
-type CardProps = { active: ActiveQuest; session: SessionInfo; actions: QuestActions; kind: 'full' | 'compact'; onDetail?: () => void }
+// notice is a part of the card that failed to read, such as git, shown under its status.
+type CardProps = { active: ActiveQuest; session: SessionInfo; actions: QuestActions; kind: 'full' | 'compact'; onDetail?: () => void; notice?: ComponentChildren }
 
 // The quest in hand, on Home at full size and on the board in short.
-export const ActiveCard = ({ active, session, actions, kind, onDetail }: CardProps) => {
+export const ActiveCard = ({ active, session, actions, kind, onDetail, notice }: CardProps) => {
   const started = active.started === null ? null : dayAndTime(active.started)
   const waiting = askingLine(active, session.state)
   const isWithCodex = active.codexSince !== null
@@ -62,6 +65,7 @@ export const ActiveCard = ({ active, session, actions, kind, onDetail }: CardPro
           </li>
         </ul>
       )}
+      {notice}
       {!isWithCodex && <ClaudeOut allowance={session.allowance} />}
       {active.asking === 'putBack' ? (
         <div class="q-actions">

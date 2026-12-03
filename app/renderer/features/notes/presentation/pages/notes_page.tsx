@@ -6,10 +6,11 @@ import type { Note, NoteChange, NoteFiled, NoteInput, NotesView } from '../../..
 import { ask } from '../../../../core/api/engine_client'
 import type { Answer } from '../../../../core/api/engine_client'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
-import { DETAIL_FLOATS_BELOW, DETAIL_IS_PAGE_BELOW } from '../../../../core/constants/constants'
+import { DETAIL_FLOATS_BELOW, DETAIL_IS_PAGE_BELOW, NEW_NOTE_SHORTCUT } from '../../../../core/constants/constants'
 import { Dialog } from '../../../../core/widgets/dialog'
 import { Field } from '../../../../core/widgets/field'
-import { Empty, Loading, Spinner } from '../../../../core/widgets/states'
+import { PageHeader } from '../../../../core/widgets/page_header'
+import { ActionLine, Empty, Failed, Loading, Spinner } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
 import { useWindowWidth } from '../../../../core/widgets/window_width'
 import { t } from '../../../../l10n/en'
@@ -307,6 +308,7 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
   if (read.load.status === 'loading') {
     return (
       <main class="page nt">
+        <PageHeader title={t.notebook.title} meta={realm.name} />
         <Loading line={t.loading.notes}>
           <p class="hint">{t.notebook.loadingWhere(where)}</p>
         </Loading>
@@ -316,22 +318,24 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
   if (read.load.status === 'failed') {
     return (
       <main class="page nt">
-        <div class="state panel" role="alert">
-          <p class="nt-fail-mark" aria-hidden="true">
-            ✕
-          </p>
-          <h2 class="state-title">{t.notebook.failedTitle(realm.name)}</h2>
-          <p class="state-line">{read.load.message}</p>
-          <div class="nt-fail-actions">
-            <button type="button" class="btn" onClick={read.retry}>
-              {t.failed.tryAgain}
-            </button>
-            <button type="button" class="nt-link" onClick={() => void ask(engine, () => engine.showNotes(realm.key)).then(answer => setShowFailure(answer.ok ? null : answer.message))}>
-              {t.notebook.showInFinder}
-            </button>
-          </div>
-          {showFailure !== null && <p class="field-error">{showFailure}</p>}
-        </div>
+        <PageHeader title={t.notebook.title} meta={realm.name} />
+        <Failed
+          isSlot
+          title={t.notebook.failedTitle(realm.name)}
+          message={read.load.message}
+          onRetry={read.retry}
+          hint={
+            showFailure !== null && (
+              <span class="field-error" role="alert">
+                {showFailure}
+              </span>
+            )
+          }
+        >
+          <button type="button" class="btn" onClick={() => void ask(engine, () => engine.showNotes(realm.key)).then(answer => setShowFailure(answer.ok ? null : answer.message))}>
+            {t.notebook.showInFinder}
+          </button>
+        </Failed>
       </main>
     )
   }
@@ -402,27 +406,22 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
         closeDrawer()
       }}
     >
-      <div class="nt-list-head">
-        <h2>
-          {isArchivedView ? t.notebook.archivedHeader : shown === 'journal' ? t.notebook.journalHeader : t.notebook.title}{' '}
-          <span class="sub">{isArchivedView ? archivedCount : shown === 'journal' ? journalCount : live.length}</span>
-        </h2>
-        {!isArchivedView && (
-          <button type="button" class="chip-btn" aria-label={t.notebook.todayNoteLabel(today)} onClick={() => openDay(today)}>
-            {t.notebook.todayNote}
-          </button>
-        )}
-        {shown === 'notes' && (
-          <button type="button" class="chip-btn" onClick={newNote}>
-            {t.notebook.newNote}
-          </button>
-        )}
-        {isDrawer && (
-          <button type="button" class="icon-btn" aria-label={t.notebook.closeList} onClick={closeDrawer}>
-            ✕
-          </button>
-        )}
-      </div>
+      {/* The page's header has the notes' count, Today and New note; the list
+          names itself only off its notes, and as a drawer it can close. */}
+      {(shown !== 'notes' || isDrawer) && (
+        <div class="nt-list-head">
+          {shown !== 'notes' && (
+            <h2>
+              {isArchivedView ? t.notebook.archivedHeader : t.notebook.journalHeader} <span class="sub">{isArchivedView ? archivedCount : journalCount}</span>
+            </h2>
+          )}
+          {isDrawer && (
+            <button type="button" class="icon-btn" aria-label={t.notebook.closeList} onClick={closeDrawer}>
+              ✕
+            </button>
+          )}
+        </div>
+      )}
       {shown === 'journal' && (
         <form
           class="nt-day"
@@ -638,29 +637,33 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
     </nav>
   )
 
-  const empty = (
-    <div class="state panel nt-empty">
-      <Robot size={88} />
-      <h2 class="state-title">{t.notebook.emptyTitle(realm.name)}</h2>
-      <p class="state-line">{t.notebook.emptyLine}</p>
-      <p class="hint">{t.notebook.emptyWhere(view.folder)}</p>
-      <p class="nt-empty-actions">
-        <button type="button" class="btn primary" onClick={newNote}>
-          {t.notebook.newNote}
-        </button>
-        <span class="sub">{t.notebook.newNoteKeys}</span>
-      </p>
-    </div>
-  )
+  const empty = <Empty isSlot art={<Robot size={64} />} title={t.notebook.emptyTitle(realm.name)} line={<ActionLine parts={t.notebook.emptyLine} />} hint={t.notebook.emptyHint} />
+  const isEmptySlot = isEmpty && !isBoard
 
   return (
     <main class="page nt">
+      <PageHeader
+        title={t.notebook.title}
+        meta={t.notebook.meta(realm.name, live.length)}
+        actions={
+          <>
+            {!isArchivedView && (
+              <button type="button" class="btn" aria-label={t.notebook.todayNoteLabel(today)} onClick={() => openDay(today)}>
+                {t.notebook.todayNote}
+              </button>
+            )}
+            <button type="button" class="btn primary" title={t.notebook.newNoteTitle} aria-keyshortcuts={NEW_NOTE_SHORTCUT} onClick={newNote}>
+              {t.notebook.newNote}
+            </button>
+          </>
+        }
+      />
       {read.note !== null && (
         <p class="note panel" role="status">
           {read.note}
         </p>
       )}
-      <div class={layout === 'narrow' ? 'nt-grid narrow' : 'nt-grid'}>
+      <div class={['nt-grid', layout === 'narrow' ? 'narrow' : '', isEmptySlot ? 'is-empty' : ''].filter(name => name !== '').join(' ')}>
         {(!isDrawer || isDrawerOpen) && noteList}
         {isDrawer && isDrawerOpen && <div class="nt-scrim" aria-hidden="true" onClick={closeDrawer} />}
         {isBoard ? (

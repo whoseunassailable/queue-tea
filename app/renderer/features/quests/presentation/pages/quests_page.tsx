@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { Priority } from '../../../../../../types'
 import type { ActiveQuest, EngineApi } from '../../../../../shared/engine_api'
 import { dayOf } from '../../../../core/domain/format'
+import { PageHeader } from '../../../../core/widgets/page_header'
 import { Spinner } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
 import { useWindowWidth } from '../../../../core/widgets/window_width'
@@ -193,20 +194,27 @@ export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, sa
       return [rowOf(row), ...shared, <AddChapter key={`add-${saga.quest.id}`} realm={view.key} saga={saga.quest} edits={edits} />]
     })
 
+  // The search and filters act on the board, so they sit in its panel under its heading.
+  const tools = (
+    <SearchAndFilters
+      view={shown}
+      hasTime={view.budget !== null}
+      searchBox={searchBox}
+      onChange={patch => onBoard({ ...shown, ...patch })}
+      onClear={() => onBoard({ ...shown, filters: EMPTY_BOARD.filters })}
+    />
+  )
+
   return (
     <main class={isFloating ? 'quests floating' : 'quests'}>
+      <PageHeader title={t.nav.quests} meta={view.name} metaIsScope />
       {!(isPaged && isDetailOpen) && <div class="qlist">
         {flow !== undefined && <FlowCard flow={flow} actions={actions} />}
         {flow === undefined && view.activeQuests.map(active => active.review !== null
           ? showsSection(filters, 'judgement') && <JudgementCard key={active.id} active={active} session={active.session ?? view.session} actions={actions} kind="compact" />
           : showsSection(filters, 'active') && <ActiveCard key={active.id} active={active} session={active.session ?? view.session} actions={actions} kind="compact" onDetail={() => openDetail(active.id)} />)}
-        <SearchAndFilters
-          view={shown}
-          hasTime={view.budget !== null}
-          searchBox={searchBox}
-          onChange={patch => onBoard({ ...shown, ...patch })}
-          onClear={() => onBoard({ ...shown, filters: EMPTY_BOARD.filters })}
-        />
+        {/* With the board filtered away, the search and filters stay where they can bring it back. */}
+        {!showsSection(filters, 'ready') && tools}
         {showsSection(filters, 'ready') && <section class="board-list panel" aria-labelledby="qb-h">
           <div class="sec-row">
             <h2 id="qb-h">{t.board.title}</h2>
@@ -219,6 +227,7 @@ export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, sa
               </span>
             )}
           </div>
+          {tools}
           {view.activeSaga !== null && <p class="saga-line">{t.board.activeSaga(view.activeSaga)}</p>}
           {isEmpty && <EmptyBoard onNewQuest={() => onSheet({ kind: 'new', parentId: null })} />}
           {!isEmpty && ready.length === 0 && !isNarrowed && <p class="hint">{t.empty.allSealed}</p>}

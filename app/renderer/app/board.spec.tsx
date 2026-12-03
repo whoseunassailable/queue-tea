@@ -357,17 +357,32 @@ describe('filling a quest in from its checkpoint', () => {
 describe('Home\'s live lines', () => {
   const held = projectView(KEY, { active: activeQuest() })
 
-  it('shows a git note it could not read on a panel, and Try again reads git again', async () => {
+  it('shows git it could not read as a notice in the active quest\'s card, never the engine\'s words, and Try again reads git again', async () => {
     const readLive = vi.fn(async (): Promise<Reply<LiveFacts>> => ({ ok: false, error: { message: "Couldn't check git for the active quest." } }))
     await open('/home', held, { readLive })
 
-    const panel = (await screen.findByText("Couldn't check git for the active quest.")).closest('.live-note')
-    expect(panel?.classList.contains('panel')).toBe(true)
+    const notice = (await screen.findByText(t.live.couldntCheck)).closest('.state-notice') as HTMLElement
+    expect(notice.closest('section.quest')).toBeTruthy()
+    expect(notice.previousElementSibling?.classList.contains('q-status')).toBe(true)
+    expect(screen.queryByText("Couldn't check git for the active quest.")).toBeNull()
+    expect(document.querySelector('header.page-h')).toBeNull()
     readLive.mockImplementation(live({ drift: ['The branch task/x is gone.'] }))
-    await act(() => void fireEvent.click(within(panel as HTMLElement).getByRole('button', { name: t.failed.tryAgain })))
+    await act(() => void fireEvent.click(within(notice).getByRole('button', { name: t.failed.tryAgain })))
 
     expect(await screen.findByText('The branch task/x is gone.', { exact: false })).toBeTruthy()
-    expect(screen.queryByText("Couldn't check git for the active quest.")).toBeNull()
+    expect(screen.queryByText(t.live.couldntCheck)).toBeNull()
+  })
+
+  it('puts the git notice at the top of the realm\'s quests while another quest is picked', async () => {
+    const withRow = projectView(KEY, { active: activeQuest(), ready: [{ kind: 'quest', quest: quest({ id: 'r1', title: 'Other quest' }) }], canStart: 1 })
+    await open('/home', withRow, { readLive: async () => ({ ok: false, error: { message: "Couldn't check git for the active quest." } }) })
+    await screen.findByText(t.live.couldntCheck)
+
+    await press(t.home.pick('Other quest'))
+
+    const notice = (await screen.findByText(t.live.couldntCheck)).closest('.state-notice') as HTMLElement
+    expect(notice.closest('.home-quests')).toBeTruthy()
+    expect(screen.getAllByText(t.live.couldntCheck)).toHaveLength(1)
   })
 
   it('shows drift under the card', async () => {
@@ -442,6 +457,30 @@ describe('Home\'s live lines', () => {
     await open('/home', held, { readLive: async () => ({ ok: false, error: { message: "Couldn't check git for the active quest." } }) })
 
     expect(screen.getByRole('button', { name: t.actions.finish })).toBeTruthy()
-    expect(await screen.findByText("Couldn't check git for the active quest.")).toBeTruthy()
+    expect(await screen.findByText(t.live.couldntCheck)).toBeTruthy()
+  })
+})
+
+describe('the Quests page header', () => {
+  it('heads Quests with the realm as a compact band, and keeps search and filters in the Quest board panel under its heading', async () => {
+    await open('/quests')
+
+    const header = document.querySelector<HTMLElement>('header.page-h')!
+    expect(within(header).getByRole('heading', { level: 1 }).textContent).toBe(t.nav.quests)
+    expect(header.querySelector('.page-h-meta.is-scope')?.textContent).toBe(projectView(KEY).name)
+    expect(within(header).queryAllByRole('button')).toHaveLength(0)
+    const board = screen.getByRole('region', { name: t.board.title })
+    const tools = within(board).getByRole('searchbox', { name: t.filters.search }).closest('.board-tools')!
+    expect(tools.previousElementSibling?.classList.contains('sec-row')).toBe(true)
+  })
+
+  it('keeps search and filters on the page when the filters leave the board out, so they can bring it back', async () => {
+    await open('/quests')
+
+    await press(t.filters.buttonLabel(0))
+    await act(() => void fireEvent.click(within(screen.getByRole('group', { name: t.filters.title })).getByLabelText(t.filters.sections.sealed)))
+
+    expect(screen.queryByRole('region', { name: t.board.title })).toBeNull()
+    expect(screen.getByRole('searchbox', { name: t.filters.search })).toBeTruthy()
   })
 })

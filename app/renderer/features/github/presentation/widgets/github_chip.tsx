@@ -5,7 +5,7 @@ const MARK =
 
 // The realm's GitHub account in the HUD, or the way to connect one.
 export const GithubChip = ({ login, onOpen }: { login: string | null; onOpen: () => void }) => (
-  <button type="button" class={login === null ? 'hud-chip panel gh-chip connect' : 'hud-chip panel gh-chip'} aria-label={login === null ? t.github.connect : t.github.connected(login)} onClick={onOpen}>
+  <button type="button" class={login === null ? 'hud-chip panel gh-chip connect' : 'hud-chip panel gh-chip'} aria-label={login === null ? t.github.connect : t.github.connected(login)} title={login === null ? t.github.connect : t.github.connected(login)} onClick={onOpen}>
     <svg class="ico gh-mark" width="20" height="20" viewBox="0 0 16 16" aria-hidden="true">
       <path d={MARK} />
     </svg>

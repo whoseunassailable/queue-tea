@@ -1128,6 +1128,58 @@ body,
   }
 }
 
+/* Between 900 and 1179 px the HUD keeps to one row, so pages start higher.
+   Each chip drops its second line (the hover title still has it), except
+   mana, whose percentage stays beside its bar, and GitHub shows only its mark. */
+@media (min-width: 900px) and (max-width: 1179px) {
+  .rm .hud {
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+  }
+
+  .rm .hud-chip {
+    min-height: 44px;
+    padding: 4px var(--space-3) 4px var(--space-2);
+    gap: var(--space-2);
+  }
+
+  .rm .hud-chip .hud-sub {
+    display: none;
+  }
+
+  .rm .hud-chip.lvl {
+    flex: 1 1 180px;
+  }
+
+  .rm .hud-chip.lvl .road-head b {
+    font-size: 13px;
+  }
+
+  .rm .hud-chip b {
+    font-size: 15px;
+  }
+
+  .rm .hud-chip.mana .bar.mp {
+    width: 56px;
+  }
+
+  .rm .hud-chip.mana .hud-sub {
+    display: inline;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--ink);
+  }
+
+  .rm .gh-chip {
+    flex: none;
+  }
+
+  .rm .gh-chip b,
+  .rm .gh-chip .hud-stack {
+    display: none;
+  }
+}
+
 /* GitHub. */
 .rm .gh-chip {
   border: 1px solid var(--line);

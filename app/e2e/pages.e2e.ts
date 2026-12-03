@@ -139,6 +139,22 @@ test('Mana & time shows the orb, the week and the boss', async () => {
   await shot('mana')
 })
 
+test('figures read as figures, and native parts follow the night sky', async () => {
+  // Mana & time is open from the test above. Marcellus draws 1 as I and 0 as O.
+  const face = (selector: string) => page.locator(selector).first().evaluate(el => getComputedStyle(el).fontFamily)
+  expect(await face('.big')).toMatch(/^"?Nunito Sans/)
+  expect(await face('.lvl-badge')).toMatch(/^"?Nunito Sans/)
+
+  await page.getByRole('button', { name: 'Night sky' }).click()
+  await expect(page.locator('.rm.t-night')).toHaveCount(1)
+  expect(await page.locator('.main').evaluate(el => getComputedStyle(el).colorScheme)).toBe('dark')
+
+  await page.getByRole('button', { name: 'Day sky' }).click()
+  await expect(page.locator('.rm.t-day')).toHaveCount(1)
+  expect(await page.locator('.main').evaluate(el => getComputedStyle(el).colorScheme)).toBe('light')
+  await page.getByRole('button', { name: 'Follow my clock' }).click()
+})
+
 test('the Hoard counts every realm that reads', async () => {
   await page.getByRole('link', { name: 'Hoard', exact: true }).click()
 

@@ -114,4 +114,11 @@ describe('Show in Finder when the branch history fails', () => {
     expect(await showBranchFolder(d, 'realm')).toMatchObject({ ok: false, error: { message: expect.stringContaining('Move it back') } })
     expect(d.reveal).not.toHaveBeenCalled()
   })
+
+  it('says Finder could not show it, not that it moved, when something else goes wrong', async () => {
+    const d = deps(true)
+    d.reveal.mockImplementation(() => { throw new Error('boom') })
+    const answer = await showBranchFolder(d, 'realm')
+    expect(answer).toMatchObject({ ok: false, error: { message: expect.stringContaining('Couldn’t show the folder') } })
+  })
 })

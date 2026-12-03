@@ -3,6 +3,7 @@ import type { BranchState } from '../../../../../shared/branches'
 import type { EngineApi } from '../../../../../shared/engine_api'
 import { ask } from '../../../../core/api/engine_client'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
+import { ROUTES, hrefOf } from '../../../../config/routing/routes'
 import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
 import { Empty, Failed } from '../../../../core/widgets/states'
@@ -29,7 +30,7 @@ export const BranchesPage = ({ view, actions, engine, flow, onOpen }: { view: Re
   return <main class="branch-page">
     <PageHeader
       title={t.branches.title}
-      meta={read.load.status === 'ready' ? t.branches.active(view.activeQuests.length) : undefined}
+      meta={read.load.status === 'ready' && view.activeQuests.length > 0 ? t.branches.active(view.activeQuests.length) : undefined}
       actions={<>
         <button type="button" class="btn" onClick={() => setFreeing(true)}>{t.branches.space.open}</button>
         {!hasFailed && <button type="button" class="btn" onClick={read.refresh}>{t.branches.reread}</button>}
@@ -41,7 +42,9 @@ export const BranchesPage = ({ view, actions, engine, flow, onOpen }: { view: Re
       <button type="button" class="btn" onClick={showFolder}>{t.branches.showInFinder}</button>
     </Failed> : <ReadView read={read} line={t.branches.reading}>{graph => <>
       <p class="hint" role="status">{t.branches.observed(graph.at)}</p>
-      {graph.tasks.length === 0 ? <Empty isSlot title={t.branches.emptyTitle} line={t.branches.emptyLine} /> : <>
+      {graph.tasks.length === 0 ? <Empty isSlot title={t.branches.emptyTitle} line={t.branches.emptyLine}>
+        <a class="btn primary" href={hrefOf(ROUTES.quests)}>{t.branches.toQuests}</a>
+      </Empty> : <>
         <BranchGraph graph={graph} onSelect={setSelected} />
         <label class="branch-filter">{t.branches.filter}<select value={filter} onChange={e => setFilter(e.currentTarget.value as BranchState | 'all')}><option value="all">{t.branches.all}</option>{(Object.keys(t.branches.states) as BranchState[]).map(state => <option key={state} value={state}>{t.branches.states[state]}</option>)}</select></label>
         <ul class="branch-cards">{graph.tasks.filter(q => filter === 'all' || q.state === filter).map(quest => {

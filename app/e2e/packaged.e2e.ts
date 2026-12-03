@@ -90,9 +90,7 @@ test('the art bundled from outside the app folder is there', async () => {
   await page.getByRole('link', { name: 'Guild Hall' }).click()
 
   await expect(page.locator('.member')).toHaveCount(4)
-  for (const img of await page.locator('.portrait img').all()) {
-    await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
-  }
+  await expect(page.locator('.portrait svg')).toHaveCount(4)
   await page.getByRole('link', { name: 'Home', exact: true }).click()
 })
 
@@ -100,6 +98,12 @@ test('git works from the PATH the Finder gives it: Start makes the branch', asyn
   await page.getByRole('button', { name: 'Start ★ Packaged quest' }).click()
 
   await expect(page.getByRole('heading', { name: 'Packaged quest', level: 1 })).toBeVisible()
+  // The helpers' logos are bundled from outside the app folder; the quest's helper chips draw them.
+  const logos = page.locator('.helper-chip img')
+  await expect(logos.first()).toBeVisible()
+  for (const img of await logos.all()) {
+    await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
+  }
   expect(await git('branch', '--show-current')).toBe('task/packaged-quest')
   expect((JSON.parse(await readFile(file, 'utf8')) as ProjectRecord).requests.map(q => q.kind)).toEqual(['begin'])
 })

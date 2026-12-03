@@ -104,6 +104,8 @@ describe("the Branches page's header", () => {
     const title = await screen.findByRole('heading', { name: t.branches.emptyTitle })
     expect(title.closest('.state-slot')).not.toBeNull()
     expect(screen.getByText(t.branches.emptyLine)).toBeTruthy()
+    const slot = title.closest('.state-slot') as HTMLElement
+    expect(within(slot).getByRole('link', { name: t.branches.toQuests }).getAttribute('href')).toBe('#/quests')
   })
 })
 

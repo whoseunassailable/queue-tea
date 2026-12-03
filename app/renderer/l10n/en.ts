@@ -65,7 +65,7 @@ export const t = {
   },
   branches: {
     title: 'Branches', line: 'See work happening, review the result, and decide when it joins the main line.',
-    active: (n: number) => `${n} in progress`, emptyTitle: 'No quest branches yet', emptyLine: 'Start a quest from Quests to grow this tree.',
+    active: (n: number) => `${n} in progress`, emptyTitle: 'No quest branches yet', emptyLine: 'Start a quest from Quests to grow this tree.', toQuests: 'Go to Quests',
     failedTitle: "Couldn't read the branch history", failedLine: 'Check that the project folder is still there, then try again.', showInFinder: 'Show in Finder',
     unknown: 'Base not recorded', folder: 'Copy folder path', close: 'Close', refresh: 'Refresh branches', reread: 'Refresh',
     reading: 'Reading local branches and observed activity…', checking: 'Reading changes and checking both branches…',
@@ -1804,7 +1804,7 @@ export const t = {
     lede: 'Give a helper an order here and watch it work, or @-mention it in your message in Claude Code.',
     more: 'How helpers work',
     where: 'A new quest has every helper on, and its test profile picks which of them run. Turn one off in the quest’s panel, or when you add it, to keep it out. Tea-Concile goes to a merge with conflicts, from Branches. Tea-cide audits screens when you ask, in its workspace.',
-    line: 'Queue-tea keeps the quest board. These six travel with you in Claude Code. Give one an order here and watch it work, or @-mention it in your message.',
+    line: 'Queue-tea keeps the quest board. These six travel with you in Claude Code.',
     skills: 'Skills',
     roles: { 'commit-chai-n': 'Git', 'mocha-mockup': 'Design', 'chai-pter': 'Docs', 'tea-dd': 'Tests', 'tea-concile': 'Merges', 'tea-cide': 'Decisions' } satisfies Record<HelperId, string>,
     copy: (name: string) => `Copy the @-mention for ${name}`,

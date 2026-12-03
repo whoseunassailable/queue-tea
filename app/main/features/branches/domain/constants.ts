@@ -4,6 +4,7 @@ export const BRANCH_LIMITS = { graph: 160, graphWorkers: 4, diff: 120_000, confl
 export const operationsFolder = (home: string, key: string) => `${home}/.queue-tea/integrations/${key}`
 export const BRANCH_TEXT = {
   read: 'The branch history could not be read. Check that the project folder is available, then try again.',
+  showFolder: 'Couldn’t show the folder in Finder. Try again.',
   action: 'This action could not finish. Your work is retained. Refresh the review and inspect the operation log before trying again.',
   busy: 'Another branch operation is running. Wait for it to finish, then refresh.',
   stale: 'The branches or files changed after this review. Refresh and review the new result before approving it.',

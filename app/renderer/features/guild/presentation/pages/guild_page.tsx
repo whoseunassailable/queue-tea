@@ -14,6 +14,13 @@ export const GuildPage = ({ engine, realm, onCopy }: { engine: EngineApi; realm:
   return (
     <main class="page">
       <PageHeader title={t.guild.title} meta={t.guild.meta(HELPERS.length, realm?.name ?? null)} lede={t.guild.lede} />
+      {/* How helpers work, folded just under the header so it's found before the party. */}
+      <details class="page-more panel">
+        <summary>{t.guild.more}</summary>
+        <p>{t.guild.line}</p>
+        <p>{t.guild.where}</p>
+        <p>{realm === null ? t.guild.pickRealm : t.guild.worksIn(realm.name)}</p>
+      </details>
       {read.load.status === 'failed' && <Failed message={read.load.message} onRetry={read.retry} />}
       <div class="party">
         {HELPERS.map(helper => (
@@ -30,13 +37,6 @@ export const GuildPage = ({ engine, realm, onCopy }: { engine: EngineApi; realm:
           />
         ))}
       </div>
-      {/* What the old hero said, folded under the party. */}
-      <details class="page-more panel">
-        <summary>{t.guild.more}</summary>
-        <p>{t.guild.line}</p>
-        <p>{t.guild.where}</p>
-        <p>{realm === null ? t.guild.pickRealm : t.guild.worksIn(realm.name)}</p>
-      </details>
     </main>
   )
 }

@@ -24,7 +24,7 @@ flowchart LR
 - **Designs live in the realm's own repository**, in `docs/designs/`, so git keeps their history and Claude writes them without permission prompts. Editing in the app leaves uncommitted files, and Queue-tea holds Start until they are committed, as it does for any change.
 - **Only merged versions show.** The tab reads the realm's own folder. A draft on a quest's branch appears once that branch is merged.
 - **Next version needs at least one open comment.** With none, pressing it says "Add a comment first: the next version is built from your feedback." and files nothing. The first version of an empty realm is the exception (see the empty state).
-- **⌘4 opens Designs.** Home ⌘1, Plan ⌘2 and Quests ⌘3 come before it, then Branches ⌘5, Notes ⌘6, Chronicle ⌘7 (which holds mana and time) and Calendar ⌘8.
+- **⌘4 opens Designs.** Home ⌘1, Plan ⌘2 and Quests ⌘3 come before it, then Branches ⌘5, Notes ⌘6 and Chronicle ⌘7 (which holds mana and time). Calendar is Plan's third view, and ⌘8 and ⌘9 are free.
 - **Mocha Mockup knows the format.** `agents/mocha-mockup.md` teaches it. The quest turns on Mocha Mockup as well as Tea-DD, and its description names Mocha Mockup, so Claude can ask it for files the editor can open.
 - **Backup copies stay out of the realm.** The last good copy of each file is kept at `~/.queue-tea/designs/<realm key>/<version folder>/<file>`. A copy beside the file would count as an uncommitted file and hold Start.
 
@@ -153,7 +153,7 @@ Text the user reads goes in `app/renderer/l10n/en.ts`, and main's messages in `a
 
 ## Acceptance checks
 
-1. Designs sits after Quests at `/designs` and opens with ⌘4. Branches, Notes, Chronicle and Calendar open with ⌘5 to ⌘8.
+1. Designs sits after Quests at `/designs` and opens with ⌘4. Branches, Notes and Chronicle open with ⌘5 to ⌘7.
 2. The rail lists the selected realm's versions newest first, by date, with free-text labels. Clicking one shows its designs.
 3. The editor moves, resizes, edits text and changes fill, colour, radius and size. It undoes, redoes and autosaves, and a file round-trips without losing unknown fields or layers.
 4. Every design has a comments box, validated inline. Comments resolve and reopen.

@@ -6,7 +6,7 @@ Test profile: **Deep**, because it adds engine calls and a stored field (`source
 
 ## What the user can do
 
-Plan's Calendar view has **Import…** and **Export…** in its header's tools row (behind **More…** below 1,100 px); **Export…** shows once the calendar has anything on it.
+Plan's Calendar view has **Import…** and **Export…** in its header's tools row (behind **More…** below 1,280 px); **Export…** shows once the calendar has anything on it.
 
 - **Import…** opens the Mac's file dialog for an `.ics` file, exported from Google Calendar, Apple Calendar, Outlook or any app that writes RFC 5545. A sheet then says what the file holds before anything changes: the calendar's name and the app, how many events are new, how many would update events imported before, and how many are here already, with each event's name and time. Events that can't come in are named with the reason. **Import N events** adds the new ones and updates the changed ones in one save.
 - **Export…** writes the realm's events to an `.ics` file where Rohan chooses, named after the realm. Calendar apps import it with each event at the right moment.

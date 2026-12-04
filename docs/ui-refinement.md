@@ -96,7 +96,7 @@ Notes keeps its own failed panel, which adds a ✕ and **Show in Finder** under 
 
 ## Toolbar order
 
-Home ⌘1, Plan ⌘2, Quests ⌘3, Designs ⌘4, Branches ⌘5, Notes ⌘6, Chronicle ⌘7, Calendar ⌘8; ⌘9 is free. Mana & time is part of the Chronicle, and `#/mana` opens it. The order is one list, `TAB_ORDER` in `app/shared/tabs.ts`, which the tabs, the palette's Go to and the View menu all number from, so they can't disagree.
+Home ⌘1, Plan ⌘2, Quests ⌘3, Designs ⌘4, Branches ⌘5, Notes ⌘6, Chronicle ⌘7; ⌘8 and ⌘9 are free. Mana is part of the Chronicle, and `#/mana` opens it. Calendar is Plan's third view, at `#/plan/calendar`, and `#/calendar` opens it. The order is one list, `TAB_ORDER` in `app/shared/tabs.ts`, which the tabs, the palette's Go to and the View menu all number from, so they can't disagree.
 
 ## Task activity
 

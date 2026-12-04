@@ -189,6 +189,7 @@ const Content = ({ state, workspace, engine, route, edits, flows, actionsFor, sh
       <ChroniclePage
         engine={engine}
         realm={view.key}
+        name={view.name}
         path={view.path}
         scope={state.settings.chronicleScope}
         onScope={chronicleScope => void workspace.changeSettings({ chronicleScope })}

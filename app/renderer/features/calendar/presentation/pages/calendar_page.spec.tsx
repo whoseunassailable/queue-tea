@@ -208,12 +208,16 @@ describe('every state', () => {
     expect(await screen.findByRole('heading', { name: 'November 2026' })).toBeTruthy()
   })
 
-  it('offers a first event when there is nothing to show', async () => {
+  it('points to New event when there is nothing to show', async () => {
     await open({ events: [], realm: realmWith() })
 
-    expect(await screen.findByRole('heading', { name: c.emptyTitle })).toBeTruthy()
-    // The second New event button is the one in the empty state.
-    fireEvent.click(screen.getAllByRole('button', { name: c.newEvent })[1]!)
+    const empty = (await screen.findByRole('heading', { name: c.emptyTitle })).closest('.state')!
+    // The slot names the header's New event instead of repeating it, and the views wait for something to show.
+    expect(empty.classList.contains('state-slot')).toBe(true)
+    expect(empty.querySelector('.state-line b')!.textContent).toBe(c.emptyLine.action)
+    expect(empty.querySelector('button')).toBeNull()
+    expect(screen.queryByRole('group', { name: c.views })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: c.newEvent }))
     expect(screen.getByRole('dialog', { name: c.form.add })).toBeTruthy()
     expect((screen.getByLabelText(/^Starts/) as HTMLInputElement).value).toBe('2026-11-25')
   })
@@ -428,7 +432,9 @@ describe('in the app', () => {
     await waitFor(() => expect(window.location.hash).toBe('#/calendar'))
     expect(await screen.findByRole('heading', { name: c.title })).toBeTruthy()
 
-    await act(async () => void fireEvent.click(await screen.findByRole('button', { name: c.openQuest('Ship the parser', c.states.waiting) })))
+    // The header draws before the calendar is read, so the due date is found outside act.
+    const due = await screen.findByRole('button', { name: c.openQuest('Ship the parser', c.states.waiting) })
+    await act(async () => void fireEvent.click(due))
 
     await waitFor(() => expect(window.location.hash).toBe('#/quests'))
     await waitFor(() => expect(readQuestFacts).toHaveBeenCalledWith(KEY, 't-ship'))
@@ -450,7 +456,8 @@ describe('in the app', () => {
     await waitFor(() => expect(window.location.hash).toBe('#/calendar'))
     await screen.findByRole('heading', { name: c.title })
 
-    await act(async () => void fireEvent.click(await screen.findByRole('button', { name: t.meeting.openNote('Design review') })))
+    const meeting = await screen.findByRole('button', { name: t.meeting.openNote('Design review') })
+    await act(async () => void fireEvent.click(meeting))
 
     await waitFor(() => expect(window.location.hash).toBe('#/notes'))
     await waitFor(() => expect((screen.getByLabelText(`${t.notebook.noteTitle} *`) as HTMLInputElement).value).toBe('Design review'))

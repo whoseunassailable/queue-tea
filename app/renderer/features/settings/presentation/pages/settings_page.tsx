@@ -7,6 +7,7 @@ import { useEngineRead } from '../../../../core/api/use_engine_read'
 import { DEFAULT_LOG_PATH } from '../../../../core/constants/constants'
 import { Dialog } from '../../../../core/widgets/dialog'
 import { Field } from '../../../../core/widgets/field'
+import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
 import { Spinner } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
@@ -283,9 +284,13 @@ type PageProps = { engine: EngineApi; selected: string | null; settings: Setting
 export const SettingsPage = ({ engine, selected, settings, onChange, onCopy, onShow, onInstall, onConnect }: PageProps) => {
   const read = useEngineRead(engine, () => engine.readSettingsPage(selected), [selected])
   const [isEditing, setEditing] = useState(false)
+  // The version that's running, as the sidebar shows it; the app's name alone until it's read.
+  const update = useEngineRead(engine, () => engine.readAppUpdate(), [engine])
+  const meta = update.load.status === 'ready' ? t.settings.appVersion(update.load.data.running.version) : t.settings.app
 
   return (
     <main class="page">
+      <PageHeader title={t.nav.settings} meta={meta} />
       <ReadView read={read} line={t.loading.settings}>
         {page => (
           <div class="set-grid">

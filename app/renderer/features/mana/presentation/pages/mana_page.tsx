@@ -1,6 +1,7 @@
 import type { EngineApi, ManaAllowance, ManaView } from '../../../../../shared/engine_api'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
 import { clockTime, formatMinutes, manaLeft, refillTime, weekdayOf } from '../../../../core/domain/format'
+import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
 import { Legend, MiniChart } from '../../../../core/widgets/week_chart'
 import { t } from '../../../../l10n/en'
@@ -109,10 +110,7 @@ export const ManaPage = ({ engine, realm }: { engine: EngineApi; realm: string }
 
   return (
     <main class="page">
-      <div class="page-h panel">
-        <h1>{t.mana.title}</h1>
-        {sub !== null && <span class="sec-sub">{sub}</span>}
-      </div>
+      <PageHeader title={t.mana.title} meta={sub} />
       <ReadView read={read} line={t.loading.mana}>
         {view => <Tiles view={view} />}
       </ReadView>

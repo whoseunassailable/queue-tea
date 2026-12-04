@@ -3,6 +3,7 @@ import { useEngineRead } from '../../../../core/api/use_engine_read'
 import { dayOf } from '../../../../core/domain/format'
 import { Coins, EggArt, StageArt } from '../../../../core/widgets/art'
 import { MEDALS } from '../../../../core/widgets/art/medals'
+import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
 import { t } from '../../../../l10n/en'
 import { STAGES, stageState, stageXp } from '../../domain/stages'
@@ -96,6 +97,7 @@ export const HoardPage = ({ engine }: { engine: EngineApi }) => {
 
   return (
     <main class="page">
+      <PageHeader title={t.nav.hoard} meta={t.pageMeta.acrossRealms} />
       <ReadView read={read} line={t.loading.hoard}>
         {view => (
           <>

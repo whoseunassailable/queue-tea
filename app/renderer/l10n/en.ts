@@ -173,6 +173,8 @@ export const t = {
     },
   },
   nav: { realms: 'Realms', sections: 'Sections', home: 'Home', quests: 'Quests', designs: 'Designs', branches: 'Branches', chronicle: 'Chronicle', mana: 'Mana & time', hoard: 'Hoard', guild: 'Guild Hall', library: 'Library', notes: 'Notes', calendar: 'Calendar', plan: 'Plan', settings: 'Settings', elsewhere: 'Elsewhere in the app' },
+  // What every page's header says beside its title, where pages share it.
+  pageMeta: { acrossRealms: 'Across all realms' },
   loading: {
     realms: 'Reading your realms…',
     quests: 'Reading the quest board…',
@@ -230,6 +232,9 @@ export const t = {
     add: 'Add realm',
   },
   settings: {
+    // Beside the page's title: the app and the version that's running.
+    app: 'Queue-tea',
+    appVersion: (version: string) => `Queue-tea v${version}`,
     sky: 'Sky and motion',
     skyLabel: 'Sky',
     skyNames: { auto: 'Follow my clock', morning: 'Morning', day: 'Day', evening: 'Evening', night: 'Night' } satisfies Record<SkyChoice, string>,
@@ -919,7 +924,7 @@ export const t = {
     inZone: (start: string, end: string, zone: string) => `${start} – ${end} in ${zone}`,
     now: 'Now',
     emptyTitle: 'Nothing on the calendar yet',
-    empty: 'Add an event, or give a quest a due date in its details, and it shows here.',
+    emptyLine: { before: 'Add one with ', action: 'New event', after: ', or give a quest a due date in its details, and it shows here.' },
     emptyRange: 'Nothing in these four weeks.',
     overdueGroup: 'Overdue quests',
     unreadable: (n: number) => `${plural(n, "event in Calendar.json couldn't", "events in Calendar.json couldn't")} be read, so ${n === 1 ? "it's" : "they're"} left in the file as ${n === 1 ? 'it is' : 'they are'}.`,
@@ -1062,7 +1067,7 @@ export const t = {
     badPage: (total: number) => `Enter a page from 0 to ${total}.`,
     reading: 'Reading',
     finished: 'Finished',
-    empty: 'No books yet. Add what you\'re reading, and it keeps your place.',
+    emptyLine: { before: "Add what you're reading with ", action: 'Add a book', after: ', and it keeps your place.' },
     emptyTitle: 'Your shelf is empty',
     noneReading: 'Nothing on the go. Add your next book.',
     noneFinished: 'Finished books show here.',

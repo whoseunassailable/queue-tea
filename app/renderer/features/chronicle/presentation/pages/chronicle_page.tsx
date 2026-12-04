@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks'
 import type { ChronicleScope, ChronicleView, EngineApi, VictoryLine } from '../../../../../shared/engine_api'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
 import { dayAndTime, dayName, dayOf, formatMinutes } from '../../../../core/domain/format'
+import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
 import { PriorityTag, XpReward } from '../../../../core/widgets/tags'
 import { Legend, WeekChart } from '../../../../core/widgets/week_chart'
@@ -148,9 +149,9 @@ const Wins = ({ view, path, showRealm, onLastWeek, onFollowUp }: WinsProps) => {
   )
 }
 
-type PageProps = { engine: EngineApi; realm: string; path: string; scope: ChronicleScope; onScope: (scope: ChronicleScope) => void; onFollowUp: (title: string) => void }
+type PageProps = { engine: EngineApi; realm: string; name: string; path: string; scope: ChronicleScope; onScope: (scope: ChronicleScope) => void; onFollowUp: (title: string) => void }
 
-export const ChroniclePage = ({ engine, realm, path, scope, onScope, onFollowUp }: PageProps) => {
+export const ChroniclePage = ({ engine, realm, name, path, scope, onScope, onFollowUp }: PageProps) => {
   const [week, setWeek] = useState<string | null>(null)
   const [picked, setPicked] = useState<string | null>(null)
   const read = useEngineRead(engine, () => engine.readChronicle(scope === 'all' ? null : realm, week), [realm, scope, week])
@@ -165,26 +166,32 @@ export const ChroniclePage = ({ engine, realm, path, scope, onScope, onFollowUp 
 
   return (
     <main class="page chron">
-      <div class="page-h panel">
-        <h1>{t.chronicle.title}</h1>
-        <div class="week-nav">
-          <button type="button" class="icon-btn" aria-label={t.chronicle.earlier} onClick={() => go(-1)}>
-            ‹
-          </button>
-          {first !== null && last !== undefined && <span>{t.weekRange(first, last)}</span>}
-          <button type="button" class="icon-btn" aria-label={t.chronicle.later} disabled={isThisWeek} onClick={() => go(1)}>
-            ›
-          </button>
-        </div>
-        <div class="seg" role="group" aria-label={t.chronicle.which}>
-          <button type="button" class={scope === 'realm' ? 'on' : ''} aria-pressed={scope === 'realm'} onClick={() => onScope('realm')}>
-            {t.chronicle.thisRealm}
-          </button>
-          <button type="button" class={scope === 'all' ? 'on' : ''} aria-pressed={scope === 'all'} onClick={() => onScope('all')}>
-            {t.chronicle.allRealms}
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title={t.chronicle.title}
+        meta={scope === 'all' ? t.pageMeta.acrossRealms : name}
+        metaIsScope
+        actions={
+          <>
+            <div class="week-nav">
+              <button type="button" class="icon-btn" aria-label={t.chronicle.earlier} onClick={() => go(-1)}>
+                ‹
+              </button>
+              {first !== null && last !== undefined && <span>{t.weekRange(first, last)}</span>}
+              <button type="button" class="icon-btn" aria-label={t.chronicle.later} disabled={isThisWeek} onClick={() => go(1)}>
+                ›
+              </button>
+            </div>
+            <div class="seg" role="group" aria-label={t.chronicle.which}>
+              <button type="button" class={scope === 'realm' ? 'on' : ''} aria-pressed={scope === 'realm'} onClick={() => onScope('realm')}>
+                {t.chronicle.thisRealm}
+              </button>
+              <button type="button" class={scope === 'all' ? 'on' : ''} aria-pressed={scope === 'all'} onClick={() => onScope('all')}>
+                {t.chronicle.allRealms}
+              </button>
+            </div>
+          </>
+        }
+      />
       <ReadView read={read} line={t.loading.chronicle}>
         {view => (
           <>

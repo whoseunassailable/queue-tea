@@ -138,6 +138,14 @@ body,
   gap: var(--gap-stack);
 }
 
+/* On a page the page's gap spaces a state like any other panel; inside a
+   sheet or dialog it keeps its own margin. */
+.rm .main > .state,
+.rm :is(.page, .home, .quests, .branch-page, .nt, .dz-page) > .state,
+.rm .state.state-slot {
+  margin: 0;
+}
+
 .rm .state-title {
   margin: 0;
   font-size: var(--text-section);
@@ -155,6 +163,269 @@ body,
   flex-wrap: wrap;
   align-items: center;
   gap: var(--gap-inline);
+}
+
+/* Empty and failed share one slot panel. It takes the place the content
+   would take, the full width of its column, its contents centred. */
+.rm .state.state-slot {
+  align-self: stretch;
+  max-width: none;
+  width: 100%;
+  min-height: 200px;
+  padding: var(--space-8) var(--space-6);
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+/* A slot with no art sizes to its content, so a short line doesn't sit in a
+   tall empty panel. 40 px = --space-8 + --space-2. */
+.rm .state.state-slot:not(:has(.state-art)) {
+  min-height: 0;
+  padding: calc(var(--space-8) + var(--space-2)) var(--space-6);
+}
+
+.rm .state-slot .state-art {
+  width: 64px;
+  height: 64px;
+  margin-bottom: var(--space-1);
+}
+
+.rm .state-slot .state-art svg {
+  width: 64px;
+  height: 64px;
+}
+
+.rm .state-slot .state-line {
+  max-width: 56ch;
+}
+
+.rm .state-hint {
+  margin: 0;
+  max-width: 56ch;
+  font-size: var(--text-small);
+  line-height: var(--leading-caption);
+  color: var(--ink3);
+}
+
+.rm .state-slot .state-actions {
+  justify-content: center;
+  margin-top: var(--space-1h);
+}
+
+/* Failed: the same slot, a mark in the danger colour before the title. */
+.rm .state-slot.is-failed .state-title,
+.rm .state-slot.is-failed .state-line:has(> .state-mark) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.rm .state-mark {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-family: var(--font-body);
+  font-size: var(--text-button);
+  font-weight: var(--weight-heavy);
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
+
+/* A part failed while the rest of the page drew: a one-row notice inside the
+   panel the failed part belongs to, never loose between panels. */
+.rm .state-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2h);
+  padding: var(--space-1h) var(--space-1h) var(--space-1h) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--danger-soft);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  color: var(--ink);
+  font-size: var(--text-small);
+  line-height: var(--leading-caption);
+}
+
+.rm .state-notice .state-mark {
+  width: 18px;
+  height: 18px;
+  font-size: var(--text-small);
+}
+
+.rm .state-notice > span:not(.state-mark) {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Every page root spaces its header, states and panels the same. */
+.rm main.page,
+.rm main.home,
+.rm main.quests,
+.rm main.branch-page,
+.rm .nt,
+.rm .dz-page {
+  gap: var(--gap-page);
+}
+
+/* The page header: the title's row, then an optional lede and tools row.
+   These override the theme's first .page-h lines. */
+.rm .page-h {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  /* The theme wraps .page-h; a wrapping column sizes its rows wrongly in
+     Chromium, so the header's rows never wrap as a column. */
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: var(--space-1h);
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.rm .page-h.panel {
+  padding: var(--space-2h) var(--space-4h);
+}
+
+.rm .page-h-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3h);
+  min-height: var(--control-button);
+}
+
+.rm .page-h-title,
+.rm .page-h h1 {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: var(--text-page);
+  line-height: var(--leading-page);
+  font-weight: var(--weight-regular);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.rm .page-h-meta {
+  /* Takes the room the actions leave and shortens itself with an ellipsis
+     before the actions would wrap, so a longer meta never moves them. */
+  flex: 1 1 0;
+  margin-right: auto;
+  min-width: 0;
+  font-size: var(--text-small);
+  line-height: var(--leading-caption);
+  font-weight: var(--weight-bold);
+  color: var(--ink2);
+  /* Sits on the title's baseline, not its middle. */
+  align-self: flex-end;
+  padding-bottom: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rm .page-h-meta .tag {
+  vertical-align: middle;
+  margin-right: var(--space-1);
+}
+
+.rm .page-h-actions {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--gap-inline);
+}
+
+.rm .page-h-back,
+.rm a.page-h-back {
+  margin-right: calc(-1 * var(--space-1));
+  text-decoration: none;
+  color: var(--ink);
+}
+
+.rm .page-h-lede {
+  margin: 0;
+  max-width: 80ch;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  color: var(--ink2);
+}
+
+.rm .page-h-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-inline);
+  margin-top: var(--space-1);
+  padding-top: var(--space-2h);
+  border-top: 1px solid var(--line-soft);
+}
+
+.rm .page-h-tools .input {
+  flex: 1 1 240px;
+  min-width: 0;
+  height: var(--control-tab);
+  box-sizing: border-box;
+}
+
+/* A header with only a title and meta (no actions, lede or tools) is a
+   compact band, about 46 px: the row needs no button's height. */
+.rm .page-h.panel:not(:has(.page-h-actions, .page-h-lede, .page-h-tools)) {
+  padding-top: var(--space-1h);
+  padding-bottom: var(--space-1h);
+}
+
+.rm .page-h:not(:has(.page-h-actions, .page-h-lede, .page-h-tools)) .page-h-row {
+  min-height: 0;
+}
+
+/* The Chronicle's week, among the header's actions. */
+.rm .page-h .week-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-bold);
+}
+
+/* Below 900 px (the sidebar folds, tabs become a menu): the title steps down
+   and the lede folds away, so the header stays one or two rows. */
+@media (max-width: 899px) {
+  .rm .page-h.panel {
+    padding: var(--space-2) var(--space-3h);
+  }
+
+  .rm .page-h-title,
+  .rm .page-h h1 {
+    font-size: var(--text-title);
+    line-height: var(--leading-title);
+  }
+
+  .rm .page-h-meta {
+    padding-bottom: 5px;
+  }
+
+  /* Actions stay on the title's row while they fit; when they don't, the
+     whole group drops to its own row, starting at the left edge. */
+  .rm .page-h-actions {
+    justify-content: flex-start;
+  }
+
+  .rm .page-h-lede {
+    display: none;
+  }
+
+  /* Meta that only names the realm repeats the sidebar's chip; narrow, it
+     gives its room to the actions so they stay on the title's row. */
+  .rm .page-h-meta.is-scope {
+    display: none;
+  }
 }
 
 .rm .side-note {
@@ -1242,19 +1513,6 @@ body,
 }
 
 /* The Library. */
-.rm .lib-stats {
-  margin: 0 auto 0 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  font-size: var(--text-body);
-}
-
-.rm .lib-stats .sub {
-  font-size: var(--text-small);
-  color: var(--ink2);
-}
-
 .rm .shelf {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));

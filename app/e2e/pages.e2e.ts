@@ -148,7 +148,6 @@ test("titles in Marcellus are never smeared into a bold it doesn't have", async 
   const titles = headings.filter(h => h.font.startsWith('Marcellus'))
   expect(titles.length).toBeGreaterThan(0)
   for (const h of titles) expect(h.synth).toBe('none')
-  }
 })
 
 test('figures read as figures, and native parts follow the night sky', async () => {

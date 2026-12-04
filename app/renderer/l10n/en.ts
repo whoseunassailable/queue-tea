@@ -1212,6 +1212,7 @@ export const t = {
     noSaga: 'No saga',
     column: (status: string, n: number) => `${status}, ${plural(n, 'quest', 'quests')}`,
     moveTo: (title: string) => `Move ${title} to`,
+    moveShort: 'Move to…',
     moveHere: 'Choose a column…',
     wip: 'WIP limit',
     wipNone: 'No limit',

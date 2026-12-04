@@ -109,7 +109,7 @@ const Card = ({ card, ctx, isBusy, onDrag, onTry, onInspect, onOpenRealm }: { ca
               if (to !== '') onTry(card, to)
             }}
           >
-            <option value="">{t.plan.moveTo(quest.title)}…</option>
+            <option value="">{t.plan.moveShort}</option>
             {choices.map(to => (
               <option key={to} value={to}>
                 {t.plan.status[to]}

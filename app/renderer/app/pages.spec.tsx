@@ -150,10 +150,11 @@ describe('Chronicle', () => {
     })
   })
 
-  it('says so with no time in the week', async () => {
-    await open('/chronicle', { readChronicle: async () => chronicle({ byQuest: [], elsewhere: 0 }) })
+  it('says so once, in its summary, with no time in the week', async () => {
+    await open('/chronicle', { readChronicle: async () => chronicle({ minutes: 0, onQuests: 0, elsewhere: 0, byQuest: [], victories: [], xp: 0, easier: 0, isThisWeek: true }) })
 
-    expect(await screen.findByText(t.chronicle.noTime(true))).toBeTruthy()
+    expect(await screen.findByText(t.chronicle.noTimeSummary(true))).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: t.chronicle.byQuest })).toBeNull()
   })
 
   it('sums up a week with no time in one line, not a row of zeros', async () => {

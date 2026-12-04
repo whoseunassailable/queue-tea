@@ -1630,7 +1630,6 @@ export const t = {
     elsewhere: 'elsewhere',
     byQuest: 'By quest',
     elsewhereRow: 'Elsewhere, not on a quest',
-    noTime: (isThisWeek: boolean) => (isThisWeek ? 'No time this week yet.' : 'No time that week.'),
     noTimeSummary: (isThisWeek: boolean) => (isThisWeek ? 'No time this week' : 'No time that week'),
     questIn: (title: string, realm: string) => `${title} · ${realm}`,
     wins: (isThisWeek: boolean) => (isThisWeek ? 'Victories this week' : 'Victories that week'),

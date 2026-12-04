@@ -28,8 +28,11 @@ const DayLine = ({ view, picked }: { view: ChronicleView; picked: string | null 
 }
 
 // The week's time by quest, the most first, then the time not on a quest.
+// Nothing at all when the week has no time.
 // Across all realms each quest names its realm, as two can share a title.
 const ByQuest = ({ view, showRealm }: { view: ChronicleView; showRealm: boolean }) => {
+  // A week with no time says so once, in its summary, so this part stays out.
+  if (view.byQuest.length === 0 && view.elsewhere === 0) return null
   const most = Math.max(1, view.elsewhere, ...view.byQuest.map(row => row.minutes))
   const bar = (key: string, label: string, minutes: number) => (
     <div key={key} class="bar-row">
@@ -44,7 +47,6 @@ const ByQuest = ({ view, showRealm }: { view: ChronicleView; showRealm: boolean 
   return (
     <section class="chron-byq" aria-labelledby="byq-h">
       <h3 id="byq-h">{t.chronicle.byQuest}</h3>
-      {view.byQuest.length === 0 && view.elsewhere === 0 && <p class="hint">{t.chronicle.noTime(view.isThisWeek)}</p>}
       {view.byQuest.map((row, i) => bar(`${i}-${row.title}`, showRealm ? t.chronicle.questIn(row.title, row.realm) : row.title, row.minutes))}
       {view.elsewhere > 0 && bar('elsewhere', t.chronicle.elsewhereRow, view.elsewhere)}
     </section>

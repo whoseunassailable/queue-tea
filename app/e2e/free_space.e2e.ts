@@ -43,7 +43,7 @@ test('frees a quest folder\'s build output and removes a merged folder, keeping 
     const page = await app.firstWindow()
     await page.getByRole('navigation', { name: 'Realms' }).getByRole('button', { name: /Space demo/ }).click()
     await page.getByRole('link', { name: 'Branches', exact: true }).click()
-    await page.getByRole('button', { name: 'Free space', exact: true }).click()
+    await page.getByRole('button', { name: 'Free space…', exact: true }).click()
     const sheet = page.getByRole('dialog', { name: 'Free space' })
     await expect(sheet.getByRole('checkbox', { name: 'Quest two' })).toBeEnabled()
 

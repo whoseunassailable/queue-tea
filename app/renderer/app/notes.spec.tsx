@@ -432,12 +432,41 @@ describe('the Notes page', () => {
     expect(await screen.findByDisplayValue('Bug Bounty Helper')).toBeTruthy()
   })
 
-  it('with no notes yet, says where they will live, and a jotted line becomes one', async () => {
+  it('heads the page with Notes, the realm and its count, then Today and New note last, with ⇧⌘N on its tooltip', async () => {
+    const notes = memoryNotes([note(), note({ id: 'b', title: 'Second' })])
+    await open(notes)
+    await screen.findByDisplayValue('Bug Bounty Helper')
+
+    const header = document.querySelector<HTMLElement>('header.page-h')!
+    expect(within(header).getByRole('heading', { level: 1 }).textContent).toBe(t.notebook.title)
+    expect(within(header).getByText(t.notebook.meta('a', 2))).toBeTruthy()
+    const buttons = within(header).getAllByRole('button')
+    expect(buttons.map(button => button.textContent)).toEqual([t.notebook.todayNote, t.notebook.newNote])
+    const newNote = buttons.at(-1)!
+    expect(newNote.classList.contains('primary')).toBe(true)
+    expect(newNote.getAttribute('title')).toBe(t.notebook.newNoteTitle)
+    expect(newNote.getAttribute('aria-keyshortcuts')).toBe('Shift+Meta+N')
+    // The shortcut is on the tooltip, not a chip beside the button.
+    expect(header.textContent).not.toContain(t.notebook.newNoteKeys)
+    const list = within(screen.getByRole('navigation', { name: t.notebook.title }))
+    expect(list.queryByRole('button', { name: t.notebook.newNote })).toBeNull()
+    expect(list.queryByRole('button', { name: t.notebook.todayNote })).toBeNull()
+    expect(list.queryByRole('heading', { level: 2 })).toBeNull()
+
+    await act(async () => void fireEvent.click(newNote))
+    expect(notes.createNote).toHaveBeenCalledWith(KEY, { title: t.notebook.untitled, folder: 'Inbox', body: '' })
+  })
+
+  it('with no notes yet, says they are plain Markdown, names no folder, and a jotted line becomes one', async () => {
     const notes = memoryNotes([])
     await open(notes)
 
     expect(await screen.findByText(t.notebook.emptyTitle('a'))).toBeTruthy()
-    expect(screen.getByText(t.notebook.emptyWhere(FOLDER))).toBeTruthy()
+    const slot = screen.getByText(t.notebook.emptyTitle('a')).closest('.state-slot') as HTMLElement
+    expect(within(slot).getByText(t.notebook.emptyHint)).toBeTruthy()
+    expect(within(slot).getByText(t.notebook.emptyLine.action).tagName).toBe('B')
+    expect(slot.textContent).not.toContain(FOLDER)
+    expect(slot.closest('.nt-grid')?.classList.contains('is-empty')).toBe(true)
     expect(screen.getByText(t.notebook.captureHint)).toBeTruthy()
     const capture = screen.getByLabelText(t.notebook.capture) as HTMLInputElement
     await act(async () => void fireEvent.submit(capture.closest('form')!))
@@ -1476,7 +1505,9 @@ describe('daily notes and the journal', () => {
     await press(t.notebook.editDailyTemplate)
     expect(notes.createNote).toHaveBeenCalledWith(KEY, { title: 'Daily template', folder: 'Journal', body: t.notebook.templates.daily })
     await waitFor(() => expect(titleField().value).toBe('Daily template'))
-    expect(list().getByRole('heading', { level: 2 }).textContent).toBe(`${t.notebook.title} 2`)
+    // Back in the notes, the list drops its heading; the page's header counts them.
+    expect(list().queryByRole('heading', { level: 2 })).toBeNull()
+    expect(screen.getByText(t.notebook.meta('a', 2))).toBeTruthy()
     expect(within(list().getByRole('region', { name: 'Journal' })).getByRole('button', { name: /^Daily template/ })).toBeTruthy()
 
     await press(/^Bug Bounty Helper/)
@@ -1485,7 +1516,8 @@ describe('daily notes and the journal', () => {
     await press(t.notebook.editDailyTemplate)
     await waitFor(() => expect(titleField().value).toBe('Daily template'))
     expect(notes.createNote).toHaveBeenCalledTimes(1)
-    expect(list().getByRole('button', { name: t.notebook.newNote })).toBeTruthy()
+    expect(list().queryByRole('button', { name: t.notebook.newNote })).toBeNull()
+    expect(within(document.querySelector<HTMLElement>('header.page-h')!).getByRole('button', { name: t.notebook.newNote })).toBeTruthy()
   })
 
   it('the foot counts Journal and Archived, each opens its list, Back to notes returns, and Archived has no Today', async () => {
@@ -1512,7 +1544,7 @@ describe('daily notes and the journal', () => {
     expect(screen.getByRole('button', { name: t.notebook.todayNoteLabel(TODAY) })).toBeTruthy()
 
     await press(t.notebook.backToNotes)
-    expect(list().getByRole('heading', { level: 2 }).textContent).toBe(`${t.notebook.title} 2`)
+    expect(list().queryByRole('heading', { level: 2 })).toBeNull()
     expect(list().getByLabelText(t.notebook.capture)).toBeTruthy()
   })
 })

@@ -37,6 +37,9 @@ export const XP_BY_DIFFICULTY = { light: 10, medium: 25, hard: 50 } as const
 export const DETAIL_FLOATS_BELOW = 1_180
 export const DETAIL_IS_PAGE_BELOW = 900
 
+// The keys of ⇧⌘N, which makes a new note on any screen, for aria-keyshortcuts.
+export const NEW_NOTE_SHORTCUT = 'Shift+Meta+N'
+
 // How often the active quest's pane measures its lines again.
 export const LINES_REFRESH_MS = 30_000
 

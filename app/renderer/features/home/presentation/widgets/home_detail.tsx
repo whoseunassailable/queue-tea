@@ -1,3 +1,5 @@
+import type { ComponentChildren } from 'preact'
+
 import type { EngineApi } from '../../../../../shared/engine_api'
 import type { Row } from '../../../quests/domain/board'
 import type { Sheet } from '../../../quests/presentation/pages/quests_page'
@@ -21,19 +23,21 @@ type Props = {
   questNotes: Record<string, string>
   savedQuest: string | null
   onSheet: (sheet: Sheet) => void
+  // Git couldn't be read for the quest in hand: shown in its card, under its status.
+  liveNotice?: ComponentChildren
 }
 
 // The picked quest's details, in the same panes Quests shows: a quest in hand
 // with its card and actions over its details, any other quest in the quest
 // details pane.
-export const HomeDetail = ({ engine, view, picked, flow, actions, edits, questNotes, savedQuest, onSheet }: Props) => {
+export const HomeDetail = ({ engine, view, picked, flow, actions, edits, questNotes, savedQuest, onSheet, liveNotice }: Props) => {
   if (picked?.kind === 'active') {
     const { quest } = picked
     const session = quest.session ?? view.session
 
     return (
       <div class="home-detail">
-        {quest.review === null ? <ActiveCard active={quest} session={session} actions={actions} kind="full" /> : <JudgementCard active={quest} session={session} actions={actions} kind="full" />}
+        {quest.review === null ? <ActiveCard active={quest} session={session} actions={actions} kind="full" notice={liveNotice} /> : <JudgementCard active={quest} session={session} actions={actions} kind="full" />}
         <ActiveDetail engine={engine} realm={view.key} active={quest} isSaved={quest.id === savedQuest} edits={edits} />
       </div>
     )

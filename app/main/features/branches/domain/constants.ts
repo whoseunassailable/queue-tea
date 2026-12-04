@@ -4,12 +4,14 @@ export const BRANCH_LIMITS = { graph: 160, graphWorkers: 4, diff: 120_000, confl
 export const operationsFolder = (home: string, key: string) => `${home}/.queue-tea/integrations/${key}`
 export const BRANCH_TEXT = {
   read: 'The branch history could not be read. Check that the project folder is available, then try again.',
+  showFolder: 'Couldn’t show the folder in Finder. Try again.',
   action: 'This action could not finish. Your work is retained. Refresh the review and inspect the operation log before trying again.',
   busy: 'Another branch operation is running. Wait for it to finish, then refresh.',
   stale: 'The branches or files changed after this review. Refresh and review the new result before approving it.',
   dirty: 'Commit the source changes before preparing the merge. The destination must also have a clean working folder.',
   writer: 'A session is still working in one of these folders. Stop it before continuing.',
   idle: 'Confirm that agents and editors have stopped changing the source and destination folders.',
+  folderGone: "The project folder isn't where this realm says it is. Move it back, or add the realm again from its new place.",
   missing: 'This branch or its working folder is unavailable. Restore it, then refresh.',
   invalid: 'This selection is no longer valid. Refresh the branch review and try again.',
   pending: 'This folder already has a merge, rebase, or cherry-pick in progress. Finish it before continuing.',

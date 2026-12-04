@@ -29,9 +29,10 @@ const Row = ({ row, isCurrent, onPick }: { row: VersionRow; isCurrent: boolean; 
   </li>
 )
 
-type Props = { view: DesignsView; current: string | null; showFailure: string | null; onPick: (folder: string) => void; onShow: () => void }
+// The folder and Show in Finder are in the page's header, so neither repeats here.
+type Props = { view: DesignsView; current: string | null; onPick: (folder: string) => void }
 
-export const VersionRail = ({ view, current, showFailure, onPick, onShow }: Props) => (
+export const VersionRail = ({ view, current, onPick }: Props) => (
   <aside class="dz-rail panel" aria-labelledby="dz-history">
     <div class="sec-row">
       <h2 id="dz-history">{t.designs.history}</h2>
@@ -50,24 +51,12 @@ export const VersionRail = ({ view, current, showFailure, onPick, onShow }: Prop
         <Row key={row.folder} row={row} isCurrent={row.folder === current} onPick={() => onPick(row.folder)} />
       ))}
     </ul>
-    <div class="dz-rail-foot">
-      <span class="sub">{t.designs.savedIn}</span>
-      <code>docs/designs/</code>
-      <button type="button" class="link-btn" onClick={onShow}>
-        {t.designs.showInFinder}
-      </button>
-      {showFailure !== null && (
-        <p class="field-error" role="alert">
-          {showFailure}
-        </p>
-      )}
-    </div>
   </aside>
 )
 
 // A narrow window's history: one button naming the version, opening a list
 // that ↑↓ move through, ↩ opens and Esc closes.
-export const VersionMenu = ({ view, current, showFailure, onPick, onShow }: Props) => {
+export const VersionMenu = ({ view, current, onPick }: Props) => {
   const [isOpen, setOpen] = useState(false)
   const at = Math.max(0, view.versions.findIndex(row => row.folder === current))
   const [focus, setFocus] = useState(at)
@@ -126,14 +115,6 @@ export const VersionMenu = ({ view, current, showFailure, onPick, onShow }: Prop
           ))}
           <p class="sub">{t.designs.menuKeys}</p>
         </div>
-      )}
-      <button type="button" class="link-btn" onClick={onShow}>
-        {t.designs.showInFinder}
-      </button>
-      {showFailure !== null && (
-        <p class="field-error" role="alert">
-          {showFailure}
-        </p>
       )}
     </div>
   )

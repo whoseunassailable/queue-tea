@@ -18,6 +18,8 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 /* Figures use the body face: Marcellus draws 1 as I and 0 as O. */
 .rm .lvl-badge{font-family:'Nunito Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .rm h1,.rm h2,.rm .tab,.rm .plaque-name,.rm .win-title,.rm .win-kicker,.rm .side-h{font-family:'Marcellus',Georgia,'Times New Roman',serif}
+/* Marcellus ships one weight, so a bold heading would be smeared by the browser. */
+.rm h1,.rm h2,.rm .plaque-name,.rm .win-title{font-synthesis-weight:none}
 .rm button{font-family:inherit;cursor:pointer}
 .rm :focus-visible{outline:2px solid var(--line);outline-offset:3px}
 .rm .mono{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:12px}

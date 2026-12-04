@@ -72,18 +72,17 @@ describe('what the palette offers', () => {
     expect(entries.find(e => e.label === 'Home')?.keys).toBe('⌘1')
   })
 
-  it('gives the tabs the same keys as the menu, with Designs on ⌘3 and Notes on ⌘4', () => {
+  it('gives the tabs the same keys as the menu, with Plan on ⌘2 and Chronicle on ⌘7', () => {
     const goTo = filterPalette(paletteEntries(input()), '').filter(e => e.section === 'goto' && e.keys?.match(/^⌘\d$/))
 
     expect(goTo.map(e => [e.label, e.keys])).toEqual([
       ['Home', '⌘1'],
-      ['Quests', '⌘2'],
-      ['Designs', '⌘3'],
-      ['Notes', '⌘4'],
+      ['Plan', '⌘2'],
+      ['Quests', '⌘3'],
+      ['Designs', '⌘4'],
       ['Branches', '⌘5'],
-      ['Chronicle', '⌘6'],
-      ['Mana & time', '⌘7'],
-      ['Plan', '⌘8'],
+      ['Notes', '⌘6'],
+      ['Chronicle', '⌘7'],
     ])
   })
 })

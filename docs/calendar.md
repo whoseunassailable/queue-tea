@@ -12,7 +12,7 @@ A quest gets a due date in its details pane, under **Due date**, in the quest pa
 
 These are the defaults this quest picked; each can change in a word.
 
-- **One Calendar tab per realm**, last on the toolbar after Mana & time, at `/calendar`, opened with ⌘8. The View menu and the palette's Go to list it. Its events belong to the selected realm only.
+- **One Calendar tab per realm**, last on the toolbar after Chronicle, at `/calendar`, opened with ⌘8. The View menu and the palette's Go to list it. Its events belong to the selected realm only.
 - **Events live with the realm's notes**, in `Calendar.json` in the realm's notes folder, so Export notes takes them along and Restore brings them back. The file is JSON. Import… and Export… read and write `.ics` files, added later by t-b4038d01: see [Calendar import and export](calendar-ics.md).
 - **A timed event keeps its own zone's clock.** It is saved as the wall times it was given plus an IANA zone name, such as `Europe/Lisbon`, and every view shows it on the Mac's clock. A call at 15:00 in Lisbon shows at 09:00 on a Mac in Chicago, and still at 15:00 Lisbon time after either side changes to or from summer time. The sheet edits an event on its own zone's clock, and a line under the time zone says which zone the Mac is on.
 - **An all-day event has no zone.** It is a first and a last day, both included, and shows on those days wherever the Mac is.
@@ -89,7 +89,7 @@ Text the user reads is in `app/renderer/l10n/en.ts` under `calendar` and `detail
 
 ## Acceptance checks
 
-1. Calendar sits last, after Mana & time, at `/calendar` and opens with ⌘8; the View menu and the palette list it.
+1. Calendar sits last, after Chronicle, at `/calendar` and opens with ⌘8; the View menu and the palette list it.
 2. Month, Week and Agenda show the realm's events and due dates, and page back, forward and to today.
 3. An all-day event shows on each of its days; a timed one at its hour on the Mac's clock.
 4. An event made in another zone keeps that zone's clock and shows at the right moment here, through summer-time changes.

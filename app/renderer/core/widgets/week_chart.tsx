@@ -1,13 +1,13 @@
 import type { DayTime } from '../../../shared/engine_api'
-import { dayName, formatMinutes, weekdayOf } from '../domain/format'
+import { dayName, formatMinutes } from '../domain/format'
 import { t } from '../../l10n/en'
 
-const BAR_PX = { full: 140, mini: 90 } as const
+const BAR_PX = 140
 
 const dayTotal = (day: DayTime): number => day.onQuests + day.elsewhere
 
-const Column = ({ day, most, size }: { day: DayTime; most: number; size: keyof typeof BAR_PX }) => {
-  const height = (minutes: number) => `${(minutes / most) * BAR_PX[size]}px`
+const Column = ({ day, most }: { day: DayTime; most: number }) => {
+  const height = (minutes: number) => `${(minutes / most) * BAR_PX}px`
 
   return (
     <span class="col">
@@ -45,26 +45,10 @@ export const WeekChart = ({ days, picked, label, onPick }: WeekProps) => {
     <div class="chart" role="group" aria-label={label}>
       {days.map(day => (
         <button key={day.day} type="button" class={day.day === picked ? 'day sel' : 'day'} aria-label={`${dayName(day.day)}: ${totalText(day)}`} aria-pressed={day.day === picked} onClick={() => onPick(day.day)}>
-          <Column day={day} most={most} size="full" />
+          <Column day={day} most={most} />
           <span class="day-lbl">{dayName(day.day)}</span>
           <span class="day-total">{totalText(day)}</span>
         </button>
-      ))}
-    </div>
-  )
-}
-
-export const MiniChart = ({ days }: { days: DayTime[] }) => {
-  const most = mostOf(days)
-
-  return (
-    <div class="mini-chart">
-      {days.map(day => (
-        <div key={day.day} class="day">
-          <Column day={day} most={most} size="mini" />
-          <span class="day-lbl">{weekdayOf(day.day)}</span>
-          <span class="day-total">{totalText(day)}</span>
-        </div>
       ))}
     </div>
   )

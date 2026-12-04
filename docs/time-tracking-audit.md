@@ -49,7 +49,7 @@ Mana is **Claude Code's 5-hour allowance**, and only that: `100 − percent used
 | Part | Where |
 | --- | --- |
 | Reading the allowance | `hooks/register.tsx` (`session.measure`), `readAllowance` |
-| The Mana page's data | `app/main/features/mana/api/mana_api.ts`, `app/main/features/mana/domain/mana.ts` |
+| The Chronicle's Right now row (mana, today, the quest in hand) | `app/main/features/mana/api/mana_api.ts`, `app/main/features/mana/domain/mana.ts` |
 | Mana left and refill time | `app/renderer/core/domain/format.ts` (`manaLeft`, `refillTime`) |
 | Day and week totals | `app/main/features/chronicle/domain/chronicle.ts` (`dayTimeOf`, `totalOf`) |
 

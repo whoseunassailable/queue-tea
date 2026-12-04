@@ -14,7 +14,7 @@ The terminal mod keeps working as it does today. The app and the mod read and wr
 
 ## In this release
 
-- **Screens:** Home, Quests (the ranked list in state sections, with a detail pane), a quest's and a saga's detail, New quest, Start with the git hold, Judgement, Done and the victory, Back to the board, Seal…, Move, Remove, Chronicle, Mana & time, Hoard and badges, Settings, the Library, the Guild Hall (each helper takes an order and works on it there; which helpers Claude uses on a quest is still turned on per quest), first run, the failed record, the command palette and the narrow window. They are drawn and measured in sections 3–5 of the design. On screen they use the game's words (section 2.2 of the design); the engine and the record keep their own.
+- **Screens:** Home, Quests (the ranked list in state sections, with a detail pane), a quest's and a saga's detail, New quest, Start with the git hold, Judgement, Done and the victory, Back to the board, Seal…, Move, Remove, Chronicle (which holds mana and time), Hoard and badges, Settings, the Library, the Guild Hall (each helper takes an order and works on it there; which helpers Claude uses on a quest is still turned on per quest), first run, the failed record, the command palette and the narrow window. They are drawn and measured in sections 3–5 of the design. On screen they use the game's words (section 2.2 of the design); the engine and the record keep their own.
 - **The look:** Jade Peaks. A sky behind every screen follows the clock: morning, day and evening on light panels, the lantern night on dark ones. Settings can fix the sky to one time of day and has Calm mode, which stops every animation.
 - **The game layer:** XP, levels, a lóng that grows from egg to elder, a day streak, gold and seven badges. All of it is worked out from the record.
 - **New record fields:** `description`, `criteria` and `review` on every task, and `requests` on the record. Each task also gets `helpers`, the helpers Claude uses on it, which Rohan turns on or off per quest (all four are on by default, and the test profile picks which run), and `codexSince`, when the quest went to Codex.
@@ -176,7 +176,7 @@ Finish, Back to the board and Seal on a quest with Codex read Codex's log before
 
 ### Parallel quests and the Branches tab
 
-Quests and Home show all current quests. Start and Start in Codex stay available for queued, unsealed quests, even with others active. Each new start creates its own worktree from main, keeping the original folder untouched. Existing current quests keep their original folder. The Branches tab sits after Quests and Designs: base branch → quest cards, with platform, status, worktree folder, saga and terminal controls. The keyboard tabs are Home ⌘1, Quests ⌘2, Designs ⌘3, Branches ⌘4, Chronicle ⌘5, Mana & time ⌘6, Notes ⌘7 and Calendar ⌘8 ([calendar.md](calendar.md)).
+Quests and Home show all current quests. Start and Start in Codex stay available for queued, unsealed quests, even with others active. Each new start creates its own worktree from main, keeping the original folder untouched. Existing current quests keep their original folder. The Branches tab sits after Quests and Designs: base branch → quest cards, with platform, status, worktree folder, saga and terminal controls. The keyboard tabs are Home ⌘1, Plan ⌘2, Quests ⌘3, Designs ⌘4, Branches ⌘5, Notes ⌘6, Chronicle ⌘7 (which holds Mana & time) and Calendar ⌘8 ([calendar.md](calendar.md)).
 
 `ProjectView.activeQuests` holds every active card and its folder's session; `active` remains the primary quest for Home shortcuts. `branches` includes queued, active and finished quests with saved branches. `openClaude(key, taskId)` addresses the selected quest. A quest's review commits, merges and pushes only when Rohan presses the button, as [branch-workflow.md](branch-workflow.md) describes. In an Assisted realm the commit form starts from the commit Claude proposed ([git-modes.md](git-modes.md)).
 
@@ -239,7 +239,7 @@ In the record, `parentIds` lists the sagas (the first is where the row stands) a
 
 ### The Plan tab
 
-Added 2026-11-26. **Plan** is the last tab, at `/plan`, and opens with ⌘9. Its **Backlog** nests sagas, quests and child quests, three deep, ranks them by drag or Alt with an arrow, filters and searches them, and edits picked quests together. Its **Quest board** (`/plan/board`) shows the same quests in a column for each status, with lanes by saga, realm or priority, a WIP limit per realm, and each blocker on its card. Board moves go through the Quests page's flows. Saved views and WIP limits live in the app's settings as `planViews` and `wipLimits`.
+Added 2026-11-26. **Plan** is the second tab, after Home, at `/plan`, and opens with ⌘2. Its **Backlog** nests sagas, quests and child quests, three deep, ranks them by drag or Alt with an arrow, filters and searches them, and edits picked quests together. Its **Quest board** (`/plan/board`) shows the same quests in a column for each status, with lanes by saga, realm or priority, a WIP limit per realm, and each blocker on its card. Board moves go through the Quests page's flows. Saved views and WIP limits live in the app's settings as `planViews` and `wipLimits`.
 
 The planning fields, `rank`, `tags`, `points` (effort points, never time), `parentQuest` and `links`, are optional on each task, so old records load unchanged. Two engine calls carry the tab: `readPlan()` and `changePlan(key, change)`. The screens, rules and limits are in [backlog-and-board.md](backlog-and-board.md).
 
@@ -301,7 +301,7 @@ The screens' criteria are 1–28 in section 7 of the design. These cover the res
 3. The app's shell: window, sidebar, the engine API, watching, the sky and the HUD, with Home and Quests read-only. The game rules come here, since the HUD needs them.
 4. Edits: priority, New quest, Part of and Move, Seal…, Play next, Remove, Undo.
 5. Start, Judgement, Done with the victory, and Back to the board, with the terminals.
-6. Chronicle, Mana & time, Hoard and badges, Settings (with the sky and Calm mode), the Guild Hall, first run, the failed record, the palette and the narrow window.
+6. Chronicle (with mana and time), Hoard and badges, Settings (with the sky and Calm mode), the Guild Hall, first run, the failed record, the palette and the narrow window.
 7. The build, the `queue-tea` tool, the URL scheme and the notification.
 
 ## Checked

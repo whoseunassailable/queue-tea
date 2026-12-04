@@ -189,7 +189,7 @@ app/
     └── features/<screen>/    data/ (its API calls), domain/, presentation/ (pages, state_management, widgets)
 ```
 
-- **Screens are features:** `home`, `quests`, `chronicle`, `mana`, `hoard`, `guild`, `settings`, plus the moments each screen opens (start, judgement, done, seal, move).
+- **Screens are features:** `home`, `quests`, `chronicle` (with mana and time), `hoard`, `guild`, `settings`, plus the moments each screen opens (start, judgement, done, seal, move).
 - **The helpers** (`main/features/helpers/`) run the Guild Hall's orders: Claude Code in the background as that helper, with every change pushed to the window. They keep the latest order per helper in memory and store nothing.
 - **Tea-cide** (`main/features/teacide/`, `renderer/features/teacide/`, with its finding model in `shared/teacide.ts`) runs audits on screenshots with read-only tools and keeps each realm's audits in `~/.queue-tea/teacide/<key>.json`.
 - **The game rules** (XP, levels, stages, streak, gold, badges) are a `game` feature's `domain/services`, pure functions over the records, so the backend works them out and the frontend only draws them.

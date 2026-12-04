@@ -30,11 +30,32 @@ const mana = (over: Partial<ManaView>): Reply<ManaView> => ({ ok: true, data: { 
 afterEach(cleanup)
 
 describe('finding the pages', () => {
-  it('has a tab each for Chronicle and Mana & time', async () => {
+  it('has a Chronicle tab and no Mana & time tab, nor any link to it', async () => {
     await open('/home')
 
     expect(screen.getByRole('link', { name: t.nav.chronicle }).getAttribute('href')).toBe('#/chronicle')
-    expect(screen.getByRole('link', { name: t.nav.mana }).getAttribute('href')).toBe('#/mana')
+    expect(document.querySelector('a[href="#/mana"]')).toBeNull()
+  })
+
+  it('opens #/mana as the Chronicle, swapping the address in place', async () => {
+    window.location.hash = '#/mana'
+    const entries = window.history.length
+    await open('/mana')
+
+    expect(window.location.hash).toBe('#/chronicle')
+    expect(window.history.length).toBe(entries)
+    expect(await screen.findByRole('heading', { name: t.chronicle.title, level: 1 })).toBeTruthy()
+    expect(await screen.findByRole('img', { name: t.mana.orbLabel(38) })).toBeTruthy()
+  })
+
+  it('turns a move to #/mana into the Chronicle without a second history entry', async () => {
+    await open('/home')
+    await act(() => void (window.location.hash = '#/mana'))
+    const entries = window.history.length
+
+    await waitFor(() => expect(window.location.hash).toBe('#/chronicle'))
+    expect(window.history.length).toBe(entries)
+    expect(await screen.findByRole('heading', { name: t.chronicle.title, level: 1 })).toBeTruthy()
   })
 
   it('keeps Guild Hall and Hoard in the sidebar', async () => {
@@ -44,27 +65,24 @@ describe('finding the pages', () => {
     expect(screen.getByRole('link', { name: t.nav.hoard }).getAttribute('href')).toBe('#/hoard')
   })
 
-  it('⌘3 opens Designs, ⌘4 Notes, and Branches, Chronicle and Mana move to ⌘5, ⌘6 and ⌘7', async () => {
+  it('numbers the tabs Home, Plan, Quests, Designs, Branches, Notes and Chronicle, and leaves ⌘8 and ⌘9 free', async () => {
     await open('/home')
 
-    await act(() => void fireEvent.keyDown(document.body, { key: '3', metaKey: true }))
-    await waitFor(() => expect(window.location.hash).toBe('#/designs'))
-    await act(() => void fireEvent.keyDown(document.body, { key: '4', metaKey: true }))
-    await waitFor(() => expect(window.location.hash).toBe('#/notes'))
-    await act(() => void fireEvent.keyDown(document.body, { key: '5', metaKey: true }))
-    await waitFor(() => expect(window.location.hash).toBe('#/branches'))
-    await act(() => void fireEvent.keyDown(document.body, { key: '6', metaKey: true }))
-    await waitFor(() => expect(window.location.hash).toBe('#/chronicle'))
-    await act(() => void fireEvent.keyDown(document.body, { key: '7', metaKey: true }))
-    await waitFor(() => expect(window.location.hash).toBe('#/mana'))
+    for (const [key, hash] of [['2', '#/plan'], ['3', '#/quests'], ['4', '#/designs'], ['5', '#/branches'], ['6', '#/notes'], ['7', '#/chronicle'], ['1', '#/home']]) {
+      await act(() => void fireEvent.keyDown(document.body, { key, metaKey: true }))
+      await waitFor(() => expect(window.location.hash).toBe(hash))
+    }
+    for (const key of ['8', '9']) await act(() => void fireEvent.keyDown(document.body, { key, metaKey: true }))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(window.location.hash).toBe('#/home')
   })
 
-  it('shows the tabs in order, with Notes fourth and leading to the Notes page', async () => {
+  it('shows the tabs in that order', async () => {
     await open('/home')
 
     const tabs = within(screen.getByRole('navigation', { name: t.nav.sections })).getAllByRole('link')
-    expect(tabs.map(link => link.textContent)).toEqual([t.nav.home, t.nav.quests, t.nav.designs, t.nav.notes, t.nav.branches, t.nav.chronicle, t.nav.mana, t.nav.plan])
-    expect(tabs[3]!.getAttribute('href')).toBe('#/notes')
+    expect(tabs.map(link => link.textContent)).toEqual([t.nav.home, t.nav.plan, t.nav.quests, t.nav.designs, t.nav.branches, t.nav.notes, t.nav.chronicle])
+    expect(tabs.map(link => link.getAttribute('href'))).toEqual(['#/home', '#/plan', '#/quests', '#/designs', '#/branches', '#/notes', '#/chronicle'])
   })
 
   it('puts the Designs tab right after Quests', async () => {
@@ -91,6 +109,63 @@ describe('Chronicle', () => {
     expect(summary.textContent).toContain(t.chronicle.split('54m', '1h 17m'))
     expect(summary.textContent).toContain(t.chronicle.moved(0, 0, 1))
     expect(summary.textContent).toContain('+25 XP')
+    expect(summary.textContent?.endsWith(` · ${t.chronicle.before('5h 0m', true)}`)).toBe(true)
+  })
+
+  it("calls an earlier week's comparison the week before, and names the week", async () => {
+    await open('/chronicle', { readChronicle: async () => chronicle({ isThisWeek: false }) })
+
+    expect(await screen.findByRole('heading', { name: t.chronicle.week(false) })).toBeTruthy()
+    expect(document.querySelector('.summary')!.textContent).toContain(t.chronicle.before('5h 0m', false))
+    expect(screen.getByRole('heading', { name: t.chronicle.wins(false) })).toBeTruthy()
+  })
+
+  it('steps weeks inside the week panel, not the header', async () => {
+    await open('/chronicle')
+    await screen.findByText('Short branch names')
+
+    const header = document.querySelector('header.page-h') as HTMLElement
+    expect(within(header).queryByRole('button', { name: t.chronicle.earlier })).toBeNull()
+    const week = screen.getByRole('region', { name: t.chronicle.week(true) })
+    expect(within(week).getByRole('button', { name: t.chronicle.earlier })).toBeTruthy()
+    expect(within(week).getByText(t.weekRange('2026-10-19', '2026-10-25'))).toBeTruthy()
+  })
+
+  it("lists the week's time by quest, and elsewhere last", async () => {
+    await open('/chronicle', { readChronicle: async () => chronicle({ byQuest: [{ title: 'Big', realm: 'a', minutes: 50 }, { title: 'Small', realm: 'a', minutes: 5 }] }) })
+
+    const byQuest = await screen.findByRole('region', { name: t.chronicle.byQuest })
+    expect([...byQuest.querySelectorAll('.bar-row > span:first-child')].map(el => el.textContent)).toEqual(['Big', 'Small', t.chronicle.elsewhereRow])
+  })
+
+  it('names the realm after each quest across all realms, so two of one title stay apart', async () => {
+    await open('/chronicle', { readChronicle: async () => chronicle({ byQuest: [{ title: 'Fix', realm: 'a', minutes: 50 }, { title: 'Fix', realm: 'b', minutes: 5 }] }) })
+    await screen.findByRole('region', { name: t.chronicle.byQuest })
+
+    await press(t.chronicle.allRealms)
+
+    await waitFor(() => {
+      const rows = [...document.querySelectorAll('.chron-byq .bar-row > span:first-child')].map(el => el.textContent)
+      expect(rows).toEqual([t.chronicle.questIn('Fix', 'a'), t.chronicle.questIn('Fix', 'b'), t.chronicle.elsewhereRow])
+    })
+  })
+
+  it('says so once, in its summary, with no time in the week', async () => {
+    await open('/chronicle', { readChronicle: async () => chronicle({ minutes: 0, onQuests: 0, elsewhere: 0, byQuest: [], victories: [], xp: 0, easier: 0, isThisWeek: true }) })
+
+    expect(await screen.findByText(t.chronicle.noTimeSummary(true))).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: t.chronicle.byQuest })).toBeNull()
+  })
+
+  it('sums up a week with no time in one line, not a row of zeros', async () => {
+    const none = { minutes: 0, onQuests: 0, elsewhere: 0, byQuest: [], victories: [], xp: 0, easier: 0 }
+    const readChronicle = vi.fn(async () => chronicle({ ...none, isThisWeek: true }))
+    await open('/chronicle', { readChronicle })
+
+    await waitFor(() => expect(document.querySelector('.summary')?.textContent).toBe(t.chronicle.noTimeSummary(true)))
+    readChronicle.mockResolvedValue(chronicle({ ...none, isThisWeek: false }))
+    await press(t.chronicle.earlier)
+    await waitFor(() => expect(document.querySelector('.summary')?.textContent).toBe(t.chronicle.noTimeSummary(false)))
   })
 
   it('reads this realm by default, and remembers All realms', async () => {
@@ -158,10 +233,38 @@ describe('Chronicle', () => {
     expect(screen.queryByRole('button', { name: t.chronicle.followUp })).toBeNull()
   })
 
-  it('says so with no history at all', async () => {
-    await open('/chronicle', { readChronicle: async () => chronicle({ victories: [], hasAny: false, xp: 0, minutes: 0, days: CHRONICLE.days.map(d => ({ ...d, onQuests: 0, elsewhere: 0 })) }) })
+  it('says so with time but no victory yet', async () => {
+    await open('/chronicle', { readChronicle: async () => chronicle({ victories: [], hasAny: false, xp: 0 }) })
 
     expect(await screen.findByText(t.chronicle.none)).toBeTruthy()
+  })
+
+  it('shows one full-width slot with nothing yet, pointing to the realms that have time', async () => {
+    const { engine } = await open('/chronicle', { readChronicle: vi.fn(async () => chronicle({ victories: [], hasAny: false, hasTime: false, others: ['Field notes'] })) })
+
+    expect(await screen.findByRole('heading', { name: t.chronicle.empty.realm })).toBeTruthy()
+    expect(document.querySelector('.state-slot')!.textContent).toContain(t.chronicle.empty.others(['Field notes']))
+    expect(screen.getByText(t.chronicle.empty.realmLine)).toBeTruthy()
+    expect(document.querySelector('.summary')).toBeNull()
+    expect(screen.queryByRole('heading', { name: t.chronicle.wins(true) })).toBeNull()
+    expect(screen.getByRole('img', { name: t.mana.orbLabel(38) })).toBeTruthy()
+
+    await press(t.chronicle.empty.seeAll)
+
+    expect(engine.saveSettings).toHaveBeenCalledWith({ chronicleScope: 'all' })
+  })
+
+  it('offers no other realm when none has time', async () => {
+    await open('/chronicle', { readChronicle: async () => chronicle({ victories: [], hasAny: false, hasTime: false, others: [] }) })
+
+    await screen.findByRole('heading', { name: t.chronicle.empty.realm })
+    expect(screen.queryByRole('button', { name: t.chronicle.empty.seeAll })).toBeNull()
+    expect(document.querySelector('.state-hint')).toBeNull()
+  })
+
+  it('names two or more realms that have time', () => {
+    expect(t.chronicle.empty.others(['a', 'b'])).toBe('a and b have time this week.')
+    expect(t.chronicle.empty.others(['a', 'b', 'c'])).toBe('3 other realms have time this week.')
   })
 
   it('points to last week when this one is empty', async () => {
@@ -212,58 +315,118 @@ describe('Chronicle', () => {
   })
 })
 
-describe('Mana & time', () => {
-  it('shows what is left in the orb', async () => {
-    await open('/mana')
+describe('Chronicle: right now', () => {
+  it('shows what is left in the orb, under a title that says it covers every realm', async () => {
+    await open('/chronicle')
 
     expect(await screen.findByRole('img', { name: t.mana.orbLabel(38) })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: t.mana.orb })).toBeTruthy()
+    expect(t.mana.orb).toBe('Mana · all realms')
     expect(screen.getByText(t.mana.used(62, null))).toBeTruthy()
   })
 
   it('says the allowance is unknown with nothing reported', async () => {
-    await open('/mana', { readMana: async () => mana({ allowance: null }) })
+    await open('/chronicle', { readMana: async () => mana({ allowance: null }) })
 
     expect(await screen.findByText(t.mana.unknown)).toBeTruthy()
+    expect(screen.getByText(t.mana.unknownLine)).toBeTruthy()
     expect(screen.queryByRole('img', { name: /allowance left/ })).toBeNull()
   })
 
   it('marks a figure as the last one seen', async () => {
-    await open('/mana', { readMana: async () => mana({ allowance: { percent: 62, resetsAt: null, seenAt: new Date(2026, 9, 27, 15, 10).getTime(), isStale: true } }) })
+    await open('/chronicle', { readMana: async () => mana({ allowance: { percent: 62, resetsAt: null, seenAt: new Date(2026, 9, 27, 15, 10).getTime(), isStale: true } }) })
 
     expect(await screen.findByText(t.mana.lastSeen(62, '15:10'))).toBeTruthy()
   })
 
   it('shows the rules with the session\'s own values', async () => {
-    await open('/mana', { readMana: async () => mana({ options: { ...MANA.options, freshAtTokens: 50_000, handoffAtPercent: 80 } }) })
+    await open('/chronicle', { readMana: async () => mana({ options: { ...MANA.options, freshAtTokens: 50_000, handoffAtPercent: 80 } }) })
 
     expect(await screen.findByText(t.mana.rules('50,000', 80), { exact: false })).toBeTruthy()
   })
 
+  it("splits today's time", async () => {
+    await open('/chronicle')
+
+    const today = await screen.findByRole('region', { name: t.mana.today('Tue 27') })
+    expect(within(today).getByText('2h 17m')).toBeTruthy()
+    expect(within(today).getByText('19m')).toBeTruthy()
+  })
+
   it('calls an urgent quest the boss, and gives its lines', async () => {
-    await open('/mana')
+    await open('/chronicle')
 
     expect(await screen.findByRole('heading', { name: t.mana.boss })).toBeTruthy()
     expect(screen.getByText(t.mana.linesLine(812, 95, '1649ade'))).toBeTruthy()
   })
 
-  it('leaves the block out with no active quest', async () => {
-    await open('/mana', { readMana: async () => mana({ active: null, lines: null }) })
+  it('names the realm on the quest in hand across all realms', async () => {
+    await open('/chronicle')
+    await screen.findByRole('heading', { name: t.mana.boss })
 
-    await screen.findByText(t.mana.week)
+    await press(t.chronicle.allRealms)
+
+    expect(await screen.findByRole('heading', { name: t.mana.inRealm(t.mana.boss, 'a') })).toBeTruthy()
+  })
+
+    it('calls any other quest in hand the active one', async () => {
+    await open('/chronicle', { readMana: async () => mana({ active: { ...MANA.active!, isBoss: false } }) })
+
+    expect(await screen.findByRole('heading', { name: t.mana.active })).toBeTruthy()
+  })
+
+  it('leaves the quest out with none in hand', async () => {
+    await open('/chronicle', { readMana: async () => mana({ active: null, lines: null }) })
+
+    await screen.findByRole('heading', { name: t.mana.orb })
     expect(screen.queryByText(t.mana.messages)).toBeNull()
+    expect(document.querySelector('.chron-now.two')).not.toBeNull()
   })
 
   it('leaves the lines out when they could not be measured', async () => {
-    await open('/mana', { readMana: async () => mana({ lines: null }) })
+    await open('/chronicle', { readMana: async () => mana({ lines: null }) })
 
     await screen.findByText(t.mana.messages)
     expect(screen.queryByText(t.mana.lines)).toBeNull()
   })
 
-  it('says so with no time this week', async () => {
-    await open('/mana', { readMana: async () => mana({ byQuest: [], elsewhere: 0 }) })
+  it("reads today for this realm or for all of them, as the page's realms say", async () => {
+    const { engine } = await open('/chronicle')
+    await waitFor(() => expect(engine.readMana).toHaveBeenCalledWith('a-000001', 'realm'))
 
-    expect(await screen.findByText(t.mana.nothing)).toBeTruthy()
+    await press(t.chronicle.allRealms)
+
+    await waitFor(() => expect(engine.readMana).toHaveBeenLastCalledWith('a-000001', 'all'))
+  })
+
+  it('says it is reading while the week is already shown', async () => {
+    await open('/chronicle', { readMana: () => new Promise(() => {}) })
+
+    expect(await screen.findByText('Short branch names')).toBeTruthy()
+    expect(screen.getByText(t.loading.mana)).toBeTruthy()
+  })
+
+  it("keeps the mana when this realm can't be read, and says its parts are missing", async () => {
+    const readMana = vi.fn(async () => mana({ today: null, active: null, lines: null, realmFailed: "Couldn't read this realm." }))
+    await open('/chronicle', { readMana })
+
+    expect((await screen.findByRole('alert')).textContent).toContain("Couldn't read this realm.")
+    expect(screen.getByRole('img', { name: t.mana.orbLabel(38) })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: t.mana.today('Tue 27') })).toBeNull()
+    readMana.mockResolvedValueOnce(mana({}))
+    await press(t.failed.tryAgain)
+    expect(await screen.findByRole('heading', { name: t.mana.boss })).toBeTruthy()
+  })
+
+    it('shows its own failure with a way to try again, and keeps the week', async () => {
+    const readMana = vi.fn(async (): Promise<Reply<ManaView>> => ({ ok: false, error: { message: "Couldn't read your mana." } }))
+    await open('/chronicle', { readMana })
+
+    expect((await screen.findByRole('alert')).textContent).toContain("Couldn't read your mana.")
+    expect(await screen.findByText('Short branch names')).toBeTruthy()
+    readMana.mockResolvedValueOnce(mana({}))
+    await press(t.failed.tryAgain)
+    expect(await screen.findByRole('img', { name: t.mana.orbLabel(38) })).toBeTruthy()
   })
 })
 

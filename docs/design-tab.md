@@ -4,7 +4,7 @@ Spec for the **Design Tab** task, from the screens in `docs/design-tab.pen` that
 
 ## What the user should be able to do
 
-Open **Designs** (after Quests, ⌘3) and see the designs of the selected realm. A history rail on the left lists the realm's design versions, newest first, and the page opens on the newest one that reads. Clicking another opens its designs as cards. Opening a card opens an editor where frames move and resize, text is edited, and fills, colours and corners change, with undo, redo and autosave. **Previous design** and **Next design** in the editor's top bar move through the version's designs in card order, saving what's waiting first; each is off at its end. Every design has a comments box. **Approve version** on a version's page records who approved it and when, and **Withdraw approval** takes it back. **Next version…** turns a version's open comments into a quest, and when that quest runs, Claude drafts the next version from them.
+Open **Designs** (after Quests, ⌘4) and see the designs of the selected realm. A history rail on the left lists the realm's design versions, newest first, and the page opens on the newest one that reads. Clicking another opens its designs as cards. Opening a card opens an editor where frames move and resize, text is edited, and fills, colours and corners change, with undo, redo and autosave. **Previous design** and **Next design** in the editor's top bar move through the version's designs in card order, saving what's waiting first; each is off at its end. Every design has a comments box. **Approve version** on a version's page records who approved it and when, and **Withdraw approval** takes it back. **Next version…** turns a version's open comments into a quest, and when that quest runs, Claude drafts the next version from them.
 
 A version's label is free text. `5.4.3`, `v5`, `Onboarding pass 2` and `First sketch` are all fine. The rail orders versions by when they were made, not by their labels.
 
@@ -24,7 +24,7 @@ flowchart LR
 - **Designs live in the realm's own repository**, in `docs/designs/`, so git keeps their history and Claude writes them without permission prompts. Editing in the app leaves uncommitted files, and Queue-tea holds Start until they are committed, as it does for any change.
 - **Only merged versions show.** The tab reads the realm's own folder. A draft on a quest's branch appears once that branch is merged.
 - **Next version needs at least one open comment.** With none, pressing it says "Add a comment first: the next version is built from your feedback." and files nothing. The first version of an empty realm is the exception (see the empty state).
-- **⌘3 opens Designs.** Since 2.25.0 Notes follows it at ⌘4, then Branches ⌘5, Chronicle ⌘6, Mana & time ⌘7 and Calendar ⌘8.
+- **⌘4 opens Designs.** Home ⌘1, Plan ⌘2 and Quests ⌘3 come before it, then Branches ⌘5, Notes ⌘6, Chronicle ⌘7 (which holds mana and time) and Calendar ⌘8.
 - **Mocha Mockup knows the format.** `agents/mocha-mockup.md` teaches it. The quest turns on Mocha Mockup as well as Tea-DD, and its description names Mocha Mockup, so Claude can ask it for files the editor can open.
 - **Backup copies stay out of the realm.** The last good copy of each file is kept at `~/.queue-tea/designs/<realm key>/<version folder>/<file>`. A copy beside the file would count as an uncommitted file and hold Start.
 
@@ -149,11 +149,11 @@ The feature follows `docs/architecture.md` and the app's layers:
 | Window rules | `app/renderer/features/designs/domain/` | The editor's scene edits (move, resize, nudge, duplicate, delete, text and fill changes), the undo stack, the form checks, the quest's text |
 | Screens | `app/renderer/features/designs/presentation/` | The page, rail, cards, editor canvas, inspector, comments, dialog, and autosave in `state_management/` |
 
-Text the user reads goes in `app/renderer/l10n/en.ts`, and main's messages in `app/main/core/messages.ts`, where `MESSAGES.designFaults` holds the reasons a file doesn't read. The route is `/designs` in `app/renderer/config/routing/routes.ts`. The tab and its ⌘3 come from `TAB_ORDER` in `app/shared/tabs.ts`, which the tab list in `app/renderer/app/app.tsx`, the View menu in `app/main/core/app_menu.ts` and the palette's Go to in `app/renderer/features/palette/domain/palette.ts` all number from.
+Text the user reads goes in `app/renderer/l10n/en.ts`, and main's messages in `app/main/core/messages.ts`, where `MESSAGES.designFaults` holds the reasons a file doesn't read. The route is `/designs` in `app/renderer/config/routing/routes.ts`. The tab and its ⌘4 come from `TAB_ORDER` in `app/shared/tabs.ts`, which the tab list in `app/renderer/app/app.tsx`, the View menu in `app/main/core/app_menu.ts` and the palette's Go to in `app/renderer/features/palette/domain/palette.ts` all number from.
 
 ## Acceptance checks
 
-1. Designs sits after Quests at `/designs` and opens with ⌘3. Notes, Branches, Chronicle, Mana & time and Calendar open with ⌘4 to ⌘8.
+1. Designs sits after Quests at `/designs` and opens with ⌘4. Branches, Notes, Chronicle and Calendar open with ⌘5 to ⌘8.
 2. The rail lists the selected realm's versions newest first, by date, with free-text labels. Clicking one shows its designs.
 3. The editor moves, resizes, edits text and changes fill, colour, radius and size. It undoes, redoes and autosaves, and a file round-trips without losing unknown fields or layers.
 4. Every design has a comments box, validated inline. Comments resolve and reopen.
@@ -164,7 +164,7 @@ Text the user reads goes in `app/renderer/l10n/en.ts`, and main's messages in `a
 
 ## Implemented
 
-The Designs tab sits after Quests at `/designs`. ⌘3 opens it, the View menu and the palette's Go to list it with that key, and Branches, Chronicle and Mana & time moved to ⌘4, ⌘5 and ⌘6. The page opens on the newest version that reads, and shows a version that doesn't read only when you pick it or when none reads.
+The Designs tab sits after Quests at `/designs`. ⌘4 opens it, and the View menu and the palette's Go to list it with that key. The page opens on the newest version that reads, and shows a version that doesn't read only when you pick it or when none reads.
 
 Main does every read and write of `docs/designs/` through ten engine API calls: the version list, one version, one design, saving a design, saving a copy beside it, putting back the last good copy, adding a comment, resolving or reopening one, marking comments sent, and Show in Finder. Writes for one realm run one at a time and land whole. The last good copy is refreshed each time a file reads cleanly and just before such a file is replaced, and it lives outside the realm so it never holds Start. A comment's author is the first word of `git config user.name` in the realm, or "You".
 

@@ -12,7 +12,6 @@ import { emptyRecord, parseRecord, updateRecord } from '../../../../../hooks/sha
 import { weekMinutes } from '../../../../../hooks/shared/time/domain/services/week_stats'
 import { nodeHost } from '../../../core/node_host'
 import { makeTask } from '../../tasks/api/fixtures'
-import { manaOf } from '../../mana/domain/mana'
 import { chronicleOf, dayTimeOf } from './chronicle'
 
 const DAY = '2026-11-19'
@@ -56,12 +55,11 @@ const add = (record: ProjectRecord, id: string, start: number, end: number, else
 describe('daily work time in a Realm', () => {
   it('merges 1–4 pm and 2–5 pm into four Realm hours and keeps three hours on each task', () => {
     const record = add(add(realm(), 'one', at(13), at(16)), 'two', at(14), at(17))
-    const view = manaOf(record, DAY)
+    const view = chronicleOf([record], DAY, DAY)
 
-    expect(view.today).toEqual({ day: DAY, onQuests: 240, elsewhere: 0 })
-    expect(view.weekMinutes).toBe(240)
+    expect(dayTimeOf([record], DAY)).toEqual({ day: DAY, onQuests: 240, elsewhere: 0 })
+    expect(view.minutes).toBe(240)
     expect(view.byQuest.map(row => row.minutes)).toEqual([180, 180])
-    expect(chronicleOf([record], DAY, DAY).minutes).toBe(240)
     expect(weekMinutes(record.tasks, record.unassignedMinutesByDay, DAY, record.realmTime)[3]).toBe(240)
   })
 
@@ -72,15 +70,15 @@ describe('daily work time in a Realm', () => {
     record = add(record, 'one', at(10), at(11))
 
     expect(dayTimeOf([record], DAY).onQuests).toBe(180)
-    expect(manaOf(record, DAY).byQuest.map(row => row.minutes)).toEqual([120, 90])
+    expect(chronicleOf([record], DAY, DAY).byQuest.map(row => row.minutes)).toEqual([120, 90])
   })
 
   it('keeps each Realm independent when work overlaps across projects', () => {
     const first = add(realm('first'), 'one', at(13), at(16))
     const second = add(realm('second'), 'one', at(14), at(17))
 
-    expect(manaOf(first, DAY).weekMinutes).toBe(180)
-    expect(manaOf(second, DAY).weekMinutes).toBe(180)
+    expect(chronicleOf([first], DAY, DAY).minutes).toBe(180)
+    expect(chronicleOf([second], DAY, DAY).minutes).toBe(180)
   })
 
   it('counts Elsewhere only once when it overlaps task work, without reducing the saved task time', () => {
@@ -97,9 +95,9 @@ describe('daily work time in a Realm', () => {
     record.unassignedMinutesByDay[DAY] = 10
     record = add(add(record, 'one', at(13), at(16)), 'two', at(14), at(17))
 
-    expect(manaOf(record, DAY).weekMinutes).toBe(275)
+    expect(chronicleOf([record], DAY, DAY).minutes).toBe(275)
     record.tasks[1]!.minutesByDay[DAY]! += 7
-    expect(manaOf(record, DAY).weekMinutes).toBe(282)
+    expect(chronicleOf([record], DAY, DAY).minutes).toBe(282)
   })
 
   it('splits Realm work at local midnight while leaving the task accounting rule intact', () => {
@@ -116,7 +114,7 @@ describe('daily work time in a Realm', () => {
     for (const time of [at(9), at(9.25), at(14), at(14.25)]) tracker.activity(time)
     const record = applyPending(realm(), tracker.take(), undefined, { cwd: '/trees/one', projectPath: '/p/demo' })
 
-    expect(manaOf(record, DAY).weekMinutes).toBe(30)
+    expect(chronicleOf([record], DAY, DAY).minutes).toBe(30)
   })
 
   it('survives serialization, a restarted tracker and two concurrent writers to the same record', async () => {
@@ -129,9 +127,9 @@ describe('daily work time in a Realm', () => {
     expect(record).not.toBe('unreadable')
     if (record === 'unreadable') throw new Error('Saved record did not load')
 
-    expect(manaOf(record, DAY).weekMinutes).toBe(240)
+    expect(chronicleOf([record], DAY, DAY).minutes).toBe(240)
     const resumed = add(record, 'one', at(17), at(18))
-    expect(manaOf(resumed, DAY).weekMinutes).toBe(300)
+    expect(chronicleOf([resumed], DAY, DAY).minutes).toBe(300)
     expect(resumed.tasks.map(task => task.minutesByDay[DAY])).toEqual([240, 180])
   })
 
@@ -157,7 +155,7 @@ describe('daily work time in a Realm', () => {
     const saved = parseRecord(await readFile(file, 'utf8'))
     if (saved === 'unreadable') throw new Error('Codex record did not load')
 
-    expect(manaOf(saved, DAY).weekMinutes).toBe(240)
+    expect(chronicleOf([saved], DAY, DAY).minutes).toBe(240)
     expect(saved.tasks.map(task => task.minutesByDay[DAY])).toEqual([180, 180])
     expect(saved.tasks[1]!.codexSince).toBeNull()
   })

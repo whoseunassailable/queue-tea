@@ -96,7 +96,7 @@ Notes keeps its own failed panel, which adds a ✕ and **Show in Finder** under 
 
 ## Toolbar order
 
-Home ⌘1, Quests ⌘2, Designs ⌘3, Notes ⌘4, Branches ⌘5, Chronicle ⌘6, Mana & time ⌘7, Calendar ⌘8. The order is one list, `TAB_ORDER` in `app/shared/tabs.ts`, which the tabs, the palette's Go to and the View menu all number from, so they can't disagree.
+Home ⌘1, Plan ⌘2, Quests ⌘3, Designs ⌘4, Branches ⌘5, Notes ⌘6, Chronicle ⌘7, Calendar ⌘8; ⌘9 is free. Mana & time is part of the Chronicle, and `#/mana` opens it. The order is one list, `TAB_ORDER` in `app/shared/tabs.ts`, which the tabs, the palette's Go to and the View menu all number from, so they can't disagree.
 
 ## Task activity
 
@@ -114,7 +114,7 @@ Sizes: 720 × 560, 1024 × 768, 1280 × 800, 1440 × 900 and 1920 × 1080. Look 
 
 At each size, check:
 
-1. Every toolbar tab shows, in the order above, and ⌘4 opens Notes. Below 900 px the **Go to a section** menu lists the same order.
+1. Every toolbar tab shows, in the order above, and ⌘6 opens Notes. Below 900 px the **Go to a section** menu lists the same order.
 2. No panel, card or sheet runs past the window's right edge, and no button is cut off. Open **New quest**, a Branches review and the palette (⌘K) to see the sheets.
 3. Branches cards fit at 720 px, and its filter row wraps.
 4. A quest's details show no **Task activity** list, and **Refresh details** works. Branches still shows the current step in a review.

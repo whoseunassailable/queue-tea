@@ -469,7 +469,7 @@ describe('the failed record', () => {
   })
 
   it('stands in for every tab, with the tabs off', async () => {
-    await open('/mana', failing())
+    await open('/chronicle', failing())
 
     expect(screen.getByRole('heading', { name: t.failedRecord.title })).toBeTruthy()
     expect(screen.queryByRole('link', { name: t.nav.quests })).toBeNull()

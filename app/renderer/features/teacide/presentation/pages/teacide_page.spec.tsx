@@ -31,12 +31,32 @@ const press = (name: string | RegExp) => act(() => void fireEvent.click(screen.g
 afterEach(cleanup)
 
 describe('the Tea-cide workspace', () => {
+  it('names itself with a way back while its read is loading or failed', async () => {
+    window.location.hash = '#/guild/tea-cide'
+    const { engine } = fakeEngine({ readTeacide: vi.fn(async () => ({ ok: false as const, error: { message: 'The realm could not be read.' } })) })
+    const workspace = createWorkspace(engine)
+    await act(async () => {
+      render(<App workspace={workspace} engine={engine} />)
+      await workspace.start()
+    })
+
+    const title = await screen.findByRole('heading', { level: 1, name: t.teacide.title })
+    const header = title.closest('header')!
+    expect(within(header).getByRole('link', { name: new RegExp(t.teacide.back) }).getAttribute('href')).toBe('#/guild')
+    await screen.findByText('The realm could not be read.')
+  })
+
   it('opens from the Guild Hall, says nothing becomes a quest unasked, and waits for screenshots', async () => {
     await open()
 
     expect(screen.getByRole('heading', { level: 1, name: t.teacide.title })).toBeTruthy()
     expect(screen.getByText(/Nothing becomes a quest until you approve it/)).toBeTruthy()
-    expect(screen.getByRole('link', { name: `‹ ${t.teacide.back}` }).getAttribute('href')).toBe('#/guild')
+    const back = within(document.querySelector('header.page-h') as HTMLElement).getByRole('link', { name: t.teacide.back })
+    expect(back.getAttribute('href')).toBe('#/guild')
+    expect(back.parentElement!.firstElementChild).toBe(back)
+    expect(screen.getByText(t.teacide.line('a'))).toBeTruthy()
+    expect(document.querySelector('header.page-h .page-h-meta')!.textContent).toBe(`${t.guild.roles['tea-cide']} ${t.guild.states.idle}`)
+    expect(document.querySelector('.tc-stage .portrait')).not.toBeNull()
     expect(screen.getByText(t.teacide.noScreens)).toBeTruthy()
     expect(screen.getByRole('heading', { name: t.teacide.readyTitle('quick') })).toBeTruthy()
     expect(screen.getByText(t.teacide.readyShots([]))).toBeTruthy()

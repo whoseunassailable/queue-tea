@@ -56,7 +56,7 @@ it('opens Free space from the page, holds the graph timer while it is open, and 
   if (view.kind !== 'readable') throw new Error('Expected readable fixture')
   await act(async () => { render(<BranchesPage engine={engine} view={view} actions={{} as QuestActions} flow={undefined} onOpen={() => {}} />) })
   await screen.findByRole('button', { name: 'Review work' })
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Free space' })) })
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Free space…' })) })
   const sheet = await screen.findByRole('dialog', { name: 'Free space' })
   expect(engine.readFolderSpace).toHaveBeenCalledWith('a-000001')
   await act(async () => { vi.advanceTimersByTime(5000) })

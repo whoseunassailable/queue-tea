@@ -181,18 +181,22 @@ test('the Guild Hall shows the six helpers with their logos', async () => {
   await page.getByRole('link', { name: 'Guild Hall' }).click()
 
   await expect(page.locator('.member')).toHaveCount(6)
-  for (const img of await page.locator('.portrait img').all()) {
-    expect(await img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true)
-  }
-  expect(await page.locator('.guild-h img').evaluate((el: HTMLImageElement) => el.naturalWidth > 0)).toBe(true)
+  await expect(page.locator('.portrait svg')).toHaveCount(6)
   await shot('guild')
 
   await page.getByRole('button', { name: 'Copy the @-mention for Tea-DD' }).click()
 
   await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('@queue-tea:tea-dd')
+  // The helpers' logos are art bundled from outside the app folder; a quest's helper chips draw them.
+  await page.getByRole('link', { name: 'Home', exact: true }).click()
+  const logos = page.locator('.helper-chip img')
+  await expect(logos.first()).toBeVisible()
+  for (const img of await logos.all()) {
+    await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
+  }
 })
 
-// The seven pages on the one page header: one header named for the page, at
+// The pages on the one page header: one header named for the page, at
 // most one primary action and that one last, and nothing past the window's
 // right edge when it's narrow.
 const HEADED = [
@@ -203,6 +207,9 @@ const HEADED = [
   ['#/calendar', 'Calendar'],
   ['#/chronicle', 'Chronicle'],
   ['#/plan', 'Plan'],
+  ['#/branches', 'Branches'],
+  ['#/guild', 'Guild Hall'],
+  ['#/guild/tea-cide', 'Tea-cide'],
 ] as const
 
 const sizeTo = async (w: number, h: number) => {
@@ -232,7 +239,7 @@ const checkHeaders = async (isNarrow: boolean) => {
   }
 }
 
-test('the seven pages with the one header name themselves, keep one primary last, and fit a narrow window', async () => {
+test('the pages with the one header name themselves, keep one primary last, and fit a narrow window', async () => {
   await checkHeaders(false)
   await sizeTo(760, 900)
   try {

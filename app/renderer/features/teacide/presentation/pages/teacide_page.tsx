@@ -7,10 +7,10 @@ import { AUDIT_MODES, PERSPECTIVES } from '../../../../../shared/teacide'
 import { hrefOf, ROUTES } from '../../../../config/routing/routes'
 import { Dialog } from '../../../../core/widgets/dialog'
 import { Field } from '../../../../core/widgets/field'
+import { PageHeader } from '../../../../core/widgets/page_header'
 import { Empty, Failed, Loading, Spinner } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
 import { t } from '../../../../l10n/en'
-import { HelperBot } from '../../../guild/presentation/widgets/helper_bot'
 import { bytesOf, pastedName, shotError } from '../../domain/screenshots'
 import { approvedCount, areaError, decisionOfKey, evidenceError, orderedOf, steppedOf, toggled } from '../../domain/teacide_form'
 import { useTeacide } from '../state_management/teacide_store'
@@ -23,28 +23,22 @@ import { FindingList } from '../widgets/finding_list'
 
 export type TeacideRealm = { key: string; name: string }
 
-// Tea-cide's own card at the top of its page, like its card in the Guild Hall.
+// The page's header: back to the Guild Hall, Tea-cide's name, and its role and
+// state as tags, like its card there. Its portrait stays in the stage.
 const Header = ({ realm, isRunning }: { realm: TeacideRealm | null; isRunning: boolean }) => {
   const mood = isRunning ? 'working' : 'idle'
 
   return (
-    <section class="tc-head panel decide" aria-labelledby="tc-h">
-      <span class={`portrait ${mood}`}>
-        <HelperBot id="tea-cide" mood={mood} size={56} />
-      </span>
-      <div class="tc-head-text">
-        <div class="tc-head-top">
-          <h1 id="tc-h" class="m-name">
-            {t.teacide.title}
-          </h1>
+    <PageHeader
+      back={{ href: hrefOf(ROUTES.guild), label: t.teacide.back }}
+      title={t.teacide.title}
+      meta={
+        <>
           <span class="m-class">{t.guild.roles['tea-cide']}</span> <span class={`m-state ${mood}`}>{t.guild.states[mood]}</span>
-        </div>
-        <p class="card-note">{t.teacide.line(realm?.name ?? 'a realm')}</p>
-      </div>
-      <a class="chip-btn tc-head-back" href={hrefOf(ROUTES.guild)}>
-        ‹ {t.teacide.back}
-      </a>
-    </section>
+        </>
+      }
+      lede={t.teacide.line(realm?.name ?? null)}
+    />
   )
 }
 
@@ -211,8 +205,14 @@ const Workspace = ({ engine, realm, onSent }: { engine: EngineApi; realm: Teacid
     void decide(finding.id, decision)
   })
 
-  if (read.load.status === 'loading') return <Loading line={t.teacide.loading} />
-  if (read.load.status === 'failed') return <Failed message={read.load.message} onRetry={read.retry} />
+  if (read.load.status !== 'ready') {
+    return (
+      <main class="page tc-page">
+        <Header realm={realm} isRunning={false} />
+        {read.load.status === 'loading' ? <Loading line={t.teacide.loading} /> : <Failed message={read.load.message} onRetry={read.retry} />}
+      </main>
+    )
+  }
   const data = read.load.data
   const approved = approvedCount(data.audits)
   const showLeft = (tab: 'setup' | 'history') => {

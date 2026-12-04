@@ -174,7 +174,7 @@ export const t = {
       bytes: (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.round(n / 1e3)} KB`,
     },
   },
-  nav: { realms: 'Realms', sections: 'Sections', home: 'Home', quests: 'Quests', designs: 'Designs', branches: 'Branches', chronicle: 'Chronicle', hoard: 'Hoard', guild: 'Guild Hall', library: 'Library', notes: 'Notes', calendar: 'Calendar', plan: 'Plan', settings: 'Settings', elsewhere: 'Elsewhere in the app' },
+  nav: { realms: 'Realms', sections: 'Sections', home: 'Home', quests: 'Quests', designs: 'Designs', branches: 'Branches', chronicle: 'Chronicle', hoard: 'Hoard', guild: 'Guild Hall', library: 'Library', notes: 'Notes', plan: 'Plan', settings: 'Settings', elsewhere: 'Elsewhere in the app' },
   // What every page's header says beside its title, where pages share it.
   pageMeta: { acrossRealms: 'Across all realms' },
   loading: {
@@ -907,7 +907,6 @@ export const t = {
     },
   },
   calendar: {
-    title: 'Calendar',
     views: 'Calendar view',
     modes: { month: 'Month', week: 'Week', agenda: 'Agenda' },
     previous: { month: 'Previous month', week: 'Previous week', agenda: 'Earlier four weeks' },
@@ -920,6 +919,8 @@ export const t = {
     dayName: (day: string) => `${weekdayNameOf(day)} ${dayText(day)}`,
     addOn: (day: string) => `Add an event on ${weekdayNameOf(day)} ${dayText(day)}`,
     more: (n: number) => `+${n} more`,
+    // A narrow month's day: a dot for each item, and how many.
+    onDay: (n: number, day: string) => `${plural(n, 'item', 'items')} on ${dayText(day)}. Show them in the agenda.`,
     moreOn: (n: number, day: string) => `${plural(n, 'more item', 'more items')} on ${dayText(day)}. Show them in the agenda.`,
     allDay: 'All day',
     allDayRow: 'All day and due',
@@ -933,8 +934,8 @@ export const t = {
     days: (first: string, last: string) => (first === last ? dayText(first) : `${dayText(first)} – ${dayText(last)}`),
     inZone: (start: string, end: string, zone: string) => `${start} – ${end} in ${zone}`,
     now: 'Now',
-    emptyTitle: 'Nothing on the calendar yet',
-    emptyLine: { before: 'Add one with ', action: 'New event', after: ', or give a quest a due date in its details, and it shows here.' },
+    emptyTitle: (realm: string) => `Nothing on ${realm}'s calendar yet`,
+    emptyLine: { before: 'Add one with ', action: 'New event', after: ', import an .ics file, or give a quest a due date in its details, and it shows here.' },
     emptyRange: 'Nothing in these four weeks.',
     overdueGroup: 'Overdue quests',
     unreadable: (n: number) => `${plural(n, "event in Calendar.json couldn't", "events in Calendar.json couldn't")} be read, so ${n === 1 ? "it's" : "they're"} left in the file as ${n === 1 ? 'it is' : 'they are'}.`,
@@ -982,6 +983,9 @@ export const t = {
     files: {
       import: 'Import…',
       export: 'Export…',
+      // A narrow window folds Import and Export into one menu.
+      more: 'More…',
+      moreLabel: 'More calendar actions: import or export',
       reading: 'Reading the calendar file…',
       exporting: 'Exporting the calendar…',
       readFailed: "Couldn't read the calendar file",
@@ -1044,7 +1048,7 @@ export const t = {
     form: {
       title: 'Meeting details',
       day: 'Day',
-      dayHint: 'Leave the day empty for a meeting with no set time. It shows on the Calendar once it has one.',
+      dayHint: 'Leave the day empty for a meeting with no set time. It shows in Plan’s Calendar once it has one.',
       startTime: 'Starts',
       endTime: 'Ends',
       zone: 'Time zone',
@@ -1101,8 +1105,24 @@ export const t = {
   plan: {
     title: 'Plan',
     modes: 'Plan views',
-    backlog: 'Backlog',
+    // The view switch's own words; the palette names the board in full.
+    switch: { backlog: 'Backlog', board: 'Board', calendar: 'Calendar' },
     board: 'Quest board',
+    allRealms: 'All realms',
+    boardSummary: (quests: number, inPlay: number) => `${plural(quests, 'quest', 'quests')} · ${inPlay} in play`,
+    calendar: {
+      // The palette's way to Plan's calendar.
+      goTo: 'Calendar',
+      scope: (realm: string) => `${realm} only`,
+      scopeHint: "Plan's calendar shows one realm: the one open in the sidebar.",
+      // Counts for the stretch the calendar shows, with only the kinds there are.
+      summary: (events: number, meetings: number, dues: number, stretch: string) => {
+        const parts = [events > 0 ? plural(events, 'event', 'events') : null, meetings > 0 ? plural(meetings, 'meeting', 'meetings') : null, dues > 0 ? plural(dues, 'due date', 'due dates') : null].filter(part => part !== null)
+
+        return parts.length === 0 ? `Nothing in ${stretch}` : `${parts.join(' · ')} in ${stretch}`
+      },
+      monthName: (day: string) => MONTHS_LONG[Number(day.slice(5, 7)) - 1] ?? '',
+    },
     unreadable: (n: number) => `${plural(n, 'realm', 'realms')} couldn't be read, so ${n === 1 ? 'its quests are' : 'their quests are'} left out.`,
     emptyTitle: 'Nothing to plan yet',
     emptyLine: 'File a quest in Quests, or with /steep in Claude Code, and plan it here.',

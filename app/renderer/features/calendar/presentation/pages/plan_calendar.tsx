@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 
 import type { CalendarEvent, CalendarEventInput, CalendarView } from '../../../../../shared/calendar'
@@ -6,15 +7,16 @@ import type { EngineApi, ProjectView } from '../../../../../shared/engine_api'
 import { ask } from '../../../../core/api/engine_client'
 import type { Answer } from '../../../../core/api/engine_client'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
-import { CALENDAR_CLOCK_MS } from '../../../../core/constants/constants'
+import { CALENDAR_CLOCK_MS, PLAN_CALENDAR_FOLDS_BELOW } from '../../../../core/constants/constants'
 import { Dialog } from '../../../../core/widgets/dialog'
 import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
 import { ActionLine, Empty, Spinner } from '../../../../core/widgets/states'
+import { useWindowWidth } from '../../../../core/widgets/window_width'
 import { t } from '../../../../l10n/en'
-import { CALENDAR_MODES, rangeOf, stepOf, todayIn } from '../../domain/calendar_days'
+import { addDays, addMonths, CALENDAR_MODES, monthStartOf, rangeOf, stepOf, todayIn } from '../../domain/calendar_days'
 import type { CalendarMode } from '../../domain/calendar_days'
-import { itemsOf } from '../../domain/calendar_items'
+import { countsIn, itemsOf } from '../../domain/calendar_items'
 import { formOf, newEventForm } from '../../domain/event_form'
 import type { EventForm } from '../../domain/event_form'
 import { AgendaView } from '../widgets/agenda_view'
@@ -26,7 +28,19 @@ import { WeekView } from '../widgets/week_view'
 import '../calendar.css'
 
 type Realm = Extract<ProjectView, { kind: 'readable' }>
-type Props = { engine: EngineApi; realm: Realm; onOpenQuest: (id: string) => void; onOpenNote: (id: string) => void; onSay: (text: string, tone?: 'success' | 'error') => void; nowMs?: () => number; zone?: () => string }
+type Props = {
+  engine: EngineApi
+  realm: Realm
+  // Plan's view switch, the header's last action.
+  viewSwitch?: ComponentChildren
+  onOpenQuest: (id: string) => void
+  onOpenNote: (id: string) => void
+  onSay: (text: string, tone?: 'success' | 'error') => void
+  // Shows a plain note, the ◷ button's zone, and hands back what takes it down.
+  onClock: (text: string) => () => void
+  nowMs?: () => number
+  zone?: () => string
+}
 
 const RemoveEvent = ({ event, onRemove, onClose }: { event: CalendarEvent; onRemove: (event: CalendarEvent) => Promise<Answer<unknown>>; onClose: () => void }) => {
   const [failure, setFailure] = useState<string | null>(null)
@@ -67,10 +81,21 @@ const titleOf = (mode: CalendarMode, anchor: string): string => {
   return t.calendar.rangeTitle(first, last)
 }
 
-// A realm's calendar: its events, the due dates of its quests in play, and
-// its Meeting notes that have a time. Times show on the Mac's clock; an event
-// or a meeting keeps the zone it was made in.
-export const CalendarPage = ({ engine, realm, onOpenQuest, onOpenNote, onSay, nowMs = Date.now, zone = hereZone }: Props) => {
+// The line beside Plan's title: what the stretch on screen holds. A month
+// counts its own days, not the next month's that fill its last week.
+const summaryOf = (mode: CalendarMode, anchor: string, items: Parameters<typeof countsIn>[0]): string => {
+  const { first, last } = mode === 'month' ? { first: monthStartOf(anchor), last: addDays(monthStartOf(addMonths(monthStartOf(anchor), 1)), -1) } : rangeOf(mode, anchor)
+  const { events, meetings, dues } = countsIn(items, first, last)
+
+  return t.plan.calendar.summary(events, meetings, dues, mode === 'month' ? t.plan.calendar.monthName(anchor) : titleOf(mode, anchor))
+}
+
+// Plan's Calendar view, for the realm open in the sidebar: its events, the
+// due dates of its quests in play, and its Meeting notes that have a time.
+// Times show on the Mac's clock; an event or a meeting keeps the zone it was
+// made in. Below 1,280 px Import and Export fold into More…, the clock line
+// into a button, and the month's chips into dots.
+export const PlanCalendar = ({ engine, realm, viewSwitch, onOpenQuest, onOpenNote, onSay, onClock, nowMs = Date.now, zone = hereZone }: Props) => {
   const here = useMemo(zone, [zone])
   const [now, setNow] = useState(nowMs)
   useEffect(() => {
@@ -89,7 +114,17 @@ export const CalendarPage = ({ engine, realm, onOpenQuest, onOpenNote, onSay, no
   const events = read.load.status === 'ready' ? read.load.data.events : []
   const notes = notesRead.load.status === 'ready' ? notesRead.load.data.notes : []
   const items = useMemo(() => itemsOf(events, realm, here, today, notes), [events, realm, here, today, notes])
-  const files = useCalendarFiles({ engine, realm: { key: realm.key, name: realm.name }, events, here, onView: read.adopt, onSay })
+  const isFolded = useWindowWidth() < PLAN_CALENDAR_FOLDS_BELOW
+  // The ◷ note goes once the view or the width changes, or Plan leaves Calendar.
+  const clockNote = useRef<(() => void) | null>(null)
+  const dropClock = () => {
+    clockNote.current?.()
+    clockNote.current = null
+  }
+  useEffect(() => dropClock, [mode, isFolded])
+  // The calendar's controls wait for its read, so a due date alone doesn't draw them early.
+  const hasItems = read.load.status === 'ready' && items.length > 0
+  const files = useCalendarFiles({ engine, realm: { key: realm.key, name: realm.name }, events, here, onView: read.adopt, onSay, isFolded, canExport: hasItems })
 
   const change = async (call: () => Promise<Awaited<ReturnType<EngineApi['readCalendar']>>>, said: string): Promise<Answer<CalendarView>> => {
     const answer = await ask(engine, call)
@@ -108,30 +143,69 @@ export const CalendarPage = ({ engine, realm, onOpenQuest, onOpenNote, onSay, no
   // New event lands on today when the view shows it, else on the view's first day.
   const addDay = first <= today && today <= last ? today : mode === 'month' ? `${anchor.slice(0, 7)}-01` : first
 
+  const clock = t.calendar.clock(here)
+  const tools = (
+    <>
+      <span class="cal-scope" title={t.plan.calendar.scopeHint}>
+        {t.plan.calendar.scope(realm.name)}
+      </span>
+      {hasItems && (
+        <div class="cal-bar">
+          <button type="button" class="icon-btn" aria-label={t.calendar.previous[mode]} onClick={() => setAnchor(stepOf(mode, anchor, -1))}>
+            ‹
+          </button>
+          <button type="button" class="chip-btn" onClick={() => setAnchor(today)}>
+            {t.calendar.today}
+          </button>
+          <button type="button" class="icon-btn" aria-label={t.calendar.next[mode]} onClick={() => setAnchor(stepOf(mode, anchor, 1))}>
+            ›
+          </button>
+          <h2 class="cal-title" aria-live="polite">
+            {titleOf(mode, anchor)}
+          </h2>
+        </div>
+      )}
+      {/* The views only switch something once there's something to show. */}
+      {hasItems && (
+        <div class="seg" role="group" aria-label={t.calendar.views}>
+          {CALENDAR_MODES.map(each => (
+            <button key={each} type="button" class={each === mode ? 'on' : undefined} aria-pressed={each === mode} onClick={() => setMode(each)}>
+              {t.calendar.modes[each]}
+            </button>
+          ))}
+        </div>
+      )}
+      {files.controls}
+      {hasItems &&
+        (isFolded ? (
+          <button type="button" class="icon-btn cal-zone" title={clock} aria-label={clock} onClick={() => {
+              dropClock()
+              clockNote.current = onClock(clock)
+            }}
+          >
+            ◷
+          </button>
+        ) : (
+          <span class="hint cal-clock">{clock}</span>
+        ))}
+    </>
+  )
+
   return (
-    <main class="page cal">
+    <>
       <PageHeader
-        title={t.calendar.title}
-        meta={realm.name}
-        metaIsScope
+        title={t.plan.title}
+        // Narrow, the title's row keeps its room for New event and the switch.
+        meta={hasItems && !isFolded ? summaryOf(mode, anchor, items) : undefined}
         actions={
           <>
-            {/* The views only switch something once there's something to show. */}
-            {items.length > 0 && (
-              <div class="seg" role="group" aria-label={t.calendar.views}>
-                {CALENDAR_MODES.map(each => (
-                  <button key={each} type="button" class={each === mode ? 'on' : undefined} aria-pressed={each === mode} onClick={() => setMode(each)}>
-                    {t.calendar.modes[each]}
-                  </button>
-                ))}
-              </div>
-            )}
-            {files.controls}
             <button type="button" class="btn primary" onClick={() => add(addDay)}>
               {t.calendar.newEvent}
             </button>
+            {viewSwitch}
           </>
         }
+        tools={tools}
       />
       <ReadView read={read} line={t.loading.calendar}>
         {view => (
@@ -155,24 +229,9 @@ export const CalendarPage = ({ engine, realm, onOpenQuest, onOpenNote, onSay, no
               </p>
             )}
             {items.length === 0 ? (
-              <Empty isSlot title={t.calendar.emptyTitle} line={<ActionLine parts={t.calendar.emptyLine} />} />
+              <Empty isSlot title={t.calendar.emptyTitle(realm.name)} line={<ActionLine parts={t.calendar.emptyLine} />} />
             ) : (
               <>
-                <div class="cal-bar">
-                  <button type="button" class="icon-btn" aria-label={t.calendar.previous[mode]} onClick={() => setAnchor(stepOf(mode, anchor, -1))}>
-                    ‹
-                  </button>
-                  <button type="button" class="chip-btn" onClick={() => setAnchor(today)}>
-                    {t.calendar.today}
-                  </button>
-                  <button type="button" class="icon-btn" aria-label={t.calendar.next[mode]} onClick={() => setAnchor(stepOf(mode, anchor, 1))}>
-                    ›
-                  </button>
-                  <h2 class="cal-title" aria-live="polite">
-                    {titleOf(mode, anchor)}
-                  </h2>
-                  <span class="hint">{t.calendar.clock(here)}</span>
-                </div>
                 {mode === 'month' && (
                   <MonthView
                     anchor={anchor}
@@ -180,6 +239,7 @@ export const CalendarPage = ({ engine, realm, onOpenQuest, onOpenNote, onSay, no
                     here={here}
                     items={items}
                     actions={actions}
+                    isCompact={isFolded}
                     onAdd={add}
                     onMore={day => {
                       setMode('agenda')
@@ -211,6 +271,6 @@ export const CalendarPage = ({ engine, realm, onOpenQuest, onOpenNote, onSay, no
       )}
       {removing !== null && <RemoveEvent event={removing} onRemove={remove} onClose={() => setRemoving(null)} />}
       {files.dialog}
-    </main>
+    </>
   )
 }

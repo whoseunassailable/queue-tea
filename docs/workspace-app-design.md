@@ -111,7 +111,7 @@ Every game number is worked out from the records by pure functions. No game fiel
 | Done | Victory |
 | Back to queue | Back to the board |
 | History | Chronicle |
-| Usage & time; the 5-hour allowance | Mana & time; mana |
+| Usage & time; the 5-hour allowance | mana, on the Chronicle |
 | Tea Room | Guild Hall |
 | project | realm |
 | feature, child task | saga, chapter |
@@ -325,7 +325,7 @@ Edits are optimistic. The UI changes in the same frame, the record write follows
 5. The project the app was opened from (`queue-tea open`, or `queue-tea://open?path=` from the tea-cup menu) is selected and tagged Detected. Opened without one, the app shows the last project used. On the very first launch with records it shows a "Pick a project" list beside Open folder….
 
 **Navigation**
-- Tabs in the toolbar for the selected project: Home ⌘1 (`/home`), Plan ⌘2 (`/plan`), Quests ⌘3 (`/quests`), Designs ⌘4 (`/designs`, 4.20), Branches ⌘5 (`/branches`), Notes ⌘6 (`/notes`), Chronicle ⌘7 (`/chronicle`), Calendar ⌘8 (`/calendar`); ⌘9 is free. The order lives in one list, `TAB_ORDER` in `app/shared/tabs.ts`, so the tabs, the palette and the menu bar agree. Updated 2026-11-26 (2.25.0): Notes moved up to fourth. Updated 2026-12-04: the order above, and Mana & time folded into the Chronicle as its Right now row (mana for every realm, today, the quest in hand) and the week's By quest; `/mana` now opens `/chronicle` in place. The sky dial sits at the right of the toolbar, and the HUD (level and XP, streak, gold, mana) runs under the tabs on every screen.
+- Tabs in the toolbar for the selected project: Home ⌘1 (`/home`), Plan ⌘2 (`/plan`), Quests ⌘3 (`/quests`), Designs ⌘4 (`/designs`, 4.20), Branches ⌘5 (`/branches`), Notes ⌘6 (`/notes`), Chronicle ⌘7 (`/chronicle`); ⌘8 and ⌘9 are free. The Calendar is Plan's third view (`/plan/calendar`), and `/calendar` opens it in place. The order lives in one list, `TAB_ORDER` in `app/shared/tabs.ts`, so the tabs, the palette and the menu bar agree. Updated 2026-11-26 (2.25.0): Notes moved up to fourth. Updated 2026-12-04: the order above, the Calendar folded into Plan, and Mana & time folded into the Chronicle as its Right now row (mana for every realm, today, the quest in hand) and the week's By quest; `/mana` now opens `/chronicle` in place. The sky dial sits at the right of the toolbar, and the HUD (level and XP, streak, gold, mana) runs under the tabs on every screen.
 - Guild Hall, Hoard, Library and Settings are app-wide pages; Settings is also ⌘,, and it leads with the realm you're in.
 - Each project keeps its own tab, selection, scroll, folds, search and Time I have while you switch.
 

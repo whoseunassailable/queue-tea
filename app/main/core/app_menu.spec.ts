@@ -75,7 +75,7 @@ describe('the menu bar', () => {
     expect(send).toHaveBeenCalledWith({ kind: 'captureTeacide' })
   })
 
-  it('numbers the tabs ⌘1 to ⌘8 with Plan second and Chronicle seventh, and binds nothing to ⌘9', () => {
+  it('numbers the tabs ⌘1 to ⌘7 with Plan second and Chronicle seventh, and binds nothing to ⌘8 or ⌘9', () => {
     const tabs = items('View').filter(item => /^CmdOrCtrl\+\d$/.test(String(item.accelerator)))
 
     expect(tabs.map(item => [item.label, item.accelerator])).toEqual([
@@ -86,7 +86,6 @@ describe('the menu bar', () => {
       ['Branches', 'CmdOrCtrl+5'],
       ['Notes', 'CmdOrCtrl+6'],
       ['Chronicle', 'CmdOrCtrl+7'],
-      ['Calendar', 'CmdOrCtrl+8'],
     ])
   })
 

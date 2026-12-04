@@ -8,7 +8,7 @@ import { App } from '../../../../app/app'
 import { t } from '../../../../l10n/en'
 import { activeQuest, fakeEngine, projectView, quest } from '../../../../test_support'
 import { createWorkspace } from '../../../workspace/state_management/workspace_store'
-import { planView } from '../../test_fixtures'
+import { planQuest, planRealm, planView } from '../../test_fixtures'
 
 const KEY = 'a-000001'
 const p = t.plan
@@ -31,8 +31,8 @@ const open = async (hash: string, over: Partial<EngineApi> = {}) => {
     render(<App workspace={workspace} engine={engine} />)
     await workspace.start()
   })
-  // The view switch is drawn only once the plan is read.
-  await screen.findByRole('group', { name: p.modes })
+  // The header's meta is drawn only once the plan is read.
+  await waitFor(() => expect(document.querySelector('header.page-h .page-h-meta')).not.toBeNull())
 
   return { engine, changePlan: (over.changePlan ?? changePlan) as typeof changePlan }
 }
@@ -69,7 +69,7 @@ describe('the backlog', () => {
     expect(within(rowOf('Payment reminders')).getByText(p.row.waitsFor('Send invoices'))).toBeTruthy()
   })
 
-  it('names itself in its header while the plan is still being read', async () => {
+  it('names itself in its header, with the view switch, while the plan is still being read', async () => {
     window.location.hash = '#/plan'
     const { engine } = fakeEngine({ readProject: async key => ok(projectView(key, VIEW)), readPlan: () => new Promise(() => {}) })
     const workspace = createWorkspace(engine)
@@ -79,6 +79,47 @@ describe('the backlog', () => {
     })
     expect(await screen.findByText(t.loading.plan)).toBeTruthy()
     expect(screen.getByRole('heading', { level: 1, name: p.title })).toBeTruthy()
+    // The switch stays put as the plan loads, so going from Calendar to Backlog it doesn't blink out.
+    const views = within(document.querySelector('header.page-h') as HTMLElement).getByRole('group', { name: p.modes })
+    expect(within(views).getByRole('button', { name: p.switch.backlog }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('says All realms when every realm is in view, and keeps the view switch as its last action', async () => {
+    await open('#/plan')
+
+    const header = document.querySelector('header.page-h') as HTMLElement
+    expect(header.querySelector('.page-h-meta')!.textContent).toBe(`${p.allRealms} · ${p.summary(5, 7, 2)}`)
+    const views = within(header).getByRole('group', { name: p.modes })
+    expect(header.querySelector('.page-h-actions')!.lastElementChild).toBe(views)
+    expect(within(views).getAllByRole('button').map(b => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([
+      [p.switch.backlog, 'true'],
+      [p.switch.board, 'false'],
+      [p.switch.calendar, 'false'],
+    ])
+    // New event belongs to the Calendar view alone.
+    expect(within(header).queryByRole('button', { name: t.calendar.newEvent })).toBeNull()
+  })
+
+  it('names the realm it shows when the plan read more than one', async () => {
+    const two = { realms: [...planView().realms, planRealm('b-000002', [planQuest({ id: 'other', points: 1 })])], unreadable: 0 }
+    await open('#/plan', { readPlan: vi.fn(async () => ok(two)) })
+
+    expect(document.querySelector('header.page-h .page-h-meta')!.textContent).toBe(`a · ${p.summary(5, 7, 2)}`)
+  })
+
+  it('keeps the view switch when the plan could not be read, so the calendar is a press away', async () => {
+    window.location.hash = '#/plan'
+    const { engine } = fakeEngine({ readProject: async key => ok(projectView(key, VIEW)), readPlan: vi.fn(async () => ({ ok: false as const, error: { message: "Couldn't read your backlog." } })) })
+    const workspace = createWorkspace(engine)
+    await act(async () => {
+      render(<App workspace={workspace} engine={engine} />)
+      await workspace.start()
+    })
+
+    expect(await screen.findByText("Couldn't read your backlog.")).toBeTruthy()
+    await act(async () => void fireEvent.click(within(screen.getByRole('group', { name: p.modes })).getByRole('button', { name: p.switch.calendar })))
+    await waitFor(() => expect(window.location.hash).toBe('#/plan/calendar'))
+    expect(await screen.findByRole('button', { name: t.calendar.newEvent })).toBeTruthy()
   })
 
   it('filters by search and saves the view, which reopens as it was saved', async () => {
@@ -184,6 +225,9 @@ describe('the quest board', () => {
     await open('#/plan/board')
 
     expect(screen.getByRole('link', { name: t.nav.plan }).getAttribute('aria-current')).toBe('page')
+    // The board counts the quests still open and the ones in play; Done is a column, not a count.
+    expect(document.querySelector('header.page-h .page-h-meta')!.textContent).toBe(`${p.allRealms} · ${p.boardSummary(4, 1)}`)
+    expect(within(screen.getByRole('group', { name: p.modes })).getByRole('button', { name: p.switch.board }).getAttribute('aria-pressed')).toBe('true')
     expect(within(screen.getByRole('group', { name: p.column(p.status.ready, 2) })).getByRole('button', { name: p.row.open('Send invoices') })).toBeTruthy()
     expect(within(screen.getByRole('group', { name: p.column(p.status.blocked, 1) })).getByRole('button', { name: p.pane.inspect('Send invoices') })).toBeTruthy()
     expect(screen.getByRole('group', { name: p.column(p.status.active, 1) })).toBeTruthy()

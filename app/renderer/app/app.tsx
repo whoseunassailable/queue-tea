@@ -22,7 +22,6 @@ import { tellTrayChanged } from '../features/teacide/presentation/state_manageme
 import { ask } from '../core/api/engine_client'
 import { HoardPage } from '../features/hoard/presentation/pages/hoard_page'
 import { HomePage } from '../features/home/presentation/pages/home_page'
-import { CalendarPage } from '../features/calendar/presentation/pages/calendar_page'
 import { LibraryPage } from '../features/library/presentation/pages/library_page'
 import { PlanPage } from '../features/plan/presentation/pages/plan_page'
 import type { PaletteInput } from '../features/palette/domain/palette'
@@ -61,8 +60,8 @@ import { t } from '../l10n/en'
 // The toolbar's tabs, in the order every part of the app numbers them.
 const TABS: readonly { route: Route; label: string }[] = TAB_ORDER.map(tab => ({ route: ROUTES[tab], label: t.nav[tab] }))
 
-// The tab a route belongs to: the quest board is one of Plan's views.
-const tabOf = (route: Route): Route => (route === ROUTES.planBoard ? ROUTES.plan : route === ROUTES.guildTeacide ? ROUTES.guild : route)
+// The tab a route belongs to: the quest board and the calendar are Plan's views.
+const tabOf = (route: Route): Route => (route === ROUTES.planBoard || route === ROUTES.planCalendar ? ROUTES.plan : route === ROUTES.guildTeacide ? ROUTES.guild : route)
 
 const MORE_PAGES: readonly { route: Route; label: string }[] = [
   { route: ROUTES.guild, label: t.nav.guild },
@@ -163,24 +162,6 @@ const Content = ({ state, workspace, engine, route, edits, flows, actionsFor, sh
       />
     )
   }
-  if (route === ROUTES.calendar) {
-    return (
-      <CalendarPage
-        key={view.key}
-        engine={engine}
-        realm={view}
-        onOpenQuest={id => {
-          workspace.openQuest(view.key, id)
-          window.location.hash = hrefOf(ROUTES.quests)
-        }}
-        onOpenNote={id => {
-          askNotes({ kind: 'open', id })
-          window.location.hash = hrefOf(ROUTES.notes)
-        }}
-        onSay={(text, tone = 'success') => workspace.say({ tone, text })}
-      />
-    )
-  }
   if (route === ROUTES.designs) return <DesignsPage engine={engine} realm={view.key} name={view.name} onQuests={() => (window.location.hash = hrefOf(ROUTES.quests))} />
   if (route === ROUTES.chronicle) {
     return (
@@ -197,7 +178,7 @@ const Content = ({ state, workspace, engine, route, edits, flows, actionsFor, sh
   }
   const flow = state.flows[view.key]
   const actions = actionsFor(view)
-  if (route === ROUTES.plan || route === ROUTES.planBoard) {
+  if (route === ROUTES.plan || route === ROUTES.planBoard || route === ROUTES.planCalendar) {
     return (
       <PlanPage
         engine={engine}
@@ -216,6 +197,10 @@ const Content = ({ state, workspace, engine, route, edits, flows, actionsFor, sh
           }
           if (realm === view.key) show()
           else void workspace.pick(realm).then(show)
+        }}
+        onOpenNote={id => {
+          askNotes({ kind: 'open', id })
+          window.location.hash = hrefOf(ROUTES.notes)
         }}
         onOpenRealm={realm => void workspace.pick(realm)}
       />

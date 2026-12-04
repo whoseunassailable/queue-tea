@@ -1,0 +1,116 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/preact'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { MenuButton } from './menu_button'
+
+afterEach(cleanup)
+
+const open = (isDisabled = false) => {
+  const first = vi.fn()
+  const second = vi.fn()
+  const third = vi.fn()
+  render(
+    <div>
+      <MenuButton
+        label="More…"
+        ariaLabel="More actions"
+        isDisabled={isDisabled}
+        choices={[
+          { key: 'a', label: 'Import…', onPick: first },
+          { key: 'b', label: 'Export…', onPick: second },
+          { key: 'c', label: 'Print…', onPick: third },
+        ]}
+      />
+      <button type="button">Elsewhere</button>
+    </div>,
+  )
+
+  return { first, second, third, button: screen.getByRole('button', { name: 'More actions' }) }
+}
+
+describe('a menu button', () => {
+  it('opens its choices under it, runs the one picked and closes', () => {
+    const { second, button } = open()
+
+    expect(button.getAttribute('aria-haspopup')).toBe('menu')
+    expect(screen.queryByRole('menu')).toBeNull()
+    fireEvent.click(button)
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Import…', 'Export…', 'Print…'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export…' }))
+
+    expect(second).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('closes on a press outside, and on Escape with focus back on the button', () => {
+    const { first, button } = open()
+    fireEvent.click(button)
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Elsewhere' }))
+    expect(screen.queryByRole('menu')).toBeNull()
+
+    fireEvent.click(button)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(document.activeElement).toBe(button)
+    expect(first).not.toHaveBeenCalled()
+  })
+
+  it('focuses its first item when it opens', () => {
+    const { button } = open()
+    fireEvent.click(button)
+
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Import…' }))
+  })
+
+  it('moves between its items with the arrows, Home and End, wrapping at the ends', () => {
+    const { button } = open()
+    fireEvent.click(button)
+    const menu = screen.getByRole('menu')
+    const focused = () => document.activeElement?.textContent
+    const press = (key: string) => fireEvent.keyDown(document.activeElement ?? menu, { key })
+
+    press('ArrowDown')
+    expect(focused()).toBe('Export…')
+    press('ArrowDown')
+    press('ArrowDown')
+    expect(focused()).toBe('Import…')
+    press('ArrowUp')
+    expect(focused()).toBe('Print…')
+    press('Home')
+    expect(focused()).toBe('Import…')
+    press('End')
+    expect(focused()).toBe('Print…')
+  })
+
+  it('puts focus back on its button before running the one picked', () => {
+    const { second, button } = open()
+    let focusedOnPick: Element | null = null
+    second.mockImplementation(() => {
+      focusedOnPick = document.activeElement
+    })
+    fireEvent.click(button)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export…' }))
+
+    expect(focusedOnPick).toBe(button)
+    expect(document.activeElement).toBe(button)
+  })
+
+  it('closes on an Escape from elsewhere without taking the focus', () => {
+    const { button } = open()
+    fireEvent.click(button)
+    const elsewhere = screen.getByRole('button', { name: 'Elsewhere' })
+    elsewhere.focus()
+    fireEvent.keyDown(window, { key: 'Escape' })
+
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(document.activeElement).toBe(elsewhere)
+  })
+
+  it("can't open while it's disabled", () => {
+    const { button } = open(true)
+
+    expect((button as HTMLButtonElement).disabled).toBe(true)
+  })
+})

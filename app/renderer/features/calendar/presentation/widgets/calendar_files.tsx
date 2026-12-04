@@ -5,12 +5,15 @@ import type { EngineApi } from '../../../../../shared/engine_api'
 import { ask } from '../../../../core/api/engine_client'
 import { CALENDAR_IMPORT_ROWS } from '../../../../core/constants/constants'
 import { Dialog } from '../../../../core/widgets/dialog'
+import { MenuButton } from '../../../../core/widgets/menu_button'
 import { Spinner } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 
 type Kind = 'import' | 'export'
 type Failure = { kind: Kind; message: string }
 type Props = { engine: EngineApi; realm: { key: string; name: string }; events: readonly CalendarEvent[]; here: string; onView: (view: CalendarView) => void; onSay: (text: string) => void }
+// Folded, the two sit in a More… menu; Export shows once there's anything on the calendar.
+type Shape = { isFolded: boolean; canExport: boolean }
 
 const f = t.calendar.files
 
@@ -98,14 +101,15 @@ const ImportSheet = ({ engine, realm, preview, here, onView, onSay, onClose }: P
   )
 }
 
-// Import… and Export… for the page's header. Main opens the Mac's dialogs;
-// while it reads or writes, a line says so. Cancelling a dialog changes
-// nothing; a failure opens a dialog that can try again.
-export const useCalendarFiles = ({ engine, realm, events, here, onView, onSay }: Props) => {
+// Import… and Export… for the header's tools row. Main opens the Mac's
+// dialogs; while it reads or writes, a line says so. Cancelling a dialog
+// changes nothing; a failure opens a dialog that can try again.
+export const useCalendarFiles = ({ engine, realm, events, here, onView, onSay, isFolded, canExport }: Props & Shape) => {
   const [working, setWorking] = useState<Kind | null>(null)
   const [preview, setPreview] = useState<CalendarImportPreview | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
   const buttons = useRef<Partial<Record<Kind, HTMLButtonElement | null>>>({})
+  const more = useRef<HTMLButtonElement | null>(null)
 
   const run = async (kind: Kind) => {
     if (working !== null) return
@@ -124,20 +128,30 @@ export const useCalendarFiles = ({ engine, realm, events, here, onView, onSay }:
       else if (answer.data !== null) onSay(f.exported(answer.data.events, answer.data.file))
     }
   }
-  const focusBack = (kind: Kind) => requestAnimationFrame(() => buttons.current[kind]?.focus())
+  const focusBack = (kind: Kind) => requestAnimationFrame(() => (more.current ?? buttons.current[kind])?.focus())
   const closeFailure = () => {
     const kind = failure?.kind
     setFailure(null)
     if (kind !== undefined) focusBack(kind)
   }
 
+  const kinds: readonly Kind[] = canExport ? ['import', 'export'] : ['import']
+  const labelOf = (kind: Kind) => (kind === 'import' ? f.import : f.export)
+  // A menu of one would only hide Import, so alone it stays a button.
+  const isMenu = isFolded && kinds.length > 1
   const controls = (
     <>
-      {(['import', 'export'] as const).map(kind => (
-        <button key={kind} type="button" class="btn" ref={el => void (buttons.current[kind] = el)} disabled={working !== null} onClick={() => void run(kind)}>
-          {kind === 'import' ? f.import : f.export}
-        </button>
-      ))}
+      {isMenu ? (
+        <MenuButton label={f.more} ariaLabel={f.moreLabel} isDisabled={working !== null} buttonRef={more} choices={kinds.map(kind => ({ key: kind, label: labelOf(kind), onPick: () => void run(kind) }))} />
+      ) : (
+        <span class="cal-files">
+          {kinds.map(kind => (
+            <button key={kind} type="button" class="chip-btn" ref={el => void (buttons.current[kind] = el)} disabled={working !== null} onClick={() => void run(kind)}>
+              {labelOf(kind)}
+            </button>
+          ))}
+        </span>
+      )}
       {working !== null && (
         <p class="hint cal-files-line" role="status">
           <Spinner /> {working === 'import' ? f.reading : f.exporting}

@@ -65,14 +65,14 @@ describe('finding the pages', () => {
     expect(screen.getByRole('link', { name: t.nav.hoard }).getAttribute('href')).toBe('#/hoard')
   })
 
-  it('numbers the tabs Home, Plan, Quests, Designs, Branches, Notes, Chronicle and Calendar, and leaves ⌘9 free', async () => {
+  it('numbers the tabs Home, Plan, Quests, Designs, Branches, Notes and Chronicle, and leaves ⌘8 and ⌘9 free', async () => {
     await open('/home')
 
-    for (const [key, hash] of [['2', '#/plan'], ['3', '#/quests'], ['4', '#/designs'], ['5', '#/branches'], ['6', '#/notes'], ['7', '#/chronicle'], ['8', '#/calendar'], ['1', '#/home']]) {
+    for (const [key, hash] of [['2', '#/plan'], ['3', '#/quests'], ['4', '#/designs'], ['5', '#/branches'], ['6', '#/notes'], ['7', '#/chronicle'], ['1', '#/home']]) {
       await act(() => void fireEvent.keyDown(document.body, { key, metaKey: true }))
       await waitFor(() => expect(window.location.hash).toBe(hash))
     }
-    await act(() => void fireEvent.keyDown(document.body, { key: '9', metaKey: true }))
+    for (const key of ['8', '9']) await act(() => void fireEvent.keyDown(document.body, { key, metaKey: true }))
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(window.location.hash).toBe('#/home')
   })
@@ -81,8 +81,8 @@ describe('finding the pages', () => {
     await open('/home')
 
     const tabs = within(screen.getByRole('navigation', { name: t.nav.sections })).getAllByRole('link')
-    expect(tabs.map(link => link.textContent)).toEqual([t.nav.home, t.nav.plan, t.nav.quests, t.nav.designs, t.nav.branches, t.nav.notes, t.nav.chronicle, t.nav.calendar])
-    expect(tabs.map(link => link.getAttribute('href'))).toEqual(['#/home', '#/plan', '#/quests', '#/designs', '#/branches', '#/notes', '#/chronicle', '#/calendar'])
+    expect(tabs.map(link => link.textContent)).toEqual([t.nav.home, t.nav.plan, t.nav.quests, t.nav.designs, t.nav.branches, t.nav.notes, t.nav.chronicle])
+    expect(tabs.map(link => link.getAttribute('href'))).toEqual(['#/home', '#/plan', '#/quests', '#/designs', '#/branches', '#/notes', '#/chronicle'])
   })
 
   it('puts the Designs tab right after Quests', async () => {

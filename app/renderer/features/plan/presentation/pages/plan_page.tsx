@@ -3,13 +3,14 @@ import { useMemo, useRef, useState } from 'preact/hooks'
 import type { EngineApi, QuestRow, Settings } from '../../../../../shared/engine_api'
 import { NO_FILTERS, PLAN_LANES, PLAN_STATUSES, questMatches, realmsShown } from '../../../../../shared/plan'
 import type { BulkOp, PlanChange, PlanLanes, PlanQuest, PlanRealm, PlanStatus, PlanView, SavedPlanView } from '../../../../../shared/plan'
-import { hrefOf, ROUTES } from '../../../../config/routing/routes'
+import { ROUTES } from '../../../../config/routing/routes'
 import type { Route } from '../../../../config/routing/routes'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
 import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
 import { Empty } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
+import { PlanCalendar } from '../../../calendar/presentation/pages/plan_calendar'
 import type { Sheet } from '../../../quests/presentation/pages/quests_page'
 import type { QuestActions } from '../../../quests/presentation/state_management/flow_keys'
 import type { QuestEdits } from '../../../quests/presentation/state_management/quest_edits'
@@ -23,6 +24,7 @@ import { BacklogTree } from '../widgets/backlog_tree'
 import { BulkBar } from '../widgets/bulk_bar'
 import { PlanFilterBar } from '../widgets/plan_filters'
 import { PlanPane } from '../widgets/plan_pane'
+import { PlanSwitch } from '../widgets/plan_switch'
 import { moveRefusalText, QuestBoard } from '../widgets/quest_board'
 import '../plan.css'
 
@@ -37,6 +39,7 @@ type Props = {
   onSheet: (sheet: Sheet) => void
   onSettings: (patch: Partial<Settings>) => void
   onOpenQuest: (realm: string, id: string) => void
+  onOpenNote: (id: string) => void
   onOpenRealm: (realm: string) => void
   newId?: () => string
 }
@@ -138,7 +141,9 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
   // The backlog's tree, and its count beside the page's title.
   const tree = isBoard ? null : backlogOf(shown, state.filters, state.search, folded)
   const sum = tree === null ? null : pointsOf(tree.matches)
-  const names = shown.map(r => r.name).join(', ')
+  // Every realm the plan read is in view, or only the ones named.
+  const names = shown.length === plan.realms.length && shown.length > 0 ? t.plan.allRealms : shown.map(r => r.name).join(', ')
+  const open = shown.flatMap(realm => realm.quests.filter(q => !q.isSaga && q.status !== 'done'))
 
   const backlog = (groups: NonNullable<typeof tree>['groups']) => {
     return (
@@ -258,20 +263,11 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
         meta={
           <>
             {names}
-            {names !== '' && sum !== null && !isEmpty && ' · '}
-            {sum !== null && !isEmpty && <span role="status">{t.plan.summary(sum.quests, sum.points, sum.unestimated)}</span>}
+            {names !== '' && !isEmpty && ' · '}
+            {!isEmpty && <span role="status">{sum === null ? t.plan.boardSummary(open.length, open.filter(q => q.status === 'active' || q.status === 'review').length) : t.plan.summary(sum.quests, sum.points, sum.unestimated)}</span>}
           </>
         }
-        actions={
-          <div class="seg" role="group" aria-label={t.plan.modes}>
-            <button type="button" class={isBoard ? undefined : 'on'} aria-pressed={!isBoard} onClick={() => (window.location.hash = hrefOf(ROUTES.plan))}>
-              {t.plan.backlog}
-            </button>
-            <button type="button" class={isBoard ? 'on' : undefined} aria-pressed={isBoard} onClick={() => (window.location.hash = hrefOf(ROUTES.planBoard))}>
-              {t.plan.board}
-            </button>
-          </div>
-        }
+        actions={<PlanSwitch route={route} />}
         tools={isEmpty ? undefined : filterBar}
       />
       {plan.unreadable > 0 && (
@@ -306,7 +302,7 @@ const NoMatch = ({ isFiltered: isOn, onClear }: { isFiltered: boolean; onClear: 
 
 // The backlog and the quest board, across realms. Planning fields live in each
 // realm's own record; moves on the board go through the Quests page's flows.
-export const PlanPage = (props: Props) => {
+const PlanLists = (props: Props) => {
   const { engine, workspace, view } = props
   const read = useEngineRead(engine, () => engine.readPlan(), [view])
   const latest = useRef(read)
@@ -329,12 +325,45 @@ export const PlanPage = (props: Props) => {
   }
 
   return (
-    <main class="page pl">
-      {/* Until the plan is read the header has only its name; Body draws the full one. */}
-      {read.load.status !== 'ready' && <PageHeader title={t.plan.title} />}
+    <>
+      {/* Until the plan is read the header has its name and the switch, so the
+          switch stays put and Calendar a press away; Body draws the full one. */}
+      {read.load.status !== 'ready' && <PageHeader title={t.plan.title} actions={<PlanSwitch route={props.route} />} />}
       <ReadView read={read} line={t.loading.plan}>
         {plan => <Body plan={plan} props={props} onChange={change} isBusy={busy > 0} />}
       </ReadView>
+    </>
+  )
+}
+
+// Plan: the backlog and the board across realms, and the open realm's calendar.
+export const PlanPage = (props: Props) => {
+  const { engine, workspace, view, route } = props
+
+  return (
+    <main class="page pl">
+      {route === ROUTES.planCalendar ? (
+        <PlanCalendar
+          // One calendar per realm, so a save still on its way lands in the realm it came from.
+          key={view.key}
+          engine={engine}
+          realm={view}
+          viewSwitch={<PlanSwitch route={route} />}
+          onOpenQuest={id => props.onOpenQuest(view.key, id)}
+          onOpenNote={props.onOpenNote}
+          onSay={(text, tone = 'success') => workspace.say({ tone, text })}
+          onClock={text => {
+            workspace.say({ tone: 'info', text })
+            const id = workspace.getState().toasts.at(-1)?.id
+
+            return () => {
+              if (id !== undefined) workspace.dismiss(id)
+            }
+          }}
+        />
+      ) : (
+        <PlanLists {...props} />
+      )}
     </main>
   )
 }

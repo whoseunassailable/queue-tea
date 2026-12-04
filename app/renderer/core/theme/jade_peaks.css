@@ -12,7 +12,12 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 --pn:rgba(8,24,28,.9);--pn-solid:#08181C;--card:rgba(255,255,255,.06);--ink:#F3EDDD;--ink2:#CDC6B4;--ink3:#BAB3A1;--line:#D4AE5E;--line-soft:rgba(212,174,94,.4);--hov:rgba(212,174,94,.14);--sel:rgba(46,156,126,.22);--link:#F2C66B;
 --urg-b:#4A1A16;--urg-t:#FFAA9C;--hi-b:#4A3216;--hi-t:#FFC88E;--xp-b:#123B32;--xp-t:#9CE6C8;--au-b:#43381A;--au-t:#F3D27A}
 .rm.t-night a{color:#F2C66B}
-.rm h1,.rm h2,.rm .tab,.rm .plaque-name,.rm .win-title,.rm .win-kicker,.rm .side-h,.rm .lvl-badge{font-family:'Marcellus',Georgia,'Times New Roman',serif}
+/* Native parts (scrollbars, checkboxes, radios, selects) follow the sky and the accent. */
+.rm{color-scheme:light}.rm.t-night{color-scheme:dark}
+.rm input[type=checkbox],.rm input[type=radio]{accent-color:var(--accent)}
+/* Figures use the body face: Marcellus draws 1 as I and 0 as O. */
+.rm .lvl-badge{font-family:'Nunito Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.rm h1,.rm h2,.rm .tab,.rm .plaque-name,.rm .win-title,.rm .win-kicker,.rm .side-h{font-family:'Marcellus',Georgia,'Times New Roman',serif}
 .rm button{font-family:inherit;cursor:pointer}
 .rm :focus-visible{outline:2px solid var(--line);outline-offset:3px}
 .rm .mono{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:12px}
@@ -371,7 +376,7 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .mana-orb .wave{position:absolute;left:0;top:-10px;width:100%;height:20px;fill:#8FE6FF}
 .rm .mana-orb .read{position:absolute;inset:0;padding-top:38px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;color:#FFFFFF;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,.6)}
 .rm .mana-orb .read b{font-family:'Marcellus',Georgia,serif;font-size:40px;line-height:44px;font-weight:400}
-.rm .big{margin:0;font-family:'Marcellus',Georgia,serif;font-size:30px;line-height:36px}
+.rm .big{margin:0;font-family:'Nunito Sans',system-ui,sans-serif;font-weight:800;font-variant-numeric:tabular-nums;font-size:30px;line-height:36px}
 .rm .mini-chart{height:150px;margin-top:6px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;align-items:end}
 .rm .mini-chart .day-total{font-size:10px;white-space:nowrap}
 .rm .mini-chart .day{cursor:default}
@@ -386,7 +391,7 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 /* hoard */
 .rm .hoard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:18px;align-items:start}
 .rm .pile{align-self:center;line-height:0}
-.rm .gold-big{margin:0;display:flex;align-items:baseline;gap:8px;font-family:'Marcellus',Georgia,serif;font-size:40px;line-height:44px}
+.rm .gold-big{margin:0;display:flex;align-items:baseline;gap:8px;font-family:'Nunito Sans',system-ui,sans-serif;font-weight:800;font-variant-numeric:tabular-nums;font-size:40px;line-height:44px}
 .rm .gold-big span{font-family:'Nunito Sans',system-ui,sans-serif;font-size:14px;font-weight:800;color:var(--ink2)}
 .rm .stages{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .rm .stage-i{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:10px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line-soft);text-align:center;color:var(--ink3)}
@@ -594,7 +599,7 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .tc-setup{display:flex;flex-direction:column;gap:12px;flex:1}
 .rm .tc-setup .card-note,.rm .tc-left .card-note{margin:0}
 .rm .tc-field{margin:0;padding:0;border:0;min-width:0;display:flex;flex-direction:column;gap:6px}
-.rm .tc-label{width:100%;padding:0;margin-bottom:2px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;font-weight:800;color:var(--ink)}
+.rm .tc-label{width:100%;padding:0;margin-bottom:2px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 8px;font-size:13px;font-weight:800;color:var(--ink)}
 .rm .tc-label .card-note{font-weight:600}
 .rm .tc-pills{display:flex;flex-wrap:wrap;gap:6px}
 .rm .tc-pill{height:28px;padding:0 12px;border:1px solid var(--line-soft);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:12px;font-weight:800;cursor:pointer}
@@ -691,7 +696,7 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .tc-keys.tc-meaning{color:var(--ink)}
 /* Tea-cide's helper lines read at 13 px in the darker secondary ink. */
 .rm .tc-page .card-note{font-size:13px;color:var(--ink2)}
-.rm .tc-label-end{display:inline-flex;align-items:center;gap:8px}
+.rm .tc-label-end{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 .rm .tc-history{flex:1;display:flex;flex-direction:column;gap:8px}
 .rm .tc-history ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .rm .tc-past{width:100%;display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:0;border-radius:8px;background:var(--pn-solid);box-shadow:inset 0 0 0 1px var(--line-soft);color:var(--ink);font:inherit;font-size:13px;text-align:left;cursor:pointer}
@@ -726,7 +731,10 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 @media (min-width:1101px){
   /* The row keeps the grid's height, so a long finding scrolls inside its pane
      instead of stretching the page. */
-  .rm .tc-grid{height:max(480px,calc(100vh - 256px));grid-template-rows:minmax(0,1fr)}
+  /* The page fills what's left of the window under the HUD and its header,
+     whatever their height, and the grid takes the rest of the page. */
+  .rm .main>.tc-page{flex:1 1 auto}
+  .rm .tc-grid{flex:1 1 0;min-height:480px;grid-template-rows:minmax(0,1fr)}
   .rm .tc-mid,.rm .tc-right,.rm .tc-left{min-height:0}
   .rm .tc-left,.rm .tc-list,.rm .tc-stage{overflow:auto}
   .rm .tc-detail{overflow:hidden}

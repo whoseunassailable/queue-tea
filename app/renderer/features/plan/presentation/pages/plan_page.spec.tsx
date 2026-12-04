@@ -194,6 +194,13 @@ describe('the quest board', () => {
     expect(engine.startQuest).not.toHaveBeenCalled()
   })
 
+  it('names the quest on the move menu for a screen reader, and shows a short Move to… on the card', async () => {
+    await open('#/plan/board')
+
+    const select = screen.getByLabelText(p.moveTo('Send invoices')) as HTMLSelectElement
+    expect(select.options[0]?.textContent).toBe(p.moveShort)
+  })
+
   it('seals a quest through the same dialog the Quests page uses', async () => {
     await open('#/plan/board')
 

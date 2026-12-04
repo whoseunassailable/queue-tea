@@ -564,3 +564,11 @@
   flex-wrap: wrap;
   margin: 0;
 }
+
+/* The move menu stays inside its card. Its label names the quest for a
+   screen reader; the card already shows the title to the eye. */
+.rm .pl-card-foot .chip-select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}

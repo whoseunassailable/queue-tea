@@ -182,6 +182,19 @@ test('the Guild Hall shows the six helpers with their logos', async () => {
   await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('@queue-tea:tea-dd')
 })
 
+test('no page scrolls sideways in a narrow window, the XP pearl included', async () => {
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(760, 900))
+  await page.waitForFunction(() => window.innerWidth === 760)
+  for (const hash of ['#/home', '#/mana', '#/settings', '#/hoard']) {
+    await page.evaluate(h => { window.location.hash = h }, hash)
+    await page.waitForTimeout(300)
+    // Slide the pearl most of the way, as a realm with XP would.
+    await page.locator('.hud-chip.lvl .pearl').evaluate((el: HTMLElement) => { el.style.transform = 'translateX(80%)' })
+    const main = await page.locator('.main').evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth }))
+    expect(main.scroll, hash).toBeLessThanOrEqual(main.client)
+  }
+})
+
 test('on the Plan board every move menu stays inside its card, even narrow', async () => {
   await page.evaluate(() => { window.location.hash = '#/plan/board' })
   await expect(page.getByLabel('Move Fix the documentation that explains how a realm reads its quests to')).toBeVisible()

@@ -8,8 +8,9 @@ import { ask } from '../../../../core/api/engine_client'
 import type { Answer } from '../../../../core/api/engine_client'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
 import { DETAIL_IS_PAGE_BELOW } from '../../../../core/constants/constants'
+import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
-import { Failed, Loading } from '../../../../core/widgets/states'
+import { ActionLine, Empty, Failed, Loading, Notice } from '../../../../core/widgets/states'
 import { useWindowWidth } from '../../../../core/widgets/window_width'
 import { t } from '../../../../l10n/en'
 import { nextFormOf, questOfNext, validateNext } from '../../domain/design_forms'
@@ -225,7 +226,7 @@ const VersionScope = ({ engine, realm, name, row, view, rail, filed, onFiled, on
         )}
         <header class="dz-head panel">
           <div>
-            <h1>{row.label}</h1>
+            <h2>{row.label}</h2>
             <p class="sub">
               <b>{t.designs.by(row.by)}</b> · {t.designs.meta(row.made, row.from, data.designs.length)}
             </p>
@@ -373,10 +374,43 @@ export const DesignsPage = ({ engine, realm, name, onQuests }: { engine: EngineA
     const answer = await ask(engine, () => engine.showDesigns(realm))
     setShowFailure(answer.ok ? null : answer.message)
   }
+  const view = list.load.status === 'ready' ? list.load.data : null
+  const isFirst = view !== null && view.versions.length === 0
+  // The first version is filed from here; a later one from its version's Next version.
+  const fileFirst = () => view !== null && setSheet(nextFormOf(name, null, [], {}, view.coming.map(c => folderOf(c.label))))
+  const header = (
+    <PageHeader
+      title={t.designs.title}
+      meta={view === null ? name : t.designs.pageMeta(name, view.versions.length, view.coming.length)}
+      actions={
+        <>
+          <button type="button" class="btn" onClick={() => void show()}>
+            {t.designs.showInFinder}
+          </button>
+          {isFirst && (
+            <button type="button" class="btn primary" onClick={fileFirst}>
+              {t.designs.fileDesignQuest}
+            </button>
+          )}
+        </>
+      }
+      tools={showFailure !== null && <Notice line={showFailure} onRetry={() => void show()} />}
+    />
+  )
 
-  if (list.load.status !== 'ready') {
+  if (list.load.status === 'failed') {
+    // Show in Finder stays in the header, so the slot only offers Try again.
     return (
       <main class="page dz-page">
+        {header}
+        <Failed isSlot title={t.designs.failedTitle(name)} message={list.load.message} onRetry={list.retry} />
+      </main>
+    )
+  }
+  if (view === null) {
+    return (
+      <main class="page dz-page">
+        {header}
         <ReadView read={list} line={t.designs.loading}>
           {() => null}
         </ReadView>
@@ -384,35 +418,16 @@ export const DesignsPage = ({ engine, realm, name, onQuests }: { engine: EngineA
       </main>
     )
   }
-  const view = list.load.data
   // Until one is picked, the newest version that reads.
   const row = view.versions.find(v => v.folder === chosen) ?? view.versions.find(v => v.problem === null) ?? view.versions[0] ?? null
-  const rail = isNarrow ? (
-    view.versions.length > 0 && <VersionMenu view={view} current={row?.folder ?? null} showFailure={showFailure} onPick={setChosen} onShow={() => void show()} />
-  ) : (
-    <VersionRail view={view} current={row?.folder ?? null} showFailure={showFailure} onPick={setChosen} onShow={() => void show()} />
-  )
+  const rail = isNarrow ? view.versions.length > 0 && <VersionMenu view={view} current={row?.folder ?? null} onPick={setChosen} /> : <VersionRail view={view} current={row?.folder ?? null} onPick={setChosen} />
 
   if (row === null) {
+    // No versions yet: no history to show, so the slot takes the full width.
     return (
-      <main class={`page dz-page${isNarrow ? ' narrow' : ''}`}>
-        <div class="dz">
-          {rail}
-          <section class="dz-main">
-            {filed !== null ? (
-              <FiledNote filed={filed} onQuests={onQuests} />
-            ) : (
-              <div class="state panel">
-                <h2 class="state-title">{t.designs.emptyTitle(name)}</h2>
-                <p class="state-line">{t.designs.emptyLine}</p>
-                <button type="button" class="btn primary" onClick={() => setSheet(nextFormOf(name, null, [], {}, view.coming.map(c => folderOf(c.label))))}>
-                  {t.designs.fileDesignQuest}
-                </button>
-                <p class="sub">{t.designs.emptyHint}</p>
-              </div>
-            )}
-          </section>
-        </div>
+      <main class="page dz-page">
+        {header}
+        {filed !== null ? <FiledNote filed={filed} onQuests={onQuests} /> : <Empty isSlot title={t.designs.emptyTitle(name)} line={<ActionLine parts={t.designs.emptyLine} />} hint={t.designs.emptyHint} />}
         {sheet !== null && (
           <NextVersionSheet
             realm={name}
@@ -436,6 +451,7 @@ export const DesignsPage = ({ engine, realm, name, onQuests }: { engine: EngineA
 
   return (
     <main class={`page dz-page${isNarrow ? ' narrow' : ''}`}>
+      {header}
       {list.note !== null && (
         <p class="note panel" role="status">
           {list.note}

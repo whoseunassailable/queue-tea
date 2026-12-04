@@ -60,6 +60,55 @@ it('draws real history and pulses only observed working tasks, while both termin
   expect(engine.completeMerge).not.toHaveBeenCalled()
 })
 
+describe("the Branches page's header", () => {
+  const header = () => document.querySelector('header.page-h') as HTMLElement
+  const actionNames = () => [...header().querySelectorAll('.page-h-actions button')].map(button => button.textContent)
+
+  it('is named for its tab, leads with what the page is for, and counts the quests in progress once the branches read', async () => {
+    await open()
+    await screen.findByRole('img', { name: /actual commit parents/ })
+    expect(within(header()).getByRole('heading', { level: 1 }).textContent).toBe(t.nav.branches)
+    expect(header().querySelector('.page-h-meta')!.textContent).toBe(t.branches.active(2))
+    expect(within(header()).getByText(t.branches.line)).toBeTruthy()
+    expect(actionNames()).toEqual([t.branches.space.open, t.branches.reread])
+    expect(within(header()).queryByRole('link')).toBeNull()
+  })
+
+  it("says the history didn't read in the page's place, with Try again and Show in Finder, and no count or Refresh above it", async () => {
+    let reads = 0
+    const { engine } = await open({ readBranches: async () => (++reads === 1 ? { ok: false as const, error: { message: 'disk gone' } } : { ok: true as const, data: branchGraph() }) })
+    const slot = await screen.findByRole('alert')
+    expect(slot.classList.contains('state-slot')).toBe(true)
+    expect(within(slot).getByRole('heading', { name: t.branches.failedTitle })).toBeTruthy()
+    expect(within(slot).getByText(t.branches.failedLine)).toBeTruthy()
+    expect(screen.queryByText('disk gone')).toBeNull()
+    expect(header().querySelector('.page-h-meta')).toBeNull()
+    expect(actionNames()).toEqual([t.branches.space.open])
+
+    await click(within(slot).getByRole('button', { name: t.branches.showInFinder }))
+    expect(engine.showBranchFolder).toHaveBeenCalledWith(KEY)
+    await click(within(slot).getByRole('button', { name: t.failed.tryAgain }))
+    expect(await screen.findByRole('img', { name: /actual commit parents/ })).toBeTruthy()
+    expect(actionNames()).toEqual([t.branches.space.open, t.branches.reread])
+  })
+
+  it("says why Show in Finder couldn't open the folder", async () => {
+    await open({ readBranches: async () => ({ ok: false as const, error: { message: 'disk gone' } }), showBranchFolder: async () => ({ ok: false as const, error: { message: 'The folder moved.' } }) })
+    const slot = await screen.findByRole('alert')
+    await click(within(slot).getByRole('button', { name: t.branches.showInFinder }))
+    expect(await within(slot).findByText('The folder moved.')).toBeTruthy()
+  })
+
+  it('fills the page with an empty slot when no quest has a branch yet', async () => {
+    await open({ readBranches: async () => ({ ok: true as const, data: { ...branchGraph(), tasks: [] } }) })
+    const title = await screen.findByRole('heading', { name: t.branches.emptyTitle })
+    expect(title.closest('.state-slot')).not.toBeNull()
+    expect(screen.getByText(t.branches.emptyLine)).toBeTruthy()
+    const slot = title.closest('.state-slot') as HTMLElement
+    expect(within(slot).getByRole('link', { name: t.branches.toQuests }).getAttribute('href')).toBe('#/quests')
+  })
+})
+
 it('shows loading, failure and retry without issuing a Git mutation', async () => {
   let answer!: (reply: Reply<Review>) => void
   const { engine } = await openReview({ readBranch: () => new Promise(resolve => { answer = resolve }) })

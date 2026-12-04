@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { Priority } from '../../../../../../types'
 import type { ActiveQuest, EngineApi } from '../../../../../shared/engine_api'
 import { dayOf } from '../../../../core/domain/format'
-import { Spinner } from '../../../../core/widgets/states'
+import { PageHeader } from '../../../../core/widgets/page_header'
+import { Empty, Spinner } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
 import { useWindowWidth } from '../../../../core/widgets/window_width'
 import { t } from '../../../../l10n/en'
@@ -71,6 +72,8 @@ export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, sa
   const rows = [...ready, ...sealed]
   const open = openRow(rows, picked)
   const isEmpty = view.ready.length === 0 && view.sealed.length === 0
+  // A realm with no quests at all has nothing to search or filter.
+  const hasNoQuests = isEmpty && view.activeQuests.length === 0
   // The pane shows the quest in hand once it's picked, and while it stays so.
   const activeOpen = view.activeQuests.find(quest => quest.id === picked) ?? null
   const search = shown.search.trim()
@@ -193,21 +196,35 @@ export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, sa
       return [rowOf(row), ...shared, <AddChapter key={`add-${saga.quest.id}`} realm={view.key} saga={saga.quest} edits={edits} />]
     })
 
+  // The search and filters act on the board, so they sit in its panel under its heading.
+  const tools = (
+    <SearchAndFilters
+      view={shown}
+      hasTime={view.budget !== null}
+      searchBox={searchBox}
+      onChange={patch => onBoard({ ...shown, ...patch })}
+      onClear={() => onBoard({ ...shown, filters: EMPTY_BOARD.filters })}
+    />
+  )
+
   return (
     <main class={isFloating ? 'quests floating' : 'quests'}>
+      <PageHeader title={t.nav.quests} meta={view.name} metaIsScope />
       {!(isPaged && isDetailOpen) && <div class="qlist">
         {flow !== undefined && <FlowCard flow={flow} actions={actions} />}
         {flow === undefined && view.activeQuests.map(active => active.review !== null
           ? showsSection(filters, 'judgement') && <JudgementCard key={active.id} active={active} session={active.session ?? view.session} actions={actions} kind="compact" />
           : showsSection(filters, 'active') && <ActiveCard key={active.id} active={active} session={active.session ?? view.session} actions={actions} kind="compact" onDetail={() => openDetail(active.id)} />)}
-        <SearchAndFilters
-          view={shown}
-          hasTime={view.budget !== null}
-          searchBox={searchBox}
-          onChange={patch => onBoard({ ...shown, ...patch })}
-          onClear={() => onBoard({ ...shown, filters: EMPTY_BOARD.filters })}
-        />
-        {showsSection(filters, 'ready') && <section class="board-list panel" aria-labelledby="qb-h">
+        {/* With the board filtered away, the search and filters stay where they can bring it back. */}
+        {!hasNoQuests && !showsSection(filters, 'ready') && tools}
+        {hasNoQuests && (
+          <Empty isSlot title={t.empty.boardTitle} line={t.empty.boardLine}>
+            <button type="button" class="btn" onClick={() => onSheet({ kind: 'new', parentId: null })}>
+              {t.empty.fileOne}
+            </button>
+          </Empty>
+        )}
+        {!hasNoQuests && showsSection(filters, 'ready') && <section class="board-list panel" aria-labelledby="qb-h">
           <div class="sec-row">
             <h2 id="qb-h">{t.board.title}</h2>
             <span class="sec-sub">{t.board.counts(view.canStart, view.sealedCount)}</span>
@@ -219,6 +236,7 @@ export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, sa
               </span>
             )}
           </div>
+          {tools}
           {view.activeSaga !== null && <p class="saga-line">{t.board.activeSaga(view.activeSaga)}</p>}
           {isEmpty && <EmptyBoard onNewQuest={() => onSheet({ kind: 'new', parentId: null })} />}
           {!isEmpty && ready.length === 0 && !isNarrowed && <p class="hint">{t.empty.allSealed}</p>}

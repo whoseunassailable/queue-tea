@@ -76,6 +76,7 @@ test.beforeAll(async () => {
           won('a1', 'Won this week', TODAY),
           won('a2', 'Won last week', iso(Date.parse(TODAY) - 7 * DAY_MS), { priority: 'urgent', difficulty: { expected: 'hard', actual: 'hard' } }),
           task({ id: 'a3', title: 'The boss', state: 'current', priority: 'urgent', minutesByDay: { [TODAY]: 20 } }),
+          task({ id: 'a4', title: 'Fix the documentation that explains how a realm reads its quests' }),
         ],
         { [TODAY]: 30 },
       ),
@@ -155,6 +156,32 @@ test('#/mana opens the Chronicle and leaves no step in the history', async () =>
   await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/home')
 })
 
+test("titles in Marcellus are never smeared into a bold it doesn't have", async () => {
+  // Marcellus is loaded at one weight, so a bold title must not be faked.
+  const headings = await page.locator('h1, h2').evaluateAll(els =>
+    els.map(el => ({ font: getComputedStyle(el).fontFamily, synth: getComputedStyle(el).fontSynthesisWeight })),
+  )
+  const titles = headings.filter(h => h.font.startsWith('Marcellus'))
+  expect(titles.length).toBeGreaterThan(0)
+  for (const h of titles) expect(h.synth).toBe('none')
+})
+
+test('figures read as figures, and native parts follow the night sky', async () => {
+  // Chronicle is open from the tests above. Marcellus draws 1 as I and 0 as O.
+  const face = (selector: string) => page.locator(selector).first().evaluate(el => getComputedStyle(el).fontFamily)
+  expect(await face('.big')).toMatch(/^"?Nunito Sans/)
+  expect(await face('.lvl-badge')).toMatch(/^"?Nunito Sans/)
+
+  await page.getByRole('button', { name: 'Night sky' }).click()
+  await expect(page.locator('.rm.t-night')).toHaveCount(1)
+  expect(await page.locator('.main').evaluate(el => getComputedStyle(el).colorScheme)).toBe('dark')
+
+  await page.getByRole('button', { name: 'Day sky' }).click()
+  await expect(page.locator('.rm.t-day')).toHaveCount(1)
+  expect(await page.locator('.main').evaluate(el => getComputedStyle(el).colorScheme)).toBe('light')
+  await page.getByRole('button', { name: 'Follow my clock' }).click()
+})
+
 test('the Hoard counts every realm that reads', async () => {
   await page.getByRole('link', { name: 'Hoard', exact: true }).click()
 
@@ -170,21 +197,25 @@ test('the Guild Hall shows the six helpers with their logos', async () => {
   await page.getByRole('link', { name: 'Guild Hall' }).click()
 
   await expect(page.locator('.member')).toHaveCount(6)
-  for (const img of await page.locator('.portrait img').all()) {
-    expect(await img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true)
-  }
-  expect(await page.locator('.guild-h img').evaluate((el: HTMLImageElement) => el.naturalWidth > 0)).toBe(true)
+  await expect(page.locator('.portrait svg')).toHaveCount(6)
   await shot('guild')
 
   await page.getByRole('button', { name: 'Copy the @-mention for Tea-DD' }).click()
 
   await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('@queue-tea:tea-dd')
+  // The helpers' logos are art bundled from outside the app folder; a quest's helper chips draw them.
+  await page.getByRole('link', { name: 'Home', exact: true }).click()
+  const logos = page.locator('.helper-chip img')
+  await expect(logos.first()).toBeVisible()
+  for (const img of await logos.all()) {
+    await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
+  }
 })
 
 // The pages on the one page header: one header named for the page, at most
 // one primary action and that one last, or just before Plan's view switch,
 // which is always last, and nothing past the window's right edge when it's
-// narrow. Plan's three views each draw it.
+// narrow. Plan's three views each draw it. Home has none.
 const HEADED = [
   ['#/hoard', 'Hoard'],
   ['#/settings', 'Settings'],
@@ -193,6 +224,12 @@ const HEADED = [
   ['#/plan', 'Plan'],
   ['#/plan/board', 'Plan'],
   ['#/plan/calendar', 'Plan'],
+  ['#/notes', 'Notes'],
+  ['#/designs', 'Designs'],
+  ['#/quests', 'Quests'],
+  ['#/branches', 'Branches'],
+  ['#/guild', 'Guild Hall'],
+  ['#/guild/tea-cide', 'Tea-cide'],
 ] as const
 
 const sizeTo = async (w: number, h: number) => {
@@ -229,6 +266,9 @@ const checkHeaders = async (isNarrow: boolean) => {
     })
     expect(over, `${name} at 760 px`).toBe(0)
   }
+  await page.evaluate(() => void (window.location.hash = '#/home'))
+  await expect(page.locator('main.home')).toBeVisible()
+  await expect(page.locator('header.page-h')).toHaveCount(0)
 }
 
 test('the pages with the one header name themselves, keep one primary last, and fit a narrow window', async () => {
@@ -274,4 +314,36 @@ test("the old Calendar link opens Plan's Calendar view in its place, and New eve
   await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/plan')
   await expect(page.locator('header.page-h').getByRole('group', { name: 'Plan views' })).toBeVisible()
   await expect(page.locator('header.page-h').getByRole('button', { name: 'New event…' })).toHaveCount(0)
+})
+
+test('no page scrolls sideways in a narrow window, the XP pearl included', async () => {
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(760, 900))
+  await page.waitForFunction(() => window.innerWidth === 760)
+  for (const hash of ['#/home', '#/mana', '#/settings', '#/hoard']) {
+    await page.evaluate(h => { window.location.hash = h }, hash)
+    await page.waitForTimeout(300)
+    // Slide the pearl most of the way, as a realm with XP would.
+    await page.locator('.hud-chip.lvl .pearl').evaluate((el: HTMLElement) => { el.style.transform = 'translateX(80%)' })
+    const main = await page.locator('.main').evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth }))
+    expect(main.scroll, hash).toBeLessThanOrEqual(main.client)
+  }
+})
+
+test('on the Plan board every move menu stays inside its card, even narrow', async () => {
+  await page.evaluate(() => { window.location.hash = '#/plan/board' })
+  await expect(page.getByLabel('Move Fix the documentation that explains how a realm reads its quests to')).toBeVisible()
+
+  for (const width of [1440, 1000, 760]) {
+    await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 800), width)
+    await page.waitForFunction(w => window.innerWidth === w, width)
+    const spill = await page.locator('.pl-card').evaluateAll(cards =>
+      cards.flatMap(card => {
+        const select = card.querySelector('.pl-card-foot .chip-select')
+        if (select === null) return []
+        return [select.getBoundingClientRect().right - card.getBoundingClientRect().right]
+      }),
+    )
+    expect(spill.length).toBeGreaterThan(0)
+    expect(Math.max(...spill), `at ${width} px`).toBeLessThanOrEqual(0.5)
+  }
 })

@@ -570,6 +570,7 @@ export type EngineApi = {
   runMergeChecks: (key: string, request: RunChecksRequest) => Promise<Reply<MergeWorkspace>>
   cancelMergeChecks: (key: string, operationId: string) => Promise<Reply<null>>
   openMergeFolder: (key: string, operationId: string) => Promise<Reply<null>>
+  showBranchFolder: (key: string) => Promise<Reply<null>>
   commitBranchFiles: (key: string, request: CommitRequest) => Promise<Reply<BranchReview>>
   readPush: (key: string, operationId: string, remote: string) => Promise<Reply<PushPreview>>
   pushMerge: (key: string, preview: PushPreview) => Promise<Reply<MergeWorkspace>>
@@ -707,6 +708,7 @@ export const CHANNELS = {
   runMergeChecks: 'engine:run-merge-checks',
   cancelMergeChecks: 'engine:cancel-merge-checks',
   openMergeFolder: 'engine:open-merge-folder',
+  showBranchFolder: 'engine:show-branch-folder',
   commitBranchFiles: 'engine:commit-branch-files',
   readPush: 'engine:read-push',
   pushMerge: 'engine:push-merge',

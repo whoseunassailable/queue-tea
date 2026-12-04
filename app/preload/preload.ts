@@ -123,6 +123,7 @@ const engine: EngineApi = {
   runMergeChecks: (key, request) => ipcRenderer.invoke(CHANNELS.runMergeChecks, key, request),
   cancelMergeChecks: (key, operationId) => ipcRenderer.invoke(CHANNELS.cancelMergeChecks, key, operationId),
   openMergeFolder: (key, operationId) => ipcRenderer.invoke(CHANNELS.openMergeFolder, key, operationId),
+  showBranchFolder: key => ipcRenderer.invoke(CHANNELS.showBranchFolder, key),
   commitBranchFiles: (key, request) => ipcRenderer.invoke(CHANNELS.commitBranchFiles, key, request),
   readPush: (key, operationId, remote) => ipcRenderer.invoke(CHANNELS.readPush, key, operationId, remote),
   pushMerge: (key, preview) => ipcRenderer.invoke(CHANNELS.pushMerge, key, preview),

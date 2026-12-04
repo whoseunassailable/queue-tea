@@ -24,6 +24,7 @@ const weekRange = (first: string, last: string) => (first.slice(5, 7) === last.s
 const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const WEEKDAYS_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const weekdayNameOf = (day: string) => WEEKDAYS_LONG[(new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7] ?? ''
+const NEW_NOTE_KEYS = '⇧⌘N'
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 // "in 3 days", "today", "2 days ago", from a count of days.
 const daysAway = (n: number) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : n === -1 ? 'yesterday' : n > 0 ? `in ${n} days` : `${-n} days ago`)
@@ -64,9 +65,10 @@ export const t = {
     status: { running: 'Awaiting result', succeeded: 'Succeeded', failed: 'Failed', blocked: 'Blocked' },
   },
   branches: {
-    title: 'Branch tree', line: 'See work happening, review the result, and decide when it joins the main line.',
-    active: (n: number) => `${n} in progress`, empty: 'No quest branches yet. Start a quest from Quests to grow this tree.',
-    unknown: 'Base not recorded', folder: 'Copy folder path', close: 'Close', refresh: 'Refresh branches',
+    title: 'Branches', line: 'See work happening, review the result, and decide when it joins the main line.',
+    active: (n: number) => `${n} in progress`, emptyTitle: 'No quest branches yet', emptyLine: 'Start a quest from Quests to grow this tree.', toQuests: 'Go to Quests',
+    failedTitle: "Couldn't read the branch history", failedLine: 'Check that the project folder is still there, then try again.', showInFinder: 'Show in Finder',
+    unknown: 'Base not recorded', folder: 'Copy folder path', close: 'Close', refresh: 'Refresh branches', reread: 'Refresh',
     reading: 'Reading local branches and observed activity…', checking: 'Reading changes and checking both branches…',
     observed: (at: number) => `Local observation · ${new Date(at).toLocaleTimeString()}`,
     states: { queued: 'Queued', working: 'Working now', needsYou: 'Waiting for you', review: 'Needs your review', paused: 'Paused', unobserved: 'Activity unavailable', merged: 'Merged locally' },
@@ -151,7 +153,7 @@ export const t = {
     noRemote: 'No remote is configured. The local merge is complete.',
     platform: { claude: 'Claude Code', codex: 'Codex' }, saga: (name: string) => `Saga: ${name}`,
     space: {
-      open: 'Free space', title: 'Free space',
+      open: 'Free space…', title: 'Free space',
       line: 'Clear the build folders tools make again (node_modules, build, dist and the like) from quest folders nobody is working in. Source files, changes and settings such as .env stay.',
       reading: 'Measuring each quest folder… Large build folders can take a minute.',
       empty: 'No quest folders yet', emptyLine: 'A quest gets its own folder when the app starts it. Its folder shows here.',
@@ -377,10 +379,14 @@ export const t = {
   designs: {
     loading: "Reading this realm's designs…",
     loadingWhere: (realm: string) => `Looking in docs/designs/ in ${realm}`,
+    title: 'Designs',
+    // Beside the page's title: the realm, its versions and where they're kept.
+    // With no versions the empty slot says so, so the meta leaves it out.
+    // The folder leads, so a narrow window cuts the realm the sidebar already names, not where the designs live.
+    pageMeta: (realm: string, n: number, coming: number) => `docs/designs/ · ${realm}${n === 0 ? '' : ` · ${plural(n, 'version', 'versions')}`}${coming > 0 ? ` · ${coming} coming` : ''}`,
     history: 'History',
     versions: (n: number, coming: number) => `${n} ${n === 1 ? 'version' : 'versions'}${coming > 0 ? ` · ${coming} coming` : ''}`,
     railEmpty: 'No versions yet. They appear here as Claude drafts them.',
-    savedIn: 'Saved in the realm at',
     showInFinder: 'Show in Finder',
     rowMeta: (made: string | null, designs: number) => `${made === null ? '' : `${dayOf(made)} · `}${designs} ${designs === 1 ? 'design' : 'designs'}`,
     open: (n: number) => `${n} open`,
@@ -417,7 +423,8 @@ export const t = {
     fixLine: 'Fix the file, or ask Claude to, then try again.',
     othersWork: (n: number) => `The other ${n} ${n === 1 ? 'version still works' : 'versions still work'}. Pick one from the history.`,
     emptyTitle: (realm: string) => `No designs in ${realm} yet`,
-    emptyLine: 'File a quest asking Claude to draft the first version. When you start it, Claude writes designs into docs/designs/, and they show up here once its branch is merged.',
+    failedTitle: (realm: string) => `Couldn't read ${realm}'s designs`,
+    emptyLine: { before: 'Use ', action: 'File design quest', after: ' to have Claude draft the first version. It shows here once its branch is merged.' },
     fileDesignQuest: 'File design quest…',
     emptyHint: 'Already have designs somewhere else? Move them into docs/designs/ and they show up here.',
     back: (label: string) => `‹ ${label}`,
@@ -570,13 +577,16 @@ export const t = {
     editDailyTemplate: 'Edit the daily template',
     noJournal: "No days in your journal yet. Open today's note to start it.",
     emptyTitle: (realm: string) => `No notes in ${realm} yet`,
-    emptyLine: 'Jot an idea on the left, or make a new note.',
-    emptyWhere: (folder: string) => `Notes are Markdown files in ${folder}, outside the realm's repository, so Obsidian can open them too and they never hold Start.`,
+    emptyLine: { before: 'Jot an idea in the Inbox box, or press ', action: 'New note', after: ' above.' },
+    emptyHint: 'Notes are plain Markdown files, so Obsidian can open them too.',
+    // Beside the page's title: the realm and how many notes it holds.
+    meta: (realm: string, n: number) => `${realm} · ${plural(n, 'note', 'notes')}`,
+    newNoteTitle: `New note (${NEW_NOTE_KEYS})`,
     captureHint: 'Ideas you jot here land in Inbox.',
     loadingWhere: (folder: string) => `Looking in ${folder}`,
     failedTitle: (realm: string) => `Couldn't read ${realm}'s notes`,
     showInFinder: 'Show in Finder',
-    newNoteKeys: '⇧⌘N',
+    newNoteKeys: NEW_NOTE_KEYS,
     archivedHeader: 'Archived',
     details: 'Details',
     showList: 'Notes',
@@ -1232,6 +1242,7 @@ export const t = {
     noSaga: 'No saga',
     column: (status: string, n: number) => `${status}, ${plural(n, 'quest', 'quests')}`,
     moveTo: (title: string) => `Move ${title} to`,
+    moveShort: 'Move to…',
     moveHere: 'Choose a column…',
     wip: 'WIP limit',
     wipNone: 'No limit',
@@ -1455,6 +1466,9 @@ export const t = {
     switch: 'Switch',
     switched: (branch: string) => `Switched to ${branch}`,
     warningLabel: 'A commit appeared',
+    couldntCheck: "Couldn't check git for this quest.",
+    // Outside the quest's own card, the notice names the quest it's about.
+    couldntCheckFor: (title: string | null) => (title === null ? "Couldn't check git for the active quest." : `Couldn't check git for ${title}.`),
   },
   terminal: { terminal: 'Terminal', iterm: 'iTerm2', vscode: 'VS Code' } satisfies Record<TerminalChoice, string>,
   flow: {
@@ -1829,9 +1843,11 @@ export const t = {
   },
   guild: {
     title: 'Guild Hall',
+    meta: (helpers: number, realm: string | null) => `${helpers} helpers · ${realm === null ? 'pick a realm to give orders' : `orders go to ${realm}`}`,
+    lede: 'Give a helper an order here and watch it work, or @-mention it in your message in Claude Code.',
+    more: 'How helpers work',
     where: 'A new quest has every helper on, and its test profile picks which of them run. Turn one off in the quest’s panel, or when you add it, to keep it out. Tea-Concile goes to a merge with conflicts, from Branches. Tea-cide audits screens when you ask, in its workspace.',
-    line: 'Queue-tea keeps the quest board. These six travel with you in Claude Code. Give one an order here and watch it work, or @-mention it in your message.',
-    cup: 'The Queue-tea cup',
+    line: 'Queue-tea keeps the quest board. These six travel with you in Claude Code.',
     skills: 'Skills',
     roles: { 'commit-chai-n': 'Git', 'mocha-mockup': 'Design', 'chai-pter': 'Docs', 'tea-dd': 'Tests', 'tea-concile': 'Merges', 'tea-cide': 'Decisions' } satisfies Record<HelperId, string>,
     copy: (name: string) => `Copy the @-mention for ${name}`,
@@ -1866,7 +1882,7 @@ export const t = {
   },
   teacide: {
     title: 'Tea-cide',
-    line: (realm: string) => `Audits screenshots of ${realm}’s app and says how it feels to use. Nothing becomes a quest until you approve it and send it to BrewQuest.`,
+    line: (realm: string | null) => `Audits screenshots of ${realm === null ? 'a realm' : `${realm}’s`} app. Nothing becomes a quest until you approve it.`,
     back: 'Guild Hall',
     pickRealm: 'Pick a realm in the sidebar to audit its screens.',
     loading: 'Reading Tea-cide’s audits…',

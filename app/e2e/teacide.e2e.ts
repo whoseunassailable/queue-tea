@@ -89,6 +89,25 @@ test('Tea-cide’s card in the Guild Hall opens its workspace', async () => {
   await shot('teacide-2-empty')
 })
 
+test('Tea-cide fits the window: Start in reach, its labels whole, and Guild Hall still lit', async () => {
+  for (const [width, height] of [[1440, 900], [1280, 800]] as const) {
+    await page.setViewportSize({ width, height })
+
+    // Start sits inside the window, without scrolling the page.
+    const start = await page.getByRole('button', { name: 'Start Quick Audit' }).boundingBox()
+    expect(start!.y + start!.height, `at ${width}×${height}`).toBeLessThanOrEqual(height)
+    // The Evidence row's button keeps its label on one line.
+    const add = page.getByRole('button', { name: /^Add images/ })
+    const box = await add.boundingBox()
+    const line = await add.evaluate(el => parseFloat(getComputedStyle(el).lineHeight))
+    expect(box!.height, `at ${width}×${height}`).toBeLessThan(line * 2)
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  await expect(page.locator('a.side-link', { hasText: 'Guild Hall' })).toHaveClass(/\bon\b/)
+  await expect(page.locator('a.side-link', { hasText: 'Guild Hall' })).toHaveAttribute('aria-current', 'true')
+})
+
 test('a run with no screenshot is caught before anything runs', async () => {
   await page.getByRole('button', { name: 'Start Quick Audit' }).click()
 

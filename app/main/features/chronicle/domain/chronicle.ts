@@ -13,6 +13,19 @@ export const dayBefore = (day: string): string => dayKey(Date.parse(`${day}T00:0
 
 const minutesOf = (task: Task): number => Object.values(task.minutesByDay).reduce((sum, m) => sum + m, 0)
 
+const minutesIn = (task: Task, days: string[]): number => days.reduce((sum, d) => sum + (task.minutesByDay[d] ?? 0), 0)
+
+// Any time at all: a quest's, elsewhere, or a period kept for the realm. A
+// day the realm keeps with no minutes in it is no time.
+const hasTimeIn = (record: ProjectRecord): boolean =>
+  record.tasks.some(task => minutesOf(task) > 0) ||
+  Object.values(record.unassignedMinutesByDay).some(m => m > 0) ||
+  Object.keys(record.realmTime?.days ?? {}).some(day => {
+    const time = realmDayTime(record, day)
+
+    return time.onQuests + time.elsewhere > 0
+  })
+
 export const dayTimeOf = (records: ProjectRecord[], day: string): DayTime => ({
   day,
   onQuests: records.reduce((sum, r) => sum + realmDayTime(r, day).onQuests, 0),
@@ -20,6 +33,9 @@ export const dayTimeOf = (records: ProjectRecord[], day: string): DayTime => ({
 })
 
 export const totalOf = (days: DayTime[]): number => days.reduce((sum, d) => sum + d.onQuests + d.elsewhere, 0)
+
+// Whether a realm has any time in the week that holds `day`.
+export const hasTimeThisWeek = (record: ProjectRecord, day: string): boolean => totalOf(weekOf(day).map(d => dayTimeOf([record], d))) > 0
 
 const lineOf = (record: ProjectRecord, task: Task): VictoryLine => {
   const actual = task.difficulty.actual ?? task.difficulty.expected
@@ -75,7 +91,12 @@ export const chronicleOf = (records: ProjectRecord[], day: string, today: string
     easier: victories.filter(v => moved(v) < 0).length,
     xp: victories.reduce((sum, v) => sum + v.xp, 0),
     lastWeek: { victories: winsIn(records, lastWeek).length, minutes: totalOf(lastWeek.map(d => dayTimeOf(records, d))) },
+    byQuest: records
+      .flatMap(r => r.tasks.map(task => ({ title: task.title, realm: r.project.name, minutes: minutesIn(task, week) })))
+      .filter(row => row.minutes > 0)
+      .sort((a, b) => b.minutes - a.minutes),
     hasAny: records.some(r => finishedTasks(r.tasks).length > 0),
+    hasTime: records.some(hasTimeIn),
     isThisWeek: weekOf(today)[0] === week[0],
   }
 }

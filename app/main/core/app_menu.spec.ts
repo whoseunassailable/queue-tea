@@ -75,19 +75,18 @@ describe('the menu bar', () => {
     expect(send).toHaveBeenCalledWith({ kind: 'captureTeacide' })
   })
 
-  it('numbers the tabs ⌘1 to ⌘9, with Designs third, Notes fourth and Plan last', () => {
+  it('numbers the tabs ⌘1 to ⌘8 with Plan second and Chronicle seventh, and binds nothing to ⌘9', () => {
     const tabs = items('View').filter(item => /^CmdOrCtrl\+\d$/.test(String(item.accelerator)))
 
     expect(tabs.map(item => [item.label, item.accelerator])).toEqual([
       ['Home', 'CmdOrCtrl+1'],
-      ['Quests', 'CmdOrCtrl+2'],
-      ['Designs', 'CmdOrCtrl+3'],
-      ['Notes', 'CmdOrCtrl+4'],
+      ['Plan', 'CmdOrCtrl+2'],
+      ['Quests', 'CmdOrCtrl+3'],
+      ['Designs', 'CmdOrCtrl+4'],
       ['Branches', 'CmdOrCtrl+5'],
-      ['Chronicle', 'CmdOrCtrl+6'],
-      ['Mana & time', 'CmdOrCtrl+7'],
+      ['Notes', 'CmdOrCtrl+6'],
+      ['Chronicle', 'CmdOrCtrl+7'],
       ['Calendar', 'CmdOrCtrl+8'],
-      ['Plan', 'CmdOrCtrl+9'],
     ])
   })
 

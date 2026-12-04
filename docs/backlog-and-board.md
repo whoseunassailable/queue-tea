@@ -14,7 +14,7 @@ Rohan plans a realm's work before he starts it: what comes next, how big each pi
 
 - **Old records still load.** Every new field is optional on the task. A record without them reads exactly as before, the record version stays 2, and the mod's own read-modify-write keeps the new fields (tested in `plan_api.spec.ts`).
 - **The engine knows one level of families.** Sagas hold quests through `parentIds`. A third level has to fit beside that, not replace it.
-- **Effort points are not time.** Points are a size on the 1, 2, 3, 5, 8, 13, 21 scale. Measured minutes stay in Mana & time and are never derived from points.
+- **Effort points are not time.** Points are a size on the 1, 2, 3, 5, 8, 13, 21 scale. Measured minutes stay in the Chronicle and are never derived from points.
 - **One quest at a time.** The board can only start a quest the way the Quests page does, through its flows, so the rules for starting, sealing and finishing stay in one place.
 - **Parallel work.** Q05 (tokens and global styles), Q06 (home and quest navigation) and Q07 (the recipe panel) run beside this. The tab uses their tokens and navigation and keeps its styles in its own `plan.css`.
 
@@ -47,7 +47,7 @@ In the app's settings: `planViews`, the saved views, at most 20; and `wipLimits`
 
 ### Screens
 
-The tab is the last in the top bar, **Plan**, on ⌘9. It has two views, **Backlog** (`#/plan`) and **Quest board** (`#/plan/board`).
+**Plan** is the second tab in the top bar, after Home, on ⌘2. It has two views, **Backlog** (`#/plan`) and **Quest board** (`#/plan/board`).
 
 ```
 ┌ Plan ─────────────────────────────── [ Backlog | Quest board ] ┐
@@ -77,7 +77,7 @@ The quest board has a column for each status, Ready, Blocked, Active, Review and
 
 ### Keys and focus
 
-- ⌘9 opens Plan. ⌘Z undoes the last Plan change, as it does any other edit.
+- ⌘2 opens Plan. ⌘Z undoes the last Plan change, as it does any other edit.
 - Each row's order is: its pick box, its rank handle, its fold toggle, its title (which opens the pane), then **Add child quest**.
 - With the rank handle focused, Alt+Up and Alt+Down move the quest among the quests beside it.
 - On the board, each card's **Move … to** menu reaches every column, so the keyboard can do whatever a drag can, and gets the same refusals.
@@ -125,7 +125,7 @@ A change any picked quest can't take refuses the whole change, with the reason, 
 
 Pressing a quest's title opens its pane beside the backlog or board.
 
-- **Effort points:** a size from the scale, or **None**. Under it, the time spent so far, from Mana & time, so the two are never mixed up.
+- **Effort points:** a size from the scale, or **None**. Under it, the time spent so far, from the Chronicle, so the two are never mixed up.
 - **Tags:** add one, or take one off. A tag that doesn't fit the rules says so as you leave the field.
 - **Links:** every link, from both ends, with a button that opens the other quest. Add one with **Link** and **Quest**. A wait that would make a loop, or that waits on a victory, is refused.
 - **Child quests:** each one, with its status.

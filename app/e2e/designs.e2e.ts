@@ -106,8 +106,8 @@ test.afterAll(async () => {
   await rm(home, { recursive: true, force: true })
 })
 
-test('⌘3 opens Designs at the newest version that reads', async () => {
-  await page.keyboard.press('Meta+3')
+test('⌘4 opens Designs at the newest version that reads', async () => {
+  await page.keyboard.press('Meta+4')
 
   await expect(page.getByRole('heading', { name: '5.4.3', level: 2 })).toBeVisible()
   expect(page.url()).toContain('#/designs')

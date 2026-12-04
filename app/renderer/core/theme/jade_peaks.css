@@ -370,19 +370,13 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .tbl-wrap{overflow-x:auto}
 .rm .harder{color:var(--urg-t);font-weight:800}.rm .easier{color:var(--xp-t);font-weight:800}
 
-/* mana & time */
-.rm .mana-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;align-items:start}
-.rm .mana-card{grid-row:span 2;align-items:center;text-align:center}
+/* mana */
 .rm .mana-orb{position:relative;width:190px;height:190px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.55),rgba(160,220,255,.15) 60%),#0E2A44;box-shadow:0 0 0 3px var(--line),0 0 0 7px rgba(232,176,75,.2),0 0 40px rgba(59,166,214,.5)}
 .rm .mana-orb .liquid{position:absolute;left:-10%;width:220%;bottom:0;height:38%;background:linear-gradient(180deg,#8FE6FF,#2FA3D6)}
 .rm .mana-orb .wave{position:absolute;left:0;top:-10px;width:100%;height:20px;fill:#8FE6FF}
 .rm .mana-orb .read{position:absolute;inset:0;padding-top:38px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;color:#FFFFFF;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,.6)}
 .rm .mana-orb .read b{font-family:'Marcellus',Georgia,serif;font-size:40px;line-height:44px;font-weight:400}
 .rm .big{margin:0;font-family:'Nunito Sans',system-ui,sans-serif;font-weight:800;font-variant-numeric:tabular-nums;font-size:30px;line-height:36px}
-.rm .mini-chart{height:150px;margin-top:6px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;align-items:end}
-.rm .mini-chart .day-total{font-size:10px;white-space:nowrap}
-.rm .mini-chart .day{cursor:default}
-.rm .mini-chart .col{width:22px}
 .rm .kv{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px}
 .rm .kv dt{font-weight:800;color:var(--ink2)}.rm .kv dd{margin:0;font-weight:700}
 .rm .bar-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-weight:700}

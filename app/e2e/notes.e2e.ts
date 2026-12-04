@@ -50,8 +50,8 @@ test.afterAll(async () => {
   await rm(home, { recursive: true, force: true })
 })
 
-test('⌘4 opens Notes on the newest note, read from its Markdown file', async () => {
-  await page.keyboard.press('Meta+4')
+test('⌘6 opens Notes on the newest note, read from its Markdown file', async () => {
+  await page.keyboard.press('Meta+6')
 
   expect(page.url()).toContain('#/notes')
   await expect(page.getByLabel('Title *')).toHaveValue('Threat model')
@@ -211,7 +211,7 @@ test('BrewQuest reads a note with Claude Code, read-only, and files its draft un
 })
 
 test('⇧⌘N from another screen opens Notes on a new Untitled note', async () => {
-  await page.keyboard.press('Meta+2')
+  await page.keyboard.press('Meta+3')
   expect(page.url()).toContain('#/quests')
 
   await page.keyboard.press('Meta+Shift+N')
@@ -365,7 +365,7 @@ test('the palette jots into Inbox from Home and finds and opens a note by its te
 })
 
 test('the palette offers New note from Quests and opens a title match with ⌘Return', async () => {
-  await page.keyboard.press('Meta+2')
+  await page.keyboard.press('Meta+3')
   await page.keyboard.press('Meta+k')
   let palette = page.getByRole('dialog', { name: 'Command palette' })
   await palette.getByRole('combobox').fill('new note')

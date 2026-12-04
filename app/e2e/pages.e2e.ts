@@ -101,7 +101,7 @@ test.afterAll(async () => {
 })
 
 test('Chronicle shows the week, and goes back to the last', async () => {
-  await page.keyboard.press('Meta+6')
+  await page.keyboard.press('Meta+7')
 
   await expect(page.getByRole('heading', { name: 'Chronicle' })).toBeVisible()
   await expect(page.locator('.summary')).toContainText('1 victory')
@@ -130,14 +130,30 @@ test('a row opens with what it took', async () => {
   await expect(page.getByRole('region', { name: 'Won last week' }).getByRole('button', { name: 'File a follow-up…' })).toBeVisible()
 })
 
-test('Mana & time shows the orb, the week and the boss', async () => {
-  await page.keyboard.press('Meta+7')
+test('Chronicle shows mana, today and the boss right now, and the week by quest', async () => {
+  await page.getByRole('button', { name: 'This realm', exact: true }).click()
+  await page.getByRole('button', { name: 'Later week' }).click()
 
+  await expect(page.getByRole('heading', { name: 'Mana · all realms' })).toBeVisible()
   await expect(page.getByRole('img', { name: '38% of the 5-hour allowance left' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'The boss quest so far' })).toBeVisible()
-  await expect(page.getByText('Elsewhere, not on a quest')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'By quest' }).getByText('Elsewhere, not on a quest')).toBeVisible()
+  await expect(page.locator('.summary')).toContainText('· last week')
   await page.waitForTimeout(200)
-  await shot('mana')
+  await shot('chronicle-now')
+})
+
+test('#/mana opens the Chronicle and leaves no step in the history', async () => {
+  await page.evaluate(() => void (window.location.hash = '#/home'))
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  const entries = await page.evaluate(() => window.history.length)
+  await page.evaluate(() => void (window.location.hash = '#/mana'))
+
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/chronicle')
+  await expect(page.locator('header.page-h h1')).toHaveText('Chronicle')
+  expect(await page.evaluate(() => window.history.length)).toBe(entries + 1)
+  await page.goBack()
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/home')
 })
 
 test("titles in Marcellus are never smeared into a bold it doesn't have", async () => {
@@ -151,7 +167,7 @@ test("titles in Marcellus are never smeared into a bold it doesn't have", async 
 })
 
 test('figures read as figures, and native parts follow the night sky', async () => {
-  // Mana & time is open from the test above. Marcellus draws 1 as I and 0 as O.
+  // Chronicle is open from the tests above. Marcellus draws 1 as I and 0 as O.
   const face = (selector: string) => page.locator(selector).first().evaluate(el => getComputedStyle(el).fontFamily)
   expect(await face('.big')).toMatch(/^"?Nunito Sans/)
   expect(await face('.lvl-badge')).toMatch(/^"?Nunito Sans/)
@@ -202,7 +218,6 @@ test('the Guild Hall shows the six helpers with their logos', async () => {
 const HEADED = [
   ['#/hoard', 'Hoard'],
   ['#/settings', 'Settings'],
-  ['#/mana', 'Mana & time'],
   ['#/library', 'Library'],
   ['#/calendar', 'Calendar'],
   ['#/chronicle', 'Chronicle'],

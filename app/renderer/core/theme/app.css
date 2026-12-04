@@ -910,6 +910,11 @@ body,
   margin-bottom: 8px;
 }
 
+/* In the Quest board's panel, under its heading. */
+.rm .board-list > .board-tools {
+  margin: 2px 0 4px;
+}
+
 .rm .board-tools-row {
   display: flex;
   align-items: center;

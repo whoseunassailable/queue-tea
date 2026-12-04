@@ -347,7 +347,7 @@ describe('Guild Hall', () => {
     await waitFor(() => expect(engine.copyText).toHaveBeenCalledWith('@queue-tea:tea-dd'))
   })
 
-  it('heads the hall with its name, the helpers and where orders go, and folds how helpers work under the party', async () => {
+  it('heads the hall with its name, the helpers and where orders go, and folds how helpers work just under the header, above the party', async () => {
     await open('/guild')
 
     const header = document.querySelector('header.page-h') as HTMLElement
@@ -357,7 +357,8 @@ describe('Guild Hall', () => {
     expect(header.querySelector('img')).toBeNull()
     const more = document.querySelector('details.page-more') as HTMLDetailsElement
     expect(more.open).toBe(false)
-    expect(more.previousElementSibling!.classList.contains('party')).toBe(true)
+    expect(more.previousElementSibling!.matches('header.page-h')).toBe(true)
+    expect(more.nextElementSibling!.classList.contains('party')).toBe(true)
     expect(within(more).getByText(t.guild.more).tagName).toBe('SUMMARY')
     expect([...more.querySelectorAll('p')].map(p => p.textContent)).toEqual([t.guild.line, t.guild.where, t.guild.worksIn('a')])
   })

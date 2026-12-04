@@ -1,6 +1,7 @@
 /* The Notes tab, as docs/notes.pen draws it. Every class starts nt-, since
    class names are page-wide. Nothing here moves on its own. */
-.rm .nt { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+/* The gap between the header, the grid and any note is the page's own, from app.css. */
+.rm .nt { display: flex; flex-direction: column; min-height: 0; }
 .rm .nt-grid { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 12px; align-items: stretch; min-height: calc(100vh - var(--title-bar) - 178px); }
 .rm .nt-grid.narrow { grid-template-columns: minmax(0, 1fr); }
 .rm .nt-folder ul, .rm .nt-links, .rm .nt-proposal, .rm .nt-picker ul { margin: 0; padding: 0; list-style: none; }
@@ -192,10 +193,17 @@
 .rm .nt-brew-learned summary { cursor: pointer; font-weight: 800; }
 .rm .nt-brew-linked { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
 
-/* Empty and failed */
-.rm .nt-empty { text-align: center; align-items: center; }
-.rm .nt-empty-actions { display: flex; align-items: center; justify-content: center; gap: 10px; }
-.rm .nt-fail-mark { margin: 0; font-size: 28px; color: var(--urg-t); }
+/* With no notes nothing forces the grid's height: the jot panel and the
+   empty slot size to their content and start at the top. */
+.rm .nt-grid.is-empty { min-height: 0; align-items: start; }
+.rm .nt-grid.is-empty .nt-list { max-height: none; }
+.rm .nt-grid.is-empty .state-slot { min-height: 0; padding-top: var(--space-8); padding-bottom: var(--space-8); }
+/* Stacked below 900 px, the list is capped so what's under it stays in view. */
+@media (max-width: 899px) {
+  .rm .nt-grid.narrow .nt-list:not(.drawer) { max-height: 40vh; }
+}
+
+/* The canvas's failed state */
 .rm .nt-fail-actions { display: flex; align-items: center; justify-content: center; gap: 16px; }
 
 /* Write or Read, in the editor's head */

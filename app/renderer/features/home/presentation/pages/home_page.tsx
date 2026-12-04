@@ -5,6 +5,7 @@ import { useEngineRead } from '../../../../core/api/use_engine_read'
 import { DETAIL_FLOATS_BELOW, DETAIL_IS_PAGE_BELOW, GROWS_AT, HOME_BADGES } from '../../../../core/constants/constants'
 import { dayOf, formatMinutes } from '../../../../core/domain/format'
 import { Dragon } from '../../../../core/widgets/art'
+import { Notice } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
 import { useWindowWidth } from '../../../../core/widgets/window_width'
 import { t } from '../../../../l10n/en'
@@ -70,7 +71,7 @@ const Glory = ({ view, game }: { view: ReadableView; game: Load<GameView> }) => 
   </section>
 )
 
-const LiveLines = ({ live, note, onSwitch, onRetry }: { live: LiveFacts | null; note: string | null; onSwitch: () => void; onRetry: () => void }) => (
+const LiveLines = ({ live, onSwitch }: { live: LiveFacts | null; onSwitch: () => void }) => (
   <>
     {live?.drift.map(line => (
       <p key={line} class="live-line">
@@ -86,15 +87,6 @@ const LiveLines = ({ live, note, onSwitch, onRetry }: { live: LiveFacts | null; 
           </button>
         )}
       </p>
-    )}
-    {note !== null && (
-      // On a panel, so it reads on any sky, with a way to look again.
-      <div class="live-note panel" role="status">
-        <span class="grow">{note}</span>
-        <button type="button" class="chip-btn" onClick={onRetry}>
-          {t.failed.tryAgain}
-        </button>
-      </div>
     )}
   </>
 )
@@ -126,7 +118,11 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
   const read = useEngineRead(engine, () => engine.readLive(view.key), [view.key, view.active?.id, view.active?.branch])
   const [dismissed, setDismissed] = useState<string | null>(null)
   const live = read.load.status === 'ready' ? read.load.data : null
-  const failure = read.note ?? (read.load.status === 'failed' ? read.load.message : null)
+  // A git read that failed, now or on a refresh, in plain words with Try again,
+  // and the engine's own words on hover. In the quest's card it's "this quest";
+  // elsewhere it names the quest, so it can't read as the one above it.
+  const gitDetail = read.note ?? (read.load.status === 'failed' ? read.load.message : null)
+  const gitNoticeOf = (line: string) => (gitDetail === null ? null : <Notice line={line} detail={gitDetail} onRetry={read.refresh} />)
   const warning = live?.warning != null && live.warning !== dismissed ? live.warning : null
   const switchBranch = () => {
     if (live?.mismatch?.uncommitted === null) void onSwitch(live.mismatch.branch).then(isDone => isDone && read.refresh())
@@ -223,6 +219,9 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
   })
 
   const isOn = (id: string) => id === pickedId
+  // The git notice belongs to the quest in hand's card; when that card isn't
+  // on screen, it sits at the top of the realm's quests instead.
+  const isNoticeInCard = showDetail && picked?.kind === 'active' && picked.quest.id === view.active?.id && picked.quest.review === null
   const isEmpty = view.ready.length === 0 && view.sealed.length === 0
   const isNothing = dashboard.isNarrowed && items.length === 0
   const shown = (group: HomeGroup) => shownOf(groups[group], pages[group], pickedId)
@@ -253,12 +252,13 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
           ) : (
             <FlowCard flow={flow} actions={actions} />
           )}
-          <LiveLines live={live} note={failure} onSwitch={switchBranch} onRetry={read.refresh} />
+          <LiveLines live={live} onSwitch={switchBranch} />
           <section class="home-quests panel" aria-labelledby="home-list-title">
             <div class="sec-h">
               <h2 id="home-list-title">{t.home.list(view.name)}</h2>
               <span class="sec-sub">{t.home.counts(view.activeQuests.length, view.canStart, view.sealedCount)}</span>
             </div>
+            {!isNoticeInCard && gitNoticeOf(t.live.couldntCheckFor(view.active?.title ?? null))}
             <SearchAndFilters view={board} hasTime={view.budget !== null} searchBox={searchBox} onChange={patch => setBoard({ ...board, ...patch })} onClear={() => setBoard({ ...board, filters: EMPTY_BOARD.filters })} />
             {isNothing && (
               <p class="hint">
@@ -307,7 +307,7 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
           {isPaged ? t.home.back : '✕'}
         </button>
       )}
-      {showDetail && <HomeDetail engine={engine} view={view} picked={picked} flow={flow} actions={homeActions} edits={edits} questNotes={questNotes} savedQuest={savedQuest} onSheet={onSheet} />}
+      {showDetail && <HomeDetail engine={engine} view={view} picked={picked} flow={flow} actions={homeActions} edits={edits} questNotes={questNotes} savedQuest={savedQuest} onSheet={onSheet} liveNotice={isNoticeInCard ? gitNoticeOf(t.live.couldntCheck) : null} />}
     </main>
   )
 }

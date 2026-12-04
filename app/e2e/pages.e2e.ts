@@ -165,17 +165,19 @@ test('the Guild Hall shows the six helpers with their logos', async () => {
   await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('@queue-tea:tea-dd')
 })
 
-// The seven pages on the one page header: one header named for the page, at
-// most one primary action and that one last, and nothing past the window's
-// right edge when it's narrow.
+// The pages on the one page header: one header named for the page, at most
+// one primary action and that one last, or just before Plan's view switch,
+// which is always last, and nothing past the window's right edge when it's
+// narrow. Plan's three views each draw it.
 const HEADED = [
   ['#/hoard', 'Hoard'],
   ['#/settings', 'Settings'],
   ['#/mana', 'Mana & time'],
   ['#/library', 'Library'],
-  ['#/calendar', 'Calendar'],
   ['#/chronicle', 'Chronicle'],
   ['#/plan', 'Plan'],
+  ['#/plan/board', 'Plan'],
+  ['#/plan/calendar', 'Plan'],
 ] as const
 
 const sizeTo = async (w: number, h: number) => {
@@ -189,10 +191,19 @@ const checkHeaders = async (isNarrow: boolean) => {
     const header = page.locator('header.page-h')
     await expect(header.locator('h1')).toHaveText(name)
     await expect(header).toHaveCount(1)
+    const views = header.getByRole('group', { name: 'Plan views' })
+    if (name === 'Plan') {
+      await expect(views.getByRole('button', { pressed: true })).toHaveText(hash === '#/plan' ? 'Backlog' : hash === '#/plan/board' ? 'Board' : 'Calendar')
+      expect(await views.evaluate(el => el.parentElement?.classList.contains('page-h-actions') === true && el.nextElementSibling === null), `${hash}: the view switch is the last action`).toBe(true)
+    }
     const primaries = header.locator('.btn.primary')
     expect(await primaries.count(), name).toBeLessThanOrEqual(1)
     if ((await primaries.count()) === 1) {
-      expect(await primaries.evaluate(el => el.parentElement?.classList.contains('page-h-actions') === true && el.nextElementSibling === null), `${name}: the primary is the last action`).toBe(true)
+      const isLast = await primaries.evaluate(el => {
+        const next = el.nextElementSibling
+        return el.parentElement?.classList.contains('page-h-actions') === true && (next === null || (next.getAttribute('aria-label') === 'Plan views' && next.nextElementSibling === null))
+      })
+      expect(isLast, `${hash}: the primary is the last action, or just before the view switch`).toBe(true)
     }
     if (!isNarrow) continue
     await page.waitForTimeout(100)
@@ -205,7 +216,7 @@ const checkHeaders = async (isNarrow: boolean) => {
   }
 }
 
-test('the seven pages with the one header name themselves, keep one primary last, and fit a narrow window', async () => {
+test('the pages with the one header name themselves, keep one primary last, and fit a narrow window', async () => {
   await checkHeaders(false)
   await sizeTo(760, 900)
   try {
@@ -230,4 +241,22 @@ test("a longer meta shortens itself rather than moving the header's buttons", as
   } finally {
     await sizeTo(1440, 900)
   }
+})
+
+test("the old Calendar link opens Plan's Calendar view in its place, and New event shows only there", async () => {
+  await page.evaluate(() => void (window.location.hash = '#/home'))
+  const before = await page.evaluate(() => window.history.length)
+  await page.evaluate(() => void (window.location.hash = '#/calendar'))
+
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/plan/calendar')
+  expect(await page.evaluate(() => window.history.length)).toBe(before + 1)
+  const header = page.locator('header.page-h')
+  await expect(header.locator('h1')).toHaveText('Plan')
+  await expect(header.getByRole('button', { name: 'New event…' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Calendar' })).toHaveCount(0)
+
+  await header.getByRole('group', { name: 'Plan views' }).getByRole('button', { name: 'Backlog' }).click()
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/plan')
+  await expect(page.locator('header.page-h').getByRole('group', { name: 'Plan views' })).toBeVisible()
+  await expect(page.locator('header.page-h').getByRole('button', { name: 'New event…' })).toHaveCount(0)
 })

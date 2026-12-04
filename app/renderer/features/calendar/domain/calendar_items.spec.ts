@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { CalendarEvent } from '../../../../shared/calendar'
 import { activeQuest, note, projectView, quest } from '../../../test_support'
-import { dueItemsOf, eventItemOf, itemsOf, itemsOn, lanesOf, meetingItemsOf, minutesOn } from './calendar_items'
+import { countsIn, dotOf, dueItemsOf, eventItemOf, itemsOf, itemsOn, lanesOf, meetingItemsOf, minutesOn } from './calendar_items'
 import type { CalendarItem } from './calendar_items'
 
 const HERE = 'America/Chicago'
@@ -138,5 +138,24 @@ describe('meeting notes', () => {
     const items = itemsOf([timed('noon', '2026-11-25T12:00', '2026-11-25T13:00')], realmOf(), HERE, '2026-11-25', [meeting('standup', '2026-11-25T09:00', '2026-11-25T09:15')])
 
     expect(keys(itemsOn(items, '2026-11-25'))).toEqual(['meeting-standup', 'noon'])
+  })
+})
+
+describe("what Plan's header counts, and a narrow month's dots", () => {
+  const realm = realmOf({
+    ready: [{ kind: 'quest', quest: quest({ id: 'soon', title: 'Soon', due: '2026-12-10' }) }],
+    sealed: [{ kind: 'quest', quest: quest({ id: 'stuck', title: 'Stuck', due: '2026-11-30', sealedBecause: 'waiting' }) }],
+    activeQuests: [activeQuest({ id: 'late', title: 'Late', due: '2026-11-20' })],
+  })
+  const items = itemsOf([timed('call', '2026-12-01T09:00', '2026-12-01T10:00'), allDay('trip', '2026-11-30', '2026-12-02')], realm, HERE, '2026-11-25')
+
+  it('counts each kind that touches the stretch, a long event once', () => {
+    expect(countsIn(items, '2026-12-01', '2026-12-31')).toEqual({ events: 2, meetings: 0, dues: 1 })
+    expect(countsIn(items, '2026-11-01', '2026-11-30')).toEqual({ events: 1, meetings: 0, dues: 2 })
+    expect(countsIn(items, '2027-01-01', '2027-01-31')).toEqual({ events: 0, meetings: 0, dues: 0 })
+  })
+
+  it('colours a dot as its chip: event, all day, waiting, sealed, and overdue over active', () => {
+    expect(Object.fromEntries(items.map(item => [item.key, dotOf(item)]))).toEqual({ call: 'event', trip: 'allDay', 'due-soon': 'due', 'due-stuck': 'sealed', 'due-late': 'overdue' })
   })
 })

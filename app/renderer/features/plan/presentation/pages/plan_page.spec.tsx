@@ -8,7 +8,7 @@ import { App } from '../../../../app/app'
 import { t } from '../../../../l10n/en'
 import { activeQuest, fakeEngine, projectView, quest } from '../../../../test_support'
 import { createWorkspace } from '../../../workspace/state_management/workspace_store'
-import { planView } from '../../test_fixtures'
+import { planQuest, planRealm, planView } from '../../test_fixtures'
 
 const KEY = 'a-000001'
 const p = t.plan
@@ -45,7 +45,7 @@ afterEach(() => {
 })
 
 describe('the backlog', () => {
-  it('opens on ⌘9, nested saga, quest and child quest, with its effort points', async () => {
+  it('opens on ⌘8, nested saga, quest and child quest, with its effort points', async () => {
     window.location.hash = '#/home'
     const { engine } = fakeEngine({ readProject: async key => ok(projectView(key, VIEW)) })
     const workspace = createWorkspace(engine)
@@ -54,7 +54,7 @@ describe('the backlog', () => {
       await workspace.start()
     })
 
-    await act(() => void fireEvent.keyDown(document.body, { key: '9', metaKey: true }))
+    await act(() => void fireEvent.keyDown(document.body, { key: '8', metaKey: true }))
     await waitFor(() => expect(window.location.hash).toBe('#/plan'))
     // The header draws its name before the plan is read, so wait for the summary.
     expect(await screen.findByText(p.summary(5, 7, 2))).toBeTruthy()
@@ -79,6 +79,44 @@ describe('the backlog', () => {
     })
     expect(await screen.findByText(t.loading.plan)).toBeTruthy()
     expect(screen.getByRole('heading', { level: 1, name: p.title })).toBeTruthy()
+  })
+
+  it('says All realms when every realm is in view, and keeps the view switch as its last action', async () => {
+    await open('#/plan')
+
+    const header = document.querySelector('header.page-h') as HTMLElement
+    expect(header.querySelector('.page-h-meta')!.textContent).toBe(`${p.allRealms} · ${p.summary(5, 7, 2)}`)
+    const views = within(header).getByRole('group', { name: p.modes })
+    expect(header.querySelector('.page-h-actions')!.lastElementChild).toBe(views)
+    expect(within(views).getAllByRole('button').map(b => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([
+      [p.switch.backlog, 'true'],
+      [p.switch.board, 'false'],
+      [p.switch.calendar, 'false'],
+    ])
+    // New event belongs to the Calendar view alone.
+    expect(within(header).queryByRole('button', { name: t.calendar.newEvent })).toBeNull()
+  })
+
+  it('names the realm it shows when the plan read more than one', async () => {
+    const two = { realms: [...planView().realms, planRealm('b-000002', [planQuest({ id: 'other', points: 1 })])], unreadable: 0 }
+    await open('#/plan', { readPlan: vi.fn(async () => ok(two)) })
+
+    expect(document.querySelector('header.page-h .page-h-meta')!.textContent).toBe(`a · ${p.summary(5, 7, 2)}`)
+  })
+
+  it('keeps the view switch when the plan could not be read, so the calendar is a press away', async () => {
+    window.location.hash = '#/plan'
+    const { engine } = fakeEngine({ readProject: async key => ok(projectView(key, VIEW)), readPlan: vi.fn(async () => ({ ok: false as const, error: { message: "Couldn't read your backlog." } })) })
+    const workspace = createWorkspace(engine)
+    await act(async () => {
+      render(<App workspace={workspace} engine={engine} />)
+      await workspace.start()
+    })
+
+    expect(await screen.findByText("Couldn't read your backlog.")).toBeTruthy()
+    await act(async () => void fireEvent.click(within(screen.getByRole('group', { name: p.modes })).getByRole('button', { name: p.switch.calendar })))
+    await waitFor(() => expect(window.location.hash).toBe('#/plan/calendar'))
+    expect(await screen.findByRole('button', { name: t.calendar.newEvent })).toBeTruthy()
   })
 
   it('filters by search and saves the view, which reopens as it was saved', async () => {
@@ -184,6 +222,9 @@ describe('the quest board', () => {
     await open('#/plan/board')
 
     expect(screen.getByRole('link', { name: t.nav.plan }).getAttribute('aria-current')).toBe('page')
+    // The board counts the quests still open and the ones in play; Done is a column, not a count.
+    expect(document.querySelector('header.page-h .page-h-meta')!.textContent).toBe(`${p.allRealms} · ${p.boardSummary(4, 1)}`)
+    expect(within(screen.getByRole('group', { name: p.modes })).getByRole('button', { name: p.switch.board }).getAttribute('aria-pressed')).toBe('true')
     expect(within(screen.getByRole('group', { name: p.column(p.status.ready, 2) })).getByRole('button', { name: p.row.open('Send invoices') })).toBeTruthy()
     expect(within(screen.getByRole('group', { name: p.column(p.status.blocked, 1) })).getByRole('button', { name: p.pane.inspect('Send invoices') })).toBeTruthy()
     expect(screen.getByRole('group', { name: p.column(p.status.active, 1) })).toBeTruthy()

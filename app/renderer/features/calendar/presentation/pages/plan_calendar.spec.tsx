@@ -9,7 +9,7 @@ import { t } from '../../../../l10n/en'
 import type { NotesView } from '../../../../../shared/notes'
 import { activeQuest, fakeEngine, note, projectView, quest, QUEST_FACTS } from '../../../../test_support'
 import { createWorkspace } from '../../../workspace/state_management/workspace_store'
-import { CalendarPage } from './calendar_page'
+import { PlanCalendar } from './plan_calendar'
 
 const KEY = 'a-000001'
 const HERE = 'America/Chicago'
@@ -26,12 +26,14 @@ const REALM = realmWith({
   activeQuests: [activeQuest({ id: 't-late', title: 'Fix the login', due: '2026-11-20' })],
 })
 
-const open = async ({ events = [CALL, TRIP], realm = REALM, over = {} }: { events?: CalendarEvent[]; realm?: Extract<ProjectView, { kind: 'readable' }>; over?: Partial<EngineApi> } = {}) => {
+const open = async ({ events = [CALL, TRIP], realm = REALM, over = {}, width = 1280 }: { events?: CalendarEvent[]; realm?: Extract<ProjectView, { kind: 'readable' }>; over?: Partial<EngineApi>; width?: number } = {}) => {
+  window.innerWidth = width
   const { engine } = fakeEngine({ readCalendar: vi.fn(async () => ok<CalendarView>({ events, unreadable: 0 })), ...over })
   const onOpenQuest = vi.fn()
   const onSay = vi.fn()
   const onOpenNote = vi.fn()
-  await act(async () => void render(<CalendarPage engine={engine} realm={realm} onOpenQuest={onOpenQuest} onOpenNote={onOpenNote} onSay={onSay} nowMs={() => NOW} zone={() => HERE} />))
+  const viewSwitch = <div class="seg" role="group" aria-label={t.plan.modes} />
+  await act(async () => void render(<PlanCalendar engine={engine} realm={realm} viewSwitch={viewSwitch} onOpenQuest={onOpenQuest} onOpenNote={onOpenNote} onSay={onSay} nowMs={() => NOW} zone={() => HERE} />))
 
   return { engine, onOpenQuest, onOpenNote, onSay }
 }
@@ -41,6 +43,7 @@ const fill = (label: string, value: string) => fireEvent.input(screen.getByLabel
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  window.innerWidth = 1280
 })
 
 describe('the month', () => {
@@ -211,12 +214,15 @@ describe('every state', () => {
   it('points to New event when there is nothing to show', async () => {
     await open({ events: [], realm: realmWith() })
 
-    const empty = (await screen.findByRole('heading', { name: c.emptyTitle })).closest('.state')!
+    const empty = (await screen.findByRole('heading', { name: c.emptyTitle(REALM.name) })).closest('.state')!
     // The slot names the header's New event instead of repeating it, and the views wait for something to show.
     expect(empty.classList.contains('state-slot')).toBe(true)
     expect(empty.querySelector('.state-line b')!.textContent).toBe(c.emptyLine.action)
     expect(empty.querySelector('button')).toBeNull()
     expect(screen.queryByRole('group', { name: c.views })).toBeNull()
+    // Import stays, to fill an empty calendar; Export waits for something to export.
+    expect(screen.getByRole('button', { name: c.files.import })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: c.files.export })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: c.newEvent }))
     expect(screen.getByRole('dialog', { name: c.form.add })).toBeTruthy()
     expect((screen.getByLabelText(/^Starts/) as HTMLInputElement).value).toBe('2026-11-25')
@@ -333,7 +339,8 @@ describe('importing and exporting .ics files', () => {
   })
 
   it('says there is nothing to export before asking where to put it', async () => {
-    const { engine, onSay } = await open({ events: [], realm: realmWith() })
+    // Due dates show, but they stay with their quests: there are no events to export.
+    const { engine, onSay } = await open({ events: [] })
     await act(async () => void fireEvent.click(await screen.findByRole('button', { name: f.export })))
 
     expect(onSay).toHaveBeenCalledWith(f.nothingToExport)
@@ -408,31 +415,133 @@ describe('meeting notes', () => {
     await open({ events: [], realm: realmWith(), over: { readNotes: vi.fn(async () => notesOf(REVIEW)) } })
 
     expect(await screen.findByRole('button', { name: t.meeting.openNote('Design review') })).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: c.emptyTitle })).toBeNull()
+    expect(screen.queryByRole('heading', { name: c.emptyTitle(REALM.name) })).toBeNull()
+  })
+})
+
+describe("Plan's header", () => {
+  it('says what the month holds, puts New event before the switch, and names the one realm it shows', async () => {
+    await open()
+    await screen.findByRole('heading', { name: 'November 2026' })
+
+    const header = document.querySelector('header.page-h') as HTMLElement
+    expect(within(header).getByRole('heading', { level: 1 }).textContent).toBe(t.plan.title)
+    // Two due dates in November (one overdue), the call, and the trip's first days are December's.
+    expect(header.querySelector('.page-h-meta')!.textContent).toBe(t.plan.calendar.summary(1, 0, 2, 'November'))
+    const actions = header.querySelector('.page-h-actions')!
+    expect([...actions.children].map(el => el.getAttribute('aria-label') ?? el.textContent)).toEqual([c.newEvent, t.plan.modes])
+    const scope = within(header).getByText(t.plan.calendar.scope(REALM.name))
+    expect(scope.getAttribute('title')).toBe(t.plan.calendar.scopeHint)
+    // Import and Export, the views and the clock are tools, not actions.
+    const tools = header.querySelector('.page-h-tools') as HTMLElement
+    expect(within(tools).getByRole('button', { name: c.files.import })).toBeTruthy()
+    expect(within(tools).getByRole('button', { name: c.files.export })).toBeTruthy()
+    expect(within(tools).getByRole('group', { name: c.views })).toBeTruthy()
+    expect(within(tools).getByText(c.clock(HERE))).toBeTruthy()
+  })
+
+  it('counts the stretch on screen as it pages', async () => {
+    await open()
+    await screen.findByRole('heading', { name: 'November 2026' })
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: c.next.month })))
+
+    expect(document.querySelector('.page-h-meta')!.textContent).toBe(t.plan.calendar.summary(1, 0, 0, 'December'))
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: c.next.month })))
+    expect(document.querySelector('.page-h-meta')!.textContent).toBe(t.plan.calendar.summary(0, 0, 0, 'January'))
+  })
+})
+
+describe('below 1,100 px', () => {
+  it('folds Import and Export into More…, which still runs them', async () => {
+    const exportCalendar = vi.fn(async () => ok<CalendarExport | null>({ file: 'a.ics', events: 2 }))
+    const { onSay } = await open({ width: 1000, over: { exportCalendar } })
+    await screen.findByRole('heading', { name: 'November 2026' })
+
+    expect(screen.queryByRole('button', { name: c.files.import })).toBeNull()
+    const more = screen.getByRole('button', { name: c.files.moreLabel })
+    fireEvent.click(more)
+    const menu = screen.getByRole('menu')
+    expect(within(menu).getAllByRole('menuitem').map(item => item.textContent)).toEqual([c.files.import, c.files.export])
+    await act(async () => void fireEvent.click(within(menu).getByRole('menuitem', { name: c.files.export })))
+
+    expect(exportCalendar).toHaveBeenCalledWith(KEY, REALM.name)
+    await waitFor(() => expect(onSay).toHaveBeenCalledWith(c.files.exported(2, 'a.ics')))
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('keeps Import a button when it would be alone in the menu', async () => {
+    await open({ events: [], realm: realmWith(), width: 1000 })
+    await screen.findByRole('heading', { name: c.emptyTitle(REALM.name) })
+
+    expect(screen.getByRole('button', { name: c.files.import })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: c.files.moreLabel })).toBeNull()
+  })
+
+  it('drops the meta, puts the clock behind a button, and shows each day as dots that open the agenda', async () => {
+    const { onSay } = await open({ width: 1000 })
+    await screen.findByRole('heading', { name: 'November 2026' })
+
+    expect(document.querySelector('.page-h-meta')).toBeNull()
+    expect(screen.queryByText(c.clock(HERE))).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: c.clock(HERE) }))
+    expect(onSay).toHaveBeenCalledWith(c.clock(HERE))
+    expect(screen.queryByRole('button', { name: c.editEvent('Call with Ana') })).toBeNull()
+
+    const dots = within(dayCell('2026-11-26')).getByRole('button', { name: c.onDay(1, '2026-11-26') })
+    expect(dots.getAttribute('title')).toBe('Call with Ana')
+    expect(dots.querySelectorAll('.cal-dot.event')).toHaveLength(1)
+    expect(within(dayCell('2026-11-20')).getByRole('button', { name: c.onDay(1, '2026-11-20') }).querySelector('.cal-dot.overdue')).not.toBeNull()
+    await act(async () => void fireEvent.click(dots))
+    expect(screen.getByRole('heading', { name: c.rangeTitle('2026-11-26', '2026-12-23') })).toBeTruthy()
   })
 })
 
 describe('in the app', () => {
-  afterEach(() => vi.useRealTimers())
+  afterEach(() => {
+    vi.useRealTimers()
+    window.location.hash = ''
+  })
 
-  it('opens on ⌘8, and a due date opens its quest on the board', async () => {
-    // Only the clock is faked, so the month shown holds the due date.
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(NOW)
-    window.location.hash = '#/home'
-    const readQuestFacts = vi.fn(async () => ok(QUEST_FACTS))
-    const { engine } = fakeEngine({ readProject: async key => ok(projectView(key, { ready: [{ kind: 'quest', quest: quest({ id: 't-ship', title: 'Ship the parser', due: '2026-11-27' }) }], canStart: 1 })), readQuestFacts })
+  const start = async (engine: EngineApi, hash: string) => {
+    window.location.hash = hash
     const workspace = createWorkspace(engine)
     await act(async () => {
       render(<App workspace={workspace} engine={engine} />)
       await workspace.start()
     })
+  }
 
-    await act(() => void fireEvent.keyDown(document.body, { key: '8', metaKey: true }))
-    await waitFor(() => expect(window.location.hash).toBe('#/calendar'))
-    expect(await screen.findByRole('heading', { name: c.title })).toBeTruthy()
+  it("is Plan's third view, and the old Calendar link lands on it in place", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const { engine } = fakeEngine()
+    window.location.hash = '#/home'
+    const before = window.history.length
+    await start(engine, '#/calendar')
 
-    // The header draws before the calendar is read, so the due date is found outside act.
+    await waitFor(() => expect(window.location.hash).toBe('#/plan/calendar'))
+    expect(window.history.length).toBe(before + 1)
+    expect(await screen.findByRole('heading', { name: c.emptyTitle('a') })).toBeTruthy()
+    expect(screen.getByRole('link', { name: t.nav.plan }).getAttribute('aria-current')).toBe('page')
+    expect(screen.queryByRole('link', { name: 'Calendar' })).toBeNull()
+    const views = screen.getByRole('group', { name: t.plan.modes })
+    expect(within(views).getByRole('button', { name: t.plan.switch.calendar }).getAttribute('aria-pressed')).toBe('true')
+
+    await act(async () => void fireEvent.click(within(views).getByRole('button', { name: t.plan.switch.backlog })))
+    await waitFor(() => expect(window.location.hash).toBe('#/plan'))
+    await act(async () => void fireEvent.click(within(await screen.findByRole('group', { name: t.plan.modes })).getByRole('button', { name: t.plan.switch.calendar })))
+    await waitFor(() => expect(window.location.hash).toBe('#/plan/calendar'))
+    expect(await screen.findByRole('button', { name: c.newEvent })).toBeTruthy()
+  })
+
+  it('a due date opens its quest on the board', async () => {
+    // Only the clock is faked, so the month shown holds the due date.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const readQuestFacts = vi.fn(async () => ok(QUEST_FACTS))
+    const { engine } = fakeEngine({ readProject: async key => ok(projectView(key, { ready: [{ kind: 'quest', quest: quest({ id: 't-ship', title: 'Ship the parser', due: '2026-11-27' }) }], canStart: 1 })), readQuestFacts })
+    await start(engine, '#/plan/calendar')
+
     const due = await screen.findByRole('button', { name: c.openQuest('Ship the parser', c.states.waiting) })
     await act(async () => void fireEvent.click(due))
 
@@ -443,18 +552,10 @@ describe('in the app', () => {
   it('a meeting on the calendar opens its note in Notes', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
-    window.location.hash = '#/home'
     const review = note({ id: 'n-review', title: 'Design review', type: 'meeting', meeting: { attendees: [], link: null, time: { start: '2026-11-30T10:00', end: '2026-11-30T10:30', zone: 'America/Chicago' } } })
     const others = note({ id: 'n-other', title: 'Another note' })
     const { engine } = fakeEngine({ readNotes: vi.fn(async () => ok<NotesView>({ notes: [others, review], unreadable: [], folder: '/n' })) })
-    const workspace = createWorkspace(engine)
-    await act(async () => {
-      render(<App workspace={workspace} engine={engine} />)
-      await workspace.start()
-    })
-    await act(() => void fireEvent.keyDown(document.body, { key: '8', metaKey: true }))
-    await waitFor(() => expect(window.location.hash).toBe('#/calendar'))
-    await screen.findByRole('heading', { name: c.title })
+    await start(engine, '#/plan/calendar')
 
     const meeting = await screen.findByRole('button', { name: t.meeting.openNote('Design review') })
     await act(async () => void fireEvent.click(meeting))

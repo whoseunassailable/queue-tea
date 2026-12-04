@@ -75,13 +75,30 @@ export const isTimed = (item: CalendarItem): item is TimedItem => (item.kind ===
 
 // All-day events first, then due dates, then the timed ones by when they start.
 const rank = (item: CalendarItem) => (item.kind === 'due' ? 1 : item.start === null ? 0 : 2)
-const titleOf = (item: CalendarItem) => (item.kind === 'event' ? item.event.title : item.title)
+export const titleOf = (item: CalendarItem) => (item.kind === 'event' ? item.event.title : item.title)
 const startOf = (item: CalendarItem) => (item.kind === 'due' ? item.day : (item.start ?? item.firstDay))
 const compare = (a: CalendarItem, b: CalendarItem) => rank(a) - rank(b) || (a.kind !== 'due' && b.kind !== 'due' ? startOf(a).localeCompare(startOf(b)) : 0) || titleOf(a).localeCompare(titleOf(b))
 
 export const itemsOn = (items: CalendarItem[], day: string): CalendarItem[] => items.filter(item => firstDayOf(item) <= day && day <= lastDayOf(item)).sort(compare)
 
 export const touches = (item: CalendarItem, first: string, last: string): boolean => firstDayOf(item) <= last && lastDayOf(item) >= first
+
+// How many of each kind touch a stretch of days, for the line beside the title.
+export const countsIn = (items: readonly CalendarItem[], first: string, last: string): { events: number; meetings: number; dues: number } => {
+  const shown = items.filter(item => touches(item, first, last))
+
+  return { events: shown.filter(i => i.kind === 'event').length, meetings: shown.filter(i => i.kind === 'meeting').length, dues: shown.filter(i => i.kind === 'due').length }
+}
+
+// A dot's colour on a narrow month: what the item is, as its chip says it.
+export type DotKind = 'event' | 'allDay' | 'meeting' | 'due' | 'active' | 'sealed' | 'overdue'
+export const dotOf = (item: CalendarItem): DotKind => {
+  if (item.kind === 'meeting') return 'meeting'
+  if (item.kind === 'event') return item.start === null ? 'allDay' : 'event'
+  if (item.isOverdue) return 'overdue'
+
+  return item.state === 'waiting' ? 'due' : item.state
+}
 
 // Where a timed event sits on one day of the week grid, in minutes from
 // midnight. A part on another day is cut at the day's edges.

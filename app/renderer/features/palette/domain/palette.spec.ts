@@ -83,13 +83,21 @@ describe('what the palette offers', () => {
       ['Branches', '⌘5'],
       ['Chronicle', '⌘6'],
       ['Mana & time', '⌘7'],
-      ['Calendar', '⌘8'],
-      ['Plan', '⌘9'],
+      ['Plan', '⌘8'],
     ])
   })
 })
 
 describe('typing in the palette', () => {
+  it("finds the calendar, which opens as Plan's Calendar view", () => {
+    const onGo = vi.fn()
+    const found = filterPalette(paletteEntries(input({ onGo })), 'calendar').filter(e => e.section === 'goto')
+
+    expect(found.map(e => e.label)).toEqual(['Calendar'])
+    found[0]!.run()
+    expect(onGo).toHaveBeenCalledWith('/plan/calendar')
+  })
+
   it('finds a quest by title', () => {
     expect(labels(filterPalette(paletteEntries(input()), 'docs'), 'quests')).toEqual(['Fix the docs'])
   })

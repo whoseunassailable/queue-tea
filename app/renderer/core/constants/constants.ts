@@ -118,6 +118,11 @@ export const CANVAS_CARD_SIZE = { note: { width: 280, height: 160 }, quest: { wi
 export const CALENDAR_HOUR_PX = 44
 export const CALENDAR_OPEN_HOUR = 8
 export const CALENDAR_MONTH_ITEMS = 3
+// The most dots a narrow month's day draws; the count beside them says the rest.
+export const CALENDAR_MONTH_DOTS = 3
+// Below this width Plan's calendar folds Import and Export into More…, its
+// clock line into a button, and its month's chips into dots.
+export const PLAN_CALENDAR_FOLDS_BELOW = 1_100
 export const CALENDAR_CLOCK_MS = 60_000
 // Events an import's preview lists by name; the rest are counted.
 export const CALENDAR_IMPORT_ROWS = 100

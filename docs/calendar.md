@@ -4,7 +4,7 @@ Spec and record for the **Realm calendar and due dates** quest (t-5e764412). Its
 
 ## What the user can do
 
-Open **Calendar** (after Mana & time, ⌘8) and see the selected realm's events and the due dates of its quests. **Month** shows the weeks of a month, **Week** shows seven days hour by hour with all-day items above, and **Agenda** lists four weeks day by day. **New event…**, or a day's number, opens a sheet for an all-day or timed event with a title, its days, its times, its time zone, a place and notes. Clicking an event opens the same sheet to change it, with **Remove event…** at its foot.
+Open **Plan** and pick **Calendar**, its third view beside Backlog and Board (`#/plan/calendar`; the old `#/calendar` lands there), and see the selected realm's events and the due dates of its quests. **Month** shows the weeks of a month, **Week** shows seven days hour by hour with all-day items above, and **Agenda** lists four weeks day by day. **New event…**, or a day's number, opens a sheet for an all-day or timed event with a title, its days, its times, its time zone, a place and notes. Clicking an event opens the same sheet to change it, with **Remove event…** at its foot.
 
 A quest gets a due date in its details pane, under **Due date**, in the quest pane and the active quest pane alike. The quest then shows on that day of the calendar. Clicking it opens the quest on the Quests tab. A quest whose day has passed shows as **Overdue**, and the Agenda lists those first when its four weeks include today.
 
@@ -51,7 +51,7 @@ These are the defaults this quest picked; each can change in a word.
 - **Month:** a grid of weeks with weekday names. Today is marked. A day shows up to three items. A busier day shows its first two and "+N more", which opens the Agenda at that day. A timed event shows its start time on its first day.
 - **Week:** a header of days, a row for all-day events and due dates, then the hours, opened at 08:00, with a line at the time now. Events that overlap share the column side by side.
 - **Agenda:** only the days that hold something. Each line says when, the item, and the place. When an event's zone isn't the Mac's, the line also gives its time on its own zone's clock.
-- Under the header: previous and next (a month, a week, or four weeks), **Today**, the range, and a line naming the Mac's zone.
+- In the header's tools row: "{realm} only", previous and next (a month, a week, or four weeks), **Today**, the range, the views, **Import…** and **Export…**, and a line naming the Mac's zone. Below 1,100 px Import and Export fold into **More…**, the zone line into a ◷ button, and a month's chips into a dot per item with the count, which opens that day in the agenda.
 
 ## Fields and their checks
 

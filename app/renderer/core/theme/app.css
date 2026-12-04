@@ -386,12 +386,195 @@ body,
   min-height: 0;
 }
 
-/* The Chronicle's week, among the header's actions. */
-.rm .page-h .week-nav {
+/* The Chronicle: Right now (mana for every realm, today, the quest in hand)
+   in one row, then the week with its chart beside By quest. */
+.rm .chron-now {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--gap-page);
+  align-items: stretch;
+}
+
+.rm .chron-now.two {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+}
+
+.rm .chron-now > section {
+  margin: 0;
+  min-width: 0;
+}
+
+.rm .chron-mana-body {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-5);
+}
+
+.rm .chron-mana .mana-orb {
+  width: 116px;
+  height: 116px;
+  flex: none;
+}
+
+.rm .chron-mana .mana-orb .read {
+  padding-top: var(--space-5);
+}
+
+.rm .chron-mana .mana-orb .read b {
+  font-size: 28px;
+  line-height: 30px;
+}
+
+.rm .chron-mana-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1h);
+}
+
+.rm .chron-mana .mana-used {
+  margin: 0;
+}
+
+.rm .chron-quest p {
+  margin: var(--space-3) 0 var(--space-1h);
+}
+
+.rm .chron-week-h {
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.rm .chron-week-h h2 {
+  margin-right: auto;
+}
+
+.rm .week-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   font-weight: var(--weight-bold);
+}
+
+.rm .week-nav .icon-btn {
+  width: 28px;
+  height: 28px;
+  display: inline-grid;
+  place-items: center;
+  font-size: var(--text-section);
+}
+
+.rm .chron-week-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.rm .chron-chart {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-stack);
+}
+
+.rm .chron-byq {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-stack);
+  padding-left: var(--space-6);
+  border-left: 1px solid var(--line-soft);
+}
+
+.rm .chron-byq .hint {
+  margin: 0;
+}
+
+/* Below 1100 px Right now stays one row of three: a smaller orb, and the
+   detail lines give their room to the figures. By quest goes under the
+   chart. */
+@media (max-width: 1099px) {
+  .rm .chron-now {
+    gap: var(--space-2h);
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .rm .chron-now.two {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+
+  .rm .chron-now > section.panel-pad {
+    padding: var(--pad-card);
+  }
+
+  .rm .chron-now h3 {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-caption);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .rm .chron-mana {
+    gap: var(--space-1);
+  }
+
+  .rm .chron-mana-body {
+    gap: var(--space-2h);
+  }
+
+  .rm .chron-mana .mana-orb {
+    width: 64px;
+    height: 64px;
+    box-shadow: 0 0 0 2px var(--line), 0 0 14px rgba(59, 166, 214, 0.4);
+  }
+
+  .rm .chron-mana .mana-orb .read {
+    padding-top: var(--space-3h);
+  }
+
+  .rm .chron-mana .mana-orb .read b {
+    font-size: var(--text-section);
+    line-height: 20px;
+  }
+
+  .rm .chron-mana .mana-orb .read span,
+  .rm .chron-mana .card-note,
+  .rm .chron-quest .kv {
+    display: none;
+  }
+
+  .rm .chron-mana .mana-used {
+    font-size: var(--text-lead);
+    line-height: 20px;
+  }
+
+  .rm .chron-now .big {
+    margin: 0 0 var(--space-half);
+    font-size: var(--text-page);
+    line-height: 28px;
+  }
+
+  .rm .chron-now .kv {
+    gap: 0 var(--space-2);
+    font-size: var(--text-small);
+  }
+
+  .rm .chron-quest p {
+    margin: 0;
+    font-size: var(--text-body);
+  }
+
+  .rm .chron-week-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rm .chron-byq {
+    padding-left: 0;
+    padding-top: var(--space-3h);
+    border-left: 0;
+    border-top: 1px solid var(--line-soft);
+  }
 }
 
 /* Below 900 px (the sidebar folds, tabs become a menu): the title steps down
@@ -1149,6 +1332,12 @@ body,
    the tabs, the sky dial and + still share one line. */
 .rm .tab {
   padding: 0 12px;
+}
+
+/* The dial keeps the width of its longest words ("Sky follows your clock"),
+   so picking another sky never moves the toolbar or the panels under it. */
+.rm .dial-note {
+  min-width: 134px;
 }
 
 /* The dial's words go first, so the toolbar stays on one line. */

@@ -24,7 +24,6 @@ import { HoardPage } from '../features/hoard/presentation/pages/hoard_page'
 import { HomePage } from '../features/home/presentation/pages/home_page'
 import { CalendarPage } from '../features/calendar/presentation/pages/calendar_page'
 import { LibraryPage } from '../features/library/presentation/pages/library_page'
-import { ManaPage } from '../features/mana/presentation/pages/mana_page'
 import { PlanPage } from '../features/plan/presentation/pages/plan_page'
 import type { PaletteInput } from '../features/palette/domain/palette'
 import { PaletteDialog } from '../features/palette/presentation/widgets/palette_dialog'
@@ -147,7 +146,6 @@ const Content = ({ state, workspace, engine, route, edits, flows, actionsFor, sh
       />
     )
   }
-  if (route === ROUTES.mana) return <ManaPage engine={engine} realm={view.key} />
   if (route === ROUTES.notes) {
     return (
       <NotesPage

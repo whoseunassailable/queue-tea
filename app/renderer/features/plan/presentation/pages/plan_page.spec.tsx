@@ -45,7 +45,7 @@ afterEach(() => {
 })
 
 describe('the backlog', () => {
-  it('opens on ⌘9, nested saga, quest and child quest, with its effort points', async () => {
+  it('opens on ⌘2, nested saga, quest and child quest, with its effort points', async () => {
     window.location.hash = '#/home'
     const { engine } = fakeEngine({ readProject: async key => ok(projectView(key, VIEW)) })
     const workspace = createWorkspace(engine)
@@ -54,7 +54,7 @@ describe('the backlog', () => {
       await workspace.start()
     })
 
-    await act(() => void fireEvent.keyDown(document.body, { key: '9', metaKey: true }))
+    await act(() => void fireEvent.keyDown(document.body, { key: '2', metaKey: true }))
     await waitFor(() => expect(window.location.hash).toBe('#/plan'))
     // The header draws its name before the plan is read, so wait for the summary.
     expect(await screen.findByText(p.summary(5, 7, 2))).toBeTruthy()

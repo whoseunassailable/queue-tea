@@ -171,9 +171,12 @@ export const CHRONICLE: ChronicleView = {
   easier: 1,
   xp: 25,
   lastWeek: { victories: 2, minutes: 300 },
+  byQuest: [{ title: 'The boss', minutes: 54 }],
   hasAny: true,
+  hasTime: true,
   isThisWeek: true,
   unreadable: 0,
+  others: [],
 }
 
 export const QUEST_FACTS: QuestFacts = { recipe: null, messages: [], branchToBe: null, active: null, activity: { step: null, commits: [], gitUnavailable: false } }
@@ -194,16 +197,8 @@ export const note = (over: Partial<Note> = {}): Note => ({ id: 'n-00000001', tit
 export const LIBRARY: LibraryView = { reading: [], finished: [], finishedCount: 0, pagesRead: 0, pagesThisWeek: 0, pagesToday: 0 }
 
 export const MANA: ManaView = {
-  realm: 'queue-tea',
   today: { day: '2026-10-27', onQuests: 19, elsewhere: 118 },
-  days: WEEK.map((day, i) => (i === 0 ? { day, onQuests: 19, elsewhere: 118 } : empty(day))),
-  weekMinutes: 137,
-  lastWeekMinutes: 354,
-  victories: 0,
-  inProgress: 1,
   active: { title: 'The boss', isBoss: true, minutes: 43, understandingMessages: 0, improvingMessages: 4, filesRead: 33, filesChanged: 39 },
-  byQuest: [{ title: 'The boss', minutes: 19 }],
-  elsewhere: 118,
   allowance: { percent: 62, resetsAt: null, seenAt: Date.parse('2026-10-27T17:48:00'), isStale: false },
   options: { idleGapMinutes: 15, freshAtTokens: 100_000, handoffAtPercent: 90, checkTimeoutSeconds: 10 },
   lines: { added: 812, removed: 95, since: '1649ade' },

@@ -6,7 +6,7 @@ Gaps are excluded. Work from 9 am to 10 am and 2 pm to 3 pm contributes 2 hours.
 
 ## Where the total appears
 
-**Mana & time** uses the merged Realm time for Today, This week and the comparison with last week. Its per-quest bars and active-quest time keep each task's own minutes. **Chronicle** uses the same Realm calculation. The mod's weekly chart and Usage & time totals also use it.
+**Chronicle** uses the merged Realm time for Today, each week and the comparison with the week before. Its By quest bars and the quest in hand keep each task's own minutes. The mod's weekly chart and Usage & time totals also use it.
 
 The chart's **On quests** value merges all timed quest work. **Elsewhere** adds timed work outside quests only where it extends that Realm's timeline, so their sum counts overlaps once. Saved task and Elsewhere counters keep their own values. In Chronicle's **All realms** view, each Realm's independent total is added; simultaneous work in two different Realms can appear in both.
 

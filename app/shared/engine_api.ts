@@ -209,26 +209,24 @@ export type ChronicleWeek = {
   easier: number
   xp: number
   lastWeek: { victories: number; minutes: number }
+  // Each quest's own minutes in the week, the most first; elsewhere is above.
+  byQuest: { title: string; minutes: number }[]
+  // hasAny is a victory ever, hasTime any time ever: with neither, the
+  // chronicle has nothing to show yet.
   hasAny: boolean
+  hasTime: boolean
   isThisWeek: boolean
 }
-export type ChronicleView = ChronicleWeek & { unreadable: number }
+// others names the other realms that have time this week, for one realm's
+// chronicle; it's empty across all realms.
+export type ChronicleView = ChronicleWeek & { unreadable: number; others: string[] }
 
 export type ManaActive = { title: string; isBoss: boolean; minutes: number; understandingMessages: number; improvingMessages: number; filesRead: number; filesChanged: number }
 export type ManaLines = { added: number; removed: number; since: string }
 export type ManaAllowance = Allowance & { seenAt: number; isStale: boolean }
-export type ManaWeek = {
-  today: DayTime
-  days: DayTime[]
-  weekMinutes: number
-  lastWeekMinutes: number
-  victories: number
-  inProgress: number
-  active: ManaActive | null
-  byQuest: { title: string; minutes: number }[]
-  elsewhere: number
-}
-export type ManaView = ManaWeek & { realm: string; allowance: ManaAllowance | null; options: Options; lines: ManaLines | null }
+// Right now on the Chronicle: the allowance is the account's, today follows
+// the page's realms, and the quest in hand and its lines are this realm's.
+export type ManaView = { today: DayTime; active: ManaActive | null; allowance: ManaAllowance | null; options: Options; lines: ManaLines | null }
 
 export type SkyChoice = 'auto' | 'morning' | 'day' | 'evening' | 'night'
 export type TerminalChoice = 'terminal' | 'iterm' | 'vscode'
@@ -453,7 +451,7 @@ export type EngineApi = {
   readGame: () => Promise<Reply<GameView>>
   readHoard: () => Promise<Reply<HoardView>>
   readChronicle: (scope: string | null, day: string | null) => Promise<Reply<ChronicleView>>
-  readMana: (key: string) => Promise<Reply<ManaView>>
+  readMana: (key: string, scope: ChronicleScope) => Promise<Reply<ManaView>>
   readDesigns: (key: string) => Promise<Reply<DesignsView>>
   readDesignVersion: (key: string, folder: string) => Promise<Reply<VersionView>>
   readDesign: (key: string, folder: string, id: string) => Promise<Reply<DesignRead>>

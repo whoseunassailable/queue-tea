@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { ProjectRecord, Task } from '../../../../../types'
 import { emptyRecord } from '../../../../../hooks/shared/records/data/datasources/record_source'
 import { makeTask } from '../../tasks/api/fixtures'
-import { chronicleOf } from './chronicle'
+import { chronicleOf, hasTimeThisWeek } from './chronicle'
 
 const TODAY = '2026-10-28' // a Wednesday
 
@@ -114,5 +114,41 @@ describe('a week of the chronicle', () => {
       filesTouched: 27,
       minutes: 30,
     })
+  })
+})
+
+describe('the week by quest, and whether there is anything yet', () => {
+  it("lists the week's time by quest across the realms, the most first, without quests that had none", () => {
+    const view = chronicleOf(
+      [
+        record('a', [makeTask({ id: 'a', title: 'Small', minutesByDay: { [TODAY]: 5 } }), makeTask({ id: 'c', title: 'Old', minutesByDay: { '2026-10-01': 50 } })], { [TODAY]: 9 }),
+        record('b', [makeTask({ id: 'b', title: 'Big', minutesByDay: { '2026-10-26': 50 } })]),
+      ],
+      TODAY,
+      TODAY,
+    )
+
+    expect(view.byQuest).toEqual([{ title: 'Big', minutes: 50 }, { title: 'Small', minutes: 5 }])
+    expect(view.elsewhere).toBe(9)
+  })
+
+  it('follows the week it was asked for', () => {
+    const view = chronicleOf([record('a', [makeTask({ id: 'a', title: 'Then', minutesByDay: { '2026-10-20': 40 } }), makeTask({ id: 'b', title: 'Now', minutesByDay: { [TODAY]: 5 } })])], '2026-10-20', TODAY)
+
+    expect(view.byQuest).toEqual([{ title: 'Then', minutes: 40 }])
+  })
+
+  it('has no time and no victory in a realm with only quests waiting', () => {
+    expect(chronicleOf([record('a', [makeTask({ id: 'x' })])], TODAY, TODAY)).toMatchObject({ hasAny: false, hasTime: false })
+  })
+
+  it('has time once any day had some, even weeks ago, on a quest or elsewhere', () => {
+    expect(chronicleOf([record('a', [makeTask({ id: 'x', minutesByDay: { '2026-09-01': 5 } })])], TODAY, TODAY).hasTime).toBe(true)
+    expect(chronicleOf([record('a', [], { '2026-09-01': 5 })], TODAY, TODAY).hasTime).toBe(true)
+  })
+
+  it("tells whether a realm has time in today's week", () => {
+    expect(hasTimeThisWeek(record('a', [], { '2026-10-26': 5 }), TODAY)).toBe(true)
+    expect(hasTimeThisWeek(record('a', [], { '2026-10-25': 5 }), TODAY)).toBe(false)
   })
 })

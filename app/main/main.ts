@@ -244,7 +244,7 @@ const serveEngine = () => {
   handle(CHANNELS.readGame, () => readGame(game))
   handle(CHANNELS.readHoard, () => readHoard(game))
   handle(CHANNELS.readChronicle, (_, scope: unknown, day: unknown) => readChronicle(game, scope, day))
-  handle(CHANNELS.readMana, (_, key: unknown) => readMana(quests, key))
+  handle(CHANNELS.readMana, (_, key: unknown, scope: unknown) => readMana(quests, key, scope))
   handle(CHANNELS.readDesigns, (_, key: unknown) => designs.readDesigns(key))
   handle(CHANNELS.readDesignVersion, (_, key: unknown, folder: unknown) => designs.readDesignVersion(key, folder))
   handle(CHANNELS.readDesign, (_, key: unknown, folder: unknown, id: unknown) => designs.readDesign(key, folder, id))

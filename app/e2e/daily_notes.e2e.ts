@@ -48,7 +48,7 @@ test.beforeAll(async () => {
   page.on('pageerror', err => errors.push(String(err)))
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.getByRole('button', { name: /^Diary/ }).click()
-  await page.keyboard.press('Meta+4')
+  await page.keyboard.press('Meta+6')
 })
 
 test.afterAll(async () => {

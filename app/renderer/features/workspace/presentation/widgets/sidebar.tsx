@@ -75,11 +75,16 @@ export const Sidebar = ({ engine, projects, selected, detected, route, onPick, o
     {projects.status === 'ready' && projects.data.map(row => <Row key={row.key} row={row} isSelected={row.key === selected} isDetected={row.key === detected} onPick={onPick} />)}
     <div class="side-fill" />
     <nav aria-label={t.nav.elsewhere}>
-      {LINKS.map(link => (
-        <a key={link.route} class={link.route === route ? 'side-link on' : 'side-link'} href={hrefOf(link.route)} aria-current={link.route === route ? 'page' : undefined}>
-          {link.label}
-        </a>
-      ))}
+      {LINKS.map(link => {
+        // A page under a link, like Tea-cide under Guild Hall, keeps its link lit.
+        const isHere = link.route === route
+        const isUnder = route.startsWith(`${link.route}/`)
+        return (
+          <a key={link.route} class={isHere || isUnder ? 'side-link on' : 'side-link'} href={hrefOf(link.route)} aria-current={isHere ? 'page' : isUnder ? 'true' : undefined}>
+            {link.label}
+          </a>
+        )
+      })}
     </nav>
     <UpdateControl engine={engine} isSettings={route === ROUTES.settings} />
   </nav>

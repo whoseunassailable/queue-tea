@@ -76,6 +76,7 @@ test.beforeAll(async () => {
           won('a1', 'Won this week', TODAY),
           won('a2', 'Won last week', iso(Date.parse(TODAY) - 7 * DAY_MS), { priority: 'urgent', difficulty: { expected: 'hard', actual: 'hard' } }),
           task({ id: 'a3', title: 'The boss', state: 'current', priority: 'urgent', minutesByDay: { [TODAY]: 20 } }),
+          task({ id: 'a4', title: 'Fix the documentation that explains how a realm reads its quests' }),
         ],
         { [TODAY]: 30 },
       ),
@@ -137,6 +138,32 @@ test('Mana & time shows the orb, the week and the boss', async () => {
   await expect(page.getByText('Elsewhere, not on a quest')).toBeVisible()
   await page.waitForTimeout(200)
   await shot('mana')
+})
+
+test("titles in Marcellus are never smeared into a bold it doesn't have", async () => {
+  // Marcellus is loaded at one weight, so a bold title must not be faked.
+  const headings = await page.locator('h1, h2').evaluateAll(els =>
+    els.map(el => ({ font: getComputedStyle(el).fontFamily, synth: getComputedStyle(el).fontSynthesisWeight })),
+  )
+  const titles = headings.filter(h => h.font.startsWith('Marcellus'))
+  expect(titles.length).toBeGreaterThan(0)
+  for (const h of titles) expect(h.synth).toBe('none')
+})
+
+test('figures read as figures, and native parts follow the night sky', async () => {
+  // Mana & time is open from the test above. Marcellus draws 1 as I and 0 as O.
+  const face = (selector: string) => page.locator(selector).first().evaluate(el => getComputedStyle(el).fontFamily)
+  expect(await face('.big')).toMatch(/^"?Nunito Sans/)
+  expect(await face('.lvl-badge')).toMatch(/^"?Nunito Sans/)
+
+  await page.getByRole('button', { name: 'Night sky' }).click()
+  await expect(page.locator('.rm.t-night')).toHaveCount(1)
+  expect(await page.locator('.main').evaluate(el => getComputedStyle(el).colorScheme)).toBe('dark')
+
+  await page.getByRole('button', { name: 'Day sky' }).click()
+  await expect(page.locator('.rm.t-day')).toHaveCount(1)
+  expect(await page.locator('.main').evaluate(el => getComputedStyle(el).colorScheme)).toBe('light')
+  await page.getByRole('button', { name: 'Follow my clock' }).click()
 })
 
 test('the Hoard counts every realm that reads', async () => {
@@ -236,5 +263,37 @@ test("a longer meta shortens itself rather than moving the header's buttons", as
     await page.locator('header.page-h').getByRole('button', { name: 'This realm', exact: true }).click()
   } finally {
     await sizeTo(1440, 900)
+  }
+})
+
+test('no page scrolls sideways in a narrow window, the XP pearl included', async () => {
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(760, 900))
+  await page.waitForFunction(() => window.innerWidth === 760)
+  for (const hash of ['#/home', '#/mana', '#/settings', '#/hoard']) {
+    await page.evaluate(h => { window.location.hash = h }, hash)
+    await page.waitForTimeout(300)
+    // Slide the pearl most of the way, as a realm with XP would.
+    await page.locator('.hud-chip.lvl .pearl').evaluate((el: HTMLElement) => { el.style.transform = 'translateX(80%)' })
+    const main = await page.locator('.main').evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth }))
+    expect(main.scroll, hash).toBeLessThanOrEqual(main.client)
+  }
+})
+
+test('on the Plan board every move menu stays inside its card, even narrow', async () => {
+  await page.evaluate(() => { window.location.hash = '#/plan/board' })
+  await expect(page.getByLabel('Move Fix the documentation that explains how a realm reads its quests to')).toBeVisible()
+
+  for (const width of [1440, 1000, 760]) {
+    await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 800), width)
+    await page.waitForFunction(w => window.innerWidth === w, width)
+    const spill = await page.locator('.pl-card').evaluateAll(cards =>
+      cards.flatMap(card => {
+        const select = card.querySelector('.pl-card-foot .chip-select')
+        if (select === null) return []
+        return [select.getBoundingClientRect().right - card.getBoundingClientRect().right]
+      }),
+    )
+    expect(spill.length).toBeGreaterThan(0)
+    expect(Math.max(...spill), `at ${width} px`).toBeLessThanOrEqual(0.5)
   }
 })

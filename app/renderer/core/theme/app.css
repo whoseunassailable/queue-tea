@@ -1320,6 +1320,13 @@ body,
   background: repeating-linear-gradient(135deg, rgba(224, 175, 78, 0.85) 0 4px, rgba(255, 233, 168, 0.85) 4px 8px);
 }
 
+/* The pearl's sliding box runs past the bar's end, so the chip clips it
+   sideways. Without this the whole page scrolls sideways once the level chip
+   takes the full row, below 900 px. The glow still spills up and down. */
+.rm .hud-chip.lvl {
+  overflow-x: clip;
+}
+
 /* A full-width box that slides, so moving the pearl only moves a transform. */
 .rm .bar.road .pearl {
   position: absolute;

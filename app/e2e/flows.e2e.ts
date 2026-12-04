@@ -347,7 +347,7 @@ test('starts another quest in Codex and shows both branches beside Quests', asyn
   expect(await git('branch', '--show-current')).toBe('main')
 
   await page.getByRole('link', { name: 'Branches', exact: true }).click()
-  await expect(heading('Branch tree')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Branches' })).toBeVisible()
   await expect(page.getByText('2 in progress', { exact: true })).toBeVisible()
   const second = page.getByRole('article', { name: 'Second quest' })
   await expect(second.getByText('task/second-quest → main', { exact: true })).toBeVisible()

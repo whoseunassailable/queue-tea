@@ -507,12 +507,11 @@ body,
     padding: var(--pad-card);
   }
 
+  /* Smaller, but free to wrap: across all realms the quest card's heading
+     ends with its realm, which an ellipsis would cut. */
   .rm .chron-now h3 {
     margin: 0 0 var(--space-1);
     font-size: var(--text-caption);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .rm .chron-mana {

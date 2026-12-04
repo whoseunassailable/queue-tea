@@ -15,9 +15,16 @@ const minutesOf = (task: Task): number => Object.values(task.minutesByDay).reduc
 
 const minutesIn = (task: Task, days: string[]): number => days.reduce((sum, d) => sum + (task.minutesByDay[d] ?? 0), 0)
 
-// Any time at all: a quest's, elsewhere, or a period kept for the realm.
+// Any time at all: a quest's, elsewhere, or a period kept for the realm. A
+// day the realm keeps with no minutes in it is no time.
 const hasTimeIn = (record: ProjectRecord): boolean =>
-  record.tasks.some(task => minutesOf(task) > 0) || Object.values(record.unassignedMinutesByDay).some(m => m > 0) || Object.keys(record.realmTime?.days ?? {}).length > 0
+  record.tasks.some(task => minutesOf(task) > 0) ||
+  Object.values(record.unassignedMinutesByDay).some(m => m > 0) ||
+  Object.keys(record.realmTime?.days ?? {}).some(day => {
+    const time = realmDayTime(record, day)
+
+    return time.onQuests + time.elsewhere > 0
+  })
 
 export const dayTimeOf = (records: ProjectRecord[], day: string): DayTime => ({
   day,
@@ -85,7 +92,7 @@ export const chronicleOf = (records: ProjectRecord[], day: string, today: string
     xp: victories.reduce((sum, v) => sum + v.xp, 0),
     lastWeek: { victories: winsIn(records, lastWeek).length, minutes: totalOf(lastWeek.map(d => dayTimeOf(records, d))) },
     byQuest: records
-      .flatMap(r => r.tasks.map(task => ({ title: task.title, minutes: minutesIn(task, week) })))
+      .flatMap(r => r.tasks.map(task => ({ title: task.title, realm: r.project.name, minutes: minutesIn(task, week) })))
       .filter(row => row.minutes > 0)
       .sort((a, b) => b.minutes - a.minutes),
     hasAny: records.some(r => finishedTasks(r.tasks).length > 0),

@@ -1,5 +1,6 @@
-import type { ManaAllowance, ManaView } from '../../../../../shared/engine_api'
+import type { DayTime, ManaAllowance, ManaView } from '../../../../../shared/engine_api'
 import { clockTime, formatMinutes, manaLeft, refillTime, weekdayOf } from '../../../../core/domain/format'
+import { Failed } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 
 const ATTENTION_PERCENT = 90
@@ -46,26 +47,29 @@ const ManaCard = ({ view }: { view: ManaView }) => (
   </section>
 )
 
-const Today = ({ view }: { view: ManaView }) => (
+const Today = ({ today }: { today: DayTime }) => (
   <section class="panel panel-pad" aria-labelledby="today-h">
-    <h3 id="today-h">{t.mana.today(`${weekdayOf(view.today.day)} ${Number(view.today.day.slice(8, 10))}`)}</h3>
-    <p class="big">{formatMinutes(view.today.onQuests + view.today.elsewhere)}</p>
+    <h3 id="today-h">{t.mana.today(`${weekdayOf(today.day)} ${Number(today.day.slice(8, 10))}`)}</h3>
+    <p class="big">{formatMinutes(today.onQuests + today.elsewhere)}</p>
     <dl class="kv">
       <dt>{t.mana.onQuests}</dt>
-      <dd>{formatMinutes(view.today.onQuests)}</dd>
+      <dd>{formatMinutes(today.onQuests)}</dd>
       <dt>{t.mana.elsewhere}</dt>
-      <dd>{formatMinutes(view.today.elsewhere)}</dd>
+      <dd>{formatMinutes(today.elsewhere)}</dd>
     </dl>
   </section>
 )
 
-const Quest = ({ view }: { view: ManaView }) => {
+// Across all realms the quest in hand is still this realm's, so its title
+// names the realm.
+const Quest = ({ view, realm }: { view: ManaView; realm: string | null }) => {
   const { active, lines } = view
   if (active === null) return null
+  const head = active.isBoss ? t.mana.boss : t.mana.active
 
   return (
     <section class="panel panel-pad chron-quest" aria-labelledby="quest-h">
-      <h3 id="quest-h">{active.isBoss ? t.mana.boss : t.mana.active}</h3>
+      <h3 id="quest-h">{realm === null ? head : t.mana.inRealm(head, realm)}</h3>
       <p>{t.mana.questLine(active.title, formatMinutes(active.minutes))}</p>
       <dl class="kv">
         <dt>{t.mana.messages}</dt>
@@ -83,11 +87,25 @@ const Quest = ({ view }: { view: ManaView }) => {
   )
 }
 
-// Right now: mana, today, and the quest in hand when there is one.
-export const RightNow = ({ view }: { view: ManaView }) => (
-  <section class={view.active === null ? 'chron-now two' : 'chron-now'} aria-label={t.chronicle.now}>
-    <ManaCard view={view} />
-    <Today view={view} />
-    <Quest view={view} />
-  </section>
-)
+type Props = { view: ManaView; realm: string | null; onRetry: () => void }
+
+// Right now: mana, today, and the quest in hand when there is one. When this
+// realm's record can't be read, its parts say so beside the mana. `realm`
+// names this realm when the page shows all of them.
+export const RightNow = ({ view, realm, onRetry }: Props) => {
+  const cards = 1 + (view.today === null ? 0 : 1) + (view.active === null && view.realmFailed === null ? 0 : 1)
+
+  return (
+    <section class={cards === 3 ? 'chron-now' : 'chron-now two'} aria-label={t.chronicle.now}>
+      <ManaCard view={view} />
+      {view.today !== null && <Today today={view.today} />}
+      {view.realmFailed === null ? (
+        <Quest view={view} realm={realm} />
+      ) : (
+        <section class="panel panel-pad">
+          <Failed message={view.realmFailed} onRetry={onRetry} />
+        </section>
+      )}
+    </section>
+  )
+}

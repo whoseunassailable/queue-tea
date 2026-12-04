@@ -171,7 +171,7 @@ export const CHRONICLE: ChronicleView = {
   easier: 1,
   xp: 25,
   lastWeek: { victories: 2, minutes: 300 },
-  byQuest: [{ title: 'The boss', minutes: 54 }],
+  byQuest: [{ title: 'The boss', realm: 'a', minutes: 54 }],
   hasAny: true,
   hasTime: true,
   isThisWeek: true,
@@ -202,6 +202,7 @@ export const MANA: ManaView = {
   allowance: { percent: 62, resetsAt: null, seenAt: Date.parse('2026-10-27T17:48:00'), isStale: false },
   options: { idleGapMinutes: 15, freshAtTokens: 100_000, handoffAtPercent: 90, checkTimeoutSeconds: 10 },
   lines: { added: 812, removed: 95, since: '1649ade' },
+  realmFailed: null,
 }
 
 const reply = async (key: string): Promise<Reply<ProjectView>> => ({ ok: true, data: projectView(key) })

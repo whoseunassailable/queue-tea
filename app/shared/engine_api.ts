@@ -209,8 +209,9 @@ export type ChronicleWeek = {
   easier: number
   xp: number
   lastWeek: { victories: number; minutes: number }
-  // Each quest's own minutes in the week, the most first; elsewhere is above.
-  byQuest: { title: string; minutes: number }[]
+  // Each quest's own minutes in the week, the most first, with the realm it's
+  // in; elsewhere is above.
+  byQuest: { title: string; realm: string; minutes: number }[]
   // hasAny is a victory ever, hasTime any time ever: with neither, the
   // chronicle has nothing to show yet.
   hasAny: boolean
@@ -226,7 +227,9 @@ export type ManaLines = { added: number; removed: number; since: string }
 export type ManaAllowance = Allowance & { seenAt: number; isStale: boolean }
 // Right now on the Chronicle: the allowance is the account's, today follows
 // the page's realms, and the quest in hand and its lines are this realm's.
-export type ManaView = { today: DayTime; active: ManaActive | null; allowance: ManaAllowance | null; options: Options; lines: ManaLines | null }
+// realmFailed says why this realm's parts are missing when its record can't be
+// read; today is null then only for one realm.
+export type ManaView = { today: DayTime | null; active: ManaActive | null; allowance: ManaAllowance | null; options: Options; lines: ManaLines | null; realmFailed: string | null }
 
 export type SkyChoice = 'auto' | 'morning' | 'day' | 'evening' | 'night'
 export type TerminalChoice = 'terminal' | 'iterm' | 'vscode'

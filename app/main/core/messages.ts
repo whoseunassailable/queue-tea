@@ -165,6 +165,7 @@ export const MESSAGES = {
   badFolder: "That folder can't be found. Pick another.",
   noGoodCopy: 'There is no good copy of this record to go back to.',
   readMana: "Couldn't read your mana and today's time. Try again.",
+  readManaRealm: "Couldn't read this realm's record, so its part of right now is left out. Try again.",
   readDesigns: "Couldn't read this realm's designs. Check that docs/designs can be read, then try again.",
   readDesign: "Couldn't read this design. Try again.",
   saveDesign: "Couldn't save this design, because its folder can't be written to. Check that docs/designs exists and you're allowed to change it, then try again.",

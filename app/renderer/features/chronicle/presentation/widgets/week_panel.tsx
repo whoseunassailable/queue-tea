@@ -3,14 +3,20 @@ import { dayName, dayOf, formatMinutes } from '../../../../core/domain/format'
 import { Legend, WeekChart } from '../../../../core/widgets/week_chart'
 import { t } from '../../../../l10n/en'
 
-const Summary = ({ view }: { view: ChronicleView }) => (
-  <p class="summary">
-    <b>{t.chronicle.summary(view.victories.length, formatMinutes(view.minutes))}</b>
-    {` · ${t.chronicle.split(formatMinutes(view.onQuests), formatMinutes(view.elsewhere))} · ${t.chronicle.moved(view.asExpected, view.harder, view.easier)} · `}
-    <b>{t.quest.xp(view.xp)}</b>
-    {` · ${t.chronicle.before(formatMinutes(view.lastWeek.minutes), view.isThisWeek)}`}
-  </p>
-)
+// A week with no time is said in one line, rather than as a row of zeros.
+const Summary = ({ view }: { view: ChronicleView }) =>
+  view.minutes === 0 ? (
+    <p class="summary">
+      <b>{t.chronicle.noTimeSummary(view.isThisWeek)}</b>
+    </p>
+  ) : (
+    <p class="summary">
+      <b>{t.chronicle.summary(view.victories.length, formatMinutes(view.minutes))}</b>
+      {` · ${t.chronicle.split(formatMinutes(view.onQuests), formatMinutes(view.elsewhere))} · ${t.chronicle.moved(view.asExpected, view.harder, view.easier)} · `}
+      <b>{t.quest.xp(view.xp)}</b>
+      {` · ${t.chronicle.before(formatMinutes(view.lastWeek.minutes), view.isThisWeek)}`}
+    </p>
+  )
 
 const DayLine = ({ view, picked }: { view: ChronicleView; picked: string | null }) => {
   const day = view.days.find(d => d.day === picked)
@@ -22,7 +28,8 @@ const DayLine = ({ view, picked }: { view: ChronicleView; picked: string | null 
 }
 
 // The week's time by quest, the most first, then the time not on a quest.
-const ByQuest = ({ view }: { view: ChronicleView }) => {
+// Across all realms each quest names its realm, as two can share a title.
+const ByQuest = ({ view, showRealm }: { view: ChronicleView; showRealm: boolean }) => {
   const most = Math.max(1, view.elsewhere, ...view.byQuest.map(row => row.minutes))
   const bar = (key: string, label: string, minutes: number) => (
     <div key={key} class="bar-row">
@@ -38,17 +45,17 @@ const ByQuest = ({ view }: { view: ChronicleView }) => {
     <section class="chron-byq" aria-labelledby="byq-h">
       <h3 id="byq-h">{t.chronicle.byQuest}</h3>
       {view.byQuest.length === 0 && view.elsewhere === 0 && <p class="hint">{t.chronicle.noTime(view.isThisWeek)}</p>}
-      {view.byQuest.map((row, i) => bar(`${i}-${row.title}`, row.title, row.minutes))}
+      {view.byQuest.map((row, i) => bar(`${i}-${row.title}`, showRealm ? t.chronicle.questIn(row.title, row.realm) : row.title, row.minutes))}
       {view.elsewhere > 0 && bar('elsewhere', t.chronicle.elsewhereRow, view.elsewhere)}
     </section>
   )
 }
 
-type Props = { view: ChronicleView; picked: string | null; onPick: (day: string) => void; onStep: (step: number) => void }
+type Props = { view: ChronicleView; picked: string | null; showRealm: boolean; onPick: (day: string) => void; onStep: (step: number) => void }
 
 // One week: its own steps back and forth, what it came to, each day, and
 // where the time went.
-export const WeekPanel = ({ view, picked, onPick, onStep }: Props) => {
+export const WeekPanel = ({ view, picked, showRealm, onPick, onStep }: Props) => {
   const first = view.days[0]!.day
   const last = view.days.at(-1)!.day
 
@@ -73,7 +80,7 @@ export const WeekPanel = ({ view, picked, onPick, onStep }: Props) => {
           <Legend />
           <DayLine view={view} picked={picked} />
         </div>
-        <ByQuest view={view} />
+        <ByQuest view={view} showRealm={showRealm} />
       </div>
     </section>
   )

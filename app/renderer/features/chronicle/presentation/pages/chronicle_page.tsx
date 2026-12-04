@@ -68,7 +68,7 @@ export const ChroniclePage = ({ engine, realm, name, path, scope, onScope, onFol
         }
       />
       <ReadView read={now} line={t.loading.mana}>
-        {view => <RightNow view={view} />}
+        {view => <RightNow view={view} realm={scope === 'all' ? name : null} onRetry={now.retry} />}
       </ReadView>
       <ReadView read={read} line={t.loading.chronicle}>
         {view => (
@@ -78,7 +78,7 @@ export const ChroniclePage = ({ engine, realm, name, path, scope, onScope, onFol
               <Blank view={view} scope={scope} onScope={onScope} />
             ) : (
               <>
-                <WeekPanel view={view} picked={picked} onPick={setPicked} onStep={step} />
+                <WeekPanel view={view} picked={picked} showRealm={scope === 'all'} onPick={setPicked} onStep={step} />
                 <Victories view={view} path={path} showRealm={scope === 'all'} onLastWeek={() => step(-1)} onFollowUp={onFollowUp} />
               </>
             )}

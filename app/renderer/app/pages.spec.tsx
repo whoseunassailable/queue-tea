@@ -132,16 +132,39 @@ describe('Chronicle', () => {
   })
 
   it("lists the week's time by quest, and elsewhere last", async () => {
-    await open('/chronicle', { readChronicle: async () => chronicle({ byQuest: [{ title: 'Big', minutes: 50 }, { title: 'Small', minutes: 5 }] }) })
+    await open('/chronicle', { readChronicle: async () => chronicle({ byQuest: [{ title: 'Big', realm: 'a', minutes: 50 }, { title: 'Small', realm: 'a', minutes: 5 }] }) })
 
     const byQuest = await screen.findByRole('region', { name: t.chronicle.byQuest })
     expect([...byQuest.querySelectorAll('.bar-row > span:first-child')].map(el => el.textContent)).toEqual(['Big', 'Small', t.chronicle.elsewhereRow])
+  })
+
+  it('names the realm after each quest across all realms, so two of one title stay apart', async () => {
+    await open('/chronicle', { readChronicle: async () => chronicle({ byQuest: [{ title: 'Fix', realm: 'a', minutes: 50 }, { title: 'Fix', realm: 'b', minutes: 5 }] }) })
+    await screen.findByRole('region', { name: t.chronicle.byQuest })
+
+    await press(t.chronicle.allRealms)
+
+    await waitFor(() => {
+      const rows = [...document.querySelectorAll('.chron-byq .bar-row > span:first-child')].map(el => el.textContent)
+      expect(rows).toEqual([t.chronicle.questIn('Fix', 'a'), t.chronicle.questIn('Fix', 'b'), t.chronicle.elsewhereRow])
+    })
   })
 
   it('says so with no time in the week', async () => {
     await open('/chronicle', { readChronicle: async () => chronicle({ byQuest: [], elsewhere: 0 }) })
 
     expect(await screen.findByText(t.chronicle.noTime(true))).toBeTruthy()
+  })
+
+  it('sums up a week with no time in one line, not a row of zeros', async () => {
+    const none = { minutes: 0, onQuests: 0, elsewhere: 0, byQuest: [], victories: [], xp: 0, easier: 0 }
+    const readChronicle = vi.fn(async () => chronicle({ ...none, isThisWeek: true }))
+    await open('/chronicle', { readChronicle })
+
+    await waitFor(() => expect(document.querySelector('.summary')?.textContent).toBe(t.chronicle.noTimeSummary(true)))
+    readChronicle.mockResolvedValue(chronicle({ ...none, isThisWeek: false }))
+    await press(t.chronicle.earlier)
+    await waitFor(() => expect(document.querySelector('.summary')?.textContent).toBe(t.chronicle.noTimeSummary(false)))
   })
 
   it('reads this realm by default, and remembers All realms', async () => {
@@ -336,7 +359,16 @@ describe('Chronicle: right now', () => {
     expect(screen.getByText(t.mana.linesLine(812, 95, '1649ade'))).toBeTruthy()
   })
 
-  it('calls any other quest in hand the active one', async () => {
+  it('names the realm on the quest in hand across all realms', async () => {
+    await open('/chronicle')
+    await screen.findByRole('heading', { name: t.mana.boss })
+
+    await press(t.chronicle.allRealms)
+
+    expect(await screen.findByRole('heading', { name: t.mana.inRealm(t.mana.boss, 'a') })).toBeTruthy()
+  })
+
+    it('calls any other quest in hand the active one', async () => {
     await open('/chronicle', { readMana: async () => mana({ active: { ...MANA.active!, isBoss: false } }) })
 
     expect(await screen.findByRole('heading', { name: t.mana.active })).toBeTruthy()
@@ -373,7 +405,19 @@ describe('Chronicle: right now', () => {
     expect(screen.getByText(t.loading.mana)).toBeTruthy()
   })
 
-  it('shows its own failure with a way to try again, and keeps the week', async () => {
+  it("keeps the mana when this realm can't be read, and says its parts are missing", async () => {
+    const readMana = vi.fn(async () => mana({ today: null, active: null, lines: null, realmFailed: "Couldn't read this realm." }))
+    await open('/chronicle', { readMana })
+
+    expect((await screen.findByRole('alert')).textContent).toContain("Couldn't read this realm.")
+    expect(screen.getByRole('img', { name: t.mana.orbLabel(38) })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: t.mana.today('Tue 27') })).toBeNull()
+    readMana.mockResolvedValueOnce(mana({}))
+    await press(t.failed.tryAgain)
+    expect(await screen.findByRole('heading', { name: t.mana.boss })).toBeTruthy()
+  })
+
+    it('shows its own failure with a way to try again, and keeps the week', async () => {
     const readMana = vi.fn(async (): Promise<Reply<ManaView>> => ({ ok: false, error: { message: "Couldn't read your mana." } }))
     await open('/chronicle', { readMana })
 

@@ -1300,7 +1300,7 @@ ACTIVE QUEST WITH CLAUDE CODE: the same card, its last lines
 
 Added 2026-11-05. The approved screens are in `docs/design-tab.pen`, and [design-tab.md](design-tab.md) has the file format, every state and the keys.
 
-- **Where:** a tab between Quests and Branches, at `/designs`, opened with ⌘3.
+- **Where:** a tab between Quests and Branches, at `/designs`, opened with ⌘4.
 - **The version page:** a History rail of the realm's design versions, newest first, beside the chosen version's designs as cards. **Next version…** sits in the header. Until you pick a version, the page shows the newest one that reads.
 - **The editor:** the canvas in the middle, with the inspector and the design's comments on the right. It saves 600 ms after the last change.
 - **Below 900 px:** the rail becomes a "Version 1 of 5, newest" menu, and the inspector and comments float over the canvas.

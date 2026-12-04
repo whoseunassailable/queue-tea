@@ -114,7 +114,7 @@ Sizes: 720 × 560, 1024 × 768, 1280 × 800, 1440 × 900 and 1920 × 1080. Look 
 
 At each size, check:
 
-1. Every toolbar tab shows, in the order above, and ⌘4 opens Notes. Below 900 px the **Go to a section** menu lists the same order.
+1. Every toolbar tab shows, in the order above, and ⌘6 opens Notes. Below 900 px the **Go to a section** menu lists the same order.
 2. No panel, card or sheet runs past the window's right edge, and no button is cut off. Open **New quest**, a Branches review and the palette (⌘K) to see the sheets.
 3. Branches cards fit at 720 px, and its filter row wraps.
 4. A quest's details show no **Task activity** list, and **Refresh details** works. Branches still shows the current step in a review.

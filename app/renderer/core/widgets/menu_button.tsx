@@ -5,11 +5,27 @@ export type MenuChoice = { key: string; label: string; isDisabled?: boolean; onP
 
 type Props = { label: string; ariaLabel?: string; choices: readonly MenuChoice[]; isDisabled?: boolean; buttonRef?: Ref<HTMLButtonElement> }
 
+// The keys that move between a menu's items, and where each one goes.
+const STEPS: Record<string, (at: number, count: number) => number> = {
+  ArrowDown: (at, count) => (at + 1) % count,
+  ArrowUp: (at, count) => (at < 0 ? count - 1 : (at - 1 + count) % count),
+  Home: () => 0,
+  End: (_at, count) => count - 1,
+}
+
 // A button that opens a short list of actions under it, in the look of the
-// priority menu. A press outside or Escape closes it; Escape puts focus back.
+// priority menu. Opening it focuses its first item, and the arrows, Home and
+// End move between them. A press outside or Escape closes it; a pick, or
+// Escape from inside it, puts focus back on the button.
 export const MenuButton = ({ label, ariaLabel, choices, isDisabled = false, buttonRef }: Props) => {
   const [isOpen, setOpen] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
+  const menu = useRef<HTMLSpanElement>(null)
+  const buttonOf = () => box.current?.querySelector<HTMLButtonElement>('.menu-btn')
+  const itemsOf = () => [...(menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])]
+  useEffect(() => {
+    if (isOpen) itemsOf()[0]?.focus()
+  }, [isOpen])
   useEffect(() => {
     if (!isOpen) return undefined
     const away = (event: MouseEvent) => {
@@ -17,8 +33,9 @@ export const MenuButton = ({ label, ariaLabel, choices, isDisabled = false, butt
     }
     const heard = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
+      const wasInside = box.current?.contains(document.activeElement) === true
       setOpen(false)
-      box.current?.querySelector<HTMLButtonElement>('.menu-btn')?.focus()
+      if (wasInside) buttonOf()?.focus()
     }
     window.addEventListener('mousedown', away)
     window.addEventListener('keydown', heard)
@@ -35,7 +52,18 @@ export const MenuButton = ({ label, ariaLabel, choices, isDisabled = false, butt
         {label}
       </button>
       {isOpen && (
-        <span class="prio-menu menu-list" role="menu">
+        <span
+          class="prio-menu menu-list"
+          role="menu"
+          ref={menu}
+          onKeyDown={event => {
+            const step = STEPS[event.key]
+            const items = itemsOf()
+            if (step === undefined || items.length === 0) return
+            event.preventDefault()
+            items[step(items.indexOf(document.activeElement as HTMLButtonElement), items.length)]?.focus()
+          }}
+        >
           {choices.map(choice => (
             <button
               key={choice.key}
@@ -45,6 +73,7 @@ export const MenuButton = ({ label, ariaLabel, choices, isDisabled = false, butt
               disabled={choice.isDisabled}
               onClick={() => {
                 setOpen(false)
+                buttonOf()?.focus()
                 choice.onPick()
               }}
             >

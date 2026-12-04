@@ -31,8 +31,8 @@ const open = async (hash: string, over: Partial<EngineApi> = {}) => {
     render(<App workspace={workspace} engine={engine} />)
     await workspace.start()
   })
-  // The view switch is drawn only once the plan is read.
-  await screen.findByRole('group', { name: p.modes })
+  // The header's meta is drawn only once the plan is read.
+  await waitFor(() => expect(document.querySelector('header.page-h .page-h-meta')).not.toBeNull())
 
   return { engine, changePlan: (over.changePlan ?? changePlan) as typeof changePlan }
 }
@@ -69,7 +69,7 @@ describe('the backlog', () => {
     expect(within(rowOf('Payment reminders')).getByText(p.row.waitsFor('Send invoices'))).toBeTruthy()
   })
 
-  it('names itself in its header while the plan is still being read', async () => {
+  it('names itself in its header, with the view switch, while the plan is still being read', async () => {
     window.location.hash = '#/plan'
     const { engine } = fakeEngine({ readProject: async key => ok(projectView(key, VIEW)), readPlan: () => new Promise(() => {}) })
     const workspace = createWorkspace(engine)
@@ -79,6 +79,9 @@ describe('the backlog', () => {
     })
     expect(await screen.findByText(t.loading.plan)).toBeTruthy()
     expect(screen.getByRole('heading', { level: 1, name: p.title })).toBeTruthy()
+    // The switch stays put as the plan loads, so going from Calendar to Backlog it doesn't blink out.
+    const views = within(document.querySelector('header.page-h') as HTMLElement).getByRole('group', { name: p.modes })
+    expect(within(views).getByRole('button', { name: p.switch.backlog }).getAttribute('aria-pressed')).toBe('true')
   })
 
   it('says All realms when every realm is in view, and keeps the view switch as its last action', async () => {

@@ -326,9 +326,9 @@ const PlanLists = (props: Props) => {
 
   return (
     <>
-      {/* Until the plan is read the header has only its name, and the switch
-          once the read failed, so Calendar stays a press away; Body draws the full one. */}
-      {read.load.status !== 'ready' && <PageHeader title={t.plan.title} actions={read.load.status === 'failed' ? <PlanSwitch route={props.route} /> : undefined} />}
+      {/* Until the plan is read the header has its name and the switch, so the
+          switch stays put and Calendar a press away; Body draws the full one. */}
+      {read.load.status !== 'ready' && <PageHeader title={t.plan.title} actions={<PlanSwitch route={props.route} />} />}
       <ReadView read={read} line={t.loading.plan}>
         {plan => <Body plan={plan} props={props} onChange={change} isBusy={busy > 0} />}
       </ReadView>
@@ -352,6 +352,14 @@ export const PlanPage = (props: Props) => {
           onOpenQuest={id => props.onOpenQuest(view.key, id)}
           onOpenNote={props.onOpenNote}
           onSay={(text, tone = 'success') => workspace.say({ tone, text })}
+          onClock={text => {
+            workspace.say({ tone: 'info', text })
+            const id = workspace.getState().toasts.at(-1)?.id
+
+            return () => {
+              if (id !== undefined) workspace.dismiss(id)
+            }
+          }}
         />
       ) : (
         <PlanLists {...props} />

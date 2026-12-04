@@ -36,6 +36,8 @@ type Props = {
   onOpenQuest: (id: string) => void
   onOpenNote: (id: string) => void
   onSay: (text: string, tone?: 'success' | 'error') => void
+  // Shows a plain note, the ◷ button's zone, and hands back what takes it down.
+  onClock: (text: string) => () => void
   nowMs?: () => number
   zone?: () => string
 }
@@ -91,9 +93,9 @@ const summaryOf = (mode: CalendarMode, anchor: string, items: Parameters<typeof 
 // Plan's Calendar view, for the realm open in the sidebar: its events, the
 // due dates of its quests in play, and its Meeting notes that have a time.
 // Times show on the Mac's clock; an event or a meeting keeps the zone it was
-// made in. Below 1,100 px Import and Export fold into More…, the clock line
+// made in. Below 1,280 px Import and Export fold into More…, the clock line
 // into a button, and the month's chips into dots.
-export const PlanCalendar = ({ engine, realm, viewSwitch, onOpenQuest, onOpenNote, onSay, nowMs = Date.now, zone = hereZone }: Props) => {
+export const PlanCalendar = ({ engine, realm, viewSwitch, onOpenQuest, onOpenNote, onSay, onClock, nowMs = Date.now, zone = hereZone }: Props) => {
   const here = useMemo(zone, [zone])
   const [now, setNow] = useState(nowMs)
   useEffect(() => {
@@ -113,6 +115,13 @@ export const PlanCalendar = ({ engine, realm, viewSwitch, onOpenQuest, onOpenNot
   const notes = notesRead.load.status === 'ready' ? notesRead.load.data.notes : []
   const items = useMemo(() => itemsOf(events, realm, here, today, notes), [events, realm, here, today, notes])
   const isFolded = useWindowWidth() < PLAN_CALENDAR_FOLDS_BELOW
+  // The ◷ note goes once the view or the width changes, or Plan leaves Calendar.
+  const clockNote = useRef<(() => void) | null>(null)
+  const dropClock = () => {
+    clockNote.current?.()
+    clockNote.current = null
+  }
+  useEffect(() => dropClock, [mode, isFolded])
   // The calendar's controls wait for its read, so a due date alone doesn't draw them early.
   const hasItems = read.load.status === 'ready' && items.length > 0
   const files = useCalendarFiles({ engine, realm: { key: realm.key, name: realm.name }, events, here, onView: read.adopt, onSay, isFolded, canExport: hasItems })
@@ -169,7 +178,11 @@ export const PlanCalendar = ({ engine, realm, viewSwitch, onOpenQuest, onOpenNot
       {files.controls}
       {hasItems &&
         (isFolded ? (
-          <button type="button" class="icon-btn cal-zone" title={clock} aria-label={clock} onClick={() => onSay(clock)}>
+          <button type="button" class="icon-btn cal-zone" title={clock} aria-label={clock} onClick={() => {
+              dropClock()
+              clockNote.current = onClock(clock)
+            }}
+          >
             ◷
           </button>
         ) : (

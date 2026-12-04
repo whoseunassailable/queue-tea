@@ -9,6 +9,7 @@ import { t } from '../../../../l10n/en'
 import type { NotesView } from '../../../../../shared/notes'
 import { activeQuest, fakeEngine, note, projectView, quest, QUEST_FACTS } from '../../../../test_support'
 import { createWorkspace } from '../../../workspace/state_management/workspace_store'
+import { hereZone } from '../../../../../shared/calendar_time'
 import { PlanCalendar } from './plan_calendar'
 
 const KEY = 'a-000001'
@@ -31,11 +32,14 @@ const open = async ({ events = [CALL, TRIP], realm = REALM, over = {}, width = 1
   const { engine } = fakeEngine({ readCalendar: vi.fn(async () => ok<CalendarView>({ events, unreadable: 0 })), ...over })
   const onOpenQuest = vi.fn()
   const onSay = vi.fn()
+  const dropClock = vi.fn()
+  const onClock = vi.fn(() => dropClock)
   const onOpenNote = vi.fn()
   const viewSwitch = <div class="seg" role="group" aria-label={t.plan.modes} />
-  await act(async () => void render(<PlanCalendar engine={engine} realm={realm} viewSwitch={viewSwitch} onOpenQuest={onOpenQuest} onOpenNote={onOpenNote} onSay={onSay} nowMs={() => NOW} zone={() => HERE} />))
+  let unmount = () => {}
+  await act(async () => void ({ unmount } = render(<PlanCalendar engine={engine} realm={realm} viewSwitch={viewSwitch} onOpenQuest={onOpenQuest} onOpenNote={onOpenNote} onSay={onSay} onClock={onClock} nowMs={() => NOW} zone={() => HERE} />)))
 
-  return { engine, onOpenQuest, onOpenNote, onSay }
+  return { engine, onOpenQuest, onOpenNote, onSay, onClock, dropClock, unmount }
 }
 const dayCell = (day: string) => screen.getByRole('button', { name: c.addOn(day) }).closest('[role="gridcell"]') as HTMLElement
 const fill = (label: string, value: string) => fireEvent.input(screen.getByLabelText(new RegExp(`^${label}`)), { target: { value } })
@@ -451,7 +455,7 @@ describe("Plan's header", () => {
   })
 })
 
-describe('below 1,100 px', () => {
+describe('below 1,280 px', () => {
   it('folds Import and Export into More…, which still runs them', async () => {
     const exportCalendar = vi.fn(async () => ok<CalendarExport | null>({ file: 'a.ics', events: 2 }))
     const { onSay } = await open({ width: 1000, over: { exportCalendar } })
@@ -478,13 +482,13 @@ describe('below 1,100 px', () => {
   })
 
   it('drops the meta, puts the clock behind a button, and shows each day as dots that open the agenda', async () => {
-    const { onSay } = await open({ width: 1000 })
+    const { onClock } = await open({ width: 1240 })
     await screen.findByRole('heading', { name: 'November 2026' })
 
     expect(document.querySelector('.page-h-meta')).toBeNull()
     expect(screen.queryByText(c.clock(HERE))).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: c.clock(HERE) }))
-    expect(onSay).toHaveBeenCalledWith(c.clock(HERE))
+    expect(onClock).toHaveBeenCalledWith(c.clock(HERE))
     expect(screen.queryByRole('button', { name: c.editEvent('Call with Ana') })).toBeNull()
 
     const dots = within(dayCell('2026-11-26')).getByRole('button', { name: c.onDay(1, '2026-11-26') })
@@ -493,6 +497,33 @@ describe('below 1,100 px', () => {
     expect(within(dayCell('2026-11-20')).getByRole('button', { name: c.onDay(1, '2026-11-20') }).querySelector('.cal-dot.overdue')).not.toBeNull()
     await act(async () => void fireEvent.click(dots))
     expect(screen.getByRole('heading', { name: c.rangeTitle('2026-11-26', '2026-12-23') })).toBeTruthy()
+  })
+})
+
+describe("the ◷ button's note", () => {
+  it('goes when the view changes, and when the calendar leaves', async () => {
+    const { onClock, dropClock, unmount } = await open({ width: 1000 })
+    await screen.findByRole('heading', { name: 'November 2026' })
+
+    fireEvent.click(screen.getByRole('button', { name: c.clock(HERE) }))
+    expect(onClock).toHaveBeenCalledTimes(1)
+    await act(async () => void fireEvent.click(within(screen.getByRole('group', { name: c.views })).getByRole('button', { name: c.modes.week })))
+    expect(dropClock).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole('button', { name: c.clock(HERE) }))
+    unmount()
+    expect(dropClock).toHaveBeenCalledTimes(2)
+  })
+
+  it('goes when the window widens past the fold', async () => {
+    const { dropClock } = await open({ width: 1000 })
+    await screen.findByRole('heading', { name: 'November 2026' })
+    fireEvent.click(screen.getByRole('button', { name: c.clock(HERE) }))
+
+    window.innerWidth = 1440
+    await act(async () => void window.dispatchEvent(new Event('resize')))
+    expect(dropClock).toHaveBeenCalledTimes(1)
+    expect(screen.getByText(c.clock(HERE))).toBeTruthy()
   })
 })
 
@@ -532,6 +563,26 @@ describe('in the app', () => {
     await act(async () => void fireEvent.click(within(await screen.findByRole('group', { name: t.plan.modes })).getByRole('button', { name: t.plan.switch.calendar })))
     await waitFor(() => expect(window.location.hash).toBe('#/plan/calendar'))
     expect(await screen.findByRole('button', { name: c.newEvent })).toBeTruthy()
+  })
+
+  it("shows the ◷ zone as a plain note, gone once Plan leaves Calendar", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    window.innerWidth = 1000
+    const { engine } = fakeEngine({ readCalendar: vi.fn(async () => ok<CalendarView>({ events: [CALL], unreadable: 0 })) })
+    window.location.hash = '#/plan/calendar'
+    const workspace = createWorkspace(engine)
+    await act(async () => {
+      render(<App workspace={workspace} engine={engine} />)
+      await workspace.start()
+    })
+    const zone = await screen.findByRole('button', { name: c.clock(hereZone()) })
+
+    await act(async () => void fireEvent.click(zone))
+    expect(workspace.getState().toasts.map(toast => [toast.tone, toast.text])).toEqual([['info', c.clock(hereZone())]])
+    await act(async () => void fireEvent.click(within(screen.getByRole('group', { name: t.plan.modes })).getByRole('button', { name: t.plan.switch.backlog })))
+    await waitFor(() => expect(window.location.hash).toBe('#/plan'))
+    await waitFor(() => expect(workspace.getState().toasts).toEqual([]))
   })
 
   it('a due date opens its quest on the board', async () => {

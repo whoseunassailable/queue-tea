@@ -45,6 +45,14 @@ test.beforeAll(async () => {
   await page.getByRole('button', { name: /^Gait-feedback/ }).click()
 })
 
+// A test that narrows the window puts it back itself, but if it fails or times
+// out before then, the window would stay narrow and every later test here
+// would fail for that. This puts it back whatever happened, the way a
+// finally would, and also after a timeout, which a finally in the test can miss.
+test.afterEach(async () => {
+  await page?.setViewportSize({ width: 1440, height: 900 })
+})
+
 test.afterAll(async () => {
   await app?.close()
   await rm(home, { recursive: true, force: true })
@@ -278,7 +286,8 @@ test('History previews an earlier save, restores it on disk, and keeps the repla
   await versions.nth(1).click()
   await expect(sheet.getByLabel('Saved note text')).toHaveText(original)
   await page.setViewportSize({ width: 760, height: 900 })
-  expect(await sheet.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+  // Polled: the narrow layout applies a frame or two after the resize.
+  await expect.poll(() => sheet.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
   await page.screenshot({ path: '/private/tmp/queue-tea-notes-history-760.png' })
   await sheet.getByRole('button', { name: 'Restore this version' }).click()
   await expect(sheet).toBeHidden()

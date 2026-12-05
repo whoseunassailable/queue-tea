@@ -71,6 +71,14 @@ test.beforeAll(async () => {
   await page.getByRole('link', { name: 'Guild Hall' }).click()
 })
 
+// A test that narrows the window puts it back itself, but if it fails or times
+// out before then, the window would stay narrow and every later test here
+// would fail for that. This puts it back whatever happened, the way a
+// finally would, and also after a timeout, which a finally in the test can miss.
+test.afterEach(async () => {
+  await page?.setViewportSize({ width: 1440, height: 900 })
+})
+
 test.afterAll(async () => {
   await app?.close()
   await rm(home, { recursive: true, force: true })

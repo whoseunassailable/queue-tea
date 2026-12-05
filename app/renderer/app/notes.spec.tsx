@@ -1150,6 +1150,19 @@ describe('the Notes page', () => {
     expect(showNotes).toHaveBeenCalledWith(KEY)
   })
 
+  it('a note file that can’t be read is named under the list, with Show in Finder for its folder', async () => {
+    const notes = memoryNotes([note()])
+    const readNotes = vi.fn(async () => ok<NotesView>({ notes: [note()], unreadable: ['Broken note.md'], folder: FOLDER }))
+    const showNotes = vi.fn(async () => ok(null))
+    await open({ ...notes, readNotes, showNotes })
+
+    const line = await screen.findByText(t.notebook.unreadable(['Broken note.md']))
+    const show = within(line).getByRole('button', { name: t.notebook.showInFinder })
+    expect(show.className).toBe('chip-btn')
+    await act(async () => void fireEvent.click(show))
+    expect(showNotes).toHaveBeenCalledWith(KEY)
+  })
+
   it('BrewQuest’s card counts what it can do, and the inspector shows the saga after filing', async () => {
     const notes = memoryNotes([note({ body: '- [ ] Scan\n- [ ] Report' })])
     await open(notes)

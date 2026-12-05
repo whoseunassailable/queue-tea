@@ -53,6 +53,8 @@ const Card = ({ card, ctx, isBusy, onDrag, onTry, onInspect, onOpenRealm }: { ca
 
   return (
     <li
+      data-realm={realm.key}
+      data-quest={quest.id}
       class={['pl-card', quest.status, isHere ? '' : 'elsewhere', isBlocked ? 'blocked' : ''].filter(c => c !== '').join(' ')}
       draggable={targets.length > 0 && !isBusy}
       onDragStart={event => {

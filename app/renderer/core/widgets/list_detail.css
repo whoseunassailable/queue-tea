@@ -1,4 +1,4 @@
-/* The list-and-details layout Home and Quests share (list_detail.tsx). A page
+/* The list-and-details layout Home, Quests and Plan share (list_detail.tsx). A page
    sets its own widths with the --ld- custom properties; everything else is
    the same on every page. The widths it changes at are DETAIL_FLOATS_BELOW
    and DETAIL_IS_PAGE_BELOW, which set the floating and paged classes. */

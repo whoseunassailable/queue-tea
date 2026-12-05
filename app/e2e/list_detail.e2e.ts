@@ -49,10 +49,13 @@ const TASKS = [
   task({ id: 'won', title: 'An old victory', state: 'done', finished: '2026-10-20T11:00:00+02:00', difficulty: { expected: 'medium', actual: 'medium' } }),
 ]
 
-// Each page on the layout, with the list item that picks a quest and its title.
-const PAGES = [
+// Each page on the layout, with the list item that picks a quest and its
+// title, or null where the item is the title itself.
+const PAGES: { name: string; hash: string; item: string; title: string | null }[] = [
   { name: 'Home', hash: '#/home', item: '.hcard .hc-pick', title: '.hc-title' },
   { name: 'Quests', hash: '#/quests', item: '.qrow-open', title: '.qc-title' },
+  { name: 'Plan backlog', hash: '#/plan', item: '.pl-title', title: null },
+  { name: 'Plan board', hash: '#/plan/board', item: '.pl-card-title', title: null },
 ]
 
 test.beforeAll(async () => {
@@ -78,14 +81,14 @@ const sizeTo = async (width: number) => {
 
 // Opens the page at the top of its list and picks a waiting quest near the
 // top, so a scroll carries its row out of sight. Gives back the row and its title.
-const pickSecond = async (hash: string, item: string, title: string) => {
+const pickSecond = async (hash: string, item: string, title: string | null) => {
   await page.evaluate(h => {
     window.location.hash = h
   }, hash)
   await page.locator('.main').evaluate(main => main.scrollTo(0, 0))
   const picked = page.locator(item).nth(1)
   // Without the main quest's ★, which the details show as a tag of their own.
-  const name = (await picked.locator(title).textContent())!.replace('★', '').trim()
+  const name = (await (title === null ? picked : picked.locator(title)).textContent())!.replace('★', '').trim()
   await picked.click()
 
   return { picked, name }
@@ -145,4 +148,30 @@ test('at 1100 px, Escape closes the details on Quests and focus goes back to the
 
   await expect(page.locator('.ld-detail')).toHaveCount(0)
   await expect(page.locator('.qrow-open').nth(1)).toBeFocused()
+})
+
+for (const width of [1440, 1100]) {
+  test(`at ${width} px, Escape closes the plan on Plan and focus goes back to the picked row`, async () => {
+    await sizeTo(width)
+    const { name: picked } = await pickSecond('#/plan', '.pl-title', null)
+    await expect(page.locator('.ld-detail')).toContainText(picked)
+
+    await page.keyboard.press('Escape')
+
+    await expect(page.locator('.ld-detail')).toHaveCount(0)
+    await expect(page.locator('.pl-title').nth(1)).toBeFocused()
+  })
+}
+
+test('Plan keeps a plan opened in the backlog out of the board', async () => {
+  await sizeTo(1440)
+  const { name: picked } = await pickSecond('#/plan', '.pl-title', null)
+  await expect(page.locator('.ld-detail')).toContainText(picked)
+
+  await page.evaluate(() => {
+    window.location.hash = '#/plan/board'
+  })
+
+  await expect(page.locator('.pl-board')).toBeVisible()
+  await expect(page.locator('.ld-detail')).toHaveCount(0)
 })

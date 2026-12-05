@@ -1208,6 +1208,8 @@ export const t = {
     pane: {
       label: 'Quest plan',
       close: 'Close',
+      closeFloating: 'Close the quest plan',
+      back: '‹ Plan',
       realm: (name: string) => `In ${name}`,
       points: 'Effort points',
       pointsHint: 'A size, never a time. Measured time stays in the Chronicle.',

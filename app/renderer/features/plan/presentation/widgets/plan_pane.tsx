@@ -13,7 +13,9 @@ type Props = {
   onChange: (change: PlanChange, said: string) => Promise<boolean>
   onInspect: (id: string) => void
   onOpenInQuests: (id: string) => void
-  onClose: () => void
+  // Beside the list the plan has its own Close; over it, or as a page, the
+  // layout's ✕ and Back close it, so there's none.
+  onClose?: () => void
 }
 
 // Taking a link off, from whichever end the pane shows it.
@@ -208,7 +210,7 @@ export const PlanPane = ({ realm, quest, isBusy, onChange, onInspect, onOpenInQu
   const children = childrenIn(quest.id, realm.quests)
 
   return (
-    <aside class="pl-pane panel panel-pad" aria-label={t.plan.pane.label}>
+    <aside class="pl-pane detail panel" aria-label={t.plan.pane.label}>
       <div class="pl-pane-head">
         <div>
           <p class="hint">{t.plan.pane.realm(realm.name)}</p>
@@ -219,9 +221,11 @@ export const PlanPane = ({ realm, quest, isBusy, onChange, onInspect, onOpenInQu
             {quest.isSaga && <span class="tag plain">{t.plan.row.saga}</span>}
           </p>
         </div>
-        <button type="button" class="btn" onClick={onClose}>
-          {t.plan.pane.close}
-        </button>
+        {onClose !== undefined && (
+          <button type="button" class="btn" onClick={onClose}>
+            {t.plan.pane.close}
+          </button>
+        )}
       </div>
       {!quest.isSaga && <Points quest={quest} isBusy={isBusy} onChange={onChange} />}
       <Tags quest={quest} isBusy={isBusy} onChange={onChange} />

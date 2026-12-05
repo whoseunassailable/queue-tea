@@ -126,6 +126,23 @@ describe('the list-and-details layout', () => {
     expect(document.activeElement).toBe(document.body)
   })
 
+  it('with nothing to detail, draws no details and no way back, and keeps the list, whatever the width', async () => {
+    const Bare = () => {
+      const layout = useListDetail(true)
+
+      return <ListDetail layout={layout} page="demo" backLabel="‹ Demo" closeLabel="Close the details" list={<p>The list</p>} detail={null} />
+    }
+    render(<Bare />)
+    expect(detail()).toBeNull()
+
+    for (const width of [1000, 800]) {
+      await resize(width)
+      expect(detail()).toBeNull()
+      expect(list()?.textContent).toBe('The list')
+      expect(screen.queryByRole('button', { name: '‹ Demo' })).toBeNull()
+    }
+  })
+
   it('can open already open, for a page reached with an item picked', () => {
     setWidth(1000)
     render(<Page isInitiallyOpen />)

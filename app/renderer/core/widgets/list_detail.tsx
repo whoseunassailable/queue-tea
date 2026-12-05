@@ -6,7 +6,7 @@ import { useWindowWidth } from './window_width'
 import './list_detail.css'
 
 // One list-and-details layout for every page that shows a list with the
-// picked item's details beside it (Home and Quests). Wide, the details sit
+// picked item's details beside it (Home, Quests and Plan). Wide, the details sit
 // beside the list and stay pinned under the top while the list scrolls, with
 // their own scroll when they're taller than the window. Narrower, they float
 // over the list with a close button; narrowest, they're a page of their own
@@ -67,6 +67,8 @@ type Props = {
   detailClass?: string
   header?: ComponentChildren
   list: ComponentChildren
+  // Null when there's nothing to show, as on Plan before a quest is opened:
+  // the list takes the width and the details stay shut, whatever the window.
   detail: ComponentChildren
   backLabel: string
   closeLabel: string
@@ -75,7 +77,9 @@ type Props = {
 }
 
 export const ListDetail = ({ layout, page, listClass, detailClass, header, list, detail, backLabel, closeLabel, pickedSelector }: Props) => {
-  const { mode, isOpen, isPaged, isFloating } = layout
+  const { mode, isPaged, isFloating } = layout
+  const hasDetail = detail !== null && detail !== undefined && detail !== false
+  const isOpen = layout.isOpen && hasDetail
   const back = useRef<HTMLButtonElement>(null)
   const isListShown = !(isPaged && isOpen)
 
@@ -103,7 +107,7 @@ export const ListDetail = ({ layout, page, listClass, detailClass, header, list,
           {backLabel}
         </button>
       )}
-      {layout.isDetailShown && (
+      {layout.isDetailShown && hasDetail && (
         <div class={detailClass === undefined ? 'ld-detail' : `ld-detail ${detailClass}`}>
           {/* Floating, the way to close sits inside the details, in their corner. */}
           {isFloating && !isPaged && (

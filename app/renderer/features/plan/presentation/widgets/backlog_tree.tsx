@@ -45,6 +45,8 @@ const Row = ({ row, picked, opened, dragging, setDragging, actions, onAdding }: 
 
   return (
     <li
+      data-realm={realm.key}
+      data-quest={quest.id}
       class={['pl-row', `d${depth}`, isPicked ? 'picked' : '', row.isContext ? 'context' : '', opened === quest.id ? 'open' : '', isOver ? 'over' : '', quest.status].filter(c => c !== '').join(' ')}
       onDragOver={event => {
         if (!besideDragged()) return

@@ -72,7 +72,7 @@ export const t = {
     reading: 'Reading local branches and observed activity…', checking: 'Reading changes and checking both branches…',
     observed: (at: number) => `Local observation · ${new Date(at).toLocaleTimeString()}`,
     states: { queued: 'Queued', working: 'Working now', needsYou: 'Waiting for you', review: 'Needs your review', paused: 'Paused', unobserved: 'Activity unavailable', merged: 'Merged locally' },
-    graph: 'Commit graph', graphHint: 'Lines follow actual commit parents. Branch names mark their current tips.',
+    graph: 'Commit graph', graphSub: (commits: number, branches: number) => `${commits} ${commits === 1 ? 'commit' : 'commits'} · ${branches} ${branches === 1 ? 'branch' : 'branches'}`, graphHint: 'Lines follow actual commit parents. Branch names mark their current tips.',
     limited: 'Showing the latest 160 commits; older connections continue beyond this view.',
     zoomIn: 'Zoom in', zoomOut: 'Zoom out', fit: 'Fit width', focus: 'Focus working task', pan: 'Scroll to explore branch history',
     all: 'All branches', filter: 'Show branches', noMatch: 'No branches match this filter.',

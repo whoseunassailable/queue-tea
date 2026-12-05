@@ -8,9 +8,12 @@ export const BranchGraph = ({ graph, onSelect }: { graph: Graph; onSelect: (id: 
   const [zoom, setZoom] = useState(1)
   const scroller = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => { setZoom(Math.max(.3, Math.min(1, (scroller.current?.clientWidth || layout.width) / layout.width))) }, [layout.width])
-  return <section class="panel history-graph" aria-label={t.branches.graph}>
+  return <section class="panel panel-pad history-graph" aria-labelledby="graph-h">
+    <div class="sec-row">
+      <h2 id="graph-h">{t.branches.graph}</h2>
+      <span class="sec-sub">{t.branches.graphSub(graph.commits.length, graph.heads.length)}</span>
+    </div>
     <div class="graph-tools">
-      <strong>{t.branches.graph}</strong>
       <button class="btn" type="button" onClick={() => setZoom(Math.max(.5, zoom - .2))} aria-label={t.branches.zoomOut}>−</button>
       <button class="btn" type="button" onClick={() => setZoom(Math.min(2, zoom + .2))} aria-label={t.branches.zoomIn}>+</button>
       <button class="btn" type="button" onClick={() => setZoom(Math.max(.3, Math.min(1, (scroller.current?.clientWidth ?? layout.width) / layout.width)))}>{t.branches.fit}</button>

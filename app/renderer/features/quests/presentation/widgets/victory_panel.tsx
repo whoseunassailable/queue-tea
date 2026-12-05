@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'preact/hooks'
 
 import { GROWS_AT } from '../../../../core/constants/constants'
+import { totalsOf } from '../../../../core/domain/totals'
 import { t } from '../../../../l10n/en'
 import { GoldReward, XpReward } from '../../../../core/widgets/tags'
 import type { Won } from '../../../workspace/state_management/workspace_store'
@@ -25,6 +26,10 @@ export const VictoryPanel = ({ won, isCalm, onClose }: { won: Won; isCalm: boole
   useLayoutEffect(() => close.current?.focus(), [])
   const finished = t.win.finishedAs(t.difficulty[victory.actual], t.difficulty[victory.expected])
   const growsAt = GROWS_AT[victory.stage]
+  // This quest's XP and gold are its own; the level and hoard add up every
+  // record, so they're left off while one can't be read.
+  const totals = totalsOf(victory, victory.unreadable)
+  const known = totals.kind === 'known'
 
   return (
     <div
@@ -55,11 +60,11 @@ export const VictoryPanel = ({ won, isCalm, onClose }: { won: Won; isCalm: boole
           )}
           <p>
             <XpReward xp={victory.xp} />
-            <span>{t.win.toLevel(victory.xpIntoLevel, victory.xpToNextLevel, victory.level + 1)}</span>
+            {known && <span>{t.win.toLevel(victory.xpIntoLevel, victory.xpToNextLevel, victory.level + 1)}</span>}
           </p>
           <p>
             <GoldReward gold={victory.gold} />
-            <span>{t.win.hoard(victory.hoard)}</span>
+            {known && <span>{t.win.hoard(victory.hoard)}</span>}
           </p>
           {victory.newBadges.map(badge => (
             <p key={badge}>
@@ -70,6 +75,7 @@ export const VictoryPanel = ({ won, isCalm, onClose }: { won: Won; isCalm: boole
         </div>
         <p class="win-note">{logPath === null ? finished : `${finished} · ${t.win.rowWent(logPath)}`}</p>
         {victory.didLevelUp && growsAt !== null && <p class="win-note">{t.win.grows(t.stage[victory.stage], growsAt)}</p>}
+        {totals.kind === 'unknown' && <p class="win-note">{t.unreadable.win(totals.line)}</p>}
         <button ref={close} type="button" class="btn primary" onClick={onClose}>
           {t.win.close}
         </button>

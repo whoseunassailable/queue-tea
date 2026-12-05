@@ -13,7 +13,7 @@ import { App } from './app'
 const KEY = 'a-000001'
 const settings = (over: Partial<Settings>): Reply<Settings> => ({ ok: true, data: { sky: 'day', isCalm: false, lastProject: null, folds: {}, terminal: 'terminal', chronicleScope: 'realm', letterKeys: true, realmAccounts: {}, ...over } })
 const page = (over: Partial<SettingsPage>): Reply<SettingsPage> => ({ ok: true, data: { ...SETTINGS_PAGE, ...over } })
-const FAILED: ProjectView = { kind: 'unreadable', key: KEY, name: 'a', reason: "it isn't valid JSON (Unexpected token)", file: '/h/.queue-tea/projects/a-000001.json', isNewer: false, canRestore: true }
+const FAILED: ProjectView = { kind: 'unreadable', key: KEY, name: 'a', reason: "it isn't valid JSON (line 1, column 2)", file: '/h/.queue-tea/projects/a-000001.json', isNewer: false, canRestore: true }
 const NEW_FOLDER: FolderPick = { path: '/p/demo', name: 'demo', key: 'demo-abc123', isKnown: false, isRepo: true }
 
 const open = async (route: string, over: Partial<EngineApi> = {}) => {
@@ -421,7 +421,7 @@ describe('the failed record', () => {
     await open('/home', failing())
 
     expect(screen.getByRole('heading', { name: t.failedRecord.title })).toBeTruthy()
-    expect(screen.getByText("It isn't valid JSON (Unexpected token).")).toBeTruthy()
+    expect(screen.getByText("It isn't valid JSON (line 1, column 2).")).toBeTruthy()
     expect(screen.getByText(FAILED.kind === 'unreadable' ? FAILED.file : '')).toBeTruthy()
     expect(screen.getByText(t.failedRecord.noChange('a'), { exact: false })).toBeTruthy()
   })

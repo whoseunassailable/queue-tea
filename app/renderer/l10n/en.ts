@@ -207,7 +207,29 @@ export const t = {
     noVictories: 'No victories yet. Your first one earns First Flame.',
     noVictoriesHere: 'No victories in this realm yet.',
   },
-  unreadable: { sidebar: "Couldn't read" },
+  unreadable: {
+    sidebar: "Couldn't read",
+    // Totals while a record can't be read: unknown, never the rest's sum.
+    line: (names: string[]) => (names.length === 1 ? `${names[0]}'s record couldn't be read` : `${names.length} records couldn't be read: ${names.join(', ')}`),
+    open: (name: string) => `Open ${name}`,
+    dash: '—',
+    level: 'Lv —',
+    levelHead: 'Level unknown',
+    levelLink: (line: string, name: string) => `Level unknown. ${line}. Open ${name}`,
+    streak: '— days',
+    best: 'best —',
+    streakLink: (line: string) => `Streak unknown. ${line}. Open the chronicle`,
+    goldLink: (line: string) => `Gold unknown. ${line}. Open the hoard`,
+    totals: (line: string, count: number) => `${line}, so your level, gold and badges can't be counted until ${count === 1 ? 'it reads' : 'they read'}.`,
+    leftOut: (line: string, count: number) => `${line}, so ${count === 1 ? "it's" : "they're"} left out of these figures.`,
+    // The Hoard's figure and the words after it: "Unknown total gold".
+    hoardFigure: 'Unknown',
+    hoardGold: 'total gold',
+    realmRow: (name: string) => `${name} · couldn't be read`,
+    dragon: 'Your dragon',
+    unknown: 'unknown',
+    win: (line: string) => `${line}, so your level and hoard aren't shown.`,
+  },
   failedRecord: {
     title: "Couldn't read your task record",
     leftWithCopy: 'It is left as it is. Use the last good copy, try again, or look at the file in ~/.queue-tea/projects.',
@@ -1124,13 +1146,14 @@ export const t = {
       },
       monthName: (day: string) => MONTHS_LONG[Number(day.slice(5, 7)) - 1] ?? '',
     },
-    unreadable: (n: number) => `${plural(n, 'realm', 'realms')} couldn't be read, so ${n === 1 ? 'its quests are' : 'their quests are'} left out.`,
     emptyTitle: 'Nothing to plan yet',
     emptyLine: 'File a quest in Quests, or with /steep in Claude Code, and plan it here.',
     noMatch: 'No quests match these filters.',
     clearFilters: 'Clear filters',
-    summary: (quests: number, points: number, unestimated: number) =>
-      `${plural(quests, 'quest', 'quests')} · ${plural(points, 'effort point', 'effort points')}${unestimated === 0 ? '' : ` · ${unestimated} not estimated`}`,
+    // Sagas are counted apart from quests, the way the board counts, and last,
+    // so a narrow header shortens them away before the effort points.
+    summary: (quests: number, sagas: number, points: number, unestimated: number) =>
+      `${plural(quests, 'quest', 'quests')} · ${plural(points, 'effort point', 'effort points')}${unestimated === 0 ? '' : ` · ${unestimated} not estimated`}${sagas === 0 ? '' : ` · ${plural(sagas, 'saga', 'sagas')}`}`,
     search: 'Search the backlog',
     searchHint: 'Titles and tags',
     filter: { status: 'Status', priority: 'Priority', difficulty: 'Difficulty', realm: 'Realm', tags: 'Tags', openRealm: (name: string) => `${name} (open now)`, noTags: 'No quest has a tag yet.' },
@@ -1209,6 +1232,8 @@ export const t = {
     pane: {
       label: 'Quest plan',
       close: 'Close',
+      closeFloating: 'Close the quest plan',
+      back: '‹ Plan',
       realm: (name: string) => `In ${name}`,
       points: 'Effort points',
       pointsHint: 'A size, never a time. Measured time stays in the Chronicle.',
@@ -1673,7 +1698,6 @@ export const t = {
     noneThisWeek: 'Nothing finished this week yet.',
     noneThatWeek: 'Nothing finished that week.',
     lastWeek: (victories: number, time: string) => `‹ Last week: ${victories === 1 ? '1 victory' : `${victories} victories`} · ${time}`,
-    leftOut: (count: number) => (count === 1 ? "1 realm can't be read, so it's left out." : `${count} realms can't be read, so they're left out.`),
     empty: {
       realm: "Nothing in this realm's chronicle yet",
       all: 'Nothing in your chronicle yet',
@@ -1695,7 +1719,8 @@ export const t = {
   },
   // The mana card and the rest of Right now, on the Chronicle.
   mana: {
-    orb: 'Mana · all realms',
+    orb: 'Mana',
+    orbSub: 'All realms',
     orbLabel: (left: number) => `${left}% of the 5-hour allowance left`,
     left: 'left',
     used: (percent: number, refills: string | null) => (refills === null ? `${percent}% used` : `${percent}% used · refills ${refills}`),
@@ -1704,12 +1729,11 @@ export const t = {
     unknown: 'Not reported yet',
     unknownLine: 'It shows once a Claude Code session has reported it.',
     lastSeen: (percent: number, at: string) => `${percent}% at ${at}, last seen`,
-    today: (day: string) => `Today · ${day}`,
+    today: 'Today',
     onQuests: 'On quests',
     elsewhere: 'Elsewhere',
     boss: 'The boss quest so far',
     active: 'The active quest so far',
-    inRealm: (head: string, realm: string) => `${head} · ${realm}`,
     questLine: (title: string, minutes: string) => `${title} · ${minutes}`,
     messages: 'Messages',
     messagesLine: (understanding: number, improving: number) => `${understanding} understanding · ${improving} improving`,
@@ -1747,6 +1771,17 @@ export const t = {
       nightOwl: () => 'Win a quest between 22:00 and 04:00',
       weekOfFire: (have: number, need: number) => `A ${need}-day streak · best so far ${have}`,
     } satisfies Record<BadgeId, (have: number, need: number) => string>,
+    // What a badge asks, with no count: while a record can't be read the counts
+    // aren't known.
+    badgeNeed: {
+      firstFlame: () => 'Win your first quest',
+      tenTales: (need: number) => `Win ${need} quests`,
+      dragonSlayer: (need: number) => `Win ${need} Hard quests`,
+      sagasEnd: () => 'Win every chapter of a saga',
+      earlyBird: () => 'Win a quest between 05:00 and 09:00',
+      nightOwl: () => 'Win a quest between 22:00 and 04:00',
+      weekOfFire: (need: number) => `Keep a ${need}-day streak`,
+    } satisfies Record<BadgeId, (need: number) => string>,
   },
   helpers: { label: 'Helpers', use: (name: string) => `Use ${name} on this quest` },
   testProfile: {

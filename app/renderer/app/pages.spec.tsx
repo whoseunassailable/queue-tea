@@ -100,6 +100,28 @@ describe('finding the pages', () => {
 })
 
 describe('Chronicle', () => {
+  // Every card titles itself the way the app's other panels do: a serif h2 in
+  // a .sec-row, with any detail in its .sec-sub meta line, never a small
+  // uppercase h3 of its own.
+  it('titles every card with the shared panel title', async () => {
+    await open('/chronicle')
+    await screen.findByRole('heading', { name: t.mana.boss })
+    await screen.findByText('Short branch names')
+    await press(t.chronicle.open('Short branch names'))
+    await screen.findByRole('region', { name: 'Short branch names' })
+
+    const cards = [...document.querySelectorAll<HTMLElement>('main.chron .panel:not(.page-h)')]
+    for (const card of cards) {
+      const title = card.querySelector(':scope > .sec-row > h2')
+      expect(title, card.className).not.toBeNull()
+      expect(card.querySelector(':scope > h2, :scope > h3, :scope > .sec-row > h3')).toBeNull()
+      const by = card.getAttribute('aria-labelledby')
+      if (by !== null) expect(by).toBe(title!.id)
+    }
+    expect(cards.map(card => card.querySelector(':scope > .sec-row > h2')!.textContent)).toEqual([t.mana.orb, t.mana.today, t.mana.boss, t.chronicle.week(true), t.chronicle.wins(true), 'Short branch names'])
+    expect(cards.map(card => card.querySelector(':scope > .sec-row > .sec-sub')?.textContent ?? null)).toEqual([t.mana.orbSub, 'Tue 27', null, null, null, null])
+  })
+
   it('sums up the week', async () => {
     await open('/chronicle')
 
@@ -276,10 +298,13 @@ describe('Chronicle', () => {
     await waitFor(() => expect(engine.readChronicle).toHaveBeenLastCalledWith('a-000001', '2026-10-12'))
   })
 
-  it('says when a broken realm is left out', async () => {
-    await open('/chronicle', { readChronicle: async () => chronicle({ unreadable: 1 }) })
+  it('names a broken realm it left out, with the way to it', async () => {
+    const { workspace } = await open('/chronicle', { readChronicle: async () => chronicle({ unreadable: [{ key: 'b-000002', name: 'side' }] }) })
 
-    expect(await screen.findByText(t.chronicle.leftOut(1))).toBeTruthy()
+    expect(await screen.findByText(t.unreadable.leftOut(t.unreadable.line(['side']), 1), { exact: false })).toBeTruthy()
+    await press(t.unreadable.open('side'))
+    await waitFor(() => expect(workspace.getState().selected).toBe('b-000002'))
+    expect(window.location.hash).toBe('#/home')
   })
 
   it('shows the failure with a way to try again', async () => {
@@ -320,8 +345,9 @@ describe('Chronicle: right now', () => {
     await open('/chronicle')
 
     expect(await screen.findByRole('img', { name: t.mana.orbLabel(38) })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: t.mana.orb })).toBeTruthy()
-    expect(t.mana.orb).toBe('Mana · all realms')
+    const card = screen.getByRole('region', { name: t.mana.orb })
+    expect(within(card).getByText(t.mana.orbSub)).toBeTruthy()
+    expect(t.mana.orbSub).toBe('All realms')
     expect(screen.getByText(t.mana.used(62, null))).toBeTruthy()
   })
 
@@ -348,7 +374,8 @@ describe('Chronicle: right now', () => {
   it("splits today's time", async () => {
     await open('/chronicle')
 
-    const today = await screen.findByRole('region', { name: t.mana.today('Tue 27') })
+    const today = await screen.findByRole('region', { name: t.mana.today })
+    expect(within(today).getByText('Tue 27')).toBeTruthy()
     expect(within(today).getByText('2h 17m')).toBeTruthy()
     expect(within(today).getByText('19m')).toBeTruthy()
   })
@@ -366,7 +393,7 @@ describe('Chronicle: right now', () => {
 
     await press(t.chronicle.allRealms)
 
-    expect(await screen.findByRole('heading', { name: t.mana.inRealm(t.mana.boss, 'a') })).toBeTruthy()
+    await waitFor(() => expect(within(screen.getByRole('region', { name: t.mana.boss })).getByText('a', { selector: '.sec-sub' })).toBeTruthy())
   })
 
     it('calls any other quest in hand the active one', async () => {
@@ -412,7 +439,7 @@ describe('Chronicle: right now', () => {
 
     expect((await screen.findByRole('alert')).textContent).toContain("Couldn't read this realm.")
     expect(screen.getByRole('img', { name: t.mana.orbLabel(38) })).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: t.mana.today('Tue 27') })).toBeNull()
+    expect(screen.queryByRole('heading', { name: t.mana.today })).toBeNull()
     readMana.mockResolvedValueOnce(mana({}))
     await press(t.failed.tryAgain)
     expect(await screen.findByRole('heading', { name: t.mana.boss })).toBeTruthy()
@@ -476,10 +503,32 @@ describe('Hoard', () => {
     expect(document.querySelector('.stage-i.now')?.textContent).toContain(t.hoard.stages.egg)
   })
 
-  it('says when a broken realm is left out', async () => {
-    await open('/hoard', { readHoard: async () => ({ ok: true, data: { ...HOARD, unreadable: 2 } }) })
+  it("while a record can't be read, shows the totals as unknown, never a reset", async () => {
+    const line = t.unreadable.line(['side'])
+    const broken = { ...HOARD, game: { ...HOARD.game, gold: 0, victories: 0, level: 1, xp: 0, stage: 'egg' as const }, unreadable: [{ key: 'c-000003', name: 'side' }] }
+    const { workspace } = await open('/hoard', { readHoard: async () => ({ ok: true, data: broken }) })
 
-    expect(await screen.findByText(t.chronicle.leftOut(2))).toBeTruthy()
+    expect(await screen.findByText(t.unreadable.totals(line, 1), { exact: false })).toBeTruthy()
+    // "Unknown" stands in the figure's place, never a dash that reads as a rule.
+    expect(document.querySelector('.gold-big.unknown')?.textContent).toBe(`${t.unreadable.hoardFigure} ${t.unreadable.hoardGold}`)
+    // The realms that read keep their own gold; the broken one says so.
+    expect(screen.getByText(t.hoard.goldCount(95))).toBeTruthy()
+    expect(screen.getByText(t.unreadable.realmRow('side'))).toBeTruthy()
+    // The dragon: no "you are here", no bar to the next level.
+    expect(screen.getByText(t.unreadable.levelHead)).toBeTruthy()
+    expect(document.querySelector('.stage-i.now, .stage-i.done')).toBeNull()
+    // Every stage past the egg wears the locked look, so none reads as reached.
+    expect([...document.querySelectorAll('.stage-i.locked')].map(li => li.querySelector('b')?.textContent)).toEqual(['Hatchling', 'Young', 'Adult', 'Elder'])
+    expect(document.querySelector('.stage-i:not(.locked)')?.textContent).toContain(t.hoard.stages.egg)
+    expect(screen.queryByText(t.hoard.toLevel(2))).toBeNull()
+    expect(screen.queryByText(t.hoard.noneYet)).toBeNull()
+    // Badges say what they ask, with no count.
+    expect(screen.getByText(t.hoard.badgeNeed.firstFlame())).toBeTruthy()
+    expect(screen.queryByText(t.hoard.earned(1, 1))).toBeNull()
+
+    await press(t.unreadable.open('side'))
+    await waitFor(() => expect(workspace.getState().selected).toBe('c-000003'))
+    expect(window.location.hash).toBe('#/home')
   })
 })
 

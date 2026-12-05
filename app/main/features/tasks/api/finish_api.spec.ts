@@ -206,6 +206,16 @@ describe('Finish quest', () => {
     expect((await retryTaskLog(deps, KEY, 'one', 'log.md')).ok).toBe(false)
   })
 
+  it("with another record unreadable, names it and claims no level-up or new badge", async () => {
+    await seed({ docsLogPath: 'log.md', tasks: [active({ id: 'one', difficulty: { expected: 'hard', actual: null } }), makeTask({ id: 'old', state: 'done', finished: '2026-10-20T10:00:00+01:00', difficulty: { expected: 'hard', actual: 'hard' } })] })
+    await writeFile(join(home, '.queue-tea/projects', 'side-def456.json'), '{ not a record')
+
+    const outcome = data(await finishQuest(deps, KEY, 'one', 'hard', null))
+
+    expect(outcome.victory).toMatchObject({ xp: 50, gold: 50, didLevelUp: false, newBadges: [], unreadable: [{ key: 'side-def456', name: 'side' }] })
+    expect(await readFile(join(home, '.queue-tea/projects', 'side-def456.json'), 'utf8')).toBe('{ not a record')
+  })
+
   it('still finishes when the game can\'t be worked out', async () => {
     await seed({ docsLogPath: 'log.md', tasks: [active({ id: 'one' })] })
     const list = deps.host.list

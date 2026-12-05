@@ -4,7 +4,7 @@ import { MESSAGES } from '../../../core/messages'
 import { Refusal, reply } from '../../../core/reply'
 import type { GameDeps } from '../../game/api/game_api'
 import { isProjectKey } from '../../projects/api/projects_api'
-import { scanRecords } from '../../projects/data/projects_source'
+import { scanRecords, splitScanned } from '../../projects/data/projects_source'
 import { chronicleOf, hasTimeThisWeek } from '../domain/chronicle'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -20,9 +20,10 @@ export const readChronicle = (d: GameDeps, scope: unknown, day: unknown): Promis
     const every = await scanRecords(d.host, d.home, d.log)
     const scanned = every.filter(s => scope === null || s.key === scope)
     if (scope !== null && scanned.length === 0) throw new Refusal(MESSAGES.unknownProject)
-    const records = scanned.flatMap(s => (s.kind === 'readable' ? [s.record] : []))
+    const { readable, unreadable } = splitScanned(scanned)
+    const records = readable.map(s => s.record)
     const today = dayKey(d.now(), d.offsetMinutes())
     const others = scope === null ? [] : every.flatMap(s => (s.kind === 'readable' && s.key !== scope && hasTimeThisWeek(s.record, today) ? [s.record.project.name] : []))
 
-    return { ...chronicleOf(records, day ?? today, today), unreadable: scanned.length - records.length, others }
+    return { ...chronicleOf(records, day ?? today, today), unreadable, others }
   })

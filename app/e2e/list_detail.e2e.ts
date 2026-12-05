@@ -125,6 +125,56 @@ for (const width of [1440, 1100, 900]) {
   }
 }
 
+// Floating, Plan's details start under its header, which holds the view
+// switch, Filters and saved views, and rise only to the title strip once the
+// header has scrolled away.
+for (const width of [1100, 900]) {
+  for (const { name, hash, item } of PAGES.filter(p => p.name.startsWith('Plan'))) {
+    test(`at ${width} px, ${name}'s floating plan starts under the page header, so its views and filters stay in reach`, async () => {
+      await sizeTo(width)
+      await pickSecond(hash, item, null)
+      const float = page.locator('.ld-detail')
+      await expect(float).toBeVisible()
+      const header = (await page.locator('.page-h').boundingBox())!
+      const topOf = async () => (await float.boundingBox())!.y
+
+      await expect.poll(topOf).toBeGreaterThanOrEqual(header.y + header.height)
+      // A trial click fails if anything covers the button.
+      await page.getByRole('button', { name: 'Board', exact: true }).click({ trial: true })
+      await page.getByRole('button', { name: 'Filters', exact: true }).click({ trial: true })
+
+      await page.locator('.main').evaluate(main => main.scrollTo(0, main.scrollHeight))
+      const strip = (await page.getByTestId('title-bar').boundingBox())!
+      await expect.poll(topOf).toBeLessThan(header.y + header.height)
+      expect(await topOf()).toBeGreaterThanOrEqual(strip.y + strip.height)
+    })
+  }
+}
+
+test('at 1100 px, with a plan open over the backlog, Board still switches to the board', async () => {
+  await sizeTo(1100)
+  await pickSecond('#/plan', '.pl-title', null)
+  await expect(page.locator('.ld-detail')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Board', exact: true }).click()
+
+  await expect(page.locator('.pl-board')).toBeVisible()
+})
+
+for (const width of [1440, 1100]) {
+  test(`at ${width} px, the board marks the card whose plan is open, as the backlog marks its row`, async () => {
+    await sizeTo(width)
+    const { name: picked } = await pickSecond('#/plan/board', '.pl-card-title', null)
+    await expect(page.locator('.ld-detail')).toContainText(picked)
+
+    const open = page.locator('.pl-card.open')
+    await expect(open).toHaveCount(1)
+    await expect(open).toHaveAttribute('aria-current', 'true')
+    await expect(open.locator('.pl-card-title')).toHaveText(picked)
+    await expect(page.locator('.pl-card[aria-current]')).toHaveCount(1)
+  })
+}
+
 for (const { name, hash, item, title } of PAGES) {
   test(`at 760 px, ${name} shows the picked quest's details as a page, and Back returns to the list`, async () => {
     await sizeTo(760)

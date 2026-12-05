@@ -130,6 +130,17 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
   const openedRealm = opened === null ? undefined : realmOf(opened.realm)
   const openedQuest: PlanQuest | undefined = opened === null ? undefined : openedRealm?.quests.find(q => q.id === opened.id)
 
+  // The board's swimlanes sit in the header's tools row, with the filters.
+  const lanesSwitch = isBoard && (
+    <div class="seg pl-lanes" role="group" aria-label={t.plan.lanes.label}>
+      <span class="hint">{t.plan.lanes.label}</span>
+      {PLAN_LANES.map((lanes: PlanLanes) => (
+        <button key={lanes} type="button" class={state.lanes === lanes ? 'on' : undefined} aria-pressed={state.lanes === lanes} onClick={() => setState({ ...state, lanes })}>
+          {t.plan.lanes[lanes]}
+        </button>
+      ))}
+    </div>
+  )
   const filterBar = (
     <PlanFilterBar
       state={state}
@@ -149,6 +160,7 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
         say(said, 'success')
       }}
       newId={props.newId ?? newViewId}
+      lanes={lanesSwitch}
     />
   )
 
@@ -264,14 +276,6 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
 
     return (
       <>
-        <div class="seg pl-lanes" role="group" aria-label={t.plan.lanes.label}>
-          <span class="hint">{t.plan.lanes.label}</span>
-          {PLAN_LANES.map((lanes: PlanLanes) => (
-            <button key={lanes} type="button" class={state.lanes === lanes ? 'on' : undefined} aria-pressed={state.lanes === lanes} onClick={() => setState({ ...state, lanes })}>
-              {t.plan.lanes[lanes]}
-            </button>
-          ))}
-        </div>
         {cards.length === 0 ? (
           <NoMatch isFiltered={isFilteredNow} onClear={() => setState({ ...state, filters: NO_FILTERS, search: '' })} />
         ) : (
@@ -285,6 +289,7 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
             onRefused={text => say(text)}
             onInspect={openPlan}
             onOpenRealm={props.onOpenRealm}
+            opened={opened}
           />
         )}
       </>

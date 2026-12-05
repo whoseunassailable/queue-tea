@@ -46,6 +46,13 @@
 /* 900 to 1,179 px: the list takes the width and the details float over it. */
 .rm .ld.floating {
   position: relative;
+  /* Where the list starts in the window. ListDetail measures it while the
+     details float, on every scroll and resize; this is only the first guess.
+     The details start there, under the page's header and its controls, and
+     rise no higher than just under the title strip once the header scrolls
+     away. */
+  --ld-list-top: calc(var(--title-bar) + 120px);
+  --ld-float-top: max(calc(var(--title-bar) + var(--space-3)), var(--ld-list-top));
 }
 
 .rm .ld.floating .ld-list {
@@ -55,11 +62,11 @@
 .rm .ld.floating .ld-detail {
   position: fixed;
   z-index: var(--layer-floating);
-  top: calc(var(--title-bar) + 120px);
+  top: var(--ld-float-top);
   right: var(--space-4);
   width: var(--width-detail);
   max-width: calc(100vw - var(--space-8));
-  max-height: calc(100vh - var(--title-bar) - 136px);
+  max-height: calc(100vh - var(--ld-float-top) - var(--space-4));
   box-shadow: var(--shadow-float);
   border-radius: var(--radius-panel);
 }

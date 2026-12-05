@@ -89,6 +89,23 @@ describe('the list-and-details layout', () => {
     expect(detail()).toBeNull()
   })
 
+  it('floating, tells the details where the list starts, again on every scroll, and forgets it once they close', () => {
+    setWidth(1100)
+    render(<Page />)
+    let top = 240
+    list()!.getBoundingClientRect = () => ({ top }) as DOMRect
+
+    fireEvent.click(screen.getByRole('button', { name: 'Second' }))
+    expect(root().style.getPropertyValue('--ld-list-top')).toBe('240px')
+
+    top = -600
+    fireEvent.scroll(document.body)
+    expect(root().style.getPropertyValue('--ld-list-top')).toBe('-600px')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close the details' }))
+    expect(root().style.getPropertyValue('--ld-list-top')).toBe('')
+  })
+
   it('after ✕, gives focus back to the picked item in the list', () => {
     setWidth(1100)
     render(<Page />)

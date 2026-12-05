@@ -104,7 +104,8 @@
 }
 
 .rm .pl-row.picked,
-.rm .pl-row.open {
+.rm .pl-row.open,
+.rm .pl-card.open {
   background: var(--sel);
 }
 

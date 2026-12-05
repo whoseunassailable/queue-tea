@@ -48,6 +48,7 @@ const Row = ({ row, picked, opened, dragging, setDragging, actions, onAdding }: 
       data-realm={realm.key}
       data-quest={quest.id}
       class={['pl-row', `d${depth}`, isPicked ? 'picked' : '', row.isContext ? 'context' : '', opened === quest.id ? 'open' : '', isOver ? 'over' : '', quest.status].filter(c => c !== '').join(' ')}
+      aria-current={opened === quest.id ? 'true' : undefined}
       onDragOver={event => {
         if (!besideDragged()) return
         event.preventDefault()

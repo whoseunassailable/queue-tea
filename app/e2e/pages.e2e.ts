@@ -218,7 +218,7 @@ test('every Chronicle card wears the one panel title, at every width', async () 
 
 test('#/mana opens the Chronicle and leaves no step in the history', async () => {
   await page.evaluate(() => void (window.location.hash = '#/home'))
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeAttached()
   const entries = await page.evaluate(() => window.history.length)
   await page.evaluate(() => void (window.location.hash = '#/mana'))
 

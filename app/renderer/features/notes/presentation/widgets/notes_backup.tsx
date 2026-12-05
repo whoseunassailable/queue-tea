@@ -52,11 +52,7 @@ export const useNotesBackup = ({ engine, realm, onView, onRefresh }: { engine: E
       }
     }
   }
-  const close = () => {
-    const kind = outcome?.kind
-    setOutcome(null)
-    if (kind !== undefined) requestAnimationFrame(() => buttons.current[kind]?.focus())
-  }
+  const close = () => setOutcome(null)
 
   const links = (
     <>
@@ -73,7 +69,7 @@ export const useNotesBackup = ({ engine, realm, onView, onRefresh }: { engine: E
     </>
   )
   const dialog = outcome !== null && (
-    <Dialog title={outcome.title} onCancel={close} onSubmit={() => (outcome.isFailed ? void run(outcome.kind) : close())}>
+    <Dialog title={outcome.title} returnFocus={() => buttons.current[outcome.kind]} onCancel={close} onSubmit={() => (outcome.isFailed ? void run(outcome.kind) : close())}>
       {outcome.lines.map(line => (
         <p key={line} class="form-line" role={outcome.isFailed ? 'alert' : undefined}>
           {line}

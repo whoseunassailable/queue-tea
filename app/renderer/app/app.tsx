@@ -402,7 +402,7 @@ export const App = ({ workspace, engine }: { workspace: Workspace; engine: Engin
     }
     tellTrayChanged(key)
     // On Tea-cide's own page the new card in the tray says it; elsewhere a toast does, with the way there.
-    if (route !== ROUTES.guildTeacide) workspace.say({ tone: 'success', text: t.teacide.captured(answer.data.label), action: { label: t.teacide.openTray, run: () => go(ROUTES.guildTeacide) } })
+    if (route !== ROUTES.guildTeacide) workspace.say({ tone: 'success', text: t.teacide.captured(answer.data.label), action: { label: t.teacide.openTray, run: () => go(ROUTES.guildTeacide), isGoing: true } })
   }
   useEffect(() => engine.onMenu(item => latestMenu.current(item)), [engine])
 

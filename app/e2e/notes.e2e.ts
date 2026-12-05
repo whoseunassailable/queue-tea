@@ -144,6 +144,8 @@ test('dragging BrewQuest highlights notes and opens their review without filing;
   await button.focus()
   await button.press('Enter')
   await expect(sheet).toBeVisible()
+  // Opened by keyboard, focus is in the sheet, never left on the page behind it.
+  await expect.poll(() => sheet.evaluate(box => box.contains(document.activeElement))).toBe(true)
   await page.keyboard.press('Escape')
   await expect(button).toBeFocused()
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -165,6 +167,16 @@ test('BrewQuest files the checklist as a saga in the realm’s queue, linked bac
   expect(tasks[1]!.description).toBe('From the note "Bug Bounty Helper" in Notes.')
   const about = page.getByRole('complementary', { name: 'About this note' })
   await expect(about.getByRole('button', { name: 'Open Scan dependencies in Quests' })).toBeVisible()
+
+  // Opened again by keyboard, the filed parent's box can't be unticked, so
+  // focus goes to the first control that takes it, never to the page behind.
+  const turn = page.getByRole('button', { name: 'Turn into quests…' })
+  await turn.focus()
+  await turn.press('Enter')
+  await expect(sheet).toBeVisible()
+  await expect.poll(() => sheet.evaluate(box => box.contains(document.activeElement))).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(turn).toBeFocused()
 
   await about.getByRole('button', { name: 'Open Scan dependencies in Quests' }).click()
   expect(page.url()).toContain('#/quests')

@@ -2148,6 +2148,7 @@ export const t = {
       counter: (i: number, n: number) => `Finding ${i} of ${n}`,
       previous: 'Previous finding',
       next: 'Next finding',
+      pagerLabel: 'Findings',
       thumbsLabel: 'Screenshots',
       noShot: 'No screenshot for this round.',
       choicesLabel: 'What happens to this finding',

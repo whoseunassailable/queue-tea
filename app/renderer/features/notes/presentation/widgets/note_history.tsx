@@ -5,14 +5,13 @@ import type { Note, NoteSave, NoteVersion } from '../../../../../shared/notes'
 import { ask } from '../../../../core/api/engine_client'
 import { Dialog } from '../../../../core/widgets/dialog'
 import { Failed, Loading, Spinner } from '../../../../core/widgets/states'
-import { useWindowKeys } from '../../../../core/widgets/window_keys'
 import { t } from '../../../../l10n/en'
 
 type Read<T> = { kind: 'loading' } | { kind: 'failed'; message: string } | { kind: 'ready'; data: T }
 type Saved = Extract<NoteSave, { kind: 'saved' }>
-type Props = { engine: EngineApi; realm: string; note: Note; onClose: () => void; onRestored: (saved: Saved) => void; onRefresh: () => void }
+type Props = { engine: EngineApi; realm: string; note: Note; returnFocus?: () => HTMLElement | null | undefined; onClose: () => void; onRestored: (saved: Saved) => void; onRefresh: () => void }
 
-export const NoteHistory = ({ engine, realm, note, onClose, onRestored, onRefresh }: Props) => {
+export const NoteHistory = ({ engine, realm, note, returnFocus, onClose, onRestored, onRefresh }: Props) => {
   const [versions, setVersions] = useState<Read<NoteVersion[]>>({ kind: 'loading' })
   const [selected, setSelected] = useState<string | null>(null)
   const [preview, setPreview] = useState<Read<Note>>({ kind: 'loading' })
@@ -21,7 +20,6 @@ export const NoteHistory = ({ engine, realm, note, onClose, onRestored, onRefres
   const [isRestoring, setRestoring] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const [hasConflict, setConflict] = useState(false)
-  const content = useRef<HTMLDivElement>(null)
   const restoring = useRef(false)
 
   useEffect(() => {
@@ -47,24 +45,6 @@ export const NoteHistory = ({ engine, realm, note, onClose, onRestored, onRefres
     return () => { isHere = false }
   }, [selected, previewAttempt])
 
-  // Keep Tab inside the modal, including while its asynchronous content changes.
-  useWindowKeys(event => {
-    if (event.key !== 'Tab') return
-    const dialog = content.current?.closest('[role="dialog"]')
-    if (dialog === null || dialog === undefined) return
-    const stops = [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled), [tabindex="0"]')]
-    const first = stops[0]
-    const last = stops.at(-1)
-    const isOffStop = !stops.includes(document.activeElement as HTMLElement)
-    if (event.shiftKey && (document.activeElement === first || isOffStop)) {
-      event.preventDefault()
-      last?.focus()
-    } else if (!event.shiftKey && (document.activeElement === last || isOffStop)) {
-      event.preventDefault()
-      first?.focus()
-    }
-  })
-
   const isCurrent = preview.kind === 'ready' && preview.data.stamp === note.stamp
   const restore = async () => {
     if (restoring.current || hasConflict || selected === null || preview.kind !== 'ready' || isCurrent) return
@@ -83,8 +63,8 @@ export const NoteHistory = ({ engine, realm, note, onClose, onRestored, onRefres
   }
 
   return (
-    <Dialog isSheet title={t.notebook.history.title(note.title)} onCancel={() => { if (!restoring.current) onClose() }} onSubmit={() => void restore()}>
-      <div class="nt-history" ref={content} aria-busy={isRestoring}>
+    <Dialog isSheet title={t.notebook.history.title(note.title)} returnFocus={returnFocus} onCancel={() => { if (!restoring.current) onClose() }} onSubmit={() => void restore()}>
+      <div class="nt-history" aria-busy={isRestoring}>
         <p class="hint">{t.notebook.history.policy}</p>
         {versions.kind === 'loading' && <Loading line={t.notebook.history.loading} />}
         {versions.kind === 'failed' && <Failed message={versions.message} onRetry={() => setReadAttempt(n => n + 1)} />}

@@ -44,6 +44,18 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
+describe("Home's page heading", () => {
+  it('is one h1 named Home, read out but not drawn, ahead of the quest in hand\'s title', async () => {
+    await open(inHand([MANA]))
+
+    const headings = screen.getAllByRole('heading', { level: 1 })
+    expect(headings.map(heading => heading.textContent)).toEqual([t.nav.home, 'Mana tracking'])
+    expect(headings[0]?.className).toBe('visually-hidden')
+    expect(headings[0]?.closest('.ld-detail')).toBeNull()
+    expect(headings[1]?.closest('.ld-detail')).not.toBeNull()
+  })
+})
+
 describe('picking a quest on Home', () => {
   it('shows the quest in hand that was clicked, then the waiting one clicked next', async () => {
     await open(inHand([MANA, RECIPE]))

@@ -12,6 +12,10 @@ export const SAVED_MS = 1_200
 export const TOAST_MS = 4_000
 export const TOAST_ACTION_MS = 6_000
 export const TOASTS_SHOWN = 3
+
+// How long, after a dialog closes with nothing to give focus back to, focus
+// that falls to nothing still goes to the heading of the page that draws.
+export const FOCUS_SETTLE_MS = 1_000
 export const UNDO_DEPTH = 20
 
 // How long the dragon enjoys a pat.

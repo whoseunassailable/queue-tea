@@ -3,9 +3,10 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { EngineApi, TasteShot } from '../../../../../shared/engine_api'
 import type { TasteChoice } from '../../../../../../types'
 import { ask } from '../../../../core/api/engine_client'
+import { useModalFocus } from '../../../../core/widgets/modal_focus'
 import { Portal } from '../../../../core/widgets/portal'
 import { Spinner } from '../../../../core/widgets/states'
-import { useWindowKeys } from '../../../../core/widgets/window_keys'
+import { useModalKeys } from '../../../../core/widgets/window_keys'
 import { hrefOf, ROUTES } from '../../../../config/routing/routes'
 import { t } from '../../../../l10n/en'
 import { askNotes } from '../../../notes/presentation/state_management/notes_asks'
@@ -48,6 +49,8 @@ export const TasteSheet = ({ engine, realm, questId, questTitle, round, rows, sh
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const box = useRef<HTMLDivElement>(null)
+  const undoButton = useRef<HTMLButtonElement>(null)
+  useModalFocus(box, onClose)
   useLayoutEffect(() => {
     box.current?.querySelector<HTMLElement>('.tq-choices button')?.focus()
   }, [])
@@ -100,6 +103,12 @@ export const TasteSheet = ({ engine, realm, questId, questTitle, round, rows, sh
       setFailure(saved.message)
       return
     }
+    // Undo goes once its decision is undone: focus held on it moves to the
+    // choice that was undone, beside it, where the reviewer picks again,
+    // rather than to the dialog's first control at the top (modal_focus).
+    if (next === null && picked !== null && document.activeElement === undoButton.current) {
+      box.current?.querySelector<HTMLElement>(`.tq-choices [data-choice="${picked}"]`)?.focus()
+    }
     setChosen(was => ({ ...was, [row.index]: next }))
     onChanged()
     // A choice moves on to the next finding still waiting; undo stays put.
@@ -114,7 +123,7 @@ export const TasteSheet = ({ engine, realm, questId, questTitle, round, rows, sh
   }
   const move = (by: number) => goTo(at + by)
 
-  useWindowKeys(event => {
+  useModalKeys(box, event => {
     if (event.metaKey || event.ctrlKey || event.altKey) return
     const key = event.key.toLowerCase()
     if (event.key === 'Escape') {
@@ -148,7 +157,9 @@ export const TasteSheet = ({ engine, realm, questId, questTitle, round, rows, sh
         <div ref={box} class="sheet panel tq-sheet" role="dialog" aria-modal="true" aria-label={t.taste.sheet.title}>
           <div class="tq-sheet-head">
             <h2 class="sheet-title">{t.taste.sheet.title}</h2>
-            <span class="tq-nav">
+            {/* One group, so Next disabled under the focus on the last
+                finding hands it to Previous beside it (modal_focus). */}
+            <span class="tq-nav" role="group" aria-label={t.taste.sheet.pagerLabel}>
               <button type="button" class="link-btn" aria-label={t.taste.sheet.previous} disabled={at === 0} onClick={() => move(-1)}>
                 ↑
               </button>
@@ -212,11 +223,15 @@ export const TasteSheet = ({ engine, realm, questId, questTitle, round, rows, sh
                     <button
                       key={c}
                       type="button"
+                      data-choice={c}
                       class={cls}
                       aria-pressed={choice === c}
                       aria-keyshortcuts={KEY_OF[c]}
                       title={isSuggested ? t.taste.sheet.suggested : undefined}
-                      disabled={busy}
+                      // Marked, not disabled, while the decision saves: a
+                      // disabled button lets go of the focus, and the keyboard
+                      // reviewer's place with it. `decide` ignores the press.
+                      aria-disabled={busy}
                       onMouseEnter={() => setHovered(c)}
                       onMouseLeave={() => setHovered(null)}
                       onFocus={() => setHovered(c)}
@@ -231,7 +246,7 @@ export const TasteSheet = ({ engine, realm, questId, questTitle, round, rows, sh
                   )
                 })}
                 {picked !== null && (
-                  <button type="button" class="link-btn" aria-keyshortcuts="U" disabled={busy} onClick={() => void decide(null)}>
+                  <button ref={undoButton} type="button" class="link-btn" aria-keyshortcuts="U" aria-disabled={busy} onClick={() => void decide(null)}>
                     {t.taste.sheet.undo}
                     <span class="tq-key" aria-hidden="true">
                       U

@@ -399,10 +399,10 @@ export const NoteWorkspace = ({ engine, realm, realmName, note, notes, folders, 
     onBrewHandled()
     void brew()
   }, [isBrewRequested])
-  const closeBrew = () => {
-    setBrewing(false)
-    brewButton.current?.querySelector('button')?.focus()
-  }
+  const closeBrew = () => setBrewing(false)
+  // A drag opens the review as well as the button, and either way focus comes
+  // back to the button.
+  const brewReturn = () => brewButton.current?.querySelector('button')
   const openHistory = async () => {
     setOpeningHistory(true)
     // Typing while a save is pending can schedule another one. Drain it before
@@ -412,10 +412,7 @@ export const NoteWorkspace = ({ engine, realm, realmName, note, notes, folders, 
     if (isSaved) setHistoryNote({ ...note, ...latest.current, stamp: stamp.current })
     setOpeningHistory(false)
   }
-  const closeHistory = () => {
-    setHistoryNote(null)
-    historyButton.current?.focus()
-  }
+  const closeHistory = () => setHistoryNote(null)
   const closeDetails = () => {
     setDetailsOpen(false)
     detailsButton.current?.focus()
@@ -793,8 +790,8 @@ export const NoteWorkspace = ({ engine, realm, realmName, note, notes, folders, 
         </aside>
       )}
       {isMeetingOpen && <MeetingSheet meeting={draft.meeting} here={here} onSave={saveMeeting} onClose={() => setMeetingOpen(false)} />}
-      {isBrewing && <BrewSheet engine={engine} realm={realm} realmName={realmName} note={shown} quests={quests} onFiled={actions.onFiled} onRefresh={actions.onRefresh} onClose={closeBrew} />}
-      {historyNote !== null && <NoteHistory engine={engine} realm={realm} note={historyNote} onClose={closeHistory} onRefresh={actions.onRefresh} onRestored={saved => {
+      {isBrewing && <BrewSheet engine={engine} realm={realm} realmName={realmName} note={shown} quests={quests} onFiled={actions.onFiled} onRefresh={actions.onRefresh} returnFocus={brewReturn} onClose={closeBrew} />}
+      {historyNote !== null && <NoteHistory engine={engine} realm={realm} note={historyNote} returnFocus={() => historyButton.current} onClose={closeHistory} onRefresh={actions.onRefresh} onRestored={saved => {
         adopt(saved.note)
         actions.onSaved(saved.view)
         actions.onHeld(note.id, null)

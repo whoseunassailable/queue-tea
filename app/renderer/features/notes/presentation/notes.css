@@ -72,7 +72,7 @@
 .rm .nt-title, .rm .nt-body { width: 100%; max-width: 640px; }
 .rm .nt-templates { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 640px; }
 .rm .nt-templates .sub { margin-right: 4px; }
-.rm .nt-title .input { width: 100%; box-sizing: border-box; height: auto; padding: 2px 0; border: none; border-radius: 0; background: transparent; box-shadow: none; font-family: 'Marcellus', Georgia, serif; font-size: 26px; line-height: 34px; color: var(--ink); }
+.rm .nt-title .input { width: 100%; box-sizing: border-box; height: auto; padding: 2px 0; border: none; border-radius: 0; background: transparent; box-shadow: none; font-family: var(--font-title); font-size: 26px; line-height: 34px; color: var(--ink); }
 .rm .nt-body { position: relative; flex: 1; display: flex; }
 /* The page to write on: calm, spacious, at most 640 px wide. */
 .rm .nt-text { flex: 1; width: 100%; box-sizing: border-box; min-height: 48vh; resize: none; padding: 4px 0; border: none; background: transparent; color: var(--ink); font: 15px/1.7 'Nunito Sans', -apple-system, system-ui, sans-serif; }
@@ -231,7 +231,7 @@
 .rm .nt-read p, .rm .nt-read ul, .rm .nt-read ol, .rm .nt-read pre, .rm .nt-read blockquote, .rm .nt-read .nt-md-table, .rm .nt-read .nt-md-callout { margin: 0 0 10px; }
 .rm .nt-read ul, .rm .nt-read ol { padding-left: 22px; }
 .rm .nt-read li > div > :last-child, .rm .nt-read li > :last-child { margin-bottom: 0; }
-.rm .nt-md-h { margin: 18px 0 6px; font-family: 'Marcellus', Georgia, serif; font-weight: 400; line-height: 1.3; letter-spacing: normal; text-transform: none; color: var(--ink); }
+.rm .nt-md-h { margin: 18px 0 6px; font-family: var(--font-title); font-weight: 400; line-height: 1.3; letter-spacing: normal; text-transform: none; color: var(--ink); }
 .rm .nt-md-h[data-depth='1'] { font-size: 22px; }
 .rm .nt-md-h[data-depth='2'] { font-size: 19px; }
 .rm .nt-md-h[data-depth='3'] { font-size: 17px; }

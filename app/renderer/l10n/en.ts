@@ -1702,7 +1702,7 @@ export const t = {
     rules: (tokens: string, percent: number) => `A fresh conversation starts past ${tokens} tokens, and a handoff note is written at ${percent}% used.`,
     unknown: 'Not reported yet',
     unknownLine: 'It shows once a Claude Code session has reported it.',
-    lastSeen: (percent: number, at: string) => `${percent}% at ${at}, last seen`,
+    lastSeen: (at: string) => `Last seen at ${at}.`,
     today: (day: string) => `Today · ${day}`,
     onQuests: 'On quests',
     elsewhere: 'Elsewhere',

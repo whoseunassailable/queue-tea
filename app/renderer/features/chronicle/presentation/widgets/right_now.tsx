@@ -8,6 +8,7 @@ const ATTENTION_PERCENT = 90
 const Orb = ({ allowance, view }: { allowance: ManaAllowance; view: ManaView }) => {
   const left = manaLeft(allowance)
   const used = Math.round(allowance.percent)
+  const seen = clockTime(allowance.seenAt)
   const rules = t.mana.rules(view.options.freshAtTokens.toLocaleString('en-US'), view.options.handoffAtPercent)
 
   return (
@@ -24,8 +25,12 @@ const Orb = ({ allowance, view }: { allowance: ManaAllowance; view: ManaView }) 
         </div>
       </div>
       <div class="chron-mana-text">
-        <p class="big mana-used">{allowance.isStale ? t.mana.lastSeen(used, clockTime(allowance.seenAt)) : t.mana.used(used, refillTime(allowance))}</p>
-        <p class="card-note">{allowance.isStale ? rules : `${t.mana.from(clockTime(allowance.seenAt))} ${rules}`}</p>
+        <p class="big mana-used">{t.mana.used(used, allowance.isStale ? null : refillTime(allowance))}</p>
+        {/* When the reading is old the note says so first, and that line stays
+            when the card is narrow. */}
+        <p class={allowance.isStale ? 'card-note stale' : 'card-note'}>
+          <span>{allowance.isStale ? t.mana.lastSeen(seen) : t.mana.from(seen)}</span> <span class="mana-rules">{rules}</span>
+        </p>
       </div>
     </div>
   )

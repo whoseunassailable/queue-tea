@@ -526,19 +526,28 @@ body,
     box-shadow: 0 0 0 2px var(--line), 0 0 14px rgba(59, 166, 214, 0.4);
   }
 
+  /* Set high, so at this size the word sits above the liquid as it does in
+     the big orb. */
   .rm .chron-mana .mana-orb .read {
-    padding-top: var(--space-3h);
+    padding-top: var(--space-2);
   }
 
   .rm .chron-mana .mana-orb .read b {
     font-size: var(--text-section);
-    line-height: 20px;
+    line-height: 18px;
   }
 
-  /* Only the note under a live reading folds: with no reading yet, its line
-     says why. */
-  .rm .chron-mana .mana-orb .read span,
-  .rm .chron-mana-body .card-note,
+  /* The orb's word shrinks but stays, so its figure never reads as a second
+     "used". */
+  .rm .chron-mana .mana-orb .read span {
+    font-size: var(--text-caption);
+    line-height: 11px;
+  }
+
+  /* The note under a live reading folds. An old reading keeps the line that
+     says when it was seen, and with no reading yet its line says why. */
+  .rm .chron-mana-body .card-note:not(.stale),
+  .rm .chron-mana-body .mana-rules,
   .rm .chron-quest .kv {
     display: none;
   }
@@ -1594,6 +1603,14 @@ body,
   .rm .gh-chip b,
   .rm .gh-chip .hud-stack {
     display: none;
+  }
+}
+
+/* Tea-cide's narrow HUD drops each chip's second line, but mana's is its
+   figure: without it the bar says nothing. */
+@media (max-width: 1100px) {
+  .rm:has(.tc-page) .hud-chip.mana .hud-sub {
+    display: inline;
   }
 }
 

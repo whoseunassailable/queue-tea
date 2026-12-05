@@ -143,6 +143,22 @@ test('Chronicle shows mana, today and the boss right now, and the week by quest'
   await shot('chronicle-now')
 })
 
+test("narrow, the orb still says its figure is what's left", async () => {
+  // Beside "62% used", a bare "38%" reads as a second figure for the same thing.
+  await sizeTo(1100, 900)
+  try {
+    const orb = page.locator('.chron-mana .mana-orb')
+    const word = orb.locator('.read span')
+    await expect(word).toBeVisible()
+    await expect(word).toHaveText('left')
+    const [inner, outer] = [await word.boundingBox(), await orb.boundingBox()]
+    expect(inner!.y + inner!.height).toBeLessThanOrEqual(outer!.y + outer!.height)
+    await expect(page.locator('.chron-mana .mana-used')).toHaveText(/^62% used/)
+  } finally {
+    await sizeTo(1440, 900)
+  }
+})
+
 test('#/mana opens the Chronicle and leaves no step in the history', async () => {
   await page.evaluate(() => void (window.location.hash = '#/home'))
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()

@@ -706,11 +706,6 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
   /* Narrow, the finding gets the height: the header keeps its name, and
      the decisions stay at the foot of the window while the finding scrolls. */
   .rm .tc-page .page-h-lede{display:none}
-  /* Only on this page: the realm's status keeps one short row, so the finding starts higher. */
-  .rm:has(.tc-page) .hud{gap:8px}
-  .rm:has(.tc-page) .hud-chip{min-height:40px;padding:4px 12px}
-  .rm:has(.tc-page) .hud-chip.lvl{flex:1 1 180px}
-  .rm:has(.tc-page) .hud-sub,.rm:has(.tc-page) .road-hook{display:none}
   /* The finding card fits the window and scrolls inside, so the decisions are
      its last row with nothing of the finding below them. */
   .rm .tc-detail{max-height:calc(100vh - 24px);overflow:hidden}

@@ -114,9 +114,10 @@ const Gold = ({ game }: { game: GameView }) => (
 const Mana = ({ game }: { game: GameView }) => {
   if (game.allowance === null) return null
   const left = manaLeft(game.allowance)
+  const refills = refillTime(game.allowance)
 
   return (
-    <div class="hud-chip panel mana">
+    <div class="hud-chip panel mana" title={refills === null ? undefined : `${t.hud.mana(left)}${t.hud.refills(refills)}`}>
       <svg class="ico crystal" width="22" height="22" viewBox="0 0 16 16" aria-hidden="true">
         <path d={CRYSTAL} />
       </svg>
@@ -124,7 +125,12 @@ const Mana = ({ game }: { game: GameView }) => {
         <span class="bar mp" role="img" aria-label={t.hud.manaLabel(left)}>
           <span class="fill" style={{ transform: `scaleX(${left / 100})` }} />
         </span>
-        <span class="hud-sub">{t.hud.mana(left, refillTime(game.allowance))}</span>
+        {/* When it refills is its own part, which the compact HUD leaves out
+            to keep the figure whole. */}
+        <span class="hud-sub">
+          {t.hud.mana(left)}
+          {refills !== null && <span class="mana-refill">{t.hud.refills(refills)}</span>}
+        </span>
       </span>
     </div>
   )
@@ -136,7 +142,7 @@ export const Hud = ({ game, quest, onRetry, onOpenRealm, children }: HudProps) =
   if (game.status === 'loading') {
     return (
       <div class="hud" role="status">
-        <div class="hud-chip panel">
+        <div class="hud-chip panel hud-state">
           <Spinner />
           <span class="hud-sub">{t.loading.game}</span>
         </div>
@@ -146,7 +152,7 @@ export const Hud = ({ game, quest, onRetry, onOpenRealm, children }: HudProps) =
   if (game.status === 'failed') {
     return (
       <div class="hud" role="alert">
-        <div class="hud-chip panel">
+        <div class="hud-chip panel hud-state">
           <span class="hud-sub">{game.message}</span>
           <button type="button" class="link-btn" onClick={onRetry}>
             {t.failed.tryAgain}

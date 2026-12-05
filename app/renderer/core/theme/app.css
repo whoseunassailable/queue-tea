@@ -1468,13 +1468,6 @@ body,
   min-width: 134px;
 }
 
-/* The dial's words go first, so the toolbar stays on one line. */
-@media (max-width: 1179px) {
-  .rm .dial-note {
-    display: none;
-  }
-}
-
 @media (max-width: 899px) {
   .rm .side {
     display: none;
@@ -1702,50 +1695,100 @@ body,
   }
 }
 
-@media (max-width: 899px) {
-  .rm .hud-chip.lvl {
-    flex-basis: 100%;
+/* Below 1180 px the top bar is two short rows: the tabs (or ☰ and their
+   menu), the sky's button and +, then the HUD in one row of 44 px chips. Each
+   chip drops its second line (the hover title still has it), except mana,
+   whose figure stays beside its bar, and GitHub keeps its words. */
+@media (max-width: 1179px) {
+  .rm .top {
+    gap: 10px;
   }
-}
 
-/* Between 900 and 1179 px the HUD keeps to one row, so pages start higher.
-   Each chip drops its second line (the hover title still has it), except
-   mana, whose percentage stays beside its bar, and GitHub shows only its mark. */
-@media (min-width: 900px) and (max-width: 1179px) {
+  .rm .tab {
+    padding: 0 10px;
+  }
+
   .rm .hud {
     flex-wrap: nowrap;
     gap: var(--space-2);
+    /* So the chips can tell when their row is narrow, below. */
+    container-type: inline-size;
   }
 
   .rm .hud-chip {
-    min-height: 44px;
-    padding: 4px var(--space-3) 4px var(--space-2);
+    height: 44px;
+    min-height: 0;
+    box-sizing: border-box;
+    padding: 0 var(--space-3) 0 6px;
     gap: var(--space-2);
+    border-radius: var(--radius-pill);
   }
 
   .rm .hud-chip .hud-sub {
     display: none;
   }
 
-  /* An unknown level keeps its second line: it's the one that says why. */
-  .rm .hud-chip.lvl.unknown .road-hook {
-    display: block;
+  /* While the figures load, or when they can't be read, the chip's line is
+     all it has to say: it stays, and wraps rather than being cut. */
+  .rm .hud-chip.hud-state {
+    height: auto;
+    min-height: 44px;
   }
 
+  .rm .hud-chip.hud-state .hud-sub {
+    display: inline;
+  }
+
+  .rm .hud-chip .ico {
+    width: 20px;
+    height: 20px;
+  }
+
+  .rm .hud-chip b {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+
+  .rm .lvl-badge {
+    width: 30px;
+    height: 30px;
+    flex: none;
+  }
+
+  /* The level's words, then its road, on one line. */
   .rm .hud-chip.lvl {
-    flex: 1 1 180px;
+    flex: 1 1 150px;
+  }
+
+  .rm .hud-chip.lvl .road-stack {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .rm .hud-chip.lvl .road-head {
+    flex: none;
   }
 
   .rm .hud-chip.lvl .road-head b {
     font-size: 13px;
   }
 
-  .rm .hud-chip b {
-    font-size: 15px;
+  /* An unknown level keeps its second line: it's the one that says why. */
+  .rm .hud-chip.lvl.unknown .road-hook {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .rm .hud-chip.mana .hud-stack {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
   }
 
   .rm .hud-chip.mana .bar.mp {
-    width: 56px;
+    width: 40px;
   }
 
   .rm .hud-chip.mana .hud-sub {
@@ -1753,24 +1796,70 @@ body,
     font-size: 13px;
     font-weight: 800;
     color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .rm .hud-chip.mana .mana-refill {
+    display: none;
   }
 
   .rm .gh-chip {
     flex: none;
+    padding: 0 var(--space-3) 0 10px;
   }
 
-  .rm .gh-chip b,
-  .rm .gh-chip .hud-stack {
-    display: none;
+  .rm .gh-chip b {
+    font-size: 13px;
   }
 }
 
-/* Tea-cide's narrow HUD drops each chip's second line, but mana's is its
-   figure: without it the bar says nothing. */
-@media (max-width: 1100px) {
-  .rm:has(.tc-page) .hud-chip.mana .hud-sub {
-    display: inline;
+/* When the HUD's row itself is narrow (900 to 1179 px beside the sidebar),
+   the level's road and mana's bar go and their words stay, so no chip cuts
+   its words short. */
+@container (max-width: 700px) {
+  .rm .hud-chip.lvl .bar.xp.road,
+  .rm .hud-chip.mana .bar.mp {
+    display: none;
   }
+
+  .rm .hud-chip.lvl {
+    flex: 0 1 auto;
+  }
+
+  .rm .hud-chip {
+    padding-right: 10px;
+  }
+}
+
+@media (max-width: 899px) {
+  .rm .hud-chip.lvl {
+    flex-basis: 140px;
+  }
+}
+
+/* The sky's button and the dial it opens under it, over the HUD's row. */
+.rm .sky-pick {
+  position: relative;
+  display: inline-flex;
+}
+
+.rm .sky-btn .dial-mark {
+  width: 20px;
+  height: 20px;
+}
+
+.rm .sky-pop {
+  position: absolute;
+  z-index: var(--layer-menu);
+  top: calc(100% + var(--space-2));
+  right: -6px;
+  display: flex;
+  -webkit-app-region: no-drag;
+}
+
+/* Solid, so the HUD's chips under it don't show through its frost. */
+.rm .sky-pop .dial {
+  background: var(--pn-solid);
 }
 
 /* GitHub. */

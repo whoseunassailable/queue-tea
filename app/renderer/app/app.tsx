@@ -5,7 +5,7 @@ import { TAB_ORDER } from '../../shared/tabs'
 import { TITLE_BAR_PX } from '../../shared/window_chrome'
 import { hrefOf, ROUTES, useRoute } from '../config/routing/routes'
 import type { Route } from '../config/routing/routes'
-import { DETAIL_IS_PAGE_BELOW, PET_MS, SKY_CHECK_MS } from '../core/constants/constants'
+import { DETAIL_IS_PAGE_BELOW, PET_MS, SKY_CHECK_MS, TOP_BAR_COMPACT_BELOW } from '../core/constants/constants'
 import { skyOf } from '../core/domain/sky_time'
 import { Sky } from '../core/widgets/art'
 import { Empty, Failed, Loading } from '../core/widgets/states'
@@ -50,7 +50,7 @@ import { FailedRecord } from '../features/workspace/presentation/widgets/failed_
 import { AddRealmDialog, FirstRun } from '../features/workspace/presentation/widgets/first_run'
 import { Hud } from '../features/workspace/presentation/widgets/hud'
 import { Sidebar } from '../features/workspace/presentation/widgets/sidebar'
-import { SkyDial } from '../features/workspace/presentation/widgets/sky_dial'
+import { SkyButton, SkyDial } from '../features/workspace/presentation/widgets/sky_dial'
 import { realmFlows } from '../features/workspace/state_management/realm_flows'
 import type { RealmFlows } from '../features/workspace/state_management/realm_flows'
 import { useWorkspace } from '../features/workspace/state_management/workspace_store'
@@ -288,7 +288,9 @@ export const App = ({ workspace, engine }: { workspace: Workspace; engine: Engin
   const [isSideOpen, setSideOpen] = useState(false)
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const route = useRoute()
-  const useNarrowTabs = useWindowWidth() < DETAIL_IS_PAGE_BELOW
+  const width = useWindowWidth()
+  const useNarrowTabs = width < DETAIL_IS_PAGE_BELOW
+  const isTopCompact = width < TOP_BAR_COMPACT_BELOW
   const go = (to: Route) => {
     window.location.hash = hrefOf(to)
   }
@@ -499,15 +501,17 @@ export const App = ({ workspace, engine }: { workspace: Workspace; engine: Engin
               ),
             )}
           </nav>}
-          <Hud game={state.game} quest={questAheadOf(readable)} onRetry={() => void workspace.refresh()} onOpenRealm={pickRealm}>
-            {readable !== null && <GithubChip login={state.settings.realmAccounts[readable.key] ?? null} onOpen={() => setConnecting(readable)} />}
-          </Hud>
-          <SkyDial sky={state.settings.sky} onPick={sky => void workspace.setSky(sky)} />
+          {isTopCompact ? <SkyButton sky={state.settings.sky} onPick={sky => void workspace.setSky(sky)} /> : <SkyDial sky={state.settings.sky} onPick={sky => void workspace.setSky(sky)} />}
           {readable !== null && (
             <button type="button" class="icon-btn big panel" aria-label={t.actions.newQuest} onClick={() => setSheet({ kind: 'new', parentId: null })}>
               +
             </button>
           )}
+          {/* Last, so Tab reaches the tabs, the sky and + before the HUD's row
+              under them. */}
+          <Hud game={state.game} quest={questAheadOf(readable)} onRetry={() => void workspace.refresh()} onOpenRealm={pickRealm}>
+            {readable !== null && <GithubChip login={state.settings.realmAccounts[readable.key] ?? null} onOpen={() => setConnecting(readable)} />}
+          </Hud>
         </header>
         {state.note !== null && (
           <p class="note panel" role="status">

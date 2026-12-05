@@ -40,6 +40,11 @@ export const XP_BY_DIFFICULTY = { light: 10, medium: 25, hard: 50 } as const
 // The widths the window changes shape at (section 3 of the design).
 export const DETAIL_FLOATS_BELOW = 1_180
 export const DETAIL_IS_PAGE_BELOW = 900
+// Below this the top bar is compact: the sky dial folds into one button, and
+// the HUD keeps to one row (app.css, at the same width).
+export const TOP_BAR_COMPACT_BELOW = DETAIL_FLOATS_BELOW
+// The sky dial's popover, which its button names as what it opens.
+export const SKY_POPOVER_ID = 'sky-popover'
 
 // The keys of ⇧⌘N, which makes a new note on any screen, for aria-keyshortcuts.
 export const NEW_NOTE_SHORTCUT = 'Shift+Meta+N'

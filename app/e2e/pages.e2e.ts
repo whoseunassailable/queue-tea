@@ -153,7 +153,30 @@ test("narrow, the orb still says its figure is what's left", async () => {
     await expect(word).toHaveText('left')
     const [inner, outer] = [await word.boundingBox(), await orb.boundingBox()]
     expect(inner!.y + inner!.height).toBeLessThanOrEqual(outer!.y + outer!.height)
-    await expect(page.locator('.chron-mana .mana-used')).toHaveText(/^62% used/)
+    await expect(page.locator('.chron-mana .mana-used')).toHaveText('62% used')
+  } finally {
+    await sizeTo(1440, 900)
+  }
+})
+
+test("the Mana card's figure stays on one line in its narrowest card, beside the orb", async () => {
+  // At 900 the card is about 220 px wide: "62% used" broke into "62%" over "used".
+  await page.evaluate(() => void (window.location.hash = '#/chronicle'))
+  try {
+    for (const width of [1100, 900, 760]) {
+      await sizeTo(width, 900)
+      const figure = page.locator('.chron-mana .mana-used')
+      await expect(figure).toHaveText('62% used')
+      const { lines, right, cardRight } = await figure.evaluate(el => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        const card = el.closest('.chron-mana')!.getBoundingClientRect()
+
+        return { lines: new Set([...range.getClientRects()].map(r => Math.round(r.top))).size, right: range.getBoundingClientRect().right, cardRight: card.right }
+      })
+      expect(lines, `lines at ${width}`).toBe(1)
+      expect(right, `inside the card at ${width}`).toBeLessThanOrEqual(cardRight)
+    }
   } finally {
     await sizeTo(1440, 900)
   }

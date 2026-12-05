@@ -9,6 +9,8 @@ const Orb = ({ allowance, view }: { allowance: ManaAllowance; view: ManaView }) 
   const left = manaLeft(allowance)
   const used = Math.round(allowance.percent)
   const seen = clockTime(allowance.seenAt)
+  // An old reading's refill time may already have passed, so it isn't shown.
+  const refills = allowance.isStale ? null : refillTime(allowance)
   const rules = t.mana.rules(view.options.freshAtTokens.toLocaleString('en-US'), view.options.handoffAtPercent)
 
   return (
@@ -25,7 +27,8 @@ const Orb = ({ allowance, view }: { allowance: ManaAllowance; view: ManaView }) 
         </div>
       </div>
       <div class="chron-mana-text">
-        <p class="big mana-used">{t.mana.used(used, allowance.isStale ? null : refillTime(allowance))}</p>
+        <p class="big mana-used">{t.mana.used(used)}</p>
+        {refills !== null && <p class="mana-refills">{t.mana.refills(refills)}</p>}
         {/* When the reading is old the note says so first, and that line stays
             when the card is narrow. */}
         <p class={allowance.isStale ? 'card-note stale' : 'card-note'}>

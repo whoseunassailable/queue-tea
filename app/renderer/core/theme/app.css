@@ -552,11 +552,6 @@ body,
     display: none;
   }
 
-  .rm .chron-mana .mana-used {
-    font-size: var(--text-lead);
-    line-height: 20px;
-  }
-
   .rm .chron-now .big {
     margin: 0 0 var(--space-half);
     font-size: var(--text-page);
@@ -582,6 +577,17 @@ body,
     padding-top: var(--space-3h);
     border-left: 0;
     border-top: 1px solid var(--line-soft);
+  }
+}
+
+/* Below 1000 px the Right now cards are at their narrowest beside the sidebar
+   (about 220 px at 900), so their figures step down one size together: the
+   Mana card's "62% used" then fits on its one line beside the orb, and Today's
+   figure keeps the same size as it. */
+@media (max-width: 999px) {
+  .rm .chron-now .big {
+    font-size: var(--text-title);
+    line-height: var(--leading-section);
   }
 }
 
@@ -1015,9 +1021,19 @@ body,
   background: var(--sel);
 }
 
+/* The figure stays on one line: in a narrow card "62%" over "used" reads
+   as two figures. The refill time is the line under it. */
 .rm .mana-used {
   font-size: 20px;
   line-height: 26px;
+  white-space: nowrap;
+}
+
+.rm .mana-refills {
+  margin: 0;
+  font-size: var(--text-small);
+  font-weight: var(--weight-bold);
+  color: var(--ink2);
 }
 
 .rm .mana-orb.low .liquid {

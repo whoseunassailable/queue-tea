@@ -59,6 +59,11 @@ type PageProps = {
   onSheet: (sheet: Sheet) => void
 }
 
+// The list item to focus again once the details close: the quest in hand's
+// title on its card when that's what's open, otherwise the board's picked row.
+export const pickedSelectorOf = (activeId: string | null) =>
+  activeId === null ? '.qrow.sel .qrow-open' : `.active-q[aria-labelledby="active-title-${activeId.replace(/["\\]/g, '\\$&')}"] .title-btn`
+
 export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, savedQuest, isRefreshing, isSheetOpen, letterKeys, edits, flow, actions, questNotes, board, onBoard, onOpen, onFold, onSheet }: PageProps) => {
   const shown = board ?? EMPTY_BOARD
   const { filters } = shown
@@ -204,7 +209,7 @@ export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, sa
       listClass="qlist"
       backLabel={t.narrow.back}
       closeLabel={t.narrow.closeDetail}
-      pickedSelector=".qrow.sel .qrow-open"
+      pickedSelector={pickedSelectorOf(activeOpen?.id ?? null)}
       header={<PageHeader title={t.nav.quests} meta={view.name} metaIsScope />}
       list={<>
         {flow !== undefined && <FlowCard flow={flow} actions={actions} />}

@@ -9,7 +9,8 @@ import type { Task } from '../../types'
 
 // Every page on the shared list-and-details layout keeps the picked item's
 // details in view while the list scrolls under them: wide, where they sit
-// beside the list, and narrower, where they float over it.
+// beside the list, and narrower, where they float over it. Narrowest, the
+// details are a page of their own with a way back.
 
 const APP = join(__dirname, '..')
 const KEY = 'long-abc123'
@@ -48,10 +49,10 @@ const TASKS = [
   task({ id: 'won', title: 'An old victory', state: 'done', finished: '2026-10-20T11:00:00+02:00', difficulty: { expected: 'medium', actual: 'medium' } }),
 ]
 
-// Each page on the layout, with the list item that picks a quest.
+// Each page on the layout, with the list item that picks a quest and its title.
 const PAGES = [
-  { name: 'Home', hash: '#/home', item: '.hcard .hc-pick' },
-  { name: 'Quests', hash: '#/quests', item: '.qrow-open' },
+  { name: 'Home', hash: '#/home', item: '.hcard .hc-pick', title: '.hc-title' },
+  { name: 'Quests', hash: '#/quests', item: '.qrow-open', title: '.qc-title' },
 ]
 
 test.beforeAll(async () => {
@@ -70,18 +71,42 @@ test.afterAll(async () => {
   await rm(home, { recursive: true, force: true })
 })
 
-for (const width of [1440, 1100]) {
-  for (const { name, hash, item } of PAGES) {
+const sizeTo = async (width: number) => {
+  await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 800), width)
+  await page.waitForFunction(w => window.innerWidth === w, width)
+}
+
+// Opens the page at the top of its list and picks a waiting quest near the
+// top, so a scroll carries its row out of sight. Gives back the row and its title.
+const pickSecond = async (hash: string, item: string, title: string) => {
+  await page.evaluate(h => {
+    window.location.hash = h
+  }, hash)
+  await page.locator('.main').evaluate(main => main.scrollTo(0, 0))
+  const picked = page.locator(item).nth(1)
+  // Without the main quest's ★, which the details show as a tag of their own.
+  const name = (await picked.locator(title).textContent())!.replace('★', '').trim()
+  await picked.click()
+
+  return { picked, name }
+}
+
+// How much of the details shows in the window, once the scroll has settled.
+const shownHeight = async () => {
+  const box = await page.locator('.detail').first().boundingBox()
+  const viewport = await page.evaluate(() => window.innerHeight)
+  if (box === null || box.y < 0) return 0
+
+  return Math.min(box.y + box.height, viewport) - box.y
+}
+
+for (const width of [1440, 1100, 900]) {
+  for (const { name, hash, item, title } of PAGES) {
     test(`at ${width} px, ${name} keeps the picked quest's details in view with the list scrolled to its end`, async () => {
-      await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 800), width)
-      await page.waitForFunction(w => window.innerWidth === w, width)
-      await page.evaluate(h => {
-        window.location.hash = h
-      }, hash)
-      await page.locator('.main').evaluate(main => main.scrollTo(0, 0))
-      // A waiting quest near the top, so the scroll carries it out of sight.
-      await page.locator(item).nth(1).click()
+      await sizeTo(width)
+      const { name: picked } = await pickSecond(hash, item, title)
       await expect(page.locator('.detail').first()).toBeVisible()
+      await expect(page.locator('.ld-detail')).toContainText(picked)
 
       const scrolled = await page.locator('.main').evaluate(main => {
         main.scrollTo(0, main.scrollHeight)
@@ -90,13 +115,34 @@ for (const width of [1440, 1100]) {
       })
       // The list really scrolled, or the check below proves nothing.
       expect(scrolled).toBeGreaterThan(300)
-      await page.waitForTimeout(100)
 
-      const box = await page.locator('.detail').first().boundingBox()
-      const viewport = await page.evaluate(() => window.innerHeight)
-      expect(box).not.toBeNull()
-      expect(box!.y).toBeGreaterThanOrEqual(0)
-      expect(Math.min(box!.y + box!.height, viewport) - Math.max(box!.y, 0)).toBeGreaterThan(100)
+      await expect.poll(shownHeight).toBeGreaterThan(100)
+      await expect(page.locator('.ld-detail')).toContainText(picked)
     })
   }
 }
+
+for (const { name, hash, item, title } of PAGES) {
+  test(`at 760 px, ${name} shows the picked quest's details as a page, and Back returns to the list`, async () => {
+    await sizeTo(760)
+    const { name: picked } = await pickSecond(hash, item, title)
+
+    await expect(page.locator('.ld-detail')).toContainText(picked)
+    await expect(page.locator('.ld-list')).toHaveCount(0)
+    await page.locator('.detail-back').click()
+
+    await expect(page.locator('.ld-detail')).toHaveCount(0)
+    await expect(page.locator(item).nth(1)).toBeVisible()
+  })
+}
+
+test('at 1100 px, Escape closes the details on Quests and focus goes back to the picked row', async () => {
+  await sizeTo(1100)
+  const { name: picked } = await pickSecond('#/quests', '.qrow-open', '.qc-title')
+  await expect(page.locator('.ld-detail')).toContainText(picked)
+
+  await page.keyboard.press('Escape')
+
+  await expect(page.locator('.ld-detail')).toHaveCount(0)
+  await expect(page.locator('.qrow-open').nth(1)).toBeFocused()
+})

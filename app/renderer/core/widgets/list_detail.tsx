@@ -98,12 +98,22 @@ export const ListDetail = ({ layout, page, listClass, detailClass, header, list,
           {list}
         </div>
       )}
-      {isFloating && isOpen && (
-        <button type="button" ref={back} class={isPaged ? 'link-btn detail-back' : 'icon-btn detail-close'} aria-label={isPaged ? backLabel : closeLabel} onClick={layout.close}>
-          {isPaged ? backLabel : '✕'}
+      {isPaged && isOpen && (
+        <button type="button" ref={back} class="link-btn detail-back" aria-label={backLabel} onClick={layout.close}>
+          {backLabel}
         </button>
       )}
-      {layout.isDetailShown && <div class={detailClass === undefined ? 'ld-detail' : `ld-detail ${detailClass}`}>{detail}</div>}
+      {layout.isDetailShown && (
+        <div class={detailClass === undefined ? 'ld-detail' : `ld-detail ${detailClass}`}>
+          {/* Floating, the way to close sits inside the details, in their corner. */}
+          {isFloating && !isPaged && (
+            <button type="button" class="icon-btn detail-close" aria-label={closeLabel} onClick={layout.close}>
+              ✕
+            </button>
+          )}
+          {detail}
+        </div>
+      )}
     </main>
   )
 }

@@ -82,6 +82,8 @@ describe('the list-and-details layout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Second' }))
     expect(detail()).toBeTruthy()
     expect(list()).toBeTruthy()
+    // ✕ sits inside the details, ahead of what they show.
+    expect(detail()?.firstElementChild).toBe(screen.getByRole('button', { name: 'Close the details' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Close the details' }))
     expect(detail()).toBeNull()

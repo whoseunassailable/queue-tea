@@ -4,6 +4,10 @@
    and DETAIL_IS_PAGE_BELOW, which set the floating and paged classes. */
 
 .rm .ld {
+  /* What the details' thin scrollbar takes from their width (Chromium draws
+     scrollbar-width: thin 10 px wide), given back so a pane at its widest
+     still has --ld-detail-max for what it shows. */
+  --ld-scrollbar: 10px;
   display: flex;
   flex-wrap: wrap;
   gap: var(--gap-page);
@@ -15,21 +19,23 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
 }
 
-/* The details stay in view while the list scrolls, and scroll on their own. */
+/* The details stay in view while the list scrolls, and scroll on their own.
+   With no width of the page's own they take 460 px in all, scrollbar too. */
 .rm .ld-detail {
   flex: 1 1 var(--ld-detail-basis, 380px);
-  max-width: var(--ld-detail-max, 460px);
+  max-width: calc(var(--ld-detail-max, 450px) + var(--ld-scrollbar));
   min-width: 0;
   position: sticky;
-  top: 12px;
-  max-height: calc(100vh - var(--title-bar) - 24px);
+  top: var(--space-3);
+  max-height: calc(100vh - var(--title-bar) - var(--space-6));
   overflow-y: auto;
+  scrollbar-width: thin;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-3h);
 }
 
 .rm .ld-detail .detail {
@@ -51,19 +57,27 @@
   z-index: var(--layer-floating);
   top: calc(var(--title-bar) + 120px);
   right: var(--space-4);
-  width: var(--ld-floating-width, 380px);
+  width: var(--width-detail);
   max-width: calc(100vw - var(--space-8));
   max-height: calc(100vh - var(--title-bar) - 136px);
   box-shadow: var(--shadow-float);
-  border-radius: 10px;
+  border-radius: var(--radius-panel);
 }
 
-.rm .ld.floating .detail-close {
-  display: inline-flex;
-  position: fixed;
-  z-index: var(--layer-menu);
-  top: calc(var(--title-bar) + 126px);
-  right: 22px;
+/* The way to close the floating details sits in their top right corner and
+   stays there while they scroll. It takes no room of its own: the margin
+   under it pulls the details up beside it. */
+.rm .ld-detail > .detail-close {
+  --close-size: 32px;
+  position: sticky;
+  z-index: 1;
+  top: var(--space-2);
+  align-self: flex-end;
+  flex: none;
+  width: var(--close-size);
+  height: var(--close-size);
+  margin: var(--space-2) var(--space-2) calc(0px - var(--close-size) - var(--space-2) - var(--space-3h)) 0;
+  background: var(--pn-solid);
 }
 
 /* Below 900 px the details are a page of their own, with a way back. */

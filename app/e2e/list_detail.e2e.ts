@@ -48,6 +48,14 @@ const TASKS = [
   task({ id: 'now', title: 'The quest in hand', state: 'current', priority: 'urgent', branch: 'task/now', started: '2026-10-20T22:17:00+02:00' }),
   ...Array.from({ length: 30 }, (_, i) => task({ id: `q${i}`, title: `Waiting quest number ${i + 1}`, description: 'Something to read in the details.' })),
   task({ id: 'won', title: 'An old victory', state: 'done', finished: '2026-10-20T11:00:00+02:00', difficulty: { expected: 'medium', actual: 'medium' } }),
+  // Last in the list, with Tea-cide's findings to review from its details.
+  task({
+    id: 'tasted',
+    title: 'A quest Tea-cide tasted',
+    priority: 'low',
+    started: '2026-10-20T09:30:00+02:00',
+    helperReports: { 'tea-cide': { state: 'reported', at: '2026-10-20T10:00:00+02:00', round: 1, notes: [{ kind: 'finding', text: 'The chip sits on the sky.', severity: 'low' }] } },
+  }),
 ]
 
 // Each page on the layout, with the list item that picks a quest and its title.
@@ -306,4 +314,27 @@ test('at 1100 px, a press on the list behind the floating details closes them', 
 
   await expect(page.locator('.ld-detail')).toHaveCount(0)
   await expect(page.locator('.ld-list')).toHaveJSProperty('inert', false)
+})
+
+// The taste sheet is drawn from the details: shut on the resize, they'd take
+// it with them and focus would fall to the page.
+test('a taste sheet opened from the details at 1440 px stays open at 1100 px, and Esc gives focus back to Review findings', async () => {
+  await sizeTo(1440)
+  await page.evaluate(() => {
+    window.location.hash = '#/quests'
+  })
+  await page.locator('.qrow-open', { hasText: 'A quest Tea-cide tasted' }).click()
+  const review = page.locator('.ld-detail').getByRole('button', { name: 'Review findings' })
+  await review.click()
+  const sheet = page.getByRole('dialog', { name: 'Tea-cide’s findings' })
+  await expect(sheet).toBeVisible()
+
+  await sizeTo(1100)
+  await expect(sheet).toBeVisible()
+  await expect(page.locator('.ld.floating .ld-detail')).toContainText('A quest Tea-cide tasted')
+  expect(await sheet.evaluate(box => box.contains(document.activeElement))).toBe(true)
+
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  await expect(review).toBeFocused()
 })

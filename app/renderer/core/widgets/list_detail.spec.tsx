@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact'
+import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { DETAIL_FLOATS_BELOW, DETAIL_IS_PAGE_BELOW } from '../constants/constants'
 import { ListDetail, listDetailModeOf, useListDetail } from './list_detail'
+import { Portal } from './portal'
 
 afterEach(cleanup)
 
@@ -19,8 +21,46 @@ const resize = (width: number) =>
 
 beforeEach(() => setWidth(1440))
 
+// A modal sheet opened from the details and drawn on the app's root, as the
+// taste sheet is: focus goes into it, and Close gives it back to its opener.
+const SheetBody = ({ onClose }: { onClose: () => void }) => {
+  const first = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => first.current?.focus(), [])
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Review sheet">
+      <button type="button" ref={first} onClick={onClose}>
+        Close the sheet
+      </button>
+    </div>
+  )
+}
+
+const Sheet = () => {
+  const [isOpen, setOpen] = useState(false)
+  const opener = useRef<HTMLButtonElement>(null)
+
+  return (
+    <>
+      <button type="button" ref={opener} onClick={() => setOpen(true)}>
+        Review
+      </button>
+      {isOpen && (
+        <Portal>
+          <SheetBody
+            onClose={() => {
+              setOpen(false)
+              opener.current?.focus()
+            }}
+          />
+        </Portal>
+      )}
+    </>
+  )
+}
+
 // A page on the layout: two items to pick, and the picked one's details.
-const Page = ({ isInitiallyOpen = false, withTitle = false }: { isInitiallyOpen?: boolean; withTitle?: boolean }) => {
+const Page = ({ isInitiallyOpen = false, withTitle = false, withSheet = false }: { isInitiallyOpen?: boolean; withTitle?: boolean; withSheet?: boolean }) => {
   const layout = useListDetail(isInitiallyOpen)
 
   return (
@@ -51,6 +91,7 @@ const Page = ({ isInitiallyOpen = false, withTitle = false }: { isInitiallyOpen?
             </h2>
           )}
           Details of First
+          {withSheet && <Sheet />}
           {withTitle && (
             <>
               <select aria-label="Difficulty">
@@ -145,6 +186,42 @@ describe('the list-and-details layout', () => {
 
     expect(detail()).toBeNull()
     expect(document.activeElement).toBe(document.body)
+  })
+
+  // A press takes focus to the button first, as Chromium's does.
+  const pressReview = () => {
+    const review = screen.getByRole('button', { name: 'Review' })
+    review.focus()
+    fireEvent.click(review)
+  }
+
+  // The sheet is the details' own: shut, they'd take it with them.
+  for (const width of [1000, 800]) {
+    it(`keeps the details open on crossing to ${width} px while a sheet opened from them is up, and Close gives focus back to its opener`, async () => {
+      render(<Page withSheet />)
+      pressReview()
+      const sheet = () => screen.queryByRole('dialog', { name: 'Review sheet' })
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close the sheet' }))
+
+      await resize(width)
+      expect(detail()).toBeTruthy()
+      expect(sheet()).toBeTruthy()
+      // Focus stays in the sheet, not on the way back or the page.
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close the sheet' }))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close the sheet' }))
+      expect(sheet()).toBeNull()
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Review' }))
+    })
+  }
+
+  it('shuts the details on the crossing once the sheet opened from them has closed', async () => {
+    render(<Page withSheet isInitiallyOpen />)
+    pressReview()
+    fireEvent.click(screen.getByRole('button', { name: 'Close the sheet' }))
+    await resize(1000)
+
+    expect(detail()).toBeNull()
   })
 
   it('can open already open, for a page reached with an item picked', () => {

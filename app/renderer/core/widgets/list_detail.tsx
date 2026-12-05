@@ -36,7 +36,15 @@ export type ListDetailLayout = {
   // Counts the keyboard's opens, so focus moves into the details on each one,
   // even beside the list, where they're shown all along.
   keyOpens: number
+  // The modal sheet that focus last went to from inside the details (the
+  // taste sheet, Seal…), while it's up. It keeps the details open across
+  // the crossing below.
+  heldBy: RefObject<Element | null>
 }
+
+// A modal sheet opened from the details is still up: focus went to it from
+// them, and it hasn't closed since.
+const isHeld = (heldBy: RefObject<Element | null>) => heldBy.current?.isConnected === true
 
 export const useListDetail = (isInitiallyOpen = false): ListDetailLayout => {
   const mode = listDetailModeOf(useWindowWidth())
@@ -46,20 +54,26 @@ export const useListDetail = (isInitiallyOpen = false): ListDetailLayout => {
   const isClosedByUser = useRef(false)
   const isPressByKeys = useRef(false)
   const [keyOpens, setKeyOpens] = useState(0)
+  const heldBy = useRef<Element | null>(null)
   // Crossing between beside and over the list starts with the details shut,
-  // so a pane never springs open over the list on a resize.
+  // so a pane never springs open over the list on a resize. While a sheet
+  // opened from them is up they stay open, in the new mode: shut, they'd take
+  // the sheet with them (the taste sheet is theirs) or the control it goes
+  // back to (Seal…), and focus would fall to the page.
   const wasFloating = useRef(isFloating)
+  const isKept = wasFloating.current !== isFloating && isHeld(heldBy)
   useEffect(() => {
-    if (wasFloating.current !== isFloating) setOpen(false)
+    if (wasFloating.current !== isFloating) setOpen(isHeld(heldBy))
     wasFloating.current = isFloating
   }, [isFloating])
+  const isShownOpen = isOpen || isKept
 
   return {
     mode,
     isFloating,
     isPaged: mode === 'paged',
-    isOpen,
-    isDetailShown: !isFloating || isOpen,
+    isOpen: isShownOpen,
+    isDetailShown: !isFloating || isShownOpen,
     open: (isByKeys = isPressByKeys.current) => {
       setOpen(true)
       if (isByKeys) setKeyOpens(n => n + 1)
@@ -72,6 +86,7 @@ export const useListDetail = (isInitiallyOpen = false): ListDetailLayout => {
     isClosedByUser,
     isPressByKeys,
     keyOpens,
+    heldBy,
   }
 }
 
@@ -141,9 +156,10 @@ export const ListDetail = ({ layout, page, listClass, detailClass, header, list,
     if (pickedSelector !== undefined) layout.list.current?.querySelector<HTMLElement>(pickedSelector)?.focus()
   }
 
-  // As a page of its own the list is gone, so focus goes to the way back.
+  // As a page of its own the list is gone, so focus goes to the way back,
+  // unless a sheet opened from the details is up: focus stays in it.
   useEffect(() => {
-    if (isPaged && isOpen) back.current?.focus()
+    if (isPaged && isOpen && !isHeld(layout.heldBy)) back.current?.focus()
   }, [isPaged, isOpen])
   // Opened from the keyboard beside the list or over it, focus goes to the
   // details' title, so Start and the rest are a Tab or two away rather than
@@ -187,6 +203,10 @@ export const ListDetail = ({ layout, page, listClass, detailClass, header, list,
         <div
           class={detailClass === undefined ? 'ld-detail' : `ld-detail ${detailClass}`}
           ref={details}
+          onFocusOut={event => {
+            // Focus going from the details into a modal sheet: it's theirs.
+            layout.heldBy.current = (event.relatedTarget as Element | null)?.closest('[aria-modal="true"]') ?? null
+          }}
           onKeyDown={event => {
             if (details.current === null) return
             const escape = escapeInDetails(event, details.current)

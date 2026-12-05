@@ -60,6 +60,20 @@ it('draws real history and pulses only observed working tasks, while both termin
   expect(engine.completeMerge).not.toHaveBeenCalled()
 })
 
+it('titles the commit graph like every other panel: a serif h2 in a .sec-row, with its counts in the .sec-sub line', async () => {
+  await open()
+  const card = await screen.findByRole('region', { name: t.branches.graph })
+  const graph = branchGraph()
+  const title = card.querySelector(':scope > .sec-row > h2')
+
+  expect(title?.textContent).toBe(t.branches.graph)
+  expect(card.getAttribute('aria-labelledby')).toBe(title!.id)
+  expect(card.querySelector(':scope > .sec-row > .sec-sub')!.textContent).toBe(t.branches.graphSub(graph.commits.length, graph.heads.length))
+  expect(card.querySelector('strong')).toBeNull()
+  expect(t.branches.graphSub(1, 1)).toBe('1 commit · 1 branch')
+  expect(t.branches.graphSub(12, 3)).toBe('12 commits · 3 branches')
+})
+
 describe("the Branches page's header", () => {
   const header = () => document.querySelector('header.page-h') as HTMLElement
   const actionNames = () => [...header().querySelectorAll('.page-h-actions button')].map(button => button.textContent)

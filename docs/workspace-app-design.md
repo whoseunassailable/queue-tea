@@ -75,7 +75,7 @@ At every time, mist drifts between the three layers of peaks and the distant ló
 
 Okay and Low aren't drawn yet.
 
-**Type.** Marcellus for titles, tabs and big numbers; Nunito Sans, weights 400 to 800, for everything else; SF Mono for branches, paths and commands. Tabular numbers for every time and count.
+**Type.** Marcellus for titles and tabs, with their figures drawn from Nunito Sans, because Marcellus draws 1 as I and 0 as O; Nunito Sans, weights 400 to 800, for everything else, big numbers in ExtraBold; SF Mono for branches, paths and commands. Tabular numbers for every time and count (Nunito Sans's figures are tabular already).
 
 **Shapes.** Panels have a 1 px gold rule, a hairline inside it, and gold lattice brackets at their top corners; radius 10. Buttons, chips and the HUD are pills.
 
@@ -317,7 +317,7 @@ Edits are optimistic. The UI changes in the same frame, the record write follows
 1. The traffic lights sit in the title strip above the sidebar (see Window), so the sidebar starts with its header. The [⊟] toggle isn't built.
 2. A "Projects" header (28 px) with **+**, which is Open folder….
 3. One row per record in `~/.queue-tea/projects/*.json`, skipping names that start with ".", `.bak`, `.lock` and `.broken-*`. Each row is 44 px:
-   - Line 1: the session mark, the name, and the waiting count on the right.
+   - Line 1: the session mark, the name, and the open count on the right: the quests Plan's board counts, the active one included and sagas left out.
    - Line 2: "Detected" when it applies, then the status. Status, first match wins: Needs you (amber) › Working › ▶ current task › "N waiting · ★ title" › "Nothing queued".
    - An unreadable record shows "⚠ name / Couldn't read".
    - Order is last activity at launch, then stable for the session.
@@ -1119,7 +1119,7 @@ In the Jade Peaks mockups each helper is a party member: its logo in an 88 px go
 │   Detected · Working  │                                                                                           │
 │                       │   ┌──────────────────────────────────────────────────────────────────────────────┐        │
 │▍● ⚠ queue-tie         │   │ ⚠ Couldn't read your task record                                             │        │
-│▍  Couldn't read       │   │ It isn't valid JSON (Unexpected token '}' at position 1832).                 │        │
+│▍  Couldn't read       │   │ It isn't valid JSON (line 41, column 7).                                     │        │
 │                       │   │                                                                              │        │
 │                       │   │ It is left as it is. Use the last good copy, try again, or look at           │        │
 │                       │   │ the file in ~/.queue-tea/projects.                                           │        │

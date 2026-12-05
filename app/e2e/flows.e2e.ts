@@ -143,10 +143,10 @@ test('Start creates its own branch and terminal while the original checkout is d
   await expect(questHeading('First quest')).toBeVisible()
   await expect(toast('Set out: First quest · task/first-quest')).toBeVisible()
   expect(await git('branch', '--show-current')).toBe('main')
+  await expect.poll(() => stored('one')).toMatchObject({ state: 'current', branch: 'task/first-quest', baseBranch: 'main' })
   const first = await stored('one')
-  expect(first).toMatchObject({ state: 'current', branch: 'task/first-quest', baseBranch: 'main' })
   expect(first.worktreePath).not.toBe(repo)
-  expect((await onDisk()).requests.map(q => ({ kind: q.kind, taskId: q.taskId }))).toEqual([{ kind: 'begin', taskId: 'one' }])
+  await expect.poll(async () => (await onDisk()).requests.map(q => ({ kind: q.kind, taskId: q.taskId }))).toEqual([{ kind: 'begin', taskId: 'one' }])
   expect(await terminals()).toContain(`cd '${first.worktreePath}' && claude`)
   expect(await readFile(join(repo, 'uncommitted.txt'), 'utf8')).toBe('x\n')
   await expect(page.getByText('Claude Code takes it as soon as it opens here.')).toBeVisible()
@@ -201,8 +201,8 @@ test('the first finish asks where the log goes, and the victory follows the win'
   await page.waitForTimeout(1_500)
   await shot('victory')
 
-  expect(await stored('one')).toMatchObject({ state: 'done', review: null, difficulty: { expected: 'hard', actual: 'medium' } })
-  expect((await onDisk()).docsLogPath).toBe('docs/task_log.md')
+  await expect.poll(() => stored('one')).toMatchObject({ state: 'done', review: null, difficulty: { expected: 'hard', actual: 'medium' } })
+  await expect.poll(async () => (await onDisk()).docsLogPath).toBe('docs/task_log.md')
   expect(await readFile(join((await stored('one')).worktreePath!, 'docs/task_log.md'), 'utf8')).toContain('| First quest | Urgent | Hard → Medium | 14m | `task/first-quest` |')
 })
 
@@ -259,7 +259,7 @@ test('with a session open, Start asks it and opens nothing', async () => {
   await page.getByRole('button', { name: 'Start ★', exact: true }).click()
 
   await expect(page.locator('.qlist .aq-title')).toHaveText('Second quest')
-  expect((await onDisk()).requests.map(q => q.kind)).toEqual(['begin'])
+  await expect.poll(async () => (await onDisk()).requests.map(q => q.kind)).toEqual(['begin'])
   expect(await terminals()).toBe(before)
 })
 
@@ -272,7 +272,7 @@ test('with a session open, Back waits for its checkpoint, and says when it has g
   await expect(page.getByText('Saving a checkpoint… Claude writes it, then the quest goes back.')).toBeVisible()
   await expect(button('Put it back now, without one')).toBeVisible()
   await expect(button('Finish quest…')).toBeHidden()
-  expect((await onDisk()).requests.map(q => q.kind)).toEqual(['putBack'])
+  await expect.poll(async () => (await onDisk()).requests.map(q => q.kind)).toEqual(['putBack'])
   expect((await stored('two')).state).toBe('current')
   await shot('saving-checkpoint')
 

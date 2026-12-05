@@ -9,7 +9,9 @@ import { groupBacklog } from '../../../../../hooks/shared/backlog/domain/service
 import { blockedTasks, rankBacklog } from '../../../../../hooks/shared/backlog/domain/services/ranking'
 import { emptyRecord, parseRecord } from '../../../../../hooks/shared/records/data/datasources/record_source'
 import type { SessionFile } from '../../../../../hooks/shared/sessions/domain/entities/session_file'
+import { isOpenQuest } from '../../../../shared/plan'
 import { createLogger } from '../../../core/logger'
+import { planRealmOf } from '../../plan/domain/plan_view'
 import { nodeHost } from '../../../core/node_host'
 import { isProjectKey, listProjects, readProject } from './projects_api'
 import type { ProjectsDeps } from './projects_api'
@@ -118,6 +120,15 @@ describe('listing the realms', () => {
     expect(rows.find(r => r.kind === 'unreadable')?.name).toBe('broken')
   })
 
+  it('a record that isn’t JSON says the line and column, and the parser’s own words go only to the log', async () => {
+    await put('broken-000002.json', '{ not json')
+
+    const reply = await readProject(deps, 'broken-000002')
+
+    expect(reply).toMatchObject({ ok: true, data: { kind: 'unreadable', reason: "it isn't valid JSON (line 1, column 3)" } })
+    expect(logged.join('\n')).toMatch(/record broken-000002 doesn't read: .*JSON/)
+  })
+
   it('a record from a newer Queue-tea reads as unreadable and says so, untouched', async () => {
     const newer = JSON.stringify({ version: 3, tasks: [] })
     await put('new-000003.json', newer)
@@ -149,6 +160,33 @@ describe('the status line', () => {
   it('says what waits, or that nothing does', async () => {
     expect(await statusOf(record('a', []))).toMatchObject({ status: { kind: 'nothing' }, session: 'none' })
     expect(await statusOf(record('a', [task({ id: 'x', title: 'Next' })]))).toMatchObject({ waiting: 1, status: { kind: 'waiting', count: 1, title: 'Next' } })
+  })
+
+  it("counts what Plan's board counts: the active quest in, a saga out", async () => {
+    const r = record('a', [
+      task({ id: 'now', title: 'Now', state: 'current' }),
+      task({ id: 'next', title: 'Next' }),
+      task({ id: 'sealed', blockedReason: 'later' }),
+      task({ id: 'saga', title: 'Saga' }),
+      task({ id: 'chapter', parentIds: ['saga'] }),
+      task({ id: 'saga2', title: 'Saga two' }),
+      task({ id: 'chapter2', parentIds: ['saga2'] }),
+      task({ id: 'won', state: 'done', finished: '2026-10-21T09:00:00+02:00' }),
+      task({ id: 'gone', state: 'removed' }),
+    ])
+
+    const row = await statusOf(r)
+
+    const board = planRealmOf('a-000001', r, null).quests.filter(isOpenQuest)
+    expect(board.map(q => q.id)).toEqual(expect.arrayContaining(['now', 'next', 'sealed', 'chapter', 'chapter2']))
+    expect(board).toHaveLength(5)
+    expect(row).toMatchObject({ waiting: board.length })
+  })
+
+  it('with nothing in hand, says as many wait as the count shows, sagas left out', async () => {
+    const row = await statusOf(record('a', [task({ id: 'saga', title: 'Saga' }), task({ id: 'one', title: 'One', parentIds: ['saga'] }), task({ id: 'two', title: 'Two', parentIds: ['saga'] })]))
+
+    expect(row).toMatchObject({ waiting: 2, status: { kind: 'waiting', count: 2 } })
   })
 
   it('names the current task', async () => {

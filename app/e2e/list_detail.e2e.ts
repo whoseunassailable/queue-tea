@@ -171,13 +171,13 @@ const isFocusInDetails = () => page.evaluate(() => document.activeElement?.close
 // Opens the page at the top of its list, focuses the third row and presses
 // Enter on it, as someone using the keyboard would. Gives back the row and
 // its title.
-const openByKeys = async (hash: string, item: string, title: string) => {
+const openByKeys = async (hash: string, item: string, title: string | null) => {
   await page.evaluate(h => {
     window.location.hash = h
   }, hash)
   await page.locator('.main').evaluate(main => main.scrollTo(0, 0))
   const row = page.locator(item).nth(2)
-  const name = (await row.locator(title).textContent())!.replace('★', '').trim()
+  const name = (await (title === null ? row : row.locator(title)).textContent())!.replace('★', '').trim()
   await row.focus()
   const scrolled = () => page.locator('.main').evaluate(main => main.scrollTop)
   const before = await scrolled()
@@ -218,7 +218,8 @@ for (const width of [1100, 900]) {
         const under = await page.evaluate(() => {
           const sheet = document.querySelector('.ld.floating .ld-detail')
           const focused = document.activeElement
-          if (sheet === null || focused === null || sheet.contains(focused)) return null
+          // Past the last stop focus leaves the page for a moment, on the body.
+          if (sheet === null || focused === null || focused === document.body || sheet.contains(focused)) return null
           const a = sheet.getBoundingClientRect()
           const b = focused.getBoundingClientRect()
           const isOver = b.width > 0 && b.height > 0 && b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top

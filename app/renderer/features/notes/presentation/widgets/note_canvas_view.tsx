@@ -7,6 +7,7 @@ import type { CanvasNode, CanvasView, NoteCanvas } from '../../../../../shared/n
 import type { Note } from '../../../../../shared/notes'
 import { ask } from '../../../../core/api/engine_client'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
+import { clockTime } from '../../../../core/domain/clock'
 import { CANVAS_DRAG_PX, CANVAS_EXCERPT, CANVAS_FIT_PX, CANVAS_STEP_PX, CANVAS_ZOOM_MAX, CANVAS_ZOOM_MIN, NOTE_AUTOSAVE_MS, NOTE_PICKER_QUEST_ROWS, NOTE_PICKER_ROWS } from '../../../../core/constants/constants'
 import { AttachmentInput } from '../../../../core/widgets/attachment_input'
 import { Dialog } from '../../../../core/widgets/dialog'
@@ -48,7 +49,6 @@ type Props = {
 // Sixteen hex digits, as Obsidian names cards and lines.
 const newId = () => [...crypto.getRandomValues(new Uint8Array(8))].map(byte => byte.toString(16).padStart(2, '0')).join('')
 const clampZoom = (zoom: number) => Math.min(CANVAS_ZOOM_MAX, Math.max(CANVAS_ZOOM_MIN, zoom))
-const timeNow = () => new Date().toTimeString().slice(0, 5)
 const STEPS: Record<string, Point> = { ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 }, ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 } }
 // A press on a card's own controls works them and never drags the card.
 const isControl = (target: EventTarget | null) => target instanceof Element && target.closest('button, a, input, iframe') !== null
@@ -183,7 +183,7 @@ export const NoteCanvasView = ({ engine, realm, notes, quests, layout, kept, onS
       }
       stamp.current = answer.data.stamp
       onDisk.current = sent
-      setSave(latest.current === sent ? { kind: 'saved', at: timeNow() } : { kind: 'dirty' })
+      setSave(latest.current === sent ? { kind: 'saved', at: clockTime(Date.now()) } : { kind: 'dirty' })
 
       return true
     })()
@@ -420,7 +420,7 @@ export const NoteCanvasView = ({ engine, realm, notes, quests, layout, kept, onS
   const bar = (
     <header class="nt-head">
       {layout === 'narrow' && (
-        <button type="button" id="nt-show-list" class="chip-btn" onClick={onShowList}>
+        <button type="button" id="nt-show-list" class="chip-btn" aria-label={t.narrow.backTo(t.nav.notes)} onClick={onShowList}>
           {t.notebook.showList}
         </button>
       )}

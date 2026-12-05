@@ -48,6 +48,14 @@ export const boardOf = (cards: readonly BoardCard[], lanes: PlanLanes, noSaga: s
 
 export const countIn = (lanes: readonly BoardLane[], status: PlanStatus): number => lanes.reduce((n, lane) => n + lane.columns[status].length, 0)
 
+// What the board's summary counts: the quests still open in the realms shown,
+// sagas aside (they are lanes, not cards), and those in play.
+export const openCountOf = (realms: readonly PlanRealm[]): { quests: number; inPlay: number } => {
+  const open = realms.flatMap(realm => realm.quests.filter(q => !q.isSaga && q.status !== 'done'))
+
+  return { quests: open.length, inPlay: open.filter(q => q.status === 'active' || q.status === 'review').length }
+}
+
 // What a move between columns does, using the flows the Quests page uses, or
 // why it can't happen.
 export type Move = 'start' | 'seal' | 'unseal' | 'back' | 'sealActive' | 'finish' | 'notYet'

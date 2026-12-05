@@ -5,6 +5,6 @@ import { recordsRepositoryImpl } from './data/repositories/records_repository_im
 import type { ProjectRepository } from './domain/repositories/project_repository'
 import type { RecordsRepository } from './domain/repositories/records_repository'
 
-export const recordsRepositoryOf = (p: Ports, ctx: Ctx): RecordsRepository => recordsRepositoryImpl(p.host, ctx)
+export const recordsRepositoryOf = (p: Ports, ctx: Ctx): RecordsRepository => recordsRepositoryImpl(p.host, ctx, p.log)
 
 export const projectRepositoryOf = (p: Ports): ProjectRepository => projectRepositoryImpl(p.host, p.log)

@@ -11,6 +11,7 @@ import { CALENDAR_CLOCK_MS, PLAN_CALENDAR_FOLDS_BELOW } from '../../../../core/c
 import { Dialog } from '../../../../core/widgets/dialog'
 import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
+import { ShowInFinder } from '../../../../core/widgets/show_in_finder'
 import { ActionLine, Empty, Spinner } from '../../../../core/widgets/states'
 import { useWindowWidth } from '../../../../core/widgets/window_width'
 import { t } from '../../../../l10n/en'
@@ -212,7 +213,7 @@ export const PlanCalendar = ({ engine, realm, viewSwitch, onOpenQuest, onOpenNot
           <>
             {view.unreadable > 0 && (
               <p class="note panel" role="status">
-                {t.calendar.unreadable(view.unreadable)}
+                {t.calendar.unreadable(view.unreadable)} <ShowInFinder engine={engine} label={t.calendar.showInFinder} onShow={() => engine.showNotes(realm.key)} />
               </p>
             )}
             {notesRead.load.status === 'loading' && (

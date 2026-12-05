@@ -107,6 +107,12 @@ describe('the backlog', () => {
     expect(document.querySelector('header.page-h .page-h-meta')!.textContent).toBe(`a · ${p.summary(5, 7, 2)}`)
   })
 
+  it("names the realm it shows, not All realms, when a realm's record couldn't be read", async () => {
+    await open('#/plan', { readPlan: vi.fn(async () => ok({ ...planView(), unreadable: 1 })) })
+
+    expect(document.querySelector('header.page-h .page-h-meta')!.textContent).toBe(`a · ${p.summary(5, 7, 2)}`)
+  })
+
   it('keeps the view switch when the plan could not be read, so the calendar is a press away', async () => {
     window.location.hash = '#/plan'
     const { engine } = fakeEngine({ readProject: async key => ok(projectView(key, VIEW)), readPlan: vi.fn(async () => ({ ok: false as const, error: { message: "Couldn't read your backlog." } })) })

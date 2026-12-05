@@ -1145,7 +1145,6 @@ export const t = {
       },
       monthName: (day: string) => MONTHS_LONG[Number(day.slice(5, 7)) - 1] ?? '',
     },
-    unreadable: (n: number) => `${plural(n, 'realm', 'realms')} couldn't be read, so ${n === 1 ? 'its quests are' : 'their quests are'} left out.`,
     emptyTitle: 'Nothing to plan yet',
     emptyLine: 'File a quest in Quests, or with /steep in Claude Code, and plan it here.',
     noMatch: 'No quests match these filters.',

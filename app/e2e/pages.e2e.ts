@@ -212,6 +212,21 @@ test('the Hoard counts every realm that reads', async () => {
   await shot('hoard')
 })
 
+test("Plan names the realm it left out, and its link opens that realm's record", async () => {
+  await page.evaluate(() => { window.location.hash = '#/plan' })
+
+  const leftOut = page.getByText("broken's record couldn't be read, so it's left out of these figures.")
+  await expect(leftOut).toBeVisible()
+  await expect(page.getByText(/realms? couldn't be read, so (its|their) quests/)).toHaveCount(0)
+  // In its own strip on a panel, never bare on the sky.
+  expect(await leftOut.evaluate(el => el.closest('.panel') !== null)).toBe(true)
+  await page.getByRole('button', { name: 'Open broken' }).click()
+
+  await expect(page.getByRole('heading', { name: "Couldn't read your task record" })).toBeVisible()
+  await page.getByRole('button', { name: /^alpha/ }).click()
+  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Plan' })).toBeVisible()
+})
+
 test('the Guild Hall shows the six helpers with their logos', async () => {
   await page.getByRole('link', { name: 'Guild Hall' }).click()
 

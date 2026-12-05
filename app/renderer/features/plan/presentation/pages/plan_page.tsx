@@ -6,6 +6,7 @@ import type { BulkOp, PlanChange, PlanLanes, PlanQuest, PlanRealm, PlanStatus, P
 import { ROUTES } from '../../../../config/routing/routes'
 import type { Route } from '../../../../config/routing/routes'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
+import { LeftOutLine } from '../../../../core/widgets/left_out'
 import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
 import { Empty } from '../../../../core/widgets/states'
@@ -270,9 +271,9 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
         actions={<PlanSwitch route={route} />}
         tools={isEmpty ? undefined : filterBar}
       />
-      {plan.unreadable > 0 && (
+      {plan.unreadable[0] !== undefined && (
         <p class="note panel" role="status">
-          {t.plan.unreadable(plan.unreadable)}
+          <LeftOutLine line={t.unreadable.leftOut(t.unreadable.line(plan.unreadable.map(r => r.name)), plan.unreadable.length)} open={plan.unreadable[0]} onOpen={props.onOpenRealm} />
         </p>
       )}
       {isEmpty ? (

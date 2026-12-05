@@ -194,9 +194,9 @@ test('BrewQuest reads a note with Claude Code, read-only, and files its draft un
 
   const calls = await readFile(join(home, 'claude-calls'), 'utf8')
   expect(calls).toContain('--agent\nqueue-tea:brewquest\n--disallowedTools\nBash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Agent,Task\n')
-  const tasks = (await record()).tasks as { id: string; title: string; parentIds: string[]; blockedBy: string[]; description: string; priority: string }[]
-  const [parent, first, second] = tasks.slice(-3)
-  expect([parent!.title, first!.title, second!.title]).toEqual(['Threat model review', 'List the attack surface', 'Rank the threats'])
+  type Filed = { id: string; title: string; parentIds: string[]; blockedBy: string[]; description: string; priority: string }
+  await expect.poll(async () => ((await record()).tasks as Filed[]).slice(-3).map(task => task.title)).toEqual(['Threat model review', 'List the attack surface', 'Rank the threats'])
+  const [parent, first, second] = ((await record()).tasks as Filed[]).slice(-3)
   expect(first!.parentIds).toEqual([parent!.id])
   expect(first!.priority).toBe('high')
   expect(first!.description).toContain('Know what could go wrong.')
@@ -325,10 +325,10 @@ test('a template, folder move, rename and pin survive reopening, with links stil
 
     return files.find(text => text.includes('title: "Incident review"')) ?? ''
   }
-  expect(await saved()).toContain('type: "bug"')
-  expect(await saved()).toContain('folder: "Casebook"')
-  expect(await saved()).toContain('pinned: true')
-  expect(await saved()).toContain('[[Threat model]]')
+  await expect.poll(saved).toContain('type: "bug"')
+  await expect.poll(saved).toContain('folder: "Casebook"')
+  await expect.poll(saved).toContain('pinned: true')
+  await expect.poll(saved).toContain('[[Threat model]]')
 
   await page.reload()
   await expect(page.getByLabel('Title *')).toHaveValue('Incident review')

@@ -95,7 +95,7 @@ test('a vague captured idea becomes a reviewed saga, saved and reopened in a lar
   await page.getByRole('button', { name: 'Turn into quests…' }).click()
   await expect(sheet.getByRole('button', { name: /^File / })).toBeHidden()
   await sheet.getByRole('button', { name: 'Close', exact: true }).click()
-  expect((await record()).tasks).toHaveLength(3)
+  await expect.poll(async () => (await record()).tasks).toHaveLength(3)
 })
 
 test('pages and searches all 5,000 notes within the browser budgets, including the narrow drawer', async () => {

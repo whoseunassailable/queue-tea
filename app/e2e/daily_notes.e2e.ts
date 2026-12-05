@@ -73,7 +73,7 @@ test('Today again opens the same note, and the journal lists it', async () => {
 
   await expect(page.getByRole('heading', { name: 'Journal 1' })).toBeVisible()
   await expect(page.getByRole('button', { name: new RegExp(`^${today}`) })).toBeVisible()
-  expect((await readdir(notesDir())).filter(name => name.endsWith('.md'))).toHaveLength(2)
+  await expect.poll(async () => (await readdir(notesDir())).filter(name => name.endsWith('.md'))).toHaveLength(2)
 })
 
 test('the day field says what is wrong, and Open day makes another day', async () => {

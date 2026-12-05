@@ -108,8 +108,15 @@ body,
   pointer-events: visiblePainted;
 }
 
-.rm .dial-btn {
-  font-size: 15px;
+/* The five marks share one size and one line weight. */
+.rm .dial-mark {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .rm .mark.working::before {
@@ -695,13 +702,15 @@ body,
   margin-left: 34px;
 }
 
+/* "+ Child" shows on the row you point at, focus or have open, so the board
+   isn't a column of plus signs. It keeps its room, so nothing moves. */
 .rm .quest-add-child {
   flex: none;
-  border: 1px solid var(--line-soft);
-  border-radius: 8px;
-  color: var(--link);
-  font-size: 22px;
-  line-height: 1;
+  opacity: 0;
+}
+
+.rm .qrow:is(:hover, :focus-within, .sel) .quest-add-child {
+  opacity: 1;
 }
 
 .rm .chapter-form {
@@ -1038,6 +1047,72 @@ body,
 .rm .stage-dragon.adult svg {
   width: 70px;
   height: 70px;
+}
+
+/* A stage still to come is a grey dragon in a dashed tile, which reads on a
+   cream card as well as a dark one; fading the gold dragon only worked at night. */
+.rm .stage-i.locked {
+  box-shadow: none;
+  outline: 1px dashed var(--ink3);
+  outline-offset: -1px;
+}
+
+.rm .stage-i.locked .art {
+  opacity: 0.8;
+  filter: grayscale(1) brightness(0.6);
+}
+
+/* Cards side by side end level: the shorter one stretches, and its progress
+   bar sits at its foot, in line with the bar in the card beside it. */
+.rm .hoard-grid {
+  align-items: stretch;
+}
+
+.rm .hoard-grid .stages + .bar-row {
+  margin-top: auto;
+}
+
+/* The coin drawing's top quarter is empty sky; leave it out, so the hoard card
+   isn't a head taller than the dragon's. */
+.rm div.pile {
+  height: 145px;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+}
+
+.rm div.pile > svg {
+  flex: none;
+  align-self: flex-end;
+}
+
+/* Badges fill every row, the last one too, and start at the top so their
+   titles line up across a row. */
+.rm .badge-grid {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.rm .badge-grid > .bdg {
+  flex: 1 1 220px;
+  align-items: flex-start;
+}
+
+/* Settings' cards stack in columns, so a short card never leaves a hole beside
+   a tall one. One column below two 420 px columns' width. */
+.rm .set-grid {
+  display: block;
+  columns: 2 420px;
+  column-gap: var(--space-4h);
+}
+
+.rm .set-grid > * {
+  break-inside: avoid;
+  margin-bottom: var(--space-4h);
+}
+
+.rm .set-grid > :last-child {
+  margin-bottom: 0;
 }
 
 .rm .side-link[aria-current='page'] {
@@ -1765,6 +1840,8 @@ body,
 .branch-card.review { border-color: #b38a3e; }
 .branch-latest { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--text-small); }
 .branch-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.rm .branch-observed { margin: 0 0 0 auto; }
+.rm .page-h-tools .branch-filter select { height: var(--control-tab); padding-block: 0; }
 .sheet:has(.branch-review) { width: min(var(--width-wide-sheet), calc(100vw - 48px)); max-width: none; max-height: calc(100dvh - 88px); }
 .rm .sheet-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-shrink: 0; }
 .rm .sheet:has(.branch-review) > .sheet-actions { flex-shrink: 0; }
@@ -1816,9 +1893,11 @@ body,
   margin: 0;
   color: var(--ink2);
 }
-/* Settings keeps the same 12 px inset as the sidebar links above it, so its
-   highlight spans the row and its word lines up with Library. */
-.rm .app-update > .side-link { margin: 0; padding: var(--space-1h) 12px; display: flex; gap: var(--space-2); align-items: baseline; }
+/* Settings keeps the same 12 px inset and 38 px height as the sidebar links
+   above it, so its word lines up with Library. Its highlight runs the whole
+   row, under the Update button, which sits on it at the right. */
+.rm .app-update > .side-link { grid-column: 1 / -1; grid-row: 1; height: auto; margin: 0; padding: var(--space-2h) 12px; display: flex; gap: var(--space-2); align-items: baseline; }
+.rm .app-update > .update-button { grid-column: 2; grid-row: 1; margin-right: var(--space-1h); }
 .rm .app-version { font-variant-numeric: tabular-nums; font-size: var(--text-small); white-space: nowrap; color: var(--ink3); }
 .rm .app-update p { grid-column: 1 / -1; margin: 0; padding: 0 12px; font-size: var(--text-caption); line-height: var(--leading-caption); overflow-wrap: anywhere; }
 .rm .app-update .spinner { width: 13px; height: 13px; margin-right: var(--space-1); vertical-align: middle; }

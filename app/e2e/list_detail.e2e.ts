@@ -129,10 +129,29 @@ for (const { name, hash, item, title } of PAGES) {
 
     await expect(page.locator('.ld-detail')).toContainText(picked)
     await expect(page.locator('.ld-list')).toHaveCount(0)
-    await page.locator('.detail-back').click()
+    // The way back is a chip inside the details, a full target, never a
+    // small link bare on the sky above them.
+    const back = page.locator('.ld-detail .detail-back')
+    await expect(back).toBeVisible()
+    await expect(page.locator('.detail-back')).toHaveCount(1)
+    expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(32)
+    await back.click()
 
     await expect(page.locator('.ld-detail')).toHaveCount(0)
     await expect(page.locator(item).nth(1)).toBeVisible()
+  })
+}
+
+for (const { name, hash, item, title } of PAGES) {
+  test(`at 760 px on ${name}, Escape leaves the details page for the list`, async () => {
+    await sizeTo(760)
+    const { name: picked } = await pickSecond(hash, item, title)
+    await expect(page.locator('.ld-detail')).toContainText(picked)
+
+    await page.keyboard.press('Escape')
+
+    await expect(page.locator('.ld-detail')).toHaveCount(0)
+    await expect(page.locator(item).nth(1)).toBeFocused()
   })
 }
 

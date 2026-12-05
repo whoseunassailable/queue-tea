@@ -108,8 +108,11 @@ describe('the list-and-details layout', () => {
 
     expect(list()).toBeNull()
     expect(detail()).toBeTruthy()
-    const back = screen.getByRole('button', { name: '‹ Demo' })
-    expect(back.classList.contains('detail-back')).toBe(true)
+    // A chip inside the details, named for where it goes.
+    const back = screen.getByRole('button', { name: 'Back to Demo' })
+    expect(back.classList.contains('chip-btn')).toBe(true)
+    expect(back.textContent).toBe('‹ Demo')
+    expect(detail()?.firstElementChild).toBe(back)
     expect(document.activeElement).toBe(back)
 
     fireEvent.click(back)

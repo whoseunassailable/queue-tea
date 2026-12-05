@@ -1426,6 +1426,7 @@ export const t = {
     showRealms: 'Show the realms',
     closeDetail: 'Close the quest details',
     back: '‹ Quests',
+    backTo: (page: string) => `Back to ${page}`,
     section: 'Go to a section',
   },
   notes: {

@@ -1,6 +1,7 @@
 import type { ComponentChildren, RefObject } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 
+import { t } from '../../l10n/en'
 import { DETAIL_FLOATS_BELOW, DETAIL_IS_PAGE_BELOW } from '../constants/constants'
 import { useWindowWidth } from './window_width'
 import './list_detail.css'
@@ -68,11 +69,16 @@ type Props = {
   header?: ComponentChildren
   list: ComponentChildren
   detail: ComponentChildren
+  // The way back's text: "‹ " and the page it goes to ("‹ Quests").
   backLabel: string
   closeLabel: string
   // The list's picked item, focused again when the details close.
   pickedSelector?: string
 }
+
+// The page the way back goes to, without its "‹", so a screen reader hears
+// "Back to Quests" rather than the mark.
+const placeOf = (backLabel: string) => backLabel.replace(/^‹\s*/, '')
 
 export const ListDetail = ({ layout, page, listClass, detailClass, header, list, detail, backLabel, closeLabel, pickedSelector }: Props) => {
   const { mode, isOpen, isPaged, isFloating } = layout
@@ -98,13 +104,14 @@ export const ListDetail = ({ layout, page, listClass, detailClass, header, list,
           {list}
         </div>
       )}
-      {isPaged && isOpen && (
-        <button type="button" ref={back} class="link-btn detail-back" aria-label={backLabel} onClick={layout.close}>
-          {backLabel}
-        </button>
-      )}
       {layout.isDetailShown && (
         <div class={detailClass === undefined ? 'ld-detail' : `ld-detail ${detailClass}`}>
+          {/* As a page, the way back is a chip in the details' own head, never bare on the sky. */}
+          {isPaged && isOpen && (
+            <button type="button" ref={back} class="chip-btn detail-back" aria-label={t.narrow.backTo(placeOf(backLabel))} onClick={layout.close}>
+              {backLabel}
+            </button>
+          )}
           {/* Floating, the way to close sits inside the details, in their corner. */}
           {isFloating && !isPaged && (
             <button type="button" class="icon-btn detail-close" aria-label={closeLabel} onClick={layout.close}>

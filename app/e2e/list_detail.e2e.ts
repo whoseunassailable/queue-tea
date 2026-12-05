@@ -218,7 +218,7 @@ const focusAfterDraw = () =>
       ),
   )
 
-test("at 1100 px, a decision in Tea-cide's findings keeps focus on its choice while it saves, and the last ↓ keeps it in the sheet", async () => {
+test("at 1100 px, a decision in Tea-cide's findings keeps focus on its choice while it saves, and the last ↓ hands it to ↑ beside it", async () => {
   await sizeTo(1100)
   await page.evaluate(() => {
     window.location.hash = '#/home'
@@ -248,7 +248,7 @@ test("at 1100 px, a decision in Tea-cide's findings keeps focus on its choice wh
   await expect(fix).toBeFocused()
 
   // ↓ pressed to the last finding disables itself under the focus: focus
-  // stays in the sheet, never on nothing.
+  // goes to ↑ beside it, with its ring, never to nothing or the sheet itself.
   await page.keyboard.press('ArrowUp')
   await expect(sheet).toContainText('1 of 2')
   const next = sheet.getByRole('button', { name: 'Next finding' })
@@ -256,7 +256,10 @@ test("at 1100 px, a decision in Tea-cide's findings keeps focus on its choice wh
   await page.keyboard.press('Enter')
   await expect(sheet).toContainText('2 of 2')
   await expect(next).toBeDisabled()
-  expect((await focusAfterDraw()).inSheet).toBe(true)
+  expect(await focusAfterDraw()).toEqual({ inSheet: true, label: 'Previous finding' })
+  const previous = sheet.getByRole('button', { name: 'Previous finding' })
+  await expect(previous).toBeFocused()
+  expect(await previous.evaluate(b => b.matches(':focus-visible'))).toBe(true)
 
   await page.keyboard.press('Escape')
   await expect(sheet).toBeHidden()

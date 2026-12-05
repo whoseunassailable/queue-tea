@@ -43,8 +43,14 @@ const coverBehind = (dialog: HTMLElement): HTMLElement[] => {
 }
 
 // Where focus goes when what opened the dialog is gone: the page's heading,
-// or the page itself on one that has none (Home).
-const pageLanding = () => document.querySelector<HTMLElement>('.main h1') ?? document.querySelector<HTMLElement>('.main')
+// the one in its header before any other, and never a title inside the
+// details beside the list (Home's quest in hand), which names an item, not
+// the page. The page itself only on one with no heading of its own.
+const pageLanding = () => {
+  const headings = [...document.querySelectorAll<HTMLElement>('.main h1')]
+
+  return headings.find(heading => heading.closest('.page-h') !== null) ?? headings.find(heading => heading.closest('.ld-detail') === null) ?? document.querySelector<HTMLElement>('.main')
+}
 
 // Focus on an element that isn't a control: it takes focus from code only,
 // and a tab stop added for it goes again once focus leaves it.
@@ -77,6 +83,17 @@ const settleOnPage = () => {
   })
   watch.observe(main, { childList: true, subtree: true })
   setTimeout(() => watch.disconnect(), FOCUS_SETTLE_MS)
+}
+
+// An action that takes the window to another page from a control that goes
+// with it (a toast's Open): with no dialog over the page, nothing gives focus
+// back, so it lands on this page's heading now and moves on to the next
+// page's once that has drawn, as it does when a dialog closes first.
+export const landOnNextPage = () => {
+  const now = document.activeElement
+  const isGoing = now === null || now === document.body || now.closest(OVER_DIALOGS) !== null
+  if (isGoing && opened.length === 0) focusFallback()
+  settleOnPage()
 }
 
 const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex]'
@@ -123,6 +140,20 @@ const wrapTab = (box: HTMLElement, event: KeyboardEvent) => {
 }
 
 const canTakeFocus = (element: HTMLElement | null): element is HTMLElement => element !== null && element !== document.body && element.isConnected && element.closest('[inert]') === null && !(element as HTMLButtonElement).disabled
+
+// A control disabled under the focus because there's no further to go (Next
+// on the last finding) hands focus to the nearest enabled control of its own
+// group (Previous), so the ring stays where the person is working. Only
+// within a group: a button disabled while it saves leaves the others beside
+// it live, and a second Enter must never land on Cancel.
+const standInFor = (held: HTMLElement, box: HTMLElement): HTMLElement | null => {
+  const group = held.parentElement?.closest<HTMLElement>('[role="group"], [role="toolbar"]') ?? null
+  if (group === null || group === box || !box.contains(group)) return null
+  const stops = tabStopsIn(group)
+  const before = stops.filter(stop => (stop.compareDocumentPosition(held) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0)
+
+  return before[before.length - 1] ?? stops[0] ?? null
+}
 
 // A modal dialog's focus: what had focus when it opened is remembered, the
 // page behind is inert while it's open, Tab and Shift+Tab go round inside it,
@@ -193,8 +224,15 @@ export const useModalFocus = (dialog: RefObject<HTMLElement>, onClose: () => voi
         if (now !== box || !was.isConnected) parked = null
       }
       // Disabling the focused control drops focus onto nothing a moment
-      // later; the dialog takes it first, so Tab and the reader stay inside.
+      // later. A control beside it in its group takes it, or else the dialog
+      // does, until the control is enabled again, so Tab and the reader stay
+      // inside.
       if (held instanceof HTMLElement && held.isConnected && held.matches(':disabled') && (now === held || now === null || now === document.body)) {
+        const standIn = standInFor(held, box)
+        if (standIn !== null) {
+          standIn.focus()
+          return
+        }
         parked = held
         focusDialog(box)
         return

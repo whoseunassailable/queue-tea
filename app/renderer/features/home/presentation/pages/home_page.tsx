@@ -233,6 +233,9 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
       backLabel={t.home.back}
       closeLabel={t.narrow.closeDetail}
       pickedSelector=".hcard.on .hc-pick"
+      // Home's page heading, read out but not drawn: the dragon and the quests
+      // say where you are. Focus lands on it when nothing else is left to.
+      header={<h1 class="visually-hidden">{t.nav.home}</h1>}
       list={
         <>
           <Lair game={game} session={view.session.state} onPet={onPet} />

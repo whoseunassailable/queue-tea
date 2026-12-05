@@ -150,7 +150,9 @@ export const TasteSheet = ({ engine, realm, questId, questTitle, round, rows, sh
         <div ref={box} class="sheet panel tq-sheet" role="dialog" aria-modal="true" aria-label={t.taste.sheet.title}>
           <div class="tq-sheet-head">
             <h2 class="sheet-title">{t.taste.sheet.title}</h2>
-            <span class="tq-nav">
+            {/* One group, so Next disabled under the focus on the last
+                finding hands it to Previous beside it (modal_focus). */}
+            <span class="tq-nav" role="group" aria-label={t.taste.sheet.pagerLabel}>
               <button type="button" class="link-btn" aria-label={t.taste.sheet.previous} disabled={at === 0} onClick={() => move(-1)}>
                 ↑
               </button>

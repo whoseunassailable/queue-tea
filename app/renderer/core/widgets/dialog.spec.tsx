@@ -95,6 +95,55 @@ const Deciding = ({ save }: { save: () => Promise<void> }) => {
     </Dialog>
   )
 }
+// A pager in its own group, as the taste sheet's ↑ and ↓ are: Next is
+// disabled on the last page, under the focus when it was pressed to get there.
+const Paging = () => {
+  const [at, setAt] = useState(0)
+
+  return (
+    <Dialog title="Findings" onCancel={() => undefined} onSubmit={() => undefined}>
+      <span role="group" aria-label="Pages">
+        <button type="button" disabled={at === 0} onClick={() => setAt(at - 1)}>
+          Previous
+        </button>
+        <span>{`${at + 1} of 2`}</span>
+        <button type="button" disabled={at === 1} onClick={() => setAt(at + 1)}>
+          Next
+        </button>
+      </span>
+      <button type="button">Close</button>
+    </Dialog>
+  )
+}
+// A list-and-details page: the details' own title comes first in the page,
+// before the heading of the page's header.
+const WithDetails = ({ hasHeader }: { hasHeader: boolean }) => {
+  const [isOpen, setOpen] = useState(true)
+
+  return (
+    <div class="rm">
+      <div class="main">
+        <main class="ld">
+          <div class="ld-detail">
+            <h1>Mana tracking</h1>
+          </div>
+          {hasHeader ? (
+            <header class="page-h">
+              <h1>Quests</h1>
+            </header>
+          ) : (
+            <h1 class="visually-hidden">Home</h1>
+          )}
+        </main>
+      </div>
+      {isOpen && (
+        <Dialog title="Palette" onCancel={() => setOpen(false)} onSubmit={() => undefined}>
+          <button type="button">Go</button>
+        </Dialog>
+      )}
+    </div>
+  )
+}
 const opener = () => screen.getByRole('button', { name: 'Open' })
 const open = () => {
   opener().focus()
@@ -156,6 +205,46 @@ describe('a dialog', () => {
 
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Tea-cide' })).toBeTruthy())
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Tea-cide' })))
+  })
+
+  it("puts focus on the page header's heading, never a title in the details, when nothing opened it", async () => {
+    render(<WithDetails hasHeader />)
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null))
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Quests' }))
+  })
+
+  it("puts focus on the page's own heading, though it isn't drawn, before a title in the details", async () => {
+    render(<WithDetails hasHeader={false} />)
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null))
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Home' }))
+  })
+
+  it("puts focus on the new page's heading after a toast's action that goes elsewhere, with no dialog open", async () => {
+    render(<Going />)
+    const go = screen.getByRole('button', { name: 'Open Tea-cide' })
+    go.focus()
+
+    fireEvent.click(go)
+
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Tea-cide' })).toBeTruthy())
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Tea-cide' })))
+  })
+
+  it('gives focus to the control beside one disabled under it in its group, as Previous for Next on the last page', async () => {
+    render(<Paging />)
+    const next = screen.getByRole('button', { name: 'Next' })
+    next.focus()
+
+    fireEvent.click(next)
+
+    await waitFor(() => expect(next.matches(':disabled')).toBe(true))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Previous' })))
   })
 
   it('keeps focus inside while the focused control is disabled, and gives it back once it is enabled', async () => {

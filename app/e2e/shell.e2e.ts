@@ -154,7 +154,7 @@ test('what can\'t run stays dim, and Return leaves it open', async () => {
   await page.keyboard.press('Escape')
 })
 
-test('the palette, opened on Home with nothing focused, leaves focus on the page when it closes', async () => {
+test("the palette, opened on Home with nothing focused, puts focus on Home's own heading when it closes, never the quest's title", async () => {
   const was = await page.evaluate(() => window.location.hash)
   await page.evaluate(() => {
     window.location.hash = '#/home'
@@ -165,7 +165,11 @@ test('the palette, opened on Home with nothing focused, leaves focus on the page
   await page.keyboard.press('Escape')
 
   await expect(palette()).toBeHidden()
-  await expect.poll(() => page.evaluate(() => document.activeElement !== document.body && document.activeElement?.closest('.main') != null)).toBe(true)
+  // Home's heading is read out, not drawn: the details' title beside the list
+  // names a quest, not the page.
+  const heading = page.getByRole('heading', { name: 'Home', level: 1 })
+  await expect(heading).toBeFocused()
+  expect(await heading.evaluate(h => h.closest('.ld-detail') === null && getComputedStyle(h).clipPath === 'inset(50%)')).toBe(true)
   await page.evaluate(h => {
     window.location.hash = h
   }, was)

@@ -684,6 +684,17 @@ body,
   text-align: left;
 }
 
+/* The focus ring goes round the whole row, its chips too, not just the
+   title inside it. */
+.rm .qrow-open:focus-visible {
+  outline: none;
+}
+
+.rm .qrow:has(.qrow-open:focus-visible) {
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
+}
+
 .rm .fold-btn,
 .rm .title-btn {
   padding: 0;

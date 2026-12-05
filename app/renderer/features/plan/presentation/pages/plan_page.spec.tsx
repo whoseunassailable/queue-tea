@@ -253,7 +253,7 @@ describe('the backlog', () => {
     // The page's Back closes it, so the plan has no Close of its own.
     expect(screen.queryByRole('button', { name: p.pane.close })).toBeNull()
 
-    await act(() => void fireEvent.click(screen.getByRole('button', { name: p.pane.back })))
+    await act(() => void fireEvent.click(screen.getByRole('button', { name: t.narrow.backTo('Plan') })))
     expect(screen.queryByRole('complementary', { name: p.pane.label })).toBeNull()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: p.row.open('Payment reminders') }))
   })

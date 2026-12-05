@@ -213,7 +213,7 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
         isMovedByKeys.current = true
         pick(next.id)
       }
-    } else if (key.kind === 'detail' && picked !== null) layout.open()
+    } else if (key.kind === 'detail' && picked !== null) layout.open(true)
     else if (key.kind === 'start') {
       const quest = picked?.kind === 'row' && canStartRow(picked.row) ? picked.row.quest : nextUp
       if (quest === null) return false

@@ -169,8 +169,9 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
   const search = useRef<HTMLInputElement>(null)
   const captureBox = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLElement>(null)
-  // Which field the drawer puts the cursor in when it opens.
-  const drawerFocus = useRef<'capture' | 'search'>('capture')
+  // Which field the drawer puts the cursor in when it opens, or the open
+  // note's row, when Esc leaves the note for the list.
+  const drawerFocus = useRef<'capture' | 'search' | 'row'>('capture')
   const saveOpen = useRef<(() => Promise<boolean>) | null>(null)
   const layout = layoutOf(useWindowWidth())
   const quests = useMemo(() => questLinesOf(realm), [realm])
@@ -242,6 +243,21 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
     setDrawerOpen(false)
     requestAnimationFrame(() => document.getElementById('nt-show-list')?.focus())
   }
+  // The open note's row, or the list's keyboard entry when that row is on
+  // another page or folded away. Says whether one took the focus.
+  const focusOpenRow = () => {
+    const row = list.current?.querySelector<HTMLElement>('.nt-item[aria-current="true"]') ?? list.current?.querySelector<HTMLElement>('.nt-item[tabindex="0"]')
+    row?.focus()
+
+    return row != null
+  }
+  // Esc leaving the open note goes back to the list: to its row beside the
+  // note, or into the drawer, on that row, below 900 px.
+  const leaveNote = () => {
+    if (!isDrawer) return void focusOpenRow()
+    drawerFocus.current = 'row'
+    setDrawerOpen(true)
+  }
   const toggleFold = (folder: string, isFolding?: boolean) => {
     setPage(0)
     setFolded(was => {
@@ -262,7 +278,7 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
   }, [read.refresh])
   useEffect(() => {
     if (!isDrawerOpen) return
-    ;(drawerFocus.current === 'search' ? search : captureBox).current?.focus()
+    if (drawerFocus.current !== 'row' || !focusOpenRow()) (drawerFocus.current === 'search' ? search : captureBox).current?.focus()
     drawerFocus.current = 'capture'
   }, [isDrawerOpen])
 
@@ -688,7 +704,7 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
           empty
         ) : open !== undefined ? (
           <div class="nt-main">
-            <NoteWorkspace key={open.id} engine={engine} realm={realm.key} realmName={realm.name} note={open} notes={view.notes} folders={folders} quests={quests} isNew={open.id === newId} held={held[open.id] ?? null} layout={layout} mode={mode} onMode={setMode} graph={graph} onGraph={setGraph} kept={kept} onShowList={() => setDrawerOpen(true)} saveRef={saveOpen} actions={actions} brewDrag={brewDrag} brewMood={brewMood} isBrewRequested={brewId === open.id} onBrewHandled={() => setBrewId(null)} />
+            <NoteWorkspace key={open.id} engine={engine} realm={realm.key} realmName={realm.name} note={open} notes={view.notes} folders={folders} quests={quests} isNew={open.id === newId} held={held[open.id] ?? null} layout={layout} mode={mode} onMode={setMode} graph={graph} onGraph={setGraph} kept={kept} onShowList={() => setDrawerOpen(true)} onLeave={leaveNote} saveRef={saveOpen} actions={actions} brewDrag={brewDrag} brewMood={brewMood} isBrewRequested={brewId === open.id} onBrewHandled={() => setBrewId(null)} />
           </div>
         ) : (
           <Empty title={t.notebook.pickTitle} line={t.notebook.pickLine} />

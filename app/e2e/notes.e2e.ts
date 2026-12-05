@@ -232,7 +232,13 @@ test('narrower windows float the inspector behind Details, then put the list in 
 
   await page.setViewportSize({ width: 760, height: 900 })
   await expect(page.getByLabel('Search notes')).toBeHidden()
-  await page.getByRole('button', { name: 'Notes', exact: true }).click()
+  // The way back to the list goes like every other page's: "‹ Notes", named
+  // "Back to Notes", a full target in the editor's own head, on its panel.
+  const back = page.getByRole('button', { name: 'Back to Notes', exact: true })
+  await expect(back).toHaveText('‹ Notes')
+  await expect(page.locator('.nt-editor.panel .nt-head').getByRole('button', { name: 'Back to Notes', exact: true })).toBeVisible()
+  expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(28)
+  await back.click()
   await expect(page.getByLabel('Jot an idea')).toBeFocused()
   await page.getByRole('navigation', { name: 'Notes' }).getByRole('button', { name: /^Threat model/ }).click()
   await expect(page.getByLabel('Title *')).toHaveValue('Threat model')
@@ -439,5 +445,52 @@ test("a note's title and headings draw their figures from Nunito Sans, not Marce
   expect(heading.body).toBe(heading.figures)
   expect(heading.title).toBeGreaterThan(0)
   await page.getByRole('button', { name: 'Write', exact: true }).click()
+  expect(errors).toEqual([])
+})
+
+// Esc in the note works as in every page's details: in a text field it goes
+// to the note's title, and from there, or from a select or a button, back to
+// the list, on the open note's row; below 900 px it opens the list's drawer.
+test('Esc in the note goes to its title, then back to the list, at every width', async () => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.evaluate(() => {
+    window.location.hash = '#/notes'
+  })
+  const list = page.getByRole('navigation', { name: 'Notes' })
+  await list.getByRole('button', { name: /^Threat model/ }).click()
+  const title = page.getByLabel('Title *')
+  await expect(title).toHaveValue('Threat model')
+  const row = page.locator('.nt-item[aria-current="true"]')
+  const body = page.getByRole('combobox', { name: 'Note' })
+
+  for (const width of [1440, 1100]) {
+    await page.setViewportSize({ width, height: 900 })
+    await body.focus()
+    await page.keyboard.press('Escape')
+    await expect(title).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(row).toBeFocused()
+    await expect(row).toContainText('Threat model')
+
+    await page.getByRole('button', { name: 'History', exact: true }).focus()
+    await page.keyboard.press('Escape')
+    await expect(row).toBeFocused()
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.getByLabel('Type').focus()
+  await page.keyboard.press('Escape')
+  await expect(row).toBeFocused()
+
+  await page.setViewportSize({ width: 760, height: 900 })
+  await expect(page.getByLabel('Search notes')).toBeHidden()
+  await body.focus()
+  await page.keyboard.press('Escape')
+  await expect(title).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByLabel('Search notes')).toBeVisible()
+  await expect(row).toBeFocused()
+  await expect(title).toHaveValue('Threat model')
+
+  await page.setViewportSize({ width: 1440, height: 900 })
   expect(errors).toEqual([])
 })

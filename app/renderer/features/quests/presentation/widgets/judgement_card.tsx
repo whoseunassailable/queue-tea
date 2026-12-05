@@ -17,7 +17,7 @@ export const JudgementCard = ({ active, session, actions, kind }: { active: Acti
         <PriorityTag priority={active.priority} />
         <span class="q-meta">{t.judgement.meta(formatMinutes(active.minutes), active.branch, t.difficulty[active.difficulty])}</span>
       </div>
-      <h1 class="q-title">{t.judgement.ask(active.title)}</h1>
+      <h1 class="q-title" tabIndex={-1}>{t.judgement.ask(active.title)}</h1>
       {checked !== null && (
         <p class="card-note">
           <b>{t.judgement.checked}</b> {checked}

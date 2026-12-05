@@ -242,7 +242,7 @@ test('below 900 px the sidebar goes, the tabs are a menu and the detail is a pag
   await expect(page.locator('.qlist')).toBeHidden()
   await shot('narrow-detail')
 
-  await page.getByRole('button', { name: '‹ Quests' }).click()
+  await page.getByRole('button', { name: 'Back to Quests' }).click()
   await expect(page.locator('.qlist')).toBeVisible()
 })
 

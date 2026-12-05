@@ -1,6 +1,7 @@
 import type { BadgeId, HelperDoingKind, HoldKind, HomeGroup, RecipeDetail, RecipeMark, RecipeStageId, SessionState, SkyChoice, Stage, TerminalChoice, VictoryKind } from '../../shared/engine_api'
 import type { Difficulty, HelperId, Priority, TestProfileId } from '../../../types'
 import type { PlanLanes, PlanStatus } from '../../shared/plan'
+import { clockTime } from '../core/domain/clock'
 import type { AuditMode, FindingCategory as Category, Confidence, Difficulty as FindingDifficulty, FindingDecision, FindingKind, FindingStatus, EvidenceSource, Perspective, Severity, Verification } from '../../shared/teacide'
 
 const DOING: Record<HelperDoingKind, string> = {
@@ -29,13 +30,11 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 // "in 3 days", "today", "2 days ago", from a count of days.
 const daysAway = (n: number) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : n === -1 ? 'yesterday' : n > 0 ? `in ${n} days` : `${-n} days ago`)
 
-// A design's dates: "4 Nov", "4 Nov 2026, 16:20", and how long ago.
+// A design's dates: "4 Nov", "4 Nov 2026, 16:20", and how long ago. The
+// time is on the app's one clock, with seconds where the caller asks.
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-const dayAndTimeOf = (iso: string) => {
-  const at = new Date(iso)
-
-  return `${at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}, ${at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
-}
+const dayAndTimeOf = (at: string | number, withSeconds = false) =>
+  `${new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}, ${clockTime(at, withSeconds)}`
 const agoOf = (at: number, now: number) => {
   const minutes = Math.max(0, Math.round((now - at) / 60_000))
   if (Number.isNaN(minutes) || minutes < 1) return 'just now'
@@ -70,7 +69,7 @@ export const t = {
     failedTitle: "Couldn't read the branch history", failedLine: 'Check that the project folder is still there, then try again.', showInFinder: 'Show in Finder',
     unknown: 'Base not recorded', folder: 'Copy folder path', close: 'Close', refresh: 'Refresh branches', reread: 'Refresh',
     reading: 'Reading local branches and observed activity…', checking: 'Reading changes and checking both branches…',
-    observed: (at: number) => `Local observation · ${new Date(at).toLocaleTimeString()}`,
+    observed: (at: number) => `Local observation · ${clockTime(at)}`,
     states: { queued: 'Queued', working: 'Working now', needsYou: 'Waiting for you', review: 'Needs your review', paused: 'Paused', unobserved: 'Activity unavailable', merged: 'Merged locally' },
     graph: 'Commit graph', graphHint: 'Lines follow actual commit parents. Branch names mark their current tips.',
     limited: 'Showing the latest 160 commits; older connections continue beyond this view.',
@@ -91,6 +90,7 @@ export const t = {
     commitSelected: 'Commit selected files', committing: 'Committing the selected files…', selectFiles: 'Select at least one file.', selectAll: 'Select all files',
     commits: 'Commits to integrate', noCommits: 'No commits ahead of this destination.',
     checkHint: 'Checks run in Queue-tea on the prepared merge, the latest attempt of each. Run them again after changes or conflict resolution.',
+    checkRanAt: (at: number) => dayAndTimeOf(at),
     preparedChecks: 'Checks on the prepared result',
     preparedChecksHint: 'Choose project checks to run here. Their output appears live. Dependencies must be prepared in this integration folder and match its npm lockfile. Missing dependencies show setup instructions; installation needs your approval.',
     runChecks: 'Run selected checks', runningChecks: 'Running checks on the prepared result…',
@@ -146,7 +146,7 @@ export const t = {
     abandonRetained: 'This stops the integration and keeps the prepared commit for inspection. The destination branch is not changed.',
     confirmAbandon: 'Discard these conflict edits', cancel: 'Keep reviewing', abandoning: 'Abandoning the isolated merge…',
     merged: (commit: string, target: string) => `Merged locally into ${target} at ${commit.slice(0, 7)}.`,
-    operationLog: 'Operation log', remote: 'Remote', checkRemote: 'Check remote for push', checkingRemote: 'Contacting the selected remote…',
+    operationLog: 'Operation log', logAt: (at: number) => clockTime(at, true), remote: 'Remote', checkRemote: 'Check remote for push', checkingRemote: 'Contacting the selected remote…',
     pushHint: 'This contacts the remote. Review the destination and commits before publishing.',
     push: (remote: string, branch: string) => `Push to ${remote}/${branch}`, pushing: 'Pushing the reviewed commit…',
     pushed: (remote: string, branch: string, commit: string) => `Published ${commit.slice(0, 7)} to ${remote}/${branch}.`,
@@ -157,7 +157,7 @@ export const t = {
       line: 'Clear the build folders tools make again (node_modules, build, dist and the like) from quest folders nobody is working in. Source files, changes and settings such as .env stay.',
       reading: 'Measuring each quest folder… Large build folders can take a minute.',
       empty: 'No quest folders yet', emptyLine: 'A quest gets its own folder when the app starts it. Its folder shows here.',
-      measured: (at: number) => `Measured ${new Date(at).toLocaleTimeString()}`, measure: 'Measure again',
+      measured: (at: number) => `Measured ${clockTime(at)}`, measure: 'Measure again',
       size: (size: string, freeable: string) => `${size} on disk · clearing frees ${freeable}`,
       nothing: 'No build folders to clear.',
       held: { current: 'The current quest works here, so it is not touched.', session: 'A Claude Code session is working here, so it is not touched.' },
@@ -431,7 +431,7 @@ export const t = {
     previousDesign: '‹ Previous design',
     nextDesign: 'Next design ›',
     saving: 'Saving…',
-    savedAt: (at: number) => `Saved ${new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`,
+    savedAt: (at: number) => `Saved ${clockTime(at)}`,
     upToDate: 'Up to date',
     saveFailed: "Couldn't save",
     changedOnDisk: 'Not saved: changed on disk',
@@ -472,7 +472,7 @@ export const t = {
     resolvedFold: (n: number) => `Resolved ${n}`,
     resolvedOn: (at: string) => `Resolved ${dayOf(at)}`,
     sentTo: (label: string) => `Sent to ${label}`,
-    commentWhen: (at: string, now: number) => (dayOf(at) === dayOf(new Date(now).toISOString()) ? `Today ${new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : dayAndTimeOf(at)),
+    commentWhen: (at: string, now: number) => (dayOf(at) === dayOf(new Date(now).toISOString()) ? `Today ${clockTime(at)}` : dayAndTimeOf(at)),
     yourComment: 'Your comment',
     placeholder: (name: string) => `What should change in ${name}?`,
     about: (name: string) => `About ${name}`,
@@ -696,6 +696,7 @@ export const t = {
       loadingPreview: 'Reading this version…',
       empty: 'No saved versions yet. Edit and save this note to start its history.',
       policy: 'Up to 100 versions: 50 recent saves, 24 older hourly versions and 26 older daily versions.',
+      savedAt: (iso: string) => dayAndTimeOf(iso, true),
       versions: 'Saved versions',
       preview: 'Saved note text',
       emptyBody: 'Nothing written in this version.',
@@ -1902,7 +1903,7 @@ export const t = {
     removeShot: (label: string) => `Remove ${label} from the tray`,
     trayHow: 'Ticked screenshots go into this audit. × takes one out of the tray.',
     useShot: (label: string) => `Use ${label} in this audit`,
-    shotMeta: (label: string, source: EvidenceSource, iso: string) => `${label} · ${source === 'file' ? 'picked' : source === 'paste' ? 'pasted' : 'captured'} ${new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`,
+    shotMeta: (label: string, source: EvidenceSource, iso: string) => `${label} · ${source === 'file' ? 'picked' : source === 'paste' ? 'pasted' : 'captured'} ${clockTime(iso)}`,
     notImage: 'Use a PNG, JPEG, GIF or WebP screenshot.',
     pasted: 'Pasted screenshot',
     captured: (label: string) => `Captured ${label} for Tea-cide.`,

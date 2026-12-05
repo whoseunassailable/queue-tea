@@ -225,31 +225,33 @@ const VersionScope = ({ engine, realm, name, row, view, rail, filed, onFiled, on
           </p>
         )}
         <header class="dz-head panel">
-          <div>
-            <h2>{row.label}</h2>
-            <p class="sub">
-              <b>{t.designs.by(row.by)}</b> · {t.designs.meta(row.made, row.from, data.designs.length)}
-            </p>
-            <ApprovalRow engine={engine} realm={realm} row={row} onChanged={onChanged} />
-          </div>
-          <div class="dz-next">
-            <button
-              type="button"
-              class="btn primary"
-              onClick={() => {
-                setNeedComment(openCount === 0)
-                if (openCount > 0) setSheet(next)
-              }}
-            >
-              {t.designs.nextVersion}
-            </button>
-            {needComment && openCount === 0 ? (
-              <p class="field-error" role="alert">
-                {t.designs.needComment}
+          <div class="dz-head-in">
+            <div>
+              <h2>{row.label}</h2>
+              <p class="sub">
+                <b>{t.designs.by(row.by)}</b> · {t.designs.meta(row.made, row.from, data.designs.length)}
               </p>
-            ) : (
-              <p class="sub">{stillReading ? t.designs.stillReading : openCount > 0 ? t.designs.nextLine(openCount, commented, next.label) : t.designs.noOpenLine}</p>
-            )}
+              <ApprovalRow engine={engine} realm={realm} row={row} onChanged={onChanged} />
+            </div>
+            <div class="dz-next">
+              <button
+                type="button"
+                class="btn primary"
+                onClick={() => {
+                  setNeedComment(openCount === 0)
+                  if (openCount > 0) setSheet(next)
+                }}
+              >
+                {t.designs.nextVersion}
+              </button>
+              {needComment && openCount === 0 ? (
+                <p class="field-error" role="alert">
+                  {t.designs.needComment}
+                </p>
+              ) : (
+                <p class="sub">{stillReading ? t.designs.stillReading : openCount > 0 ? t.designs.nextLine(openCount, commented, next.label) : t.designs.noOpenLine}</p>
+              )}
+            </div>
           </div>
         </header>
         {filed !== null && filed.form.from?.folder === row.folder && <FiledNote filed={filed} onQuests={onQuests} />}

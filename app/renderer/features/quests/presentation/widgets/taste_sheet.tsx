@@ -6,7 +6,7 @@ import { ask } from '../../../../core/api/engine_client'
 import { useModalFocus } from '../../../../core/widgets/modal_focus'
 import { Portal } from '../../../../core/widgets/portal'
 import { Spinner } from '../../../../core/widgets/states'
-import { useWindowKeys } from '../../../../core/widgets/window_keys'
+import { useModalKeys } from '../../../../core/widgets/window_keys'
 import { hrefOf, ROUTES } from '../../../../config/routing/routes'
 import { t } from '../../../../l10n/en'
 import { askNotes } from '../../../notes/presentation/state_management/notes_asks'
@@ -49,7 +49,7 @@ export const TasteSheet = ({ engine, realm, questId, questTitle, round, rows, sh
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const box = useRef<HTMLDivElement>(null)
-  useModalFocus(box)
+  useModalFocus(box, onClose)
   useLayoutEffect(() => {
     box.current?.querySelector<HTMLElement>('.tq-choices button')?.focus()
   }, [])
@@ -116,7 +116,7 @@ export const TasteSheet = ({ engine, realm, questId, questTitle, round, rows, sh
   }
   const move = (by: number) => goTo(at + by)
 
-  useWindowKeys(event => {
+  useModalKeys(box, event => {
     if (event.metaKey || event.ctrlKey || event.altKey) return
     const key = event.key.toLowerCase()
     if (event.key === 'Escape') {

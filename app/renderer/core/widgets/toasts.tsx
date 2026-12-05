@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 
 import type { Toast } from '../../features/workspace/state_management/workspace_store'
 import { TOAST_ACTION_MS, TOAST_MS } from '../constants/constants'
+import { closeOpenModals } from './modal_focus'
 import { Spinner } from './states'
 
 const Item = ({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number) => void }) => {
@@ -22,6 +23,8 @@ const Item = ({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number) => v
           type="button"
           class="link-btn"
           onClick={() => {
+            // A dialog open over the page would be left over the next one.
+            if (toast.action?.isGoing === true) closeOpenModals()
             onDismiss(toast.id)
             toast.action?.run()
           }}

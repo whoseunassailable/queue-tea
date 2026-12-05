@@ -5,7 +5,7 @@ import type { NotesView } from '../../../../../shared/notes'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
 import { useModalFocus } from '../../../../core/widgets/modal_focus'
 import { Spinner } from '../../../../core/widgets/states'
-import { useWindowKeys } from '../../../../core/widgets/window_keys'
+import { useModalKeys } from '../../../../core/widgets/window_keys'
 import { t } from '../../../../l10n/en'
 import { canRun, filterPalette, paletteEntries } from '../../domain/palette'
 import type { PaletteEntry, PaletteInput } from '../../domain/palette'
@@ -26,7 +26,7 @@ export const PaletteDialog = ({ engine, input, onClose }: Props) => {
   const [at, setAt] = useState(0)
   const box = useRef<HTMLInputElement>(null)
   const dialog = useRef<HTMLDivElement>(null)
-  useModalFocus(dialog)
+  useModalFocus(dialog, onClose)
   useLayoutEffect(() => box.current?.focus(), [])
   const key = input.view?.key ?? null
   const read = useEngineRead(engine, () => (key === null ? Promise.resolve(NO_NOTES) : engine.readNotes(key)), [key])
@@ -50,7 +50,7 @@ export const PaletteDialog = ({ engine, input, onClose }: Props) => {
     item.start()
   }
 
-  useWindowKeys(event => {
+  useModalKeys(dialog, event => {
     if (event.key === 'Escape') {
       event.stopPropagation()
       onClose()

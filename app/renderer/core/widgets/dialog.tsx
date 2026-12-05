@@ -1,8 +1,8 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks'
 
-import { focusFirstError, useModalFocus } from './modal_focus'
-import { useWindowKeys } from './window_keys'
+import { focusFirstError, focusFirstIn, useModalFocus } from './modal_focus'
+import { useModalKeys } from './window_keys'
 
 // A sheet (600 px) or a confirmation (480 px). Esc cancels; ⌘↩ confirms, which
 // is the form's own submit, so the same checks run. While it's open the page
@@ -12,7 +12,7 @@ type Props = { title: string; isSheet?: boolean; closeLabel?: string; returnFocu
 
 export const Dialog = ({ title, isSheet, closeLabel, returnFocus, onCancel, onSubmit, children }: Props) => {
   const box = useRef<HTMLFormElement>(null)
-  useModalFocus(box, returnFocus)
+  useModalFocus(box, onCancel, returnFocus)
   // A submit's checks draw their errors on the next render; the look for the
   // first one waits a task, after it.
   const errorCheck = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -27,11 +27,10 @@ export const Dialog = ({ title, isSheet, closeLabel, returnFocus, onCancel, onSu
       focusFirstError(box.current)
     }, 0)
   }
-  useLayoutEffect(() => {
-    const first = box.current?.querySelector<HTMLElement>('input, textarea, button')
-    first?.focus()
-  }, [])
-  useWindowKeys(event => {
+  // The first field, or button, that Tab would stop on: one disabled or
+  // hidden here can't take focus, and the dialog itself takes it instead.
+  useLayoutEffect(() => focusFirstIn(box.current, 'input, textarea, button'), [])
+  useModalKeys(box, event => {
     if (event.key === 'Escape') {
       event.stopPropagation()
       onCancel()

@@ -782,6 +782,12 @@ body,
   max-width: var(--width-sheet);
 }
 
+/* A dialog that holds focus itself, while nothing in it can yet, isn't ringed
+   like a control: its name is what's read out. */
+.rm [role="dialog"][tabindex="-1"]:focus {
+  outline: none;
+}
+
 .rm .confirm {
   max-width: var(--width-confirm);
 }

@@ -14,7 +14,9 @@ export type Toast = {
   id: number
   tone: 'info' | 'success' | 'warning' | 'error'
   text: string
-  action?: { label: string; run: () => void }
+  // isGoing: the action takes the window to another page, so it closes any
+  // dialog open over this one first.
+  action?: { label: string; run: () => void; isGoing?: boolean }
   // Work still on its way stays visible until its caller dismisses it.
   isBusy?: boolean
   // A badge: it stays longer, and Esc closes it.

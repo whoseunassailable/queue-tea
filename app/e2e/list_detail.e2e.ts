@@ -44,7 +44,27 @@ const task = (over: Partial<Task> & { id: string; title: string }): Task =>
 
 // A realm long enough that both lists scroll well past one window.
 const TASKS = [
-  task({ id: 'now', title: 'The quest in hand', state: 'current', priority: 'urgent', branch: 'task/now', started: '2026-10-20T22:17:00+02:00' }),
+  // Tea-cide has two findings on the quest in hand, for its details' Review findings.
+  task({
+    id: 'now',
+    title: 'The quest in hand',
+    state: 'current',
+    priority: 'urgent',
+    branch: 'task/now',
+    started: '2026-10-20T22:17:00+02:00',
+    helpers: { on: ['tea-cide'], ran: ['tea-cide'], reminded: false },
+    helperReports: {
+      'tea-cide': {
+        state: 'reported',
+        at: '2026-10-20T21:00:00+02:00',
+        round: 1,
+        notes: [
+          { kind: 'recommendation', text: 'Save hides below the fold at 900 px.', severity: 'high' },
+          { kind: 'finding', text: 'The pager reads as a link.', severity: 'low' },
+        ],
+      },
+    },
+  } as Partial<Task> & { id: string; title: string }),
   ...Array.from({ length: 30 }, (_, i) => task({ id: `q${i}`, title: `Waiting quest number ${i + 1}`, description: 'Something to read in the details.' })),
   task({ id: 'won', title: 'An old victory', state: 'done', finished: '2026-10-20T11:00:00+02:00', difficulty: { expected: 'medium', actual: 'medium' } }),
 ]
@@ -145,4 +165,41 @@ test('at 1100 px, Escape closes the details on Quests and focus goes back to the
 
   await expect(page.locator('.ld-detail')).toHaveCount(0)
   await expect(page.locator('.qrow-open').nth(1)).toBeFocused()
+})
+
+test("at 1100 px, the page's keys wait while Tea-cide's findings are open over the floating details", async () => {
+  await sizeTo(1100)
+  await page.evaluate(() => {
+    window.location.hash = '#/home'
+  })
+  const row = page.locator('.hc-pick[aria-label*="The quest in hand"]').first()
+  await row.focus()
+  await page.keyboard.press('Enter')
+  const details = page.locator('.ld.floating .ld-detail')
+  const review = details.getByRole('button', { name: 'Review findings' })
+  await expect(review).toBeVisible()
+  const picked = await page.locator('.hcard.on').textContent()
+
+  await review.focus()
+  await page.keyboard.press('Enter')
+  const sheet = page.getByRole('dialog', { name: 'Tea-cide’s findings' })
+  await expect(sheet).toBeVisible()
+  await expect(sheet).toContainText('1 of 2')
+
+  // ↓ is the sheet's next finding, never Home's next row.
+  await page.keyboard.press('ArrowDown')
+  await expect(sheet).toContainText('2 of 2')
+  expect(await page.locator('.hcard.on').textContent()).toBe(picked)
+
+  // One Esc closes the sheet alone: the details stay, with focus on Review findings.
+  await page.keyboard.press('Escape')
+  await expect(sheet).toBeHidden()
+  await expect(details).toBeVisible()
+  await expect(review).toBeFocused()
+  expect(await page.locator('.hcard.on').textContent()).toBe(picked)
+
+  // A second Esc is Home's own: the details close onto the row.
+  await page.keyboard.press('Escape')
+  await expect(details).toHaveCount(0)
+  await expect(row).toBeFocused()
 })

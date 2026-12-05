@@ -270,6 +270,67 @@ for (const width of [1440, 1100]) {
   }
 }
 
+// A resize that shuts the details with focus in them leaves it on the picked
+// row, as a close does, never on the page; the next Tab goes on from there.
+for (const { name, hash, item, title } of PAGES) {
+  test(`on ${name}, a quest opened by keyboard at 1440 px keeps focus on its row when the window narrows to 1100 px and the details shut`, async () => {
+    await sizeTo(1440)
+    const { row } = await openByKeys(hash, item, title)
+
+    await sizeTo(1100)
+
+    await expect(page.locator('.ld-detail')).toHaveCount(0)
+    await expect(row).toBeFocused()
+  })
+
+  test(`on ${name}, a quest opened by keyboard at 1100 px keeps focus in its details at 1440 px, and on its row back at 1100 px`, async () => {
+    await sizeTo(1100)
+    const { row } = await openByKeys(hash, item, title)
+
+    await sizeTo(1440)
+    await expect.poll(isFocusInDetails).toBe(true)
+
+    await sizeTo(1100)
+    await expect(page.locator('.ld-detail')).toHaveCount(0)
+    await expect(row).toBeFocused()
+  })
+}
+
+// Picked with the mouse, the row had focus and the list turns inert under the
+// floating details; focus goes to their title, with no ring and no scroll,
+// so the next Tab is in the details rather than back at the realms.
+for (const width of [1100, 900]) {
+  for (const { name, hash, item, title } of PAGES) {
+    test(`at ${width} px on ${name}, a quest picked with the mouse takes focus to the floating details' title, with no ring and no scroll`, async () => {
+      await sizeTo(width)
+      await page.evaluate(h => {
+        window.location.hash = h
+      }, hash)
+      await page.locator('.main').evaluate(main => main.scrollTo(0, 0))
+      const picked = page.locator(item).nth(1)
+      const quest = (await (title === null ? picked : picked.locator(title)).textContent())!.replace('★', '').trim()
+      const scrolled = () => page.locator('.main').evaluate(main => main.scrollTop)
+      // The click scrolls the row into view first; what's measured is after it.
+      await picked.scrollIntoViewIfNeeded()
+      const before = await scrolled()
+      await picked.click()
+
+      await expect(page.locator('.ld.floating .ld-detail')).toContainText(quest)
+      const heading = page.locator(`.ld-detail ${detailPartsOf(name).title}`)
+      await expect(heading).toBeFocused()
+      expect(await heading.evaluate(h => h.matches(':focus-visible'))).toBe(false)
+      expect(await scrolled()).toBe(before)
+
+      await page.keyboard.press('Tab')
+      await expect.poll(isFocusInDetails).toBe(true)
+
+      await page.locator('.ld-detail .detail-close').click()
+      await expect(page.locator('.ld-detail')).toHaveCount(0)
+      await expect(picked).toBeFocused()
+    })
+  }
+}
+
 for (const width of [1100, 900]) {
   for (const { name, hash, item, title } of PAGES) {
     test(`at ${width} px on ${name}, Tab from the floating details never lands on a row hidden under them`, async () => {

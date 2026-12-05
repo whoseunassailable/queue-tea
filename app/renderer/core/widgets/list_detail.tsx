@@ -60,13 +60,15 @@ export const useListDetail = (isInitiallyOpen = false): ListDetailLayout => {
   // opened from them is up they stay open, in the new mode: shut, they'd take
   // the sheet with them (the taste sheet is theirs) or the control it goes
   // back to (Seal…), and focus would fall to the page.
+  // The crossing's own draw already shows them shut (or kept), so they never
+  // flash open over the list for a frame before the effect catches up.
   const wasFloating = useRef(isFloating)
-  const isKept = wasFloating.current !== isFloating && isHeld(heldBy)
+  const isCrossing = wasFloating.current !== isFloating
   useEffect(() => {
     if (wasFloating.current !== isFloating) setOpen(isHeld(heldBy))
     wasFloating.current = isFloating
   }, [isFloating])
-  const isShownOpen = isOpen || isKept
+  const isShownOpen = isCrossing ? isHeld(heldBy) : isOpen
 
   return {
     mode,
@@ -115,11 +117,13 @@ const placeOf = (backLabel: string) => backLabel.replace(/^‹\s*/, '')
 // without is given it, so a pane new to the layout takes focus too.
 // Focus never scrolls the page, which would hide the tabs under the title
 // bar; the details scroll to their top if the title is above what shows.
-const focusTitle = (details: HTMLElement | null) => {
+// Moved there after a click, focus takes no ring: the browser draws one only
+// when the focus it moves from had one, and asking for none keeps it so.
+const focusTitle = (details: HTMLElement | null, isQuiet = false) => {
   const title = details?.querySelector<HTMLElement>('h1, h2, h3')
   if (details == null || title == null) return
   if (!title.hasAttribute('tabindex')) title.tabIndex = -1
-  title.focus({ preventScroll: true })
+  title.focus({ preventScroll: true, ...(isQuiet ? { focusVisible: false } : {}) })
   if (title.getBoundingClientRect().top < details.getBoundingClientRect().top) details.scrollTop = 0
 }
 
@@ -155,6 +159,12 @@ export const ListDetail = ({ layout, page, listClass, detailClass, header, list,
   const focusPicked = () => {
     if (pickedSelector !== undefined) layout.list.current?.querySelector<HTMLElement>(pickedSelector)?.focus()
   }
+  // Where focus is as this draw begins, before it takes anything away: in the
+  // details, or in the list.
+  const active = document.activeElement
+  const wasFocusInDetails = active !== null && details.current?.contains(active) === true
+  const wasFocusInList = active !== null && layout.list.current?.contains(active) === true
+  const isFocusLost = () => document.activeElement === null || document.activeElement === document.body
 
   // As a page of its own the list is gone, so focus goes to the way back,
   // unless a sheet opened from the details is up: focus stays in it.
@@ -174,6 +184,23 @@ export const ListDetail = ({ layout, page, listClass, detailClass, header, list,
     layout.isClosedByUser.current = false
     focusPicked()
   }, [isOpen])
+  // A resize that shuts the details, or takes away the control in them that
+  // had focus (✕, the way back), leaves focus where a close would: on the
+  // picked item, or on the details' title while they still show.
+  useEffect(() => {
+    if (!wasFocusInDetails || !isFocusLost() || isHeld(layout.heldBy)) return
+    if (layout.isDetailShown) focusTitle(details.current)
+    else focusPicked()
+  }, [layout.isDetailShown, mode])
+  // Opened over the list by a click, the list turns inert under them and the
+  // row loses focus, so it goes to the details' title, with no ring and no
+  // scroll; the next Tab is in the details, not back at the top of the window.
+  useEffect(() => {
+    if (!isFloatShown || isHeld(layout.heldBy)) return
+    const now = document.activeElement
+    const isInList = now !== null && layout.list.current?.contains(now) === true
+    if ((wasFocusInList && isFocusLost()) || isInList) focusTitle(details.current, true)
+  }, [isFloatShown])
 
   return (
     <main

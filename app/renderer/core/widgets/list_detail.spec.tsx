@@ -373,4 +373,54 @@ describe('the list-and-details layout', () => {
     byMouse('Open')
     expect(document.activeElement).toBe(title())
   })
+
+  // A resize that shuts the details, or takes away the control in them that
+  // had focus, leaves focus where a close would, never on the page.
+  for (const width of [1000, 800]) {
+    it(`opened from the keyboard beside the list, gives focus to the picked item when the crossing to ${width} px shuts the details`, async () => {
+      render(<Page withTitle />)
+      byKeys('First')
+      expect(document.activeElement).toBe(title())
+
+      await resize(width)
+      expect(detail()).toBeNull()
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'First' }))
+    })
+  }
+
+  it('opened from the keyboard over the list, keeps focus on the title beside it, and gives it to the picked item when the crossing back shuts them', async () => {
+    setWidth(1000)
+    render(<Page withTitle />)
+    byKeys('Second')
+
+    await resize(1440)
+    expect(document.activeElement).toBe(title())
+
+    await resize(1000)
+    expect(detail()).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'First' }))
+  })
+
+  it('floating, with focus on ✕, gives it to the details\' title when the window widens and ✕ goes', async () => {
+    setWidth(1000)
+    render(<Page withTitle />)
+    byKeys('Second')
+    screen.getByRole('button', { name: 'Close the details' }).focus()
+
+    await resize(1440)
+    expect(screen.queryByRole('button', { name: 'Close the details' })).toBeNull()
+    expect(document.activeElement).toBe(title())
+  })
+
+  // A press takes focus to the row first, as Chromium's does; the list then
+  // turns inert under the details and would drop it.
+  it('floating, opened with the mouse, takes focus from the row the inert list now hides to the details\' title', () => {
+    setWidth(1100)
+    render(<Page withTitle />)
+    screen.getByRole('button', { name: 'Second' }).focus()
+
+    byMouse('Second')
+    expect(list()?.hasAttribute('inert')).toBe(true)
+    expect(document.activeElement).toBe(title())
+  })
 })

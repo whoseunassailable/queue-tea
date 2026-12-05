@@ -55,6 +55,12 @@
   grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
 }
 
+/* Nothing in the list or the pane sets their width: a grid item would
+   otherwise grow to its widest content and push the page sideways. */
+.rm .pl-body > * {
+  min-width: 0;
+}
+
 @media (max-width: 860px) {
   .rm .pl-body.has-pane {
     grid-template-columns: minmax(0, 1fr);
@@ -303,6 +309,8 @@
   gap: 14px;
   position: sticky;
   top: 12px;
+  /* A title with no spaces wraps rather than running out of the pane. */
+  overflow-wrap: break-word;
 }
 
 .rm .pl-pane-head {
@@ -310,6 +318,10 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
+}
+
+.rm .pl-pane-head > div {
+  min-width: 0;
 }
 
 .rm .pl-pane-head h2 {
@@ -381,6 +393,11 @@
 .rm .pl-inline-form .input {
   flex: 1 1 120px;
   min-width: 0;
+}
+
+/* The quest to link to takes the rest of its line, and no more. */
+.rm .pl-inline-form .pl-link-to {
+  flex: 1 1 140px;
 }
 
 .rm .pl-inline-form .field-error {
@@ -540,12 +557,4 @@
   gap: 6px;
   flex-wrap: wrap;
   margin: 0;
-}
-
-/* The move menu stays inside its card. Its label names the quest for a
-   screen reader; the card already shows the title to the eye. */
-.rm .pl-card-foot .chip-select {
-  min-width: 0;
-  max-width: 100%;
-  text-overflow: ellipsis;
 }

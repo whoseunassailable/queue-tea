@@ -298,10 +298,13 @@ describe('Chronicle', () => {
     await waitFor(() => expect(engine.readChronicle).toHaveBeenLastCalledWith('a-000001', '2026-10-12'))
   })
 
-  it('says when a broken realm is left out', async () => {
-    await open('/chronicle', { readChronicle: async () => chronicle({ unreadable: 1 }) })
+  it('names a broken realm it left out, with the way to it', async () => {
+    const { workspace } = await open('/chronicle', { readChronicle: async () => chronicle({ unreadable: [{ key: 'b-000002', name: 'side' }] }) })
 
-    expect(await screen.findByText(t.chronicle.leftOut(1))).toBeTruthy()
+    expect(await screen.findByText(t.unreadable.leftOut(t.unreadable.line(['side']), 1), { exact: false })).toBeTruthy()
+    await press(t.unreadable.open('side'))
+    await waitFor(() => expect(workspace.getState().selected).toBe('b-000002'))
+    expect(window.location.hash).toBe('#/home')
   })
 
   it('shows the failure with a way to try again', async () => {
@@ -500,10 +503,32 @@ describe('Hoard', () => {
     expect(document.querySelector('.stage-i.now')?.textContent).toContain(t.hoard.stages.egg)
   })
 
-  it('says when a broken realm is left out', async () => {
-    await open('/hoard', { readHoard: async () => ({ ok: true, data: { ...HOARD, unreadable: 2 } }) })
+  it("while a record can't be read, shows the totals as unknown, never a reset", async () => {
+    const line = t.unreadable.line(['side'])
+    const broken = { ...HOARD, game: { ...HOARD.game, gold: 0, victories: 0, level: 1, xp: 0, stage: 'egg' as const }, unreadable: [{ key: 'c-000003', name: 'side' }] }
+    const { workspace } = await open('/hoard', { readHoard: async () => ({ ok: true, data: broken }) })
 
-    expect(await screen.findByText(t.chronicle.leftOut(2))).toBeTruthy()
+    expect(await screen.findByText(t.unreadable.totals(line, 1), { exact: false })).toBeTruthy()
+    // "Unknown" stands in the figure's place, never a dash that reads as a rule.
+    expect(document.querySelector('.gold-big.unknown')?.textContent).toBe(`${t.unreadable.hoardFigure} ${t.unreadable.hoardGold}`)
+    // The realms that read keep their own gold; the broken one says so.
+    expect(screen.getByText(t.hoard.goldCount(95))).toBeTruthy()
+    expect(screen.getByText(t.unreadable.realmRow('side'))).toBeTruthy()
+    // The dragon: no "you are here", no bar to the next level.
+    expect(screen.getByText(t.unreadable.levelHead)).toBeTruthy()
+    expect(document.querySelector('.stage-i.now, .stage-i.done')).toBeNull()
+    // Every stage past the egg wears the locked look, so none reads as reached.
+    expect([...document.querySelectorAll('.stage-i.locked')].map(li => li.querySelector('b')?.textContent)).toEqual(['Hatchling', 'Young', 'Adult', 'Elder'])
+    expect(document.querySelector('.stage-i:not(.locked)')?.textContent).toContain(t.hoard.stages.egg)
+    expect(screen.queryByText(t.hoard.toLevel(2))).toBeNull()
+    expect(screen.queryByText(t.hoard.noneYet)).toBeNull()
+    // Badges say what they ask, with no count.
+    expect(screen.getByText(t.hoard.badgeNeed.firstFlame())).toBeTruthy()
+    expect(screen.queryByText(t.hoard.earned(1, 1))).toBeNull()
+
+    await press(t.unreadable.open('side'))
+    await waitFor(() => expect(workspace.getState().selected).toBe('c-000003'))
+    expect(window.location.hash).toBe('#/home')
   })
 })
 

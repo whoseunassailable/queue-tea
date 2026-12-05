@@ -1,12 +1,12 @@
 import type { ComponentChildren, RefObject } from 'preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 
 import { DETAIL_FLOATS_BELOW, DETAIL_IS_PAGE_BELOW } from '../constants/constants'
 import { useWindowWidth } from './window_width'
 import './list_detail.css'
 
 // One list-and-details layout for every page that shows a list with the
-// picked item's details beside it (Home and Quests). Wide, the details sit
+// picked item's details beside it (Home, Quests and Plan). Wide, the details sit
 // beside the list and stay pinned under the top while the list scrolls, with
 // their own scroll when they're taller than the window. Narrower, they float
 // over the list with a close button; narrowest, they're a page of their own
@@ -67,6 +67,8 @@ type Props = {
   detailClass?: string
   header?: ComponentChildren
   list: ComponentChildren
+  // Null when there's nothing to show, as on Plan before a quest is opened:
+  // the list takes the width and the details stay shut, whatever the window.
   detail: ComponentChildren
   backLabel: string
   closeLabel: string
@@ -75,9 +77,40 @@ type Props = {
 }
 
 export const ListDetail = ({ layout, page, listClass, detailClass, header, list, detail, backLabel, closeLabel, pickedSelector }: Props) => {
-  const { mode, isOpen, isPaged, isFloating } = layout
+  const { mode, isPaged, isFloating } = layout
+  const hasDetail = detail !== null && detail !== undefined && detail !== false
+  const isOpen = layout.isOpen && hasDetail
   const back = useRef<HTMLButtonElement>(null)
+  const root = useRef<HTMLElement>(null)
   const isListShown = !(isPaged && isOpen)
+  const isFloatShown = isFloating && !isPaged && isOpen
+
+  // Floating, the details start where the list does, so the page's header
+  // and its controls (Plan's views and filters) stay in reach. The sheet
+  // rises no higher than the title strip once the header scrolls away; this
+  // tells it where the list is now, whenever a scroll, a resize or a header
+  // that grows moves it.
+  useLayoutEffect(() => {
+    const ld = root.current
+    if (!isFloatShown || ld === null) return
+    const place = () => {
+      const top = layout.list.current?.getBoundingClientRect().top
+      if (top !== undefined) ld.style.setProperty('--ld-list-top', `${Math.round(top)}px`)
+    }
+    place()
+    document.addEventListener('scroll', place, { capture: true, passive: true })
+    window.addEventListener('resize', place)
+    // jsdom has no ResizeObserver; the app's Chromium always does.
+    const size = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
+    size?.observe(ld)
+
+    return () => {
+      document.removeEventListener('scroll', place, { capture: true })
+      window.removeEventListener('resize', place)
+      size?.disconnect()
+      ld.style.removeProperty('--ld-list-top')
+    }
+  }, [isFloatShown])
 
   // As a page of its own the list is gone, so focus goes to the way back.
   useEffect(() => {
@@ -91,7 +124,7 @@ export const ListDetail = ({ layout, page, listClass, detailClass, header, list,
   }, [isOpen])
 
   return (
-    <main class={['ld', page, mode === 'side' ? '' : 'floating', isPaged ? 'paged' : ''].filter(name => name !== '').join(' ')}>
+    <main ref={root} class={['ld', page, mode === 'side' ? '' : 'floating', isPaged ? 'paged' : ''].filter(name => name !== '').join(' ')}>
       {header}
       {isListShown && (
         <div class={listClass === undefined ? 'ld-list' : `ld-list ${listClass}`} ref={layout.list}>
@@ -103,7 +136,7 @@ export const ListDetail = ({ layout, page, listClass, detailClass, header, list,
           {backLabel}
         </button>
       )}
-      {layout.isDetailShown && (
+      {layout.isDetailShown && hasDetail && (
         <div class={detailClass === undefined ? 'ld-detail' : `ld-detail ${detailClass}`}>
           {/* Floating, the way to close sits inside the details, in their corner. */}
           {isFloating && !isPaged && (

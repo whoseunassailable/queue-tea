@@ -1,3 +1,5 @@
+import type { ComponentChildren } from 'preact'
+
 import type { ChronicleView } from '../../../../../shared/engine_api'
 import { dayName, dayOf, formatMinutes } from '../../../../core/domain/format'
 import { Legend, WeekChart } from '../../../../core/widgets/week_chart'
@@ -53,11 +55,12 @@ const ByQuest = ({ view, showRealm }: { view: ChronicleView; showRealm: boolean 
   )
 }
 
-type Props = { view: ChronicleView; picked: string | null; showRealm: boolean; onPick: (day: string) => void; onStep: (step: number) => void }
+type Props = { view: ChronicleView; picked: string | null; showRealm: boolean; note?: ComponentChildren; onPick: (day: string) => void; onStep: (step: number) => void }
 
 // One week: its own steps back and forth, what it came to, each day, and
-// where the time went.
-export const WeekPanel = ({ view, picked, showRealm, onPick, onStep }: Props) => {
+// where the time went. A note, such as the records left out of these figures,
+// sits under the summary it qualifies.
+export const WeekPanel = ({ view, picked, showRealm, note, onPick, onStep }: Props) => {
   const first = view.days[0]!.day
   const last = view.days.at(-1)!.day
 
@@ -78,6 +81,7 @@ export const WeekPanel = ({ view, picked, showRealm, onPick, onStep }: Props) =>
       <div class="chron-week-body">
         <div class="chron-chart">
           <Summary view={view} />
+          {note}
           <WeekChart days={view.days} picked={picked} label={t.chronicle.chart(dayOf(first), dayOf(last))} onPick={onPick} />
           <Legend />
           <DayLine view={view} picked={picked} />

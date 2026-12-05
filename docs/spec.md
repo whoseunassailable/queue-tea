@@ -294,7 +294,7 @@ States:
 | --- | --- |
 | Loading | A turning character (the terminal has no circular spinner) and "Reading your queue…" |
 | Empty | "Nothing queued yet. Tell me what you're working on and it becomes the first task." |
-| Failed | What went wrong in plain words ("Couldn't read your task record"), and why: it isn't valid JSON, a newer Queue-tea wrote it, it isn't a record, or Claude Code could not open the file, with what to check. **Try again**, and **Use the last good copy** when there is one. The error goes to the debug log |
+| Failed | What went wrong in plain words ("Couldn't read your task record"), and why: it isn't valid JSON (with the line and column where it goes wrong), a newer Queue-tea wrote it, it isn't a record, or Claude Code could not open the file, with what to check. **Try again**, and **Use the last good copy** when there is one. The error goes to the debug log |
 | Working | A turning character and what is happening: "Checking your message…", "Saving a handoff note…" |
 
 ### The band above the prompt

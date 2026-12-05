@@ -72,7 +72,7 @@ export const HELPER_LINES: readonly (readonly [HelperId, string])[] = [
   ['mocha-mockup', 'Before writing code, work out the design with Mocha Mockup (`queue-tea:mocha-mockup`).'],
   [
     'tea-cide',
-    "If the quest changes what a screen shows, have Tea-cide (`queue-tea:tea-cide`) taste-test the design before Tea-DD verifies: first Mocha Mockup's mockups, before you write code, when Mocha Mockup ran; then the built screens, from screenshots you take of each changed screen at 1440 and 900 px wide into the folder below. Fix each finding it leaves on your list and take new screenshots for the next round, until none is left or after 3 rounds; then Tea-DD verifies. If verifying changes a screen, give Tea-cide one more round. Skip it when no screen changes.",
+    "If the quest changes what a screen shows, have Tea-cide (`queue-tea:tea-cide`) taste-test the design before Tea-DD verifies: first Mocha Mockup's mockups, before you write code, when Mocha Mockup ran; then the built screens, from screenshots you take of each changed screen at 1440 and 900 px wide into the folder below, and, for a screen with a list and details beside it, one more after picking an item and scrolling the list to its end. Fix each finding it leaves on your list and take new screenshots for the next round, until none is left or after 3 rounds; then Tea-DD verifies. If verifying changes a screen, give Tea-cide one more round. Skip it when no screen changes.",
   ],
   ['tea-dd', 'Have Tea-DD (`queue-tea:tea-dd`) write and run the tests for each feature or fix, at the test profile the change needs.'],
   ['chai-pter', 'When behaviour changes, have Chai-pter (`queue-tea:chai-pter`) update the docs.'],

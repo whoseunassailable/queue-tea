@@ -36,10 +36,10 @@ export const HomeDetail = ({ engine, view, picked, flow, actions, edits, questNo
     const session = quest.session ?? view.session
 
     return (
-      <div class="home-detail">
+      <>
         {quest.review === null ? <ActiveCard active={quest} session={session} actions={actions} kind="full" notice={liveNotice} /> : <JudgementCard active={quest} session={session} actions={actions} kind="full" />}
         <ActiveDetail engine={engine} realm={view.key} active={quest} isSaved={quest.id === savedQuest} edits={edits} />
-      </div>
+      </>
     )
   }
 
@@ -54,25 +54,23 @@ export const HomeDetail = ({ engine, view, picked, flow, actions, edits, questNo
   }
 
   return (
-    <div class="home-detail">
-      <QuestDetail
-        engine={engine}
-        realm={view.key}
-        row={row}
-        isBusy={isBusy}
-        note={row === null ? undefined : questNotes[row.quest.id]}
-        onStart={platform => row !== null && canStartRow(row) && !isBusy && actions.onStart(row.quest, platform)}
-        allowance={view.session.allowance}
-        isActiveSaga={row !== null && view.activeSagaId === row.quest.id}
-        isSaved={row !== null && row.quest.id === savedQuest}
-        edits={edits}
-        onSeal={act(open => onSheet({ kind: 'seal', quest: open.quest }))}
-        onUnseal={act(open => open.quest.sealedBecause !== null && void edits.unseal(view.key, open.quest))}
-        onPartOf={act(open => onSheet({ kind: 'move', quest: open.quest }))}
-        onRemove={act(remove)}
-        onPlayNext={act(open => void edits.togglePlayNext(view.key, open.quest))}
-        onActiveSaga={act(open => void edits.setActiveSaga(view.key, view.activeSagaId === open.quest.id ? null : open.quest))}
-      />
-    </div>
+    <QuestDetail
+      engine={engine}
+      realm={view.key}
+      row={row}
+      isBusy={isBusy}
+      note={row === null ? undefined : questNotes[row.quest.id]}
+      onStart={platform => row !== null && canStartRow(row) && !isBusy && actions.onStart(row.quest, platform)}
+      allowance={view.session.allowance}
+      isActiveSaga={row !== null && view.activeSagaId === row.quest.id}
+      isSaved={row !== null && row.quest.id === savedQuest}
+      edits={edits}
+      onSeal={act(open => onSheet({ kind: 'seal', quest: open.quest }))}
+      onUnseal={act(open => open.quest.sealedBecause !== null && void edits.unseal(view.key, open.quest))}
+      onPartOf={act(open => onSheet({ kind: 'move', quest: open.quest }))}
+      onRemove={act(remove)}
+      onPlayNext={act(open => void edits.togglePlayNext(view.key, open.quest))}
+      onActiveSaga={act(open => void edits.setActiveSaga(view.key, view.activeSagaId === open.quest.id ? null : open.quest))}
+    />
   )
 }

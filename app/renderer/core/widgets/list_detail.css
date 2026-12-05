@@ -1,0 +1,81 @@
+/* The list-and-details layout Home and Quests share (list_detail.tsx). A page
+   sets its own widths with the --ld- custom properties; everything else is
+   the same on every page. The widths it changes at are DETAIL_FLOATS_BELOW
+   and DETAIL_IS_PAGE_BELOW, which set the floating and paged classes. */
+
+.rm .ld {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-page);
+  align-items: flex-start;
+}
+
+.rm .ld-list {
+  flex: 1 1 var(--ld-list-basis, 440px);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* The details stay in view while the list scrolls, and scroll on their own. */
+.rm .ld-detail {
+  flex: 1 1 var(--ld-detail-basis, 380px);
+  max-width: var(--ld-detail-max, 460px);
+  min-width: 0;
+  position: sticky;
+  top: 12px;
+  max-height: calc(100vh - var(--title-bar) - 24px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rm .ld-detail .detail {
+  max-width: none;
+  flex: none;
+}
+
+/* 900 to 1,179 px: the list takes the width and the details float over it. */
+.rm .ld.floating {
+  position: relative;
+}
+
+.rm .ld.floating .ld-list {
+  flex-basis: 100%;
+}
+
+.rm .ld.floating .ld-detail {
+  position: fixed;
+  z-index: var(--layer-floating);
+  top: calc(var(--title-bar) + 120px);
+  right: var(--space-4);
+  width: var(--ld-floating-width, 380px);
+  max-width: calc(100vw - var(--space-8));
+  max-height: calc(100vh - var(--title-bar) - 136px);
+  box-shadow: var(--shadow-float);
+  border-radius: 10px;
+}
+
+.rm .ld.floating .detail-close {
+  display: inline-flex;
+  position: fixed;
+  z-index: var(--layer-menu);
+  top: calc(var(--title-bar) + 126px);
+  right: 22px;
+}
+
+/* Below 900 px the details are a page of their own, with a way back. */
+.rm .ld.paged .ld-detail {
+  position: static;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  box-shadow: none;
+}
+
+.rm .detail-back {
+  flex-basis: 100%;
+  text-align: left;
+}

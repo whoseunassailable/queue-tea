@@ -1,40 +1,7 @@
 /* Home (Q06): the list of quests on the left, the picked quest's details on
-   the right. Only Home's own pieces are styled here; the cards and panes it
-   reuses keep the theme's styles. */
-
-.rm .home {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  align-items: flex-start;
-}
-
-.rm .home-list {
-  flex: 1 1 440px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-/* The details stay in view while the list scrolls, and scroll on their own. */
-.rm .home-detail {
-  flex: 1 1 380px;
-  max-width: 460px;
-  min-width: 0;
-  position: sticky;
-  top: 12px;
-  max-height: calc(100vh - var(--title-bar) - 24px);
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.rm .home-detail .detail {
-  max-width: none;
-  flex: none;
-}
+   the right, on the list-and-details layout it shares with Quests
+   (core/widgets/list_detail.css). Only Home's own pieces are styled here; the
+   cards and panes it reuses keep the theme's styles. */
 
 /* A smaller lair, so the list starts higher. */
 .rm .home .lair {
@@ -167,42 +134,3 @@
 .rm .hc-fold {
   flex: none;
 }
-
-/* 900 to 1,179 px: the list takes the width and the details float over it. */
-.rm .home.floating {
-  position: relative;
-}
-
-.rm .home.floating .home-list {
-  flex-basis: 100%;
-}
-
-.rm .home.floating .home-detail {
-  position: fixed;
-  z-index: 4;
-  top: calc(var(--title-bar) + 120px);
-  right: 16px;
-  width: 380px;
-  max-width: calc(100vw - 32px);
-  max-height: calc(100vh - var(--title-bar) - 136px);
-  box-shadow: 0 16px 40px rgba(30, 24, 60, 0.35);
-  border-radius: 10px;
-}
-
-.rm .home.floating .detail-close {
-  display: inline-flex;
-  position: fixed;
-  z-index: 5;
-  top: calc(var(--title-bar) + 126px);
-  right: 22px;
-}
-
-/* Below 900 px the details are a page of their own. */
-.rm .home.paged .home-detail {
-  position: static;
-  width: 100%;
-  max-width: none;
-  max-height: none;
-  box-shadow: none;
-}
-

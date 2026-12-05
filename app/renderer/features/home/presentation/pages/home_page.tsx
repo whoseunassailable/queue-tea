@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 
 import type { EngineApi, GameView, HomeGroup, HomeNav, LiveFacts, SessionState } from '../../../../../shared/engine_api'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
-import { DETAIL_FLOATS_BELOW, DETAIL_IS_PAGE_BELOW, GROWS_AT, HOME_BADGES } from '../../../../core/constants/constants'
+import { GROWS_AT, HOME_BADGES } from '../../../../core/constants/constants'
 import { dayOf, formatMinutes } from '../../../../core/domain/format'
 import { Dragon } from '../../../../core/widgets/art'
+import { ListDetail, useListDetail } from '../../../../core/widgets/list_detail'
 import { Notice } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
-import { useWindowWidth } from '../../../../core/widgets/window_width'
 import { t } from '../../../../l10n/en'
 import { EMPTY_BOARD } from '../../../quests/domain/search'
 import type { BoardView } from '../../../quests/domain/search'
@@ -141,18 +141,8 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
   const search = board.search.trim()
   const isBusy = flow?.kind === 'working'
 
-  const width = useWindowWidth()
-  const isFloating = width < DETAIL_FLOATS_BELOW
-  const isPaged = width < DETAIL_IS_PAGE_BELOW
-  const [isDetailOpen, setDetailOpen] = useState(false)
-  const wasFloating = useRef(isFloating)
-  useEffect(() => {
-    if (wasFloating.current !== isFloating) setDetailOpen(false)
-    wasFloating.current = isFloating
-  }, [isFloating])
-  const showDetail = !isFloating || isDetailOpen
-
-  const list = useRef<HTMLDivElement>(null)
+  const layout = useListDetail()
+  const { list } = layout
   // The list keeps the picked card in view as the arrows move it. Only the
   // arrows: a pick that arrives with the page, or from a click, would scroll
   // the whole screen and hide the tabs under the title bar.
@@ -166,7 +156,7 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
   const pick = (id: string) => onNav({ ...remembered, open: id })
   const pickAndOpen = (id: string) => {
     pick(id)
-    setDetailOpen(true)
+    layout.open()
   }
   // A quest started from Home is picked, so its details follow it into hand.
   const homeActions: QuestActions = {
@@ -188,8 +178,8 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
   })
 
   useQuestKeys(!isSheetOpen, letterKeys, key => {
-    if (key.kind === 'cancel' && isFloating && isDetailOpen) {
-      setDetailOpen(false)
+    if (key.kind === 'cancel' && layout.isFloating && layout.isOpen) {
+      layout.close()
 
       return true
     }
@@ -202,7 +192,7 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
         isMovedByKeys.current = true
         pick(next.id)
       }
-    } else if (key.kind === 'detail' && picked !== null) setDetailOpen(true)
+    } else if (key.kind === 'detail' && picked !== null) layout.open()
     else if (key.kind === 'start') {
       const quest = picked?.kind === 'row' && canStartRow(picked.row) ? picked.row.quest : nextUp
       if (quest === null) return false
@@ -221,7 +211,7 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
   const isOn = (id: string) => id === pickedId
   // The git notice belongs to the quest in hand's card; when that card isn't
   // on screen, it sits at the top of the realm's quests instead.
-  const isNoticeInCard = showDetail && picked?.kind === 'active' && picked.quest.id === view.active?.id && picked.quest.review === null
+  const isNoticeInCard = layout.isDetailShown && picked?.kind === 'active' && picked.quest.id === view.active?.id && picked.quest.review === null
   const isEmpty = view.ready.length === 0 && view.sealed.length === 0
   const isNothing = dashboard.isNarrowed && items.length === 0
   const shown = (group: HomeGroup) => shownOf(groups[group], pages[group], pickedId)
@@ -235,9 +225,16 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
   )
 
   return (
-    <main class={isFloating ? (isPaged ? 'home floating paged' : 'home floating') : 'home'}>
-      {!(isPaged && isDetailOpen) && (
-        <div class="home-list" ref={list}>
+    <ListDetail
+      layout={layout}
+      page="home"
+      listClass="home-list"
+      detailClass="home-detail"
+      backLabel={t.home.back}
+      closeLabel={t.narrow.closeDetail}
+      pickedSelector=".hcard.on .hc-pick"
+      list={
+        <>
           <Lair game={game} session={view.session.state} onPet={onPet} />
           {warning !== null && (
             <div class="warning-strip panel" role="alert">
@@ -300,14 +297,9 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
             </HomeGroupView>
           </section>
           <Glory view={view} game={game} />
-        </div>
-      )}
-      {isFloating && isDetailOpen && (
-        <button type="button" class={isPaged ? 'link-btn detail-back' : 'icon-btn detail-close'} aria-label={isPaged ? t.home.back : t.narrow.closeDetail} onClick={() => setDetailOpen(false)}>
-          {isPaged ? t.home.back : '✕'}
-        </button>
-      )}
-      {showDetail && <HomeDetail engine={engine} view={view} picked={picked} flow={flow} actions={homeActions} edits={edits} questNotes={questNotes} savedQuest={savedQuest} onSheet={onSheet} liveNotice={isNoticeInCard ? gitNoticeOf(t.live.couldntCheck) : null} />}
-    </main>
+        </>
+      }
+      detail={<HomeDetail engine={engine} view={view} picked={picked} flow={flow} actions={homeActions} edits={edits} questNotes={questNotes} savedQuest={savedQuest} onSheet={onSheet} liveNotice={isNoticeInCard ? gitNoticeOf(t.live.couldntCheck) : null} />}
+    />
   )
 }

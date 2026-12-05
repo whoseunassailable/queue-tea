@@ -317,7 +317,7 @@ Edits are optimistic. The UI changes in the same frame, the record write follows
 1. The traffic lights sit in the title strip above the sidebar (see Window), so the sidebar starts with its header. The [⊟] toggle isn't built.
 2. A "Projects" header (28 px) with **+**, which is Open folder….
 3. One row per record in `~/.queue-tea/projects/*.json`, skipping names that start with ".", `.bak`, `.lock` and `.broken-*`. Each row is 44 px:
-   - Line 1: the session mark, the name, and the waiting count on the right.
+   - Line 1: the session mark, the name, and the open count on the right: the quests Plan's board counts, the active one included and sagas left out.
    - Line 2: "Detected" when it applies, then the status. Status, first match wins: Needs you (amber) › Working › ▶ current task › "N waiting · ★ title" › "Nothing queued".
    - An unreadable record shows "⚠ name / Couldn't read".
    - Order is last activity at launch, then stable for the session.

@@ -7,6 +7,8 @@ import { currentTask } from '../../../../../hooks/shared/records/domain/services
 import type { SessionFile } from '../../../../../hooks/shared/sessions/domain/entities/session_file'
 import { isFresh } from '../../../../../hooks/shared/sessions/domain/services/session_rules'
 import { finishedTasks } from '../../../../../hooks/shared/time/domain/services/week_stats'
+import { isOpenQuest } from '../../../../shared/plan'
+import { planRealmOf } from '../../plan/domain/plan_view'
 import type { ActiveQuest, BoardEntry, CriteriaSet, ProjectRow, ProjectStatus, ProjectView, QuestParent, QuestRow, SessionInfo, SessionState, VictoryRow } from '../../../../shared/engine_api'
 import { xpOf } from '../../game/domain/services/game'
 
@@ -38,27 +40,32 @@ export const sessionInfoOf = (sessions: SessionFile[], projectPath: string, nowM
 }
 
 // First match wins: needs you, working, the current task, what waits, nothing.
-export const statusOf = (record: ProjectRecord, session: SessionState): ProjectStatus => {
+// With nothing in hand, what waits is the realm's open count.
+export const statusOf = (record: ProjectRecord, session: SessionState, open: number): ProjectStatus => {
   const current = currentTask(record.tasks)
   if (record.tasks.some(t => t.state === 'current' && t.review !== null)) return { kind: 'judgement' }
   if (session === 'needsYou') return { kind: 'needsYou' }
   if (session === 'working') return { kind: 'working' }
   if (current !== null) return { kind: 'current', title: current.title }
-  const waiting = record.tasks.filter(t => t.state === 'queued').length
 
-  return waiting === 0 ? { kind: 'nothing' } : { kind: 'waiting', count: waiting, title: suggest(record, null)?.title ?? null }
+  return open === 0 ? { kind: 'nothing' } : { kind: 'waiting', count: open, title: suggest(record, null)?.title ?? null }
 }
+
+// The realm's count beside its name: the quests Plan's board counts as open,
+// read the way the board reads them, so the two never disagree.
+export const openQuestCount = (key: string, record: ProjectRecord): number => planRealmOf(key, record, null).quests.filter(isOpenQuest).length
 
 export const rowOf = (key: string, record: ProjectRecord, sessions: SessionFile[], nowMs: number): ProjectRow => {
   const { state } = sessionInfoOf(sessions, record.project.path, nowMs)
+  const open = openQuestCount(key, record)
 
   return {
     kind: 'readable',
     key,
     name: record.project.name,
     path: record.project.path,
-    waiting: record.tasks.filter(t => t.state === 'queued').length,
-    status: statusOf(record, state),
+    waiting: open,
+    status: statusOf(record, state, open),
     session: state,
   }
 }

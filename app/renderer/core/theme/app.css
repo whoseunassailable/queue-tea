@@ -576,6 +576,29 @@ body,
   }
 }
 
+/* Below 1180 px the meta is never cut short: it wraps instead. Beside a
+   header's actions it takes its own line under the title, so its length
+   never moves them; with no actions it stays beside the title while it fits
+   and drops under it when it doesn't. */
+@media (max-width: 1179px) {
+  .rm .page-h-meta {
+    flex: 0 1 auto;
+    max-width: 100%;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  .rm .page-h-row:has(.page-h-actions) > .page-h-meta {
+    order: 1;
+    flex-basis: 100%;
+    margin-right: 0;
+    /* Its own line: nothing to sit on the title's baseline for. */
+    align-self: auto;
+    padding-bottom: 0;
+  }
+}
+
 /* Below 900 px (the sidebar folds, tabs become a menu): the title steps down
    and the lede folds away, so the header stays one or two rows. */
 @media (max-width: 899px) {

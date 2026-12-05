@@ -231,7 +231,13 @@ test('narrower windows float the inspector behind Details, then put the list in 
 
   await page.setViewportSize({ width: 760, height: 900 })
   await expect(page.getByLabel('Search notes')).toBeHidden()
-  await page.getByRole('button', { name: 'Notes', exact: true }).click()
+  // The way back to the list goes like every other page's: "‹ Notes", named
+  // "Back to Notes", a full target in the editor's own head, on its panel.
+  const back = page.getByRole('button', { name: 'Back to Notes', exact: true })
+  await expect(back).toHaveText('‹ Notes')
+  await expect(page.locator('.nt-editor.panel .nt-head').getByRole('button', { name: 'Back to Notes', exact: true })).toBeVisible()
+  expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(28)
+  await back.click()
   await expect(page.getByLabel('Jot an idea')).toBeFocused()
   await page.getByRole('navigation', { name: 'Notes' }).getByRole('button', { name: /^Threat model/ }).click()
   await expect(page.getByLabel('Title *')).toHaveValue('Threat model')

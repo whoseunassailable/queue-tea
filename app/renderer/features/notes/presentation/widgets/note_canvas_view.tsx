@@ -420,7 +420,7 @@ export const NoteCanvasView = ({ engine, realm, notes, quests, layout, kept, onS
   const bar = (
     <header class="nt-head">
       {layout === 'narrow' && (
-        <button type="button" id="nt-show-list" class="chip-btn" onClick={onShowList}>
+        <button type="button" id="nt-show-list" class="chip-btn" aria-label={t.narrow.backTo(t.nav.notes)} onClick={onShowList}>
           {t.notebook.showList}
         </button>
       )}

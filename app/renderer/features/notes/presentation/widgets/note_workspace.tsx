@@ -459,7 +459,7 @@ export const NoteWorkspace = ({ engine, realm, realmName, note, notes, folders, 
       <section class="nt-editor panel" aria-label={t.notebook.body} {...brewDrag.target('editor', isLive, () => void brew())}>
         <header class="nt-head">
           {layout === 'narrow' && (
-            <button type="button" id="nt-show-list" class="chip-btn" onClick={onShowList}>
+            <button type="button" id="nt-show-list" class="chip-btn" aria-label={t.narrow.backTo(t.nav.notes)} onClick={onShowList}>
               {t.notebook.showList}
             </button>
           )}

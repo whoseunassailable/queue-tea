@@ -1083,14 +1083,16 @@ describe('the Notes page', () => {
     await open(memoryNotes([note({ id: 'a', title: 'Alpha', updated: '2026-11-08' }), note({ id: 'b', title: 'Beta' })]))
     await screen.findByDisplayValue('Alpha')
     expect(screen.queryByLabelText(t.notebook.search)).toBeNull()
+    // The way back reads like every other page's ("‹ Quests"), and says where it goes.
+    expect(screen.getByRole('button', { name: t.narrow.backTo(t.nav.notes) }).textContent).toBe('‹ Notes')
 
-    await press(t.notebook.showList)
+    await press(t.narrow.backTo(t.nav.notes))
     expect(document.activeElement).toBe(screen.getByLabelText(t.notebook.capture))
     fireEvent.keyDown(screen.getByLabelText(t.notebook.capture), { key: 'Escape' })
     expect(screen.queryByLabelText(t.notebook.search)).toBeNull()
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: t.notebook.showList })))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: t.narrow.backTo(t.nav.notes) })))
 
-    await press(t.notebook.showList)
+    await press(t.narrow.backTo(t.nav.notes))
     await press(/^Beta/)
     expect(await screen.findByDisplayValue('Beta')).toBeTruthy()
     expect(screen.queryByLabelText(t.notebook.search)).toBeNull()

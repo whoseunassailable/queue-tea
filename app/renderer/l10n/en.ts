@@ -1718,7 +1718,8 @@ export const t = {
   },
   // The mana card and the rest of Right now, on the Chronicle.
   mana: {
-    orb: 'Mana · all realms',
+    orb: 'Mana',
+    orbSub: 'All realms',
     orbLabel: (left: number) => `${left}% of the 5-hour allowance left`,
     left: 'left',
     used: (percent: number, refills: string | null) => (refills === null ? `${percent}% used` : `${percent}% used · refills ${refills}`),
@@ -1727,12 +1728,11 @@ export const t = {
     unknown: 'Not reported yet',
     unknownLine: 'It shows once a Claude Code session has reported it.',
     lastSeen: (percent: number, at: string) => `${percent}% at ${at}, last seen`,
-    today: (day: string) => `Today · ${day}`,
+    today: 'Today',
     onQuests: 'On quests',
     elsewhere: 'Elsewhere',
     boss: 'The boss quest so far',
     active: 'The active quest so far',
-    inRealm: (head: string, realm: string) => `${head} · ${realm}`,
     questLine: (title: string, minutes: string) => `${title} · ${minutes}`,
     messages: 'Messages',
     messagesLine: (understanding: number, improving: number) => `${understanding} understanding · ${improving} improving`,

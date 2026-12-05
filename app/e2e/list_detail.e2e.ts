@@ -203,3 +203,63 @@ test("at 1100 px, the page's keys wait while Tea-cide's findings are open over t
   await expect(details).toHaveCount(0)
   await expect(row).toBeFocused()
 })
+
+// Where focus is, once the window has drawn twice: what a person would see.
+const focusAfterDraw = () =>
+  page.evaluate(
+    () =>
+      new Promise<{ inSheet: boolean; label: string }>(done =>
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            const now = document.activeElement
+            done({ inSheet: now?.closest('[role="dialog"]') != null, label: now === null || now === document.body ? 'nothing' : (now.getAttribute('aria-label') ?? now.textContent?.trim() ?? '') })
+          }),
+        ),
+      ),
+  )
+
+test("at 1100 px, a decision in Tea-cide's findings keeps focus on its choice while it saves, and the last ↓ keeps it in the sheet", async () => {
+  await sizeTo(1100)
+  await page.evaluate(() => {
+    window.location.hash = '#/home'
+  })
+  const row = page.locator('.hc-pick[aria-label*="The quest in hand"]').first()
+  await row.focus()
+  await page.keyboard.press('Enter')
+  const review = page.locator('.ld.floating .ld-detail').getByRole('button', { name: 'Review findings' })
+  await review.focus()
+  await page.keyboard.press('Enter')
+  const sheet = page.getByRole('dialog', { name: 'Tea-cide’s findings' })
+  await expect(sheet).toContainText('1 of 2')
+  const fix = sheet.getByRole('button', { name: /^Fix here/ })
+  await expect(fix).toBeFocused()
+
+  // The record's lock, held, keeps the save waiting (up to two seconds).
+  const lock = join(home, '.queue-tea/projects', `${KEY}.json.lock`)
+  await mkdir(lock)
+  await page.keyboard.press('f')
+  await expect(sheet.getByRole('status').filter({ hasText: 'Saving…' })).toBeVisible()
+  expect(await focusAfterDraw()).toEqual({ inSheet: true, label: 'Fix hereF' })
+  await rm(lock, { recursive: true, force: true })
+
+  // Saved, the sheet moves on with focus still on the choice.
+  await expect(sheet).toContainText('2 of 2')
+  await expect(sheet.getByRole('status').filter({ hasText: 'Saving…' })).toHaveCount(0)
+  await expect(fix).toBeFocused()
+
+  // ↓ pressed to the last finding disables itself under the focus: focus
+  // stays in the sheet, never on nothing.
+  await page.keyboard.press('ArrowUp')
+  await expect(sheet).toContainText('1 of 2')
+  const next = sheet.getByRole('button', { name: 'Next finding' })
+  await next.focus()
+  await page.keyboard.press('Enter')
+  await expect(sheet).toContainText('2 of 2')
+  await expect(next).toBeDisabled()
+  expect((await focusAfterDraw()).inSheet).toBe(true)
+
+  await page.keyboard.press('Escape')
+  await expect(sheet).toBeHidden()
+  await expect(review).toBeFocused()
+  await page.keyboard.press('Escape')
+})

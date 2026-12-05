@@ -1,6 +1,8 @@
 import type { RefObject } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 
+import { FOCUS_SETTLE_MS } from '../constants/constants'
+
 // What stays pressable over an open dialog: the toasts draw above the scrim,
 // so the mouse reaches them, and a live region that's inert is never read out.
 const OVER_DIALOGS = '[data-over-dialogs]'
@@ -40,12 +42,41 @@ const coverBehind = (dialog: HTMLElement): HTMLElement[] => {
   return covered
 }
 
-// Where focus goes when what opened the dialog is gone: the page's heading.
+// Where focus goes when what opened the dialog is gone: the page's heading,
+// or the page itself on one that has none (Home).
+const pageLanding = () => document.querySelector<HTMLElement>('.main h1') ?? document.querySelector<HTMLElement>('.main')
+
+// Focus on an element that isn't a control: it takes focus from code only,
+// and a tab stop added for it goes again once focus leaves it.
+const land = (target: HTMLElement) => {
+  if (!target.hasAttribute('tabindex')) {
+    target.tabIndex = -1
+    target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true })
+  }
+  target.focus({ preventScroll: true })
+}
+
 const focusFallback = () => {
-  const heading = document.querySelector<HTMLElement>('.main h1')
-  if (heading === null) return
-  if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1
-  heading.focus({ preventScroll: true })
+  const landing = pageLanding()
+  if (landing !== null) land(landing)
+}
+
+// An action that closes the dialog and then goes to another page (a toast's
+// Open) draws that page only after focus has gone back, so the opener it went
+// back to, or the old page's heading, is about to go. For a moment after a
+// close, focus that falls to nothing as the page draws, or still rests on the
+// page itself, moves on to the heading of whatever page has drawn.
+const settleOnPage = () => {
+  const main = document.querySelector<HTMLElement>('.main')
+  if (main === null) return
+  const watch = new MutationObserver(() => {
+    const now = document.activeElement
+    if (now !== null && now !== document.body && now !== main) return
+    const next = pageLanding()
+    if (next !== null && next !== now) land(next)
+  })
+  watch.observe(main, { childList: true, subtree: true })
+  setTimeout(() => watch.disconnect(), FOCUS_SETTLE_MS)
 }
 
 const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex]'
@@ -96,7 +127,8 @@ const canTakeFocus = (element: HTMLElement | null): element is HTMLElement => el
 // A modal dialog's focus: what had focus when it opened is remembered, the
 // page behind is inert while it's open, Tab and Shift+Tab go round inside it,
 // and closing gives focus back to what opened it, or to the page's heading
-// when that has gone. Focus moved elsewhere on purpose as it closes is kept.
+// (once the page it lands on has drawn) when that has gone. Focus moved
+// elsewhere on purpose as it closes is kept.
 // The opener is read while the dialog first draws, before anything inside it
 // takes focus. A dialog that something other than a press opens (a drag, or
 // the end of a slow read whose button was disabled meanwhile) names in
@@ -128,6 +160,7 @@ export const useModalFocus = (dialog: RefObject<HTMLElement>, onClose: () => voi
       const back = canTakeFocus(named) ? named : opener
       if (canTakeFocus(back)) back.focus()
       if (document.activeElement !== back) focusFallback()
+      settleOnPage()
     }
   }, [])
   // Once the dialog's own first focus has run: when nothing inside it took
@@ -141,18 +174,37 @@ export const useModalFocus = (dialog: RefObject<HTMLElement>, onClose: () => voi
     if (box === null) return undefined
     if (!box.contains(document.activeElement)) focusDialog(box)
     let held = box.contains(document.activeElement) ? document.activeElement : null
+    // A control disabled under the focus (a choice while its decision saves),
+    // which gets the focus back when it's enabled again.
+    let parked: HTMLElement | null = null
     const onFocusIn = (event: FocusEvent) => {
       held = event.target instanceof Element ? event.target : null
     }
     box.addEventListener('focusin', onFocusIn)
     const watch = new MutationObserver(() => {
       const now = document.activeElement
+      if (parked !== null) {
+        const was = parked
+        if (now === box && canTakeFocus(was) && box.contains(was)) {
+          parked = null
+          was.focus()
+          return
+        }
+        if (now !== box || !was.isConnected) parked = null
+      }
+      // Disabling the focused control drops focus onto nothing a moment
+      // later; the dialog takes it first, so Tab and the reader stay inside.
+      if (held instanceof HTMLElement && held.isConnected && held.matches(':disabled') && (now === held || now === null || now === document.body)) {
+        parked = held
+        focusDialog(box)
+        return
+      }
       if (held === null || held.isConnected || (now !== null && now !== document.body)) return
       held = null
       focusFirstIn(box)
       if (!box.contains(document.activeElement)) focusDialog(box)
     })
-    watch.observe(box, { childList: true, subtree: true })
+    watch.observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] })
 
     return () => {
       watch.disconnect()

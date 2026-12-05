@@ -10,9 +10,9 @@ import { useWindowKeys } from './window_keys'
 
 // A page as the app draws one: a sidebar, a heading, the button that opens the
 // dialog, the toasts, and the dialog beside them while it's open.
-type PageProps = { hasOpener?: boolean; isLoading?: boolean; check?: (name: string) => string | undefined; onPageKey?: (key: string) => void; onGo?: () => void }
+type PageProps = { title?: string | null; hasOpener?: boolean; isElsewhere?: boolean; isLoading?: boolean; check?: (name: string) => string | undefined; onPageKey?: (key: string) => void; onGo?: () => void }
 
-const Page = ({ hasOpener = true, isLoading = false, check = () => undefined, onPageKey = () => undefined, onGo }: PageProps) => {
+const Page = ({ title = 'Quests', hasOpener = true, isElsewhere = false, isLoading = false, check = () => undefined, onPageKey = () => undefined, onGo }: PageProps) => {
   const [isOpen, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [isTouched, setTouched] = useState(false)
@@ -26,8 +26,8 @@ const Page = ({ hasOpener = true, isLoading = false, check = () => undefined, on
         <a href="#/home">Home</a>
       </nav>
       <div class="main">
-        <h1>Quests</h1>
-        {(hasOpener || !isOpen) && (
+        {title !== null && <h1>{title}</h1>}
+        {(hasOpener || !isOpen) && !isElsewhere && (
           <button type="button" onClick={() => setOpen(true)}>
             Open
           </button>
@@ -65,6 +65,33 @@ const Reading = () => {
   return (
     <Dialog title="Turn it into quests" onCancel={() => undefined} onSubmit={() => undefined}>
       {isReading ? <button type="button">Use the checklist instead</button> : <Field label="Quest 1 title" value="" onInput={() => undefined} />}
+    </Dialog>
+  )
+}
+// A toast's action that goes to another page: the dialog closes first, and
+// the new page, with its own heading and without the opener, draws after.
+const Going = () => {
+  const [title, setTitle] = useState('Quests')
+
+  return <Page title={title} isElsewhere={title !== 'Quests'} onGo={() => setTimeout(() => setTitle('Tea-cide'), 10)} />
+}
+// A choice disabled while its decision saves, as the taste sheet's were.
+const Deciding = ({ save }: { save: () => Promise<void> }) => {
+  const [isBusy, setBusy] = useState(false)
+
+  return (
+    <Dialog title="Decide" onCancel={() => undefined} onSubmit={() => undefined}>
+      <button
+        type="button"
+        disabled={isBusy}
+        onClick={() => {
+          setBusy(true)
+          void save().then(() => setBusy(false))
+        }}
+      >
+        Fix here
+      </button>
+      <button type="button">Later</button>
     </Dialog>
   )
 }
@@ -107,6 +134,43 @@ describe('a dialog', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null))
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Quests' }))
+  })
+
+  it('puts focus on the page itself when what opened it has gone and the page has no heading', async () => {
+    render(<Page title={null} hasOpener={false} />)
+    open()
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null))
+    const main = document.querySelector('.main')
+    expect(document.activeElement).toBe(main)
+    expect(main?.getAttribute('tabindex')).toBe('-1')
+  })
+
+  it("puts focus on the new page's heading when a toast's action closes it and then changes the page", async () => {
+    render(<Going />)
+    open()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open Tea-cide' }))
+
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Tea-cide' })).toBeTruthy())
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Tea-cide' })))
+  })
+
+  it('keeps focus inside while the focused control is disabled, and gives it back once it is enabled', async () => {
+    let finish = () => undefined as void
+    render(<Deciding save={() => new Promise<void>(resolve => (finish = resolve))} />)
+    const dialog = screen.getByRole('dialog', { name: 'Decide' })
+    const fix = screen.getByRole('button', { name: 'Fix here' })
+    fix.focus()
+
+    fireEvent.click(fix)
+
+    await waitFor(() => expect(document.activeElement).toBe(dialog))
+    expect(fix.matches(':disabled')).toBe(true)
+    finish()
+    await waitFor(() => expect(document.activeElement).toBe(fix))
   })
 
   it('on a submit its checks stop, focuses the first field in error, so its message is read', async () => {

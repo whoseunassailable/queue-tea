@@ -154,6 +154,23 @@ test('what can\'t run stays dim, and Return leaves it open', async () => {
   await page.keyboard.press('Escape')
 })
 
+test('the palette, opened on Home with nothing focused, leaves focus on the page when it closes', async () => {
+  const was = await page.evaluate(() => window.location.hash)
+  await page.evaluate(() => {
+    window.location.hash = '#/home'
+    ;(document.activeElement as HTMLElement | null)?.blur()
+  })
+  await page.keyboard.press('Meta+k')
+  await expect(palette()).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  await expect(palette()).toBeHidden()
+  await expect.poll(() => page.evaluate(() => document.activeElement !== document.body && document.activeElement?.closest('.main') != null)).toBe(true)
+  await page.evaluate(h => {
+    window.location.hash = h
+  }, was)
+})
+
 test('the menu bar is the real one, and its items reach the window', async () => {
   await clickMenu('File', 'New quest')
 

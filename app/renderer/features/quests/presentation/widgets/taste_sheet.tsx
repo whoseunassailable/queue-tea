@@ -218,7 +218,10 @@ export const TasteSheet = ({ engine, realm, questId, questTitle, round, rows, sh
                       aria-pressed={choice === c}
                       aria-keyshortcuts={KEY_OF[c]}
                       title={isSuggested ? t.taste.sheet.suggested : undefined}
-                      disabled={busy}
+                      // Marked, not disabled, while the decision saves: a
+                      // disabled button lets go of the focus, and the keyboard
+                      // reviewer's place with it. `decide` ignores the press.
+                      aria-disabled={busy}
                       onMouseEnter={() => setHovered(c)}
                       onMouseLeave={() => setHovered(null)}
                       onFocus={() => setHovered(c)}
@@ -233,7 +236,7 @@ export const TasteSheet = ({ engine, realm, questId, questTitle, round, rows, sh
                   )
                 })}
                 {picked !== null && (
-                  <button type="button" class="link-btn" aria-keyshortcuts="U" disabled={busy} onClick={() => void decide(null)}>
+                  <button type="button" class="link-btn" aria-keyshortcuts="U" aria-disabled={busy} onClick={() => void decide(null)}>
                     {t.taste.sheet.undo}
                     <span class="tq-key" aria-hidden="true">
                       U

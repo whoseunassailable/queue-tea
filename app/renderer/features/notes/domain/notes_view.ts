@@ -6,6 +6,10 @@ import { NOTE_LIST_PAGE_SIZE } from '../../../core/constants/constants'
 import { t } from '../../../l10n/en'
 import type { ReadableView } from '../../workspace/state_management/workspace_store'
 
+// Names compared as a person reads them: "Note 2" before "Note 10", where a
+// plain string order puts "Note 10" first.
+export const byName: (a: string, b: string) => number = new Intl.Collator(undefined, { numeric: true }).compare
+
 // folder is null for the Pinned group.
 export type FolderGroup = { folder: string | null; notes: Note[] }
 // A folder can't start with a space, so this never meets a folder name.
@@ -61,11 +65,11 @@ const matching = (query: string) => {
 export const matches = (note: Note, query: string): boolean => matching(query)(note)
 
 // Pinned notes first, in their own group and not in their folder too; then
-// Inbox, then the rest A to Z; newest note first in each. Archived notes
-// show in their folders.
+// Inbox, then the rest A to Z; newest note first in each, and notes saved at
+// the same moment by title. Archived notes show in their folders.
 export const foldersOf = (notes: readonly Note[], query: string, isArchived: boolean): FolderGroup[] => {
   const match = matching(query)
-  const shown = notes.filter(note => note.isArchived === isArchived && match(note)).sort((a, b) => b.updated.localeCompare(a.updated))
+  const shown = notes.filter(note => note.isArchived === isArchived && match(note)).sort((a, b) => b.updated.localeCompare(a.updated) || byName(a.title, b.title))
   const pinned: Note[] = []
   const folders = new Map<string, Note[]>()
   for (const note of shown) {
@@ -75,7 +79,7 @@ export const foldersOf = (notes: readonly Note[], query: string, isArchived: boo
       folders.get(note.folder)!.push(note)
     }
   }
-  const names = [...folders.keys()].sort((a, b) => (a === INBOX ? -1 : b === INBOX ? 1 : a.localeCompare(b)))
+  const names = [...folders.keys()].sort((a, b) => (a === INBOX ? -1 : b === INBOX ? 1 : byName(a, b)))
 
   return [...(pinned.length > 0 ? [{ folder: null, notes: pinned }] : []), ...names.map(folder => ({ folder, notes: folders.get(folder)! }))]
 }
@@ -316,7 +320,7 @@ export const linkOptionsOf = (notes: readonly Note[], query: string, exceptId: s
 
   return notes
     .filter(note => !note.isArchived && note.id !== exceptId && questIdOf(note.title) === null && rank(note.title) < 3)
-    .sort((a, b) => rank(a.title) - rank(b.title) || b.updated.localeCompare(a.updated))
+    .sort((a, b) => rank(a.title) - rank(b.title) || b.updated.localeCompare(a.updated) || byName(a.title, b.title))
     .slice(0, most)
 }
 

@@ -140,13 +140,19 @@ test('the version card keeps Next version on the right when it fits, and lines e
   const wide = (await head.boundingBox())!
   expect((await next.boundingBox())!.x).toBeGreaterThan(wide.x + wide.width / 2)
 
-  for (const width of [1100, 900, 760]) {
-    await page.setViewportSize({ width, height: 900 })
-    await expect.poll(() => left(next), { message: `Next version at ${width}` }).toBe(await left(title))
-    expect(await left(caption)).toBe(await left(title))
-    expect(await caption.evaluate(el => getComputedStyle(el).textAlign)).toBe('left')
+  try {
+    for (const width of [1100, 900, 760]) {
+      await page.setViewportSize({ width, height: 900 })
+      // Both sides are read on every poll: the title moves too once the
+      // narrower layout applies, so a title read once can be the old layout's.
+      await expect.poll(async () => (await left(next)) - (await left(title)), { message: `Next version at ${width}` }).toBe(0)
+      await expect.poll(async () => (await left(caption)) - (await left(title)), { message: `Its caption at ${width}` }).toBe(0)
+      expect(await caption.evaluate(el => getComputedStyle(el).textAlign)).toBe('left')
+    }
+  } finally {
+    // Whatever happened, the tests after this one run at the usual width.
+    await page.setViewportSize({ width: 1440, height: 900 })
   }
-  await page.setViewportSize({ width: 1440, height: 900 })
 })
 
 test('Approve version names Rohan and the time, badges the rail, and keeps the rest of version.json', async () => {

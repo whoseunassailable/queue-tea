@@ -1,17 +1,42 @@
 import type { SkyChoice } from '../../../../../shared/engine_api'
 import { t } from '../../../../l10n/en'
 
-const CHOICES: readonly { choice: SkyChoice; mark: string }[] = [
-  { choice: 'auto', mark: '◷' },
-  { choice: 'morning', mark: '❀' },
-  { choice: 'day', mark: '☀' },
-  { choice: 'evening', mark: '◐' },
-  { choice: 'night', mark: '☾' },
-]
+// The marks are drawn, not typed: a glyph comes from whichever font has it,
+// at that font's size, which left the evening's half moon a sliver.
+const Mark = ({ choice }: { choice: SkyChoice }) => (
+  <svg class="dial-mark" viewBox="0 0 16 16" aria-hidden="true">
+    {choice === 'auto' && (
+      <>
+        <circle cx="8" cy="8" r="6" />
+        <path d="M8 4.5V8l2.5 1.5" />
+      </>
+    )}
+    {choice === 'morning' && (
+      <>
+        <circle cx="8" cy="8" r="1.6" />
+        <circle cx="8" cy="3.6" r="2" />
+        <circle cx="12.2" cy="6.6" r="2" />
+        <circle cx="10.6" cy="11.6" r="2" />
+        <circle cx="5.4" cy="11.6" r="2" />
+        <circle cx="3.8" cy="6.6" r="2" />
+      </>
+    )}
+    {choice === 'day' && (
+      <>
+        <circle cx="8" cy="8" r="3" />
+        <path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M3.4 12.6l1.3-1.3M11.3 4.7l1.3-1.3" />
+      </>
+    )}
+    {choice === 'evening' && <path d="M3.5 11a4.5 4.5 0 0 1 9 0M1.5 11h13M4.5 13.5h7M8 3.5v2M3.2 5.6l1.2 1.2M12.8 5.6l-1.2 1.2" />}
+    {choice === 'night' && <path d="M12.5 10.2A5.5 5.5 0 0 1 5.8 3.5a5.5 5.5 0 1 0 6.7 6.7Z" />}
+  </svg>
+)
+
+const CHOICES: readonly SkyChoice[] = ['auto', 'morning', 'day', 'evening', 'night']
 
 export const SkyDial = ({ sky, onPick }: { sky: SkyChoice; onPick: (sky: SkyChoice) => void }) => (
   <div class="dial panel" role="group" aria-label={t.sky.label}>
-    {CHOICES.map(({ choice, mark }) => (
+    {CHOICES.map(choice => (
       <button
         key={choice}
         type="button"
@@ -20,7 +45,7 @@ export const SkyDial = ({ sky, onPick }: { sky: SkyChoice; onPick: (sky: SkyChoi
         aria-label={t.sky.choices[choice]}
         onClick={() => onPick(choice)}
       >
-        {mark}
+        <Mark choice={choice} />
       </button>
     ))}
     <span class="dial-note">{sky === 'auto' ? t.sky.follows : t.sky.fixed(sky)}</span>

@@ -68,8 +68,8 @@ export const QuestRowView = ({ row, isOpen, isSaved, onOpen, onFold, onAddChild,
           <XpReward xp={quest.xp} />
         </span>
         {!isChapter && (
-          <button type="button" class="icon-btn quest-add-child" aria-label={t.actions.addChildTask(quest.title)} title={t.actions.addChildTask(quest.title)} onClick={() => onAddChild(quest.id)}>
-            +
+          <button type="button" class="chip-btn quest-add-child" aria-label={t.actions.addChildTask(quest.title)} title={t.actions.addChildTask(quest.title)} onClick={() => onAddChild(quest.id)}>
+            {t.actions.addChild}
           </button>
         )}
       </div>

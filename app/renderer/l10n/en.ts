@@ -1,6 +1,7 @@
 import type { BadgeId, HelperDoingKind, HoldKind, HomeGroup, RecipeDetail, RecipeMark, RecipeStageId, SessionState, SkyChoice, Stage, TerminalChoice, VictoryKind } from '../../shared/engine_api'
 import type { Difficulty, HelperId, Priority, TestProfileId } from '../../../types'
 import type { PlanLanes, PlanStatus } from '../../shared/plan'
+import { clockTime } from '../core/domain/clock'
 import type { AuditMode, FindingCategory as Category, Confidence, Difficulty as FindingDifficulty, FindingDecision, FindingKind, FindingStatus, EvidenceSource, Perspective, Severity, Verification } from '../../shared/teacide'
 
 const DOING: Record<HelperDoingKind, string> = {
@@ -29,13 +30,11 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 // "in 3 days", "today", "2 days ago", from a count of days.
 const daysAway = (n: number) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : n === -1 ? 'yesterday' : n > 0 ? `in ${n} days` : `${-n} days ago`)
 
-// A design's dates: "4 Nov", "4 Nov 2026, 16:20", and how long ago.
+// A design's dates: "4 Nov", "4 Nov 2026, 16:20", and how long ago. The
+// time is on the app's one clock, with seconds where the caller asks.
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-const dayAndTimeOf = (iso: string) => {
-  const at = new Date(iso)
-
-  return `${at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}, ${at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
-}
+const dayAndTimeOf = (at: string | number, withSeconds = false) =>
+  `${new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}, ${clockTime(at, withSeconds)}`
 const agoOf = (at: number, now: number) => {
   const minutes = Math.max(0, Math.round((now - at) / 60_000))
   if (Number.isNaN(minutes) || minutes < 1) return 'just now'
@@ -70,9 +69,9 @@ export const t = {
     failedTitle: "Couldn't read the branch history", failedLine: 'Check that the project folder is still there, then try again.', showInFinder: 'Show in Finder',
     unknown: 'Base not recorded', folder: 'Copy folder path', close: 'Close', refresh: 'Refresh branches', reread: 'Refresh',
     reading: 'Reading local branches and observed activity…', checking: 'Reading changes and checking both branches…',
-    observed: (at: number) => `Local observation · ${new Date(at).toLocaleTimeString()}`,
+    observed: (at: number) => `Local observation · ${clockTime(at)}`,
     states: { queued: 'Queued', working: 'Working now', needsYou: 'Waiting for you', review: 'Needs your review', paused: 'Paused', unobserved: 'Activity unavailable', merged: 'Merged locally' },
-    graph: 'Commit graph', graphHint: 'Lines follow actual commit parents. Branch names mark their current tips.',
+    graph: 'Commit graph', graphSub: (commits: number, branches: number) => `${commits} ${commits === 1 ? 'commit' : 'commits'} · ${branches} ${branches === 1 ? 'branch' : 'branches'}`, graphHint: 'Lines follow actual commit parents. Branch names mark their current tips.',
     limited: 'Showing the latest 160 commits; older connections continue beyond this view.',
     zoomIn: 'Zoom in', zoomOut: 'Zoom out', fit: 'Fit width', focus: 'Focus working task', pan: 'Scroll to explore branch history',
     all: 'All branches', filter: 'Show branches', noMatch: 'No branches match this filter.',
@@ -91,6 +90,7 @@ export const t = {
     commitSelected: 'Commit selected files', committing: 'Committing the selected files…', selectFiles: 'Select at least one file.', selectAll: 'Select all files',
     commits: 'Commits to integrate', noCommits: 'No commits ahead of this destination.',
     checkHint: 'Checks run in Queue-tea on the prepared merge, the latest attempt of each. Run them again after changes or conflict resolution.',
+    checkRanAt: (at: number) => dayAndTimeOf(at),
     preparedChecks: 'Checks on the prepared result',
     preparedChecksHint: 'Choose project checks to run here. Their output appears live. Dependencies must be prepared in this integration folder and match its npm lockfile. Missing dependencies show setup instructions; installation needs your approval.',
     runChecks: 'Run selected checks', runningChecks: 'Running checks on the prepared result…',
@@ -146,7 +146,7 @@ export const t = {
     abandonRetained: 'This stops the integration and keeps the prepared commit for inspection. The destination branch is not changed.',
     confirmAbandon: 'Discard these conflict edits', cancel: 'Keep reviewing', abandoning: 'Abandoning the isolated merge…',
     merged: (commit: string, target: string) => `Merged locally into ${target} at ${commit.slice(0, 7)}.`,
-    operationLog: 'Operation log', remote: 'Remote', checkRemote: 'Check remote for push', checkingRemote: 'Contacting the selected remote…',
+    operationLog: 'Operation log', logAt: (at: number) => clockTime(at, true), remote: 'Remote', checkRemote: 'Check remote for push', checkingRemote: 'Contacting the selected remote…',
     pushHint: 'This contacts the remote. Review the destination and commits before publishing.',
     push: (remote: string, branch: string) => `Push to ${remote}/${branch}`, pushing: 'Pushing the reviewed commit…',
     pushed: (remote: string, branch: string, commit: string) => `Published ${commit.slice(0, 7)} to ${remote}/${branch}.`,
@@ -157,7 +157,7 @@ export const t = {
       line: 'Clear the build folders tools make again (node_modules, build, dist and the like) from quest folders nobody is working in. Source files, changes and settings such as .env stay.',
       reading: 'Measuring each quest folder… Large build folders can take a minute.',
       empty: 'No quest folders yet', emptyLine: 'A quest gets its own folder when the app starts it. Its folder shows here.',
-      measured: (at: number) => `Measured ${new Date(at).toLocaleTimeString()}`, measure: 'Measure again',
+      measured: (at: number) => `Measured ${clockTime(at)}`, measure: 'Measure again',
       size: (size: string, freeable: string) => `${size} on disk · clearing frees ${freeable}`,
       nothing: 'No build folders to clear.',
       held: { current: 'The current quest works here, so it is not touched.', session: 'A Claude Code session is working here, so it is not touched.' },
@@ -207,7 +207,29 @@ export const t = {
     noVictories: 'No victories yet. Your first one earns First Flame.',
     noVictoriesHere: 'No victories in this realm yet.',
   },
-  unreadable: { sidebar: "Couldn't read" },
+  unreadable: {
+    sidebar: "Couldn't read",
+    // Totals while a record can't be read: unknown, never the rest's sum.
+    line: (names: string[]) => (names.length === 1 ? `${names[0]}'s record couldn't be read` : `${names.length} records couldn't be read: ${names.join(', ')}`),
+    open: (name: string) => `Open ${name}`,
+    dash: '—',
+    level: 'Lv —',
+    levelHead: 'Level unknown',
+    levelLink: (line: string, name: string) => `Level unknown. ${line}. Open ${name}`,
+    streak: '— days',
+    best: 'best —',
+    streakLink: (line: string) => `Streak unknown. ${line}. Open the chronicle`,
+    goldLink: (line: string) => `Gold unknown. ${line}. Open the hoard`,
+    totals: (line: string, count: number) => `${line}, so your level, gold and badges can't be counted until ${count === 1 ? 'it reads' : 'they read'}.`,
+    leftOut: (line: string, count: number) => `${line}, so ${count === 1 ? "it's" : "they're"} left out of these figures.`,
+    // The Hoard's figure and the words after it: "Unknown total gold".
+    hoardFigure: 'Unknown',
+    hoardGold: 'total gold',
+    realmRow: (name: string) => `${name} · couldn't be read`,
+    dragon: 'Your dragon',
+    unknown: 'unknown',
+    win: (line: string) => `${line}, so your level and hoard aren't shown.`,
+  },
   failedRecord: {
     title: "Couldn't read your task record",
     leftWithCopy: 'It is left as it is. Use the last good copy, try again, or look at the file in ~/.queue-tea/projects.',
@@ -431,7 +453,7 @@ export const t = {
     previousDesign: '‹ Previous design',
     nextDesign: 'Next design ›',
     saving: 'Saving…',
-    savedAt: (at: number) => `Saved ${new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`,
+    savedAt: (at: number) => `Saved ${clockTime(at)}`,
     upToDate: 'Up to date',
     saveFailed: "Couldn't save",
     changedOnDisk: 'Not saved: changed on disk',
@@ -472,7 +494,7 @@ export const t = {
     resolvedFold: (n: number) => `Resolved ${n}`,
     resolvedOn: (at: string) => `Resolved ${dayOf(at)}`,
     sentTo: (label: string) => `Sent to ${label}`,
-    commentWhen: (at: string, now: number) => (dayOf(at) === dayOf(new Date(now).toISOString()) ? `Today ${new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : dayAndTimeOf(at)),
+    commentWhen: (at: string, now: number) => (dayOf(at) === dayOf(new Date(now).toISOString()) ? `Today ${clockTime(at)}` : dayAndTimeOf(at)),
     yourComment: 'Your comment',
     placeholder: (name: string) => `What should change in ${name}?`,
     about: (name: string) => `About ${name}`,
@@ -589,7 +611,9 @@ export const t = {
     newNoteKeys: NEW_NOTE_KEYS,
     archivedHeader: 'Archived',
     details: 'Details',
-    showList: 'Notes',
+    // The way back to the list below 900 px, shown like every other page's
+    // ("‹ Quests"); its name is t.narrow.backTo(t.nav.notes).
+    showList: '‹ Notes',
     closeList: 'Close the note list',
     today: (time: string) => `Today ${time}`,
     yesterday: 'Yesterday',
@@ -696,6 +720,7 @@ export const t = {
       loadingPreview: 'Reading this version…',
       empty: 'No saved versions yet. Edit and save this note to start its history.',
       policy: 'Up to 100 versions: 50 recent saves, 24 older hourly versions and 26 older daily versions.',
+      savedAt: (iso: string) => dayAndTimeOf(iso, true),
       versions: 'Saved versions',
       preview: 'Saved note text',
       emptyBody: 'Nothing written in this version.',
@@ -939,6 +964,8 @@ export const t = {
     emptyRange: 'Nothing in these four weeks.',
     overdueGroup: 'Overdue quests',
     unreadable: (n: number) => `${plural(n, "event in Calendar.json couldn't", "events in Calendar.json couldn't")} be read, so ${n === 1 ? "it's" : "they're"} left in the file as ${n === 1 ? 'it is' : 'they are'}.`,
+    // Calendar.json sits in the realm's notes folder, so this shows that folder.
+    showInFinder: 'Show in Finder',
     clock: (zone: string) => `Times are on your Mac's clock, ${zone}.`,
     saved: (title: string) => `Saved ${title}.`,
     removed: (title: string) => `Removed ${title}.`,
@@ -1123,13 +1150,14 @@ export const t = {
       },
       monthName: (day: string) => MONTHS_LONG[Number(day.slice(5, 7)) - 1] ?? '',
     },
-    unreadable: (n: number) => `${plural(n, 'realm', 'realms')} couldn't be read, so ${n === 1 ? 'its quests are' : 'their quests are'} left out.`,
     emptyTitle: 'Nothing to plan yet',
     emptyLine: 'File a quest in Quests, or with /steep in Claude Code, and plan it here.',
     noMatch: 'No quests match these filters.',
     clearFilters: 'Clear filters',
-    summary: (quests: number, points: number, unestimated: number) =>
-      `${plural(quests, 'quest', 'quests')} · ${plural(points, 'effort point', 'effort points')}${unestimated === 0 ? '' : ` · ${unestimated} not estimated`}`,
+    // Sagas are counted apart from quests, the way the board counts, and last,
+    // so a narrow header shortens them away before the effort points.
+    summary: (quests: number, sagas: number, points: number, unestimated: number) =>
+      `${plural(quests, 'quest', 'quests')} · ${plural(points, 'effort point', 'effort points')}${unestimated === 0 ? '' : ` · ${unestimated} not estimated`}${sagas === 0 ? '' : ` · ${plural(sagas, 'saga', 'sagas')}`}`,
     search: 'Search the backlog',
     searchHint: 'Titles and tags',
     filter: { status: 'Status', priority: 'Priority', difficulty: 'Difficulty', realm: 'Realm', tags: 'Tags', openRealm: (name: string) => `${name} (open now)`, noTags: 'No quest has a tag yet.' },
@@ -1208,6 +1236,8 @@ export const t = {
     pane: {
       label: 'Quest plan',
       close: 'Close',
+      closeFloating: 'Close the quest plan',
+      back: '‹ Plan',
       realm: (name: string) => `In ${name}`,
       points: 'Effort points',
       pointsHint: 'A size, never a time. Measured time stays in the Chronicle.',
@@ -1426,6 +1456,7 @@ export const t = {
     showRealms: 'Show the realms',
     closeDetail: 'Close the quest details',
     back: '‹ Quests',
+    backTo: (page: string) => `Back to ${page}`,
     section: 'Go to a section',
   },
   notes: {
@@ -1586,6 +1617,7 @@ export const t = {
     sagaOff: 'Active saga · turn off',
     remove: 'Remove…',
     addChapter: '+ Add a chapter',
+    addChild: '+ Child',
     addChildTask: (title: string) => `Add a child task to ${title}`,
     addCriterion: 'Add a criterion',
     removeCriterion: (line: string) => `Remove ${line}`,
@@ -1672,7 +1704,6 @@ export const t = {
     noneThisWeek: 'Nothing finished this week yet.',
     noneThatWeek: 'Nothing finished that week.',
     lastWeek: (victories: number, time: string) => `‹ Last week: ${victories === 1 ? '1 victory' : `${victories} victories`} · ${time}`,
-    leftOut: (count: number) => (count === 1 ? "1 realm can't be read, so it's left out." : `${count} realms can't be read, so they're left out.`),
     empty: {
       realm: "Nothing in this realm's chronicle yet",
       all: 'Nothing in your chronicle yet',
@@ -1694,21 +1725,24 @@ export const t = {
   },
   // The mana card and the rest of Right now, on the Chronicle.
   mana: {
-    orb: 'Mana · all realms',
+    orb: 'Mana',
+    orbSub: 'All realms',
     orbLabel: (left: number) => `${left}% of the 5-hour allowance left`,
     left: 'left',
-    used: (percent: number, refills: string | null) => (refills === null ? `${percent}% used` : `${percent}% used · refills ${refills}`),
+    // The figure alone, kept to one line; when the allowance refills is its
+    // own smaller line under it, so a narrow card never breaks the figure.
+    used: (percent: number) => `${percent}% used`,
+    refills: (at: string) => `Refills at ${at}`,
     from: (at: string) => `From Claude Code at ${at}.`,
     rules: (tokens: string, percent: number) => `A fresh conversation starts past ${tokens} tokens, and a handoff note is written at ${percent}% used.`,
     unknown: 'Not reported yet',
     unknownLine: 'It shows once a Claude Code session has reported it.',
-    lastSeen: (percent: number, at: string) => `${percent}% at ${at}, last seen`,
-    today: (day: string) => `Today · ${day}`,
+    lastSeen: (at: string) => `Last seen at ${at}.`,
+    today: 'Today',
     onQuests: 'On quests',
     elsewhere: 'Elsewhere',
     boss: 'The boss quest so far',
     active: 'The active quest so far',
-    inRealm: (head: string, realm: string) => `${head} · ${realm}`,
     questLine: (title: string, minutes: string) => `${title} · ${minutes}`,
     messages: 'Messages',
     messagesLine: (understanding: number, improving: number) => `${understanding} understanding · ${improving} improving`,
@@ -1746,6 +1780,17 @@ export const t = {
       nightOwl: () => 'Win a quest between 22:00 and 04:00',
       weekOfFire: (have: number, need: number) => `A ${need}-day streak · best so far ${have}`,
     } satisfies Record<BadgeId, (have: number, need: number) => string>,
+    // What a badge asks, with no count: while a record can't be read the counts
+    // aren't known.
+    badgeNeed: {
+      firstFlame: () => 'Win your first quest',
+      tenTales: (need: number) => `Win ${need} quests`,
+      dragonSlayer: (need: number) => `Win ${need} Hard quests`,
+      sagasEnd: () => 'Win every chapter of a saga',
+      earlyBird: () => 'Win a quest between 05:00 and 09:00',
+      nightOwl: () => 'Win a quest between 22:00 and 04:00',
+      weekOfFire: (need: number) => `Keep a ${need}-day streak`,
+    } satisfies Record<BadgeId, (need: number) => string>,
   },
   helpers: { label: 'Helpers', use: (name: string) => `Use ${name} on this quest` },
   testProfile: {
@@ -1902,7 +1947,7 @@ export const t = {
     removeShot: (label: string) => `Remove ${label} from the tray`,
     trayHow: 'Ticked screenshots go into this audit. × takes one out of the tray.',
     useShot: (label: string) => `Use ${label} in this audit`,
-    shotMeta: (label: string, source: EvidenceSource, iso: string) => `${label} · ${source === 'file' ? 'picked' : source === 'paste' ? 'pasted' : 'captured'} ${new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`,
+    shotMeta: (label: string, source: EvidenceSource, iso: string) => `${label} · ${source === 'file' ? 'picked' : source === 'paste' ? 'pasted' : 'captured'} ${clockTime(iso)}`,
     notImage: 'Use a PNG, JPEG, GIF or WebP screenshot.',
     pasted: 'Pasted screenshot',
     captured: (label: string) => `Captured ${label} for Tea-cide.`,

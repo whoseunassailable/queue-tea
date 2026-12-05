@@ -226,7 +226,7 @@ describe('a narrow window', () => {
 
     await press(t.home.pick('Second quest'))
     expect(screen.queryByRole('button', { name: t.home.pick('First quest') })).toBeNull()
-    await press(t.home.back)
+    await press(t.narrow.backTo('Home'))
     expect(button(t.home.pick('First quest'))).toBeTruthy()
   })
 })

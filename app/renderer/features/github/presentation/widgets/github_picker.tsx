@@ -62,7 +62,7 @@ const SignInPanel = ({ github, canCancel }: { github: Github; canCancel: boolean
         </p>
       )}
       {signIn.status === 'same' && <p class="form-line">{t.github.sameAccount}</p>}
-      <button type="button" class="btn gh-add" onClick={github.add}>
+      <button type="button" class="chip-btn gh-add" onClick={github.add}>
         {t.github.add}
       </button>
     </>

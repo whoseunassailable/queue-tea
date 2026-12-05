@@ -317,7 +317,8 @@ describe('New quest', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null))
     const add = screen.getByRole('button', { name: t.actions.addChildTask(parent.title) })
-    expect(add.textContent?.trim()).toBe('+')
+    // It says what it adds, rather than a bare plus beside the priority.
+    expect(add.textContent?.trim()).toBe(t.actions.addChild)
     expect(add.closest('.qrow')?.querySelector('.qc-title')?.textContent).toBe(parent.title)
     fireEvent.click(add)
     const pickedParent = await within(dialog()).findByRole('checkbox', { name: parent.title }) as HTMLInputElement

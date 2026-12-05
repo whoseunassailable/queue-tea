@@ -1,4 +1,4 @@
-/* The list-and-details layout Home and Quests share (list_detail.tsx). A page
+/* The list-and-details layout Home, Quests and Plan share (list_detail.tsx). A page
    sets its own widths with the --ld- custom properties; everything else is
    the same on every page. The widths it changes at are DETAIL_FLOATS_BELOW
    and DETAIL_IS_PAGE_BELOW, which set the floating and paged classes. */
@@ -46,6 +46,13 @@
 /* 900 to 1,179 px: the list takes the width and the details float over it. */
 .rm .ld.floating {
   position: relative;
+  /* Where the list starts in the window. ListDetail measures it while the
+     details float, on every scroll and resize; this is only the first guess.
+     The details start there, under the page's header and its controls, and
+     rise no higher than just under the title strip once the header scrolls
+     away. */
+  --ld-list-top: calc(var(--title-bar) + 120px);
+  --ld-float-top: max(calc(var(--title-bar) + var(--space-3)), var(--ld-list-top));
 }
 
 .rm .ld.floating .ld-list {
@@ -55,11 +62,11 @@
 .rm .ld.floating .ld-detail {
   position: fixed;
   z-index: var(--layer-floating);
-  top: calc(var(--title-bar) + 120px);
+  top: var(--ld-float-top);
   right: var(--space-4);
   width: var(--width-detail);
   max-width: calc(100vw - var(--space-8));
-  max-height: calc(100vh - var(--title-bar) - 136px);
+  max-height: calc(100vh - var(--ld-float-top) - var(--space-4));
   box-shadow: var(--shadow-float);
   border-radius: var(--radius-panel);
 }
@@ -82,6 +89,9 @@
 
 /* Below 900 px the details are a page of their own, with a way back. */
 .rm .ld.paged .ld-detail {
+  /* The details panel's own padding (.detail), so the way back lines up with
+     what the panel shows. */
+  --ld-back-inset: var(--space-4h);
   position: static;
   width: 100%;
   max-width: none;
@@ -89,7 +99,40 @@
   box-shadow: none;
 }
 
-.rm .detail-back {
-  flex-basis: 100%;
-  text-align: left;
+/* The way back is a chip in the head of the details' first panel, like
+   Tea-cide's "‹ Guild Hall" in its header: it sits in the panel's top left
+   corner, and the margin under it pulls the panel up behind it, so it never
+   floats bare on the sky. The panel's first line moves down to make room. */
+.rm .ld.paged .ld-detail > .detail-back {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  flex: none;
+  height: var(--control-tab);
+  margin: var(--ld-back-inset) 0 calc(0px - var(--control-tab) - var(--ld-back-inset) - var(--space-3h)) var(--ld-back-inset);
+}
+
+.rm .ld.paged .ld-detail > .detail-back + * > :first-child {
+  margin-top: calc(var(--control-tab) + var(--space-2h));
+}
+
+/* The details' title takes focus when they open from the keyboard. Its mark
+   is a gold bar at its left, as a picked row has, in the panel's padding:
+   a ring round it read like a text box to type in. */
+.rm .ld-detail :is(h1, h2, h3)[tabindex="-1"]:focus-visible {
+  position: relative;
+  outline: none;
+}
+
+.rm .ld-detail :is(h1, h2, h3)[tabindex="-1"]:focus-visible::before {
+  content: '';
+  position: absolute;
+  /* The title's own box, from its top to its bottom, so the bar fits a
+     pane's title of any size the same way, its lines and all. */
+  top: 0;
+  bottom: 0;
+  left: calc(0px - var(--space-2h));
+  width: 3px;
+  border-radius: 2px;
+  background: var(--line);
 }

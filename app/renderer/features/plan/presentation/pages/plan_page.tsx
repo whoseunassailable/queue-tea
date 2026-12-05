@@ -6,16 +6,20 @@ import type { BulkOp, PlanChange, PlanLanes, PlanQuest, PlanRealm, PlanStatus, P
 import { ROUTES } from '../../../../config/routing/routes'
 import type { Route } from '../../../../config/routing/routes'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
+import { LeftOutLine } from '../../../../core/widgets/left_out'
+import { ListDetail, useListDetail } from '../../../../core/widgets/list_detail'
 import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
 import { Empty } from '../../../../core/widgets/states'
+import { useWindowKeys } from '../../../../core/widgets/window_keys'
 import { t } from '../../../../l10n/en'
 import { PlanCalendar } from '../../../calendar/presentation/pages/plan_calendar'
 import type { Sheet } from '../../../quests/presentation/pages/quests_page'
 import type { QuestActions } from '../../../quests/presentation/state_management/flow_keys'
 import type { QuestEdits } from '../../../quests/presentation/state_management/quest_edits'
+import { isTyping } from '../../../quests/presentation/state_management/quest_keys'
 import type { ReadableView, Workspace } from '../../../workspace/state_management/workspace_store'
-import { boardOf, transitionOf } from '../../domain/plan_board'
+import { boardOf, openCountOf, transitionOf } from '../../domain/plan_board'
 import type { BoardCard, Move, MoveContext } from '../../domain/plan_board'
 import { backlogOf, foldKey, isFiltered, pointsOf } from '../../domain/plan_tree'
 import type { ViewState } from '../../domain/saved_views'
@@ -41,6 +45,8 @@ type Props = {
   onOpenQuest: (realm: string, id: string) => void
   onOpenNote: (id: string) => void
   onOpenRealm: (realm: string) => void
+  // A sheet or the palette is over the page, so Esc is theirs.
+  isSheetOpen?: boolean
   newId?: () => string
 }
 
@@ -64,6 +70,12 @@ const withRealm = (plan: PlanView, realm: PlanRealm): PlanView => ({ ...plan, re
 type Opened = { realm: string; id: string }
 type Picked = { realm: string; ids: string[] }
 
+// The backlog row's or board card's title button for a quest, which takes the
+// focus back when its plan closes. Quotes and backslashes are escaped, so any
+// key or id makes a valid selector.
+const quoted = (text: string) => `"${text.replace(/["\\]/g, '\\$&')}"`
+const openerOf = ({ realm, id }: Opened) => `[data-realm=${quoted(realm)}][data-quest=${quoted(id)}] :is(.pl-title, .pl-card-title)`
+
 const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props; onChange: (key: string, change: PlanChange, said: string) => Promise<boolean>; isBusy: boolean }) => {
   const { view, route, settings, workspace } = props
   const isBoard = route === ROUTES.planBoard
@@ -71,7 +83,13 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
   const [viewId, setViewId] = useState<string | null>(null)
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set())
   const [picked, setPicked] = useState<Picked | null>(null)
-  const [opened, setOpened] = useState<Opened | null>(null)
+  // The backlog and the board each open their own quest: a plan opened in one
+  // doesn't follow you into the other.
+  const [openedIn, setOpened] = useState<(Opened & { isBoard: boolean }) | null>(null)
+  const opened: Opened | null = openedIn?.isBoard === isBoard ? openedIn : null
+  // The quest whose row takes the focus back when its plan closes.
+  const [lastOpened, setLastOpened] = useState<Opened | null>(null)
+  const layout = useListDetail()
   const views = settings.planViews ?? []
   const known = plan.realms.map(r => r.key)
   const shownKeys = realmsShown(state.filters, view.key, known)
@@ -100,9 +118,30 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
     if (isDone && op.kind === 'archive') setPicked(null)
   }
 
+  const openPlan = (realm: string, id: string) => {
+    setOpened({ realm, id, isBoard })
+    setLastOpened({ realm, id })
+    layout.open()
+  }
+  const closePlan = () => {
+    setOpened(null)
+    layout.close()
+  }
+
   const openedRealm = opened === null ? undefined : realmOf(opened.realm)
   const openedQuest: PlanQuest | undefined = opened === null ? undefined : openedRealm?.quests.find(q => q.id === opened.id)
 
+  // The board's swimlanes sit in the header's tools row, with the filters.
+  const lanesSwitch = isBoard && (
+    <div class="seg pl-lanes" role="group" aria-label={t.plan.lanes.label}>
+      <span class="hint">{t.plan.lanes.label}</span>
+      {PLAN_LANES.map((lanes: PlanLanes) => (
+        <button key={lanes} type="button" class={state.lanes === lanes ? 'on' : undefined} aria-pressed={state.lanes === lanes} onClick={() => setState({ ...state, lanes })}>
+          {t.plan.lanes[lanes]}
+        </button>
+      ))}
+    </div>
+  )
   const filterBar = (
     <PlanFilterBar
       state={state}
@@ -122,6 +161,7 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
         say(said, 'success')
       }}
       newId={props.newId ?? newViewId}
+      lanes={lanesSwitch}
     />
   )
 
@@ -132,18 +172,28 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
         quest={openedQuest}
         isBusy={isBusy}
         onChange={(change, said) => onChange(openedRealm.key, change, said)}
-        onInspect={id => setOpened({ realm: openedRealm.key, id })}
+        onInspect={id => openPlan(openedRealm.key, id)}
         onOpenInQuests={id => props.onOpenQuest(openedRealm.key, id)}
-        onClose={() => setOpened(null)}
+        // Over the list, or as a page, the layout has its own way to close.
+        onClose={layout.isFloating ? undefined : closePlan}
       />
     ) : null
+
+  // Esc closes the plan, wherever it shows, and the focus goes back to its row.
+  useWindowKeys(event => {
+    if (event.key !== 'Escape' || props.isSheetOpen === true || isTyping(event.target) || pane === null || !layout.isDetailShown) return
+    event.preventDefault()
+    closePlan()
+  })
 
   // The backlog's tree, and its count beside the page's title.
   const tree = isBoard ? null : backlogOf(shown, state.filters, state.search, folded)
   const sum = tree === null ? null : pointsOf(tree.matches)
   // Every realm the plan read is in view, or only the ones named.
-  const names = shown.length === plan.realms.length && shown.length > 0 ? t.plan.allRealms : shown.map(r => r.name).join(', ')
-  const open = shown.flatMap(realm => realm.quests.filter(q => !q.isSaga && q.status !== 'done'))
+  // All realms only when none was left out: plan.realms drops a realm whose
+  // record couldn't be read, so it alone can't say every realm is shown.
+  const names = plan.unreadable.length === 0 && shown.length === plan.realms.length && shown.length > 0 ? t.plan.allRealms : shown.map(r => r.name).join(', ')
+  const open = openCountOf(shown)
 
   const backlog = (groups: NonNullable<typeof tree>['groups']) => {
     return (
@@ -158,7 +208,7 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
             opened={opened?.id ?? null}
             isManyRealms={shown.length > 1}
             actions={{
-              onOpen: (realm, id) => setOpened({ realm, id }),
+              onOpen: openPlan,
               onPick: pick,
               onFold: (realm, id) => {
                 const key = foldKey(realm, id)
@@ -229,14 +279,6 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
 
     return (
       <>
-        <div class="seg pl-lanes" role="group" aria-label={t.plan.lanes.label}>
-          <span class="hint">{t.plan.lanes.label}</span>
-          {PLAN_LANES.map((lanes: PlanLanes) => (
-            <button key={lanes} type="button" class={state.lanes === lanes ? 'on' : undefined} aria-pressed={state.lanes === lanes} onClick={() => setState({ ...state, lanes })}>
-              {t.plan.lanes[lanes]}
-            </button>
-          ))}
-        </div>
         {cards.length === 0 ? (
           <NoMatch isFiltered={isFilteredNow} onClear={() => setState({ ...state, filters: NO_FILTERS, search: '' })} />
         ) : (
@@ -248,44 +290,65 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
             onWip={setWip}
             onMove={move}
             onRefused={text => say(text)}
-            onInspect={(realm, id) => setOpened({ realm, id })}
+            onInspect={openPlan}
             onOpenRealm={props.onOpenRealm}
+            opened={opened}
           />
         )}
       </>
     )
   }
 
-  return (
-    <>
-      <PageHeader
-        title={t.plan.title}
-        meta={
-          <>
-            {names}
-            {names !== '' && !isEmpty && ' · '}
-            {!isEmpty && <span role="status">{sum === null ? t.plan.boardSummary(open.length, open.filter(q => q.status === 'active' || q.status === 'review').length) : t.plan.summary(sum.quests, sum.points, sum.unestimated)}</span>}
-          </>
-        }
-        actions={<PlanSwitch route={route} />}
-        tools={isEmpty ? undefined : filterBar}
-      />
-      {plan.unreadable > 0 && (
-        <p class="note panel" role="status">
-          {t.plan.unreadable(plan.unreadable)}
-        </p>
-      )}
-      {isEmpty ? (
-        <Empty isSlot title={t.plan.emptyTitle} line={t.plan.emptyLine} />
-      ) : (
+  const header = (
+    <PageHeader
+      title={t.plan.title}
+      meta={
         <>
-          <div class={pane === null ? 'pl-body' : 'pl-body has-pane'}>
-            <div class="pl-main">{tree === null ? board() : backlog(tree.groups)}</div>
-            {pane}
-          </div>
+          {names}
+          {names !== '' && !isEmpty && ' · '}
+          {!isEmpty && <span role="status">{sum === null ? t.plan.boardSummary(open.quests, open.inPlay) : t.plan.summary(sum.quests, sum.sagas, sum.points, sum.unestimated)}</span>}
         </>
-      )}
-    </>
+      }
+      actions={<PlanSwitch route={route} />}
+      tools={isEmpty ? undefined : filterBar}
+    />
+  )
+  const unreadable = plan.unreadable[0] !== undefined && (
+    <p class="note panel" role="status">
+      <LeftOutLine line={t.unreadable.leftOut(t.unreadable.line(plan.unreadable.map(r => r.name)), plan.unreadable.length)} open={plan.unreadable[0]} onOpen={props.onOpenRealm} />
+    </p>
+  )
+
+  if (isEmpty) {
+    return (
+      <main class="page pl">
+        {header}
+        {unreadable}
+        <Empty isSlot title={t.plan.emptyTitle} line={t.plan.emptyLine} />
+      </main>
+    )
+  }
+
+  // The backlog or the board is the list, and the opened quest's plan its
+  // details: beside the list when the window is wide, over it when narrower,
+  // and a page of its own when narrowest.
+  return (
+    <ListDetail
+      layout={layout}
+      page="pl"
+      listClass="pl-main"
+      backLabel={t.plan.pane.back}
+      closeLabel={t.plan.pane.closeFloating}
+      pickedSelector={lastOpened === null ? undefined : openerOf(lastOpened)}
+      header={header}
+      list={
+        <>
+          {unreadable}
+          {tree === null ? board() : backlog(tree.groups)}
+        </>
+      }
+      detail={pane}
+    />
   )
 }
 
@@ -324,15 +387,22 @@ const PlanLists = (props: Props) => {
     return answer.ok
   }
 
+  const lists = (
+    <ReadView read={read} line={t.loading.plan}>
+      {plan => <Body plan={plan} props={props} onChange={change} isBusy={busy > 0} />}
+    </ReadView>
+  )
+
+  // Read, the plan draws its own page: the list and the opened quest's plan.
+  if (read.load.status === 'ready') return lists
+
+  // Until then the header has its name and the switch, so the switch stays
+  // put and Calendar a press away; Body draws the full one.
   return (
-    <>
-      {/* Until the plan is read the header has its name and the switch, so the
-          switch stays put and Calendar a press away; Body draws the full one. */}
-      {read.load.status !== 'ready' && <PageHeader title={t.plan.title} actions={<PlanSwitch route={props.route} />} />}
-      <ReadView read={read} line={t.loading.plan}>
-        {plan => <Body plan={plan} props={props} onChange={change} isBusy={busy > 0} />}
-      </ReadView>
-    </>
+    <main class="page pl">
+      <PageHeader title={t.plan.title} actions={<PlanSwitch route={props.route} />} />
+      {lists}
+    </main>
   )
 }
 
@@ -340,30 +410,28 @@ const PlanLists = (props: Props) => {
 export const PlanPage = (props: Props) => {
   const { engine, workspace, view, route } = props
 
+  if (route !== ROUTES.planCalendar) return <PlanLists {...props} />
+
   return (
     <main class="page pl">
-      {route === ROUTES.planCalendar ? (
-        <PlanCalendar
-          // One calendar per realm, so a save still on its way lands in the realm it came from.
-          key={view.key}
-          engine={engine}
-          realm={view}
-          viewSwitch={<PlanSwitch route={route} />}
-          onOpenQuest={id => props.onOpenQuest(view.key, id)}
-          onOpenNote={props.onOpenNote}
-          onSay={(text, tone = 'success') => workspace.say({ tone, text })}
-          onClock={text => {
-            workspace.say({ tone: 'info', text })
-            const id = workspace.getState().toasts.at(-1)?.id
+      <PlanCalendar
+        // One calendar per realm, so a save still on its way lands in the realm it came from.
+        key={view.key}
+        engine={engine}
+        realm={view}
+        viewSwitch={<PlanSwitch route={route} />}
+        onOpenQuest={id => props.onOpenQuest(view.key, id)}
+        onOpenNote={props.onOpenNote}
+        onSay={(text, tone = 'success') => workspace.say({ tone, text })}
+        onClock={text => {
+          workspace.say({ tone: 'info', text })
+          const id = workspace.getState().toasts.at(-1)?.id
 
-            return () => {
-              if (id !== undefined) workspace.dismiss(id)
-            }
-          }}
-        />
-      ) : (
-        <PlanLists {...props} />
-      )}
+          return () => {
+            if (id !== undefined) workspace.dismiss(id)
+          }
+        }}
+      />
     </main>
   )
 }

@@ -30,7 +30,7 @@ export const ActiveCard = ({ active, session, actions, kind, onDetail, notice }:
         <span class="q-meta">{t.quest.inProgress(formatMinutes(active.minutes), started)}</span>
       </div>
       {kind === 'full' ? (
-        <h1 class="q-title" id={`active-title-${active.id}`}>
+        <h1 class="q-title" id={`active-title-${active.id}`} tabIndex={-1}>
           {active.title}
         </h1>
       ) : (

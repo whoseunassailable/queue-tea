@@ -42,7 +42,7 @@ beforeEach(async () => {
 afterEach(() => rm(home, { recursive: true, force: true }))
 
 describe('reading the plan', () => {
-  it('reads every realm, and counts one that does not read', async () => {
+  it('reads every realm, and names one that does not read', async () => {
     await seed(KEY, [makeTask({ id: 'a', title: 'First' })])
     await seed(OTHER, [makeTask({ id: 'b', title: 'Second' })])
     await writeFile(fileOf('broken-000aaa'), '{half')
@@ -51,7 +51,7 @@ describe('reading the plan', () => {
     if (!read.ok) throw new Error('should read')
 
     expect(read.data.realms.map(r => r.key).sort()).toEqual([KEY, OTHER])
-    expect(read.data.unreadable).toBe(1)
+    expect(read.data.unreadable).toEqual([{ key: 'broken-000aaa', name: 'broken' }])
   })
 })
 

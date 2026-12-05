@@ -583,6 +583,16 @@ describe('the victory', () => {
     expect(screen.getByText(`${t.win.finishedAs('Hard', 'Hard')} · ${t.win.rowWent('docs/task_log.md')}`)).toBeTruthy()
   })
 
+  it("while another record can't be read, shows this quest's XP and gold but not the level or hoard", async () => {
+    await won({ unreadable: [{ key: 'b-000002', name: 'side' }] })
+
+    expect(screen.getByText(t.quest.xp(50))).toBeTruthy()
+    expect(screen.getByText(t.quest.gold(50))).toBeTruthy()
+    expect(screen.queryByText(t.win.toLevel(70, 200, 3))).toBeNull()
+    expect(screen.queryByText(t.win.hoard(170))).toBeNull()
+    expect(screen.getByText(t.unreadable.win(t.unreadable.line(['side'])))).toBeTruthy()
+  })
+
   it('calls a boss a boss', async () => {
     await won({ kind: 'boss' })
 

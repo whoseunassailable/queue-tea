@@ -170,13 +170,25 @@
 }
 
 /* A version's page */
+/* The version card: what the version is on the left, Next version on the
+   right. Where the card is too narrow for both, which hangs on the history
+   rail as much as the window, everything stacks and lines up on the left:
+   letting the row wrap left Next version wherever the wrap put it. */
 .rm .dz-head {
+  container-type: inline-size;
+  padding: 14px 18px;
+}
+
+.rm .dz-head-in {
   display: flex;
-  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px 24px;
-  padding: 14px 18px;
+}
+
+.rm .dz-head-in > div:first-child {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .rm .dz-head h2 {
@@ -191,12 +203,29 @@
 }
 
 .rm .dz-next {
+  flex: 0 1 360px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
-  max-width: 360px;
   text-align: right;
+}
+
+@container (max-width: 820px) {
+  .rm .dz-head-in {
+    flex-direction: column;
+  }
+
+  .rm .dz-head-in > div:first-child {
+    flex: none;
+  }
+
+  .rm .dz-next {
+    flex: none;
+    max-width: 60ch;
+    align-items: flex-start;
+    text-align: left;
+  }
 }
 
 .rm .dz-next p {

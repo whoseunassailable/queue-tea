@@ -79,7 +79,7 @@ export const ActiveDetail = ({ engine, realm, active, isSaved, edits }: Props) =
   return (
     <aside class="detail panel" aria-label={t.detail.label}>
       <p class="d-kind">{active.isBoss ? t.quest.boss : t.quest.active}</p>
-      <h2 class="d-title">{active.title}</h2>
+      <h2 class="d-title" tabIndex={-1}>{active.title}</h2>
       <div class="d-chips">
         <PriorityControl title={active.title} priority={active.priority} isSaved={isSaved} onPick={priority => void edits.setPriority(realm, active, priority)} />
         <span class="d-est">{t.difficulty[active.difficulty]}</span>

@@ -15,9 +15,8 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 /* Native parts (scrollbars, checkboxes, radios, selects) follow the sky and the accent. */
 .rm{color-scheme:light}.rm.t-night{color-scheme:dark}
 .rm input[type=checkbox],.rm input[type=radio]{accent-color:var(--accent)}
-/* Figures use the body face: Marcellus draws 1 as I and 0 as O. */
-.rm .lvl-badge{font-family:'Nunito Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums}
-.rm h1,.rm h2,.rm .tab,.rm .plaque-name,.rm .win-title,.rm .win-kicker,.rm .side-h{font-family:'Marcellus',Georgia,'Times New Roman',serif}
+/* Titles name --font-title, never Marcellus itself: the token draws their figures from QT Figures (tokens.css). */
+.rm h1,.rm h2,.rm .tab,.rm .plaque-name,.rm .win-title,.rm .win-kicker,.rm .side-h{font-family:var(--font-title)}
 /* Marcellus ships one weight, so a bold heading would be smeared by the browser. */
 .rm h1,.rm h2,.rm .plaque-name,.rm .win-title{font-synthesis-weight:none}
 .rm button{font-family:inherit;cursor:pointer}
@@ -284,7 +283,7 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 /* Jade Peaks: screens beyond Home */
 .rm a.side-link{color:var(--ink);text-decoration:none}
 .rm .side-link.on{background:linear-gradient(90deg,rgba(232,176,75,.3),rgba(232,176,75,.06));box-shadow:inset 3px 0 0 var(--line)}
-.rm .crumb{margin:0 auto 0 0;height:42px;display:inline-flex;align-items:center;gap:10px;padding:0 18px;border-radius:999px;font-family:'Marcellus',Georgia,serif;font-size:18px}
+.rm .crumb{margin:0 auto 0 0;height:42px;display:inline-flex;align-items:center;gap:10px;padding:0 18px;border-radius:999px;font-family:var(--font-title);font-size:18px}
 .rm.calm *,.rm.calm *::before,.rm.calm *::after{animation:none!important;transition:none!important}
 .rm h3{margin:0;font-size:12px;line-height:16px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
 .rm .spacer{flex:1}
@@ -319,7 +318,7 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 /* Quests' widths on the shared list-and-details layout (core/widgets/list_detail.css) */
 .rm .quests{--ld-list-basis:480px;--ld-detail-basis:300px;--ld-detail-max:380px}
 .rm .active-q{padding:14px 18px 16px;display:flex;flex-direction:column;gap:6px}
-.rm .aq-title{margin:0;font-family:'Marcellus',Georgia,serif;font-size:19px;line-height:24px}
+.rm .aq-title{margin:0;font-family:var(--font-title);font-size:19px;line-height:24px}
 .rm .board-list{padding:14px 14px 12px;display:flex;flex-direction:column;gap:8px}
 .rm .saga-line{margin:0;padding:6px 10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;border-radius:8px;background:var(--hov);font-size:12px;font-weight:700;color:var(--ink2)}
 .rm .rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
@@ -379,8 +378,8 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .mana-orb .liquid{position:absolute;left:-10%;width:220%;bottom:0;height:38%;background:linear-gradient(180deg,#8FE6FF,#2FA3D6)}
 .rm .mana-orb .wave{position:absolute;left:0;top:-10px;width:100%;height:20px;fill:#8FE6FF}
 .rm .mana-orb .read{position:absolute;inset:0;padding-top:38px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;color:#FFFFFF;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,.6)}
-.rm .mana-orb .read b{font-family:'Marcellus',Georgia,serif;font-size:40px;line-height:44px;font-weight:400}
-.rm .big{margin:0;font-family:'Nunito Sans',system-ui,sans-serif;font-weight:800;font-variant-numeric:tabular-nums;font-size:30px;line-height:36px}
+.rm .mana-orb .read b{font-family:var(--font-title);font-size:40px;line-height:44px;font-weight:400}
+.rm .big{margin:0;font-weight:800;font-size:30px;line-height:36px}
 .rm .kv{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px}
 .rm .kv dt{font-weight:800;color:var(--ink2)}.rm .kv dd{margin:0;font-weight:700}
 .rm .bar-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-weight:700}
@@ -391,7 +390,7 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 /* hoard */
 .rm .hoard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:18px;align-items:start}
 .rm .pile{align-self:center;line-height:0}
-.rm .gold-big{margin:0;display:flex;align-items:baseline;gap:8px;font-family:'Nunito Sans',system-ui,sans-serif;font-weight:800;font-variant-numeric:tabular-nums;font-size:40px;line-height:44px}
+.rm .gold-big{margin:0;display:flex;align-items:baseline;gap:8px;font-weight:800;font-size:40px;line-height:44px}
 .rm .gold-big span{font-family:'Nunito Sans',system-ui,sans-serif;font-size:14px;font-weight:800;color:var(--ink2)}
 .rm .stages{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .rm .stage-i{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:10px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line-soft);text-align:center;color:var(--ink3)}
@@ -554,7 +553,7 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .steps .st.wait{background:var(--hov);color:var(--ink2)}
 .rm .toast{align-self:flex-start;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:999px;background:var(--pn-solid);box-shadow:0 0 0 1px var(--line),0 8px 20px rgba(0,0,0,.2);font-weight:800}
 .rm .levelup{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px;border-radius:10px;background:radial-gradient(circle,rgba(255,226,160,.55),transparent 70%);text-align:center}
-.rm .levelup b{font-family:'Marcellus',Georgia,serif;font-size:30px;line-height:34px;font-weight:400;color:var(--link)}
+.rm .levelup b{font-family:var(--font-title);font-size:30px;line-height:34px;font-weight:400;color:var(--link)}
 .rm .choose{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .rm .choose li{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:6px;background:var(--card);font-weight:700}
 .rm .choose kbd{flex:none}

@@ -4,6 +4,8 @@ import type { EngineApi, GameView, HomeGroup, HomeNav, LiveFacts, SessionState }
 import { useEngineRead } from '../../../../core/api/use_engine_read'
 import { GROWS_AT, HOME_BADGES } from '../../../../core/constants/constants'
 import { dayOf, formatMinutes } from '../../../../core/domain/format'
+import { totalsOf } from '../../../../core/domain/totals'
+import type { Totals } from '../../../../core/domain/totals'
 import { Dragon } from '../../../../core/widgets/art'
 import { ListDetail, useListDetail } from '../../../../core/widgets/list_detail'
 import { Notice } from '../../../../core/widgets/states'
@@ -25,62 +27,81 @@ import { ActiveHomeCard, HomeGroupView, NextUp, RowHomeCard } from '../widgets/h
 import { HomeDetail } from '../widgets/home_detail'
 import '../home.css'
 
+// The game as Home shows it: null while it loads or failed, and unknown while
+// a record can't be read, so the dragon and badges never show a reset.
+const totalsFrom = (game: Load<GameView>): Totals<GameView> | null => (game.status === 'ready' ? totalsOf(game.data, game.data.unreadable) : null)
+
 const Lair = ({ game, session, onPet }: { game: Load<GameView>; session: SessionState; onPet: () => void }) => {
-  const stage = game.status === 'ready' ? game.data.stage : 'hatchling'
+  const totals = totalsFrom(game)
+  // Loading and unknown draw the same placeholder dragon, named only as yours.
+  const stage = totals?.kind === 'known' ? totals.game.stage : 'hatchling'
 
   return (
-    <section class="lair" aria-label={t.dragon.plaque(t.stage[stage])}>
+    <section class="lair" aria-label={totals?.kind === 'unknown' ? t.unreadable.dragon : t.dragon.plaque(t.stage[stage])}>
       <Dragon stage={stage} onPet={onPet} />
       <div class="plaque panel">
-        <span class="plaque-name">{t.dragon.plaque(t.stage[stage])}</span>
-        {game.status === 'ready' && <span class="plaque-sub">{t.dragon.level(game.data.level, GROWS_AT[stage])}</span>}
+        <span class="plaque-name">{totals?.kind === 'unknown' ? t.unreadable.dragon : t.dragon.plaque(t.stage[stage])}</span>
+        {totals?.kind === 'known' && <span class="plaque-sub">{t.dragon.level(totals.game.level, GROWS_AT[stage])}</span>}
+        {totals?.kind === 'unknown' && (
+          <span class="plaque-sub" title={totals.line}>
+            {t.unreadable.levelHead}
+          </span>
+        )}
         <span class="plaque-mood">{t.mood[session]}</span>
       </div>
     </section>
   )
 }
 
-const Glory = ({ view, game }: { view: ReadableView; game: Load<GameView> }) => (
-  <section class="glory panel" aria-labelledby="g-title">
-    <div class="sec-h">
-      <h2 id="g-title">{t.glory.title}</h2>
-      {game.status === 'ready' && <span class="sec-sub">{t.glory.line(game.data.victories)}</span>}
-    </div>
-    {view.victories.length === 0 && <p class="hint">{game.status === 'ready' && game.data.victories > 0 ? t.empty.noVictoriesHere : t.empty.noVictories}</p>}
-    {view.victories.map(v => (
-      <p key={v.id} class="victory-row">
-        <span>{v.title}</span>
-        <span class="v-meta">{t.glory.victory(dayOf(v.finished), formatMinutes(v.minutes), v.xp)}</span>
-      </p>
-    ))}
-    {game.status === 'ready' && (
-      <ul class="badges" aria-label={t.glory.badges}>
-        {[...game.data.badges]
-          .sort((a, b) => Number(b.earnedOn !== null) - Number(a.earnedOn !== null))
-          .slice(0, HOME_BADGES)
-          .map(badge => (
-            <li key={badge.id} class={badge.earnedOn === null ? 'badge' : 'badge got'}>
-              <span>
-                <b>{t.badges[badge.id]}</b>
-                <i>{badge.earnedOn === null ? t.glory.progress(badge.have, badge.need) : t.glory.earned(dayOf(badge.earnedOn))}</i>
-              </span>
-            </li>
-          ))}
-      </ul>
-    )}
-  </section>
-)
+const Glory = ({ view, game }: { view: ReadableView; game: Load<GameView> }) => {
+  const totals = totalsFrom(game)
+  const known = totals?.kind === 'known' ? totals.game : null
 
+  return (
+    <section class="glory panel" aria-labelledby="g-title">
+      <div class="sec-h">
+        <h2 id="g-title">{t.glory.title}</h2>
+        {known !== null && <span class="sec-sub">{t.glory.line(known.victories)}</span>}
+      </div>
+      {view.victories.length === 0 && <p class="hint">{totals?.kind === 'unknown' || (known !== null && known.victories > 0) ? t.empty.noVictoriesHere : t.empty.noVictories}</p>}
+      {view.victories.map(v => (
+        <p key={v.id} class="victory-row">
+          <span>{v.title}</span>
+          <span class="v-meta">{t.glory.victory(dayOf(v.finished), formatMinutes(v.minutes), v.xp)}</span>
+        </p>
+      ))}
+      {known !== null && (
+        <ul class="badges" aria-label={t.glory.badges}>
+          {[...known.badges]
+            .sort((a, b) => Number(b.earnedOn !== null) - Number(a.earnedOn !== null))
+            .slice(0, HOME_BADGES)
+            .map(badge => (
+              <li key={badge.id} class={badge.earnedOn === null ? 'badge' : 'badge got'}>
+                <span>
+                  <b>{t.badges[badge.id]}</b>
+                  <i>{badge.earnedOn === null ? t.glory.progress(badge.have, badge.need) : t.glory.earned(dayOf(badge.earnedOn))}</i>
+                </span>
+              </li>
+            ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+// What git shows that the record doesn't: drift, and the quest's branch not
+// checked out. Each sits in a warning strip, like the commit warning above it,
+// so it never floats bare on the sky.
 const LiveLines = ({ live, onSwitch }: { live: LiveFacts | null; onSwitch: () => void }) => (
   <>
     {live?.drift.map(line => (
-      <p key={line} class="live-line">
-        ! {line}
+      <p key={line} class="warning-strip panel" role="status">
+        <span class="grow">{line}</span>
       </p>
     ))}
     {live?.mismatch != null && (
-      <p class="live-line">
-        {live.mismatch.uncommitted === null ? t.live.mismatch(live.mismatch.on, live.mismatch.branch) : t.live.mismatchHeld(live.mismatch.on, live.mismatch.branch)}
+      <p class="warning-strip panel" role="status">
+        <span class="grow">{live.mismatch.uncommitted === null ? t.live.mismatch(live.mismatch.on, live.mismatch.branch) : t.live.mismatchHeld(live.mismatch.on, live.mismatch.branch)}</span>
         {live.mismatch.uncommitted === null && (
           <button type="button" class="chip-btn" onClick={onSwitch}>
             {t.live.switch}
@@ -192,7 +213,7 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
         isMovedByKeys.current = true
         pick(next.id)
       }
-    } else if (key.kind === 'detail' && picked !== null) layout.open()
+    } else if (key.kind === 'detail' && picked !== null) layout.open(true)
     else if (key.kind === 'start') {
       const quest = picked?.kind === 'row' && canStartRow(picked.row) ? picked.row.quest : nextUp
       if (quest === null) return false

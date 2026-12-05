@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks'
 
 import type { ChronicleScope, ChronicleView, EngineApi } from '../../../../../shared/engine_api'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
+import { LeftOut, LeftOutLine } from '../../../../core/widgets/left_out'
 import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
 import { Empty } from '../../../../core/widgets/states'
@@ -18,13 +19,18 @@ const shiftDays = (day: string, days: number): string => new Date(Date.parse(`${
 // No victory and no time ever: the week and its victories would only be zeros.
 const isBlank = (view: ChronicleView): boolean => !view.hasAny && !view.hasTime
 
-const Blank = ({ view, scope, onScope }: { view: ChronicleView; scope: ChronicleScope; onScope: (scope: ChronicleScope) => void }) => {
+// The records left out of these figures, if any, with the way to put them right.
+const leftOutOf = (view: ChronicleView, onOpenRealm: (key: string) => void) =>
+  view.unreadable[0] === undefined ? null : { line: t.unreadable.leftOut(t.unreadable.line(view.unreadable.map(r => r.name)), view.unreadable.length), open: view.unreadable[0], onOpen: onOpenRealm }
+
+const Blank = ({ view, scope, onScope, onOpenRealm }: { view: ChronicleView; scope: ChronicleScope; onScope: (scope: ChronicleScope) => void; onOpenRealm: (key: string) => void }) => {
   const { empty } = t.chronicle
   const isRealm = scope === 'realm'
   const others = isRealm && view.others.length > 0
+  const leftOut = leftOutOf(view, onOpenRealm)
 
   return (
-    <Empty isSlot title={isRealm ? empty.realm : empty.all} line={isRealm ? empty.realmLine : empty.allLine} hint={others ? empty.others(view.others) : undefined}>
+    <Empty isSlot title={isRealm ? empty.realm : empty.all} line={isRealm ? empty.realmLine : empty.allLine} hint={others ? empty.others(view.others) : leftOut !== null ? <LeftOutLine {...leftOut} /> : undefined}>
       {others && (
         <button type="button" class="btn" onClick={() => onScope('all')}>
           {empty.seeAll}
@@ -34,11 +40,11 @@ const Blank = ({ view, scope, onScope }: { view: ChronicleView; scope: Chronicle
   )
 }
 
-type PageProps = { engine: EngineApi; realm: string; name: string; path: string; scope: ChronicleScope; onScope: (scope: ChronicleScope) => void; onFollowUp: (title: string) => void }
+type PageProps = { engine: EngineApi; realm: string; name: string; path: string; scope: ChronicleScope; onScope: (scope: ChronicleScope) => void; onFollowUp: (title: string) => void; onOpenRealm: (key: string) => void }
 
 // What happened and what's happening: right now (mana, today, the quest in
 // hand), then a week at a time with its victories.
-export const ChroniclePage = ({ engine, realm, name, path, scope, onScope, onFollowUp }: PageProps) => {
+export const ChroniclePage = ({ engine, realm, name, path, scope, onScope, onFollowUp, onOpenRealm }: PageProps) => {
   const [week, setWeek] = useState<string | null>(null)
   const [picked, setPicked] = useState<string | null>(null)
   const now = useEngineRead(engine, () => engine.readMana(realm, scope), [realm, scope])
@@ -71,19 +77,18 @@ export const ChroniclePage = ({ engine, realm, name, path, scope, onScope, onFol
         {view => <RightNow view={view} realm={scope === 'all' ? name : null} onRetry={now.retry} />}
       </ReadView>
       <ReadView read={read} line={t.loading.chronicle}>
-        {view => (
-          <>
-            {view.unreadable > 0 && <p class="hint">{t.chronicle.leftOut(view.unreadable)}</p>}
-            {isBlank(view) ? (
-              <Blank view={view} scope={scope} onScope={onScope} />
-            ) : (
-              <>
-                <WeekPanel view={view} picked={picked} showRealm={scope === 'all'} onPick={setPicked} onStep={step} />
-                <Victories view={view} path={path} showRealm={scope === 'all'} onLastWeek={() => step(-1)} onFollowUp={onFollowUp} />
-              </>
-            )}
-          </>
-        )}
+        {view => {
+          const leftOut = leftOutOf(view, onOpenRealm)
+
+          return isBlank(view) ? (
+            <Blank view={view} scope={scope} onScope={onScope} onOpenRealm={onOpenRealm} />
+          ) : (
+            <>
+              <WeekPanel view={view} picked={picked} showRealm={scope === 'all'} note={leftOut !== null && <LeftOut {...leftOut} />} onPick={setPicked} onStep={step} />
+              <Victories view={view} path={path} showRealm={scope === 'all'} onLastWeek={() => step(-1)} onFollowUp={onFollowUp} />
+            </>
+          )
+        }}
       </ReadView>
     </main>
   )

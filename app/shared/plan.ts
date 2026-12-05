@@ -4,6 +4,7 @@
 // docs/plan.md has the rules in words.
 
 import type { Difficulty, Priority, QuestLink } from '../../types'
+import type { RealmRef } from './engine_api'
 
 // Where a quest stands on the board. Read from the record, never stored:
 // ready and blocked are queued quests, active and review are current ones.
@@ -11,6 +12,11 @@ export type PlanStatus = 'ready' | 'blocked' | 'active' | 'review' | 'done'
 export const PLAN_STATUSES: readonly PlanStatus[] = ['ready', 'blocked', 'active', 'review', 'done']
 // What the backlog shows while no status is picked: everything still open.
 export const OPEN_STATUSES: readonly PlanStatus[] = ['ready', 'blocked', 'active', 'review']
+
+// A quest the board counts as open: not won yet, and not a saga, which is a
+// lane of chapters rather than a card. The active quest counts. The realm's
+// count in the sidebar counts the same set.
+export const isOpenQuest = (quest: Pick<PlanQuest, 'isSaga' | 'status'>): boolean => !quest.isSaga && quest.status !== 'done'
 
 export const PLAN_PRIORITIES: readonly Priority[] = ['urgent', 'high', 'mid', 'okay', 'low']
 export const PLAN_DIFFICULTIES: readonly Difficulty[] = ['light', 'medium', 'hard']
@@ -49,7 +55,7 @@ export type PlanQuest = {
 }
 
 export type PlanRealm = { key: string; name: string; quests: PlanQuest[] }
-export type PlanView = { realms: PlanRealm[]; unreadable: number }
+export type PlanView = { realms: PlanRealm[]; unreadable: RealmRef[] }
 
 export type PlanFilters = { statuses: PlanStatus[]; priorities: Priority[]; difficulties: Difficulty[]; realms: string[]; tags: string[] }
 export const NO_FILTERS: PlanFilters = { statuses: [], priorities: [], difficulties: [], realms: [], tags: [] }

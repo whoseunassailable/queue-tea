@@ -42,6 +42,14 @@ test.beforeAll(async () => {
   await expect(page.getByLabel('Title *')).toHaveValue('Files')
 })
 
+// A test that narrows the window puts it back itself, but if it fails or times
+// out before then, the window would stay narrow and every later test here
+// would fail for that. This puts it back whatever happened, the way a
+// finally would, and also after a timeout, which a finally in the test can miss.
+test.afterEach(async () => {
+  await page?.setViewportSize({ width: 1440, height: 900 })
+})
+
 test.afterAll(async () => {
   // Close the renderer and its PDF guest before detaching Playwright's main
   // debugger session. Otherwise Electron can wait on the guest at app.quit.
@@ -97,7 +105,8 @@ test('picking, dropping and pasting persist portable links and Read renders imag
   await expect(page.getByText('File downloaded.')).toBeVisible()
   expect(await readFile(downloaded, 'utf8')).toBe('a,b\n1,2')
   await page.setViewportSize({ width: 760, height: 900 })
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  // Polled: the narrow layout applies a frame or two after the resize.
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   expect(errors).toEqual([])
 })
 

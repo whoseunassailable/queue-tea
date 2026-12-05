@@ -83,9 +83,11 @@ export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, sa
   const search = shown.search.trim()
   const searchBox = useRef<HTMLInputElement>(null)
   const layout = useListDetail(initialDetailOpen)
-  const openDetail = (id: string) => {
+  // From a row, the press says whether it was the keyboard's; from Enter
+  // with no row focused, it was.
+  const openDetail = (id: string, isByKeys?: boolean) => {
     onOpen(id)
-    layout.open()
+    layout.open(isByKeys)
   }
   const [dragged, setDragged] = useState<Row | null>(null)
   const [overId, setOverId] = useState<string | null>(null)
@@ -130,7 +132,7 @@ export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, sa
       return
     }
     if (key.kind === 'detail') {
-      if (open !== null) openDetail(open.quest.id)
+      if (open !== null) openDetail(open.quest.id, true)
 
       return
     }

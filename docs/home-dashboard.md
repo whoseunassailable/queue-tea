@@ -11,7 +11,7 @@ Rohan's note of 18 November names the two problems this fixes: an active quest's
 ## Limits
 
 - **One realm at a time.** Home shows the realm picked in the sidebar, so the sidebar is the Realm filter. The list's heading names the realm instead of every card repeating it.
-- **The window.** The detail pane sits beside the list from 1,180 px wide, floats over it below that, and becomes its own page below 900 px, the same breakpoints as Quests (`DETAIL_FLOATS_BELOW`, `DETAIL_IS_PAGE_BELOW`).
+- **The window.** The detail pane sits beside the list from 1,180 px wide, floats over it below that, and becomes its own page below 900 px, the same breakpoints as Quests (`DETAIL_FLOATS_BELOW`, `DETAIL_IS_PAGE_BELOW`). Home and Quests share one layout for this, below.
 - **Quest states and their rules stay the engine's.** Start and Start in Codex stay available for any queued quest that isn't sealed, even with others active, and a start in progress disables them. A quest put back on the board keeps its branch, so starting it again resumes it there.
 - **Old settings files still read.** What Home remembers is a new optional field in the app's settings; a file without it, or with a damaged one, reads as before.
 - **Other quests running tonight.** Shared styles and tokens are Q05's, the recipe panel Q07's, and the Quests page's backlog views Q11's. Home reuses the quest widgets as they are (the active card, Judgement card, flow card, quest details, active details, search and filters) and keeps its own styles in `features/home/presentation/home.css`.
@@ -67,10 +67,14 @@ Rohan's note of 18 November names the two problems this fixes: an active quest's
 - **What Home remembers** (Q06.9): the picked quest and which groups are folded, per realm, in the app's settings, saved a moment after the last change. A remembered quest that has gone falls back to the first active quest, else Next up, else the first in the list.
 - **Hundreds of quests** (Q06.10): each group shows 60 cards, then Show 60 more. Picking a quest further down shows enough of its group to hold it.
 
+### One layout, shared with Quests
+
+Home and Quests draw the list and the details with one shared layout, `ListDetail` and `useListDetail` in `app/renderer/core/widgets/list_detail.tsx`, styled in `list_detail.css` beside it. It owns the two columns, the details pinned 12 px under the top while the list scrolls (with their own scroll when taller than the window), the floating and paged narrow windows, ✕ and the way back, and the widths it changes at, read from `DETAIL_FLOATS_BELOW` and `DETAIL_IS_PAGE_BELOW`. A page sets only its column widths, with the `--ld-` custom properties. Each page used to build this itself, and the copies drifted: Quests' details scrolled away with the list while Home's stayed. `e2e/list_detail.e2e.ts` checks both pages keep the details in view with the list scrolled to its end.
+
 ### Narrow window
 
 - **900 to 1,179 px:** the list takes the width; picking a quest opens the details floating over its right side, with ✕ to close it.
-- **Below 900 px:** the details are a page of their own with ‹ Home to go back.
+- **Below 900 px:** the details are a page of their own with ‹ Home to go back, which takes focus; closing the details gives focus back to the picked quest.
 
 ### States
 

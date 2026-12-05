@@ -1,0 +1,95 @@
+/* The list-and-details layout Home and Quests share (list_detail.tsx). A page
+   sets its own widths with the --ld- custom properties; everything else is
+   the same on every page. The widths it changes at are DETAIL_FLOATS_BELOW
+   and DETAIL_IS_PAGE_BELOW, which set the floating and paged classes. */
+
+.rm .ld {
+  /* What the details' thin scrollbar takes from their width (Chromium draws
+     scrollbar-width: thin 10 px wide), given back so a pane at its widest
+     still has --ld-detail-max for what it shows. */
+  --ld-scrollbar: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-page);
+  align-items: flex-start;
+}
+
+.rm .ld-list {
+  flex: 1 1 var(--ld-list-basis, 440px);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* The details stay in view while the list scrolls, and scroll on their own.
+   With no width of the page's own they take 460 px in all, scrollbar too. */
+.rm .ld-detail {
+  flex: 1 1 var(--ld-detail-basis, 380px);
+  max-width: calc(var(--ld-detail-max, 450px) + var(--ld-scrollbar));
+  min-width: 0;
+  position: sticky;
+  top: var(--space-3);
+  max-height: calc(100vh - var(--title-bar) - var(--space-6));
+  overflow-y: auto;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3h);
+}
+
+.rm .ld-detail .detail {
+  max-width: none;
+  flex: none;
+}
+
+/* 900 to 1,179 px: the list takes the width and the details float over it. */
+.rm .ld.floating {
+  position: relative;
+}
+
+.rm .ld.floating .ld-list {
+  flex-basis: 100%;
+}
+
+.rm .ld.floating .ld-detail {
+  position: fixed;
+  z-index: var(--layer-floating);
+  top: calc(var(--title-bar) + 120px);
+  right: var(--space-4);
+  width: var(--width-detail);
+  max-width: calc(100vw - var(--space-8));
+  max-height: calc(100vh - var(--title-bar) - 136px);
+  box-shadow: var(--shadow-float);
+  border-radius: var(--radius-panel);
+}
+
+/* The way to close the floating details sits in their top right corner and
+   stays there while they scroll. It takes no room of its own: the margin
+   under it pulls the details up beside it. */
+.rm .ld-detail > .detail-close {
+  --close-size: 32px;
+  position: sticky;
+  z-index: 1;
+  top: var(--space-2);
+  align-self: flex-end;
+  flex: none;
+  width: var(--close-size);
+  height: var(--close-size);
+  margin: var(--space-2) var(--space-2) calc(0px - var(--close-size) - var(--space-2) - var(--space-3h)) 0;
+  background: var(--pn-solid);
+}
+
+/* Below 900 px the details are a page of their own, with a way back. */
+.rm .ld.paged .ld-detail {
+  position: static;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  box-shadow: none;
+}
+
+.rm .detail-back {
+  flex-basis: 100%;
+  text-align: left;
+}

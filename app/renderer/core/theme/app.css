@@ -141,7 +141,7 @@ body,
 /* On a page the page's gap spaces a state like any other panel; inside a
    sheet or dialog it keeps its own margin. */
 .rm .main > .state,
-.rm :is(.page, .home, .quests, .branch-page, .nt, .dz-page) > .state,
+.rm :is(.page, .ld, .branch-page, .nt, .dz-page) > .state,
 .rm .state.state-slot {
   margin: 0;
 }
@@ -265,8 +265,6 @@ body,
 
 /* Every page root spaces its header, states and panels the same. */
 .rm main.page,
-.rm main.home,
-.rm main.quests,
 .rm main.branch-page,
 .rm .nt,
 .rm .dz-page {
@@ -1282,8 +1280,7 @@ body,
 }
 
 /* The window narrower than its panes. */
-.rm .side-toggle,
-.rm .detail-close {
+.rm .side-toggle {
   display: none;
 }
 
@@ -1294,39 +1291,6 @@ body,
   box-sizing: border-box;
   max-width: 100%;
   flex-wrap: wrap;
-}
-
-.rm .quests.floating {
-  position: relative;
-}
-
-.rm .quests.floating .qlist {
-  flex-basis: 100%;
-}
-
-.rm .quests.floating .detail {
-  position: fixed;
-  z-index: var(--layer-floating);
-  top: calc(var(--title-bar) + 120px);
-  right: var(--space-4);
-  width: var(--width-floating-detail);
-  max-width: calc(100vw - var(--space-8));
-  max-height: calc(100vh - var(--title-bar) - 136px);
-  overflow-y: auto;
-  box-shadow: var(--shadow-float);
-}
-
-.rm .quests.floating .detail-close {
-  display: inline-flex;
-  position: fixed;
-  z-index: var(--layer-menu);
-  top: calc(var(--title-bar) + 126px);
-  right: 22px;
-}
-
-.rm .detail-back {
-  flex-basis: 100%;
-  text-align: left;
 }
 
 /* With the scroll bar's room kept, the tabs give up 2 px a side, so at 1440 px
@@ -1375,14 +1339,6 @@ body,
 
   .rm .main {
     padding-left: var(--space-3);
-  }
-
-  .rm .quests.floating .detail {
-    position: static;
-    width: 100%;
-    max-width: none;
-    max-height: none;
-    box-shadow: none;
   }
 
   .rm .stage {

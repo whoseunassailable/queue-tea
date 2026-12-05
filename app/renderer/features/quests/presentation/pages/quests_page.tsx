@@ -1,17 +1,16 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useRef, useState } from 'preact/hooks'
 
 import type { Priority } from '../../../../../../types'
 import type { ActiveQuest, EngineApi } from '../../../../../shared/engine_api'
 import { dayOf } from '../../../../core/domain/format'
+import { ListDetail, useListDetail } from '../../../../core/widgets/list_detail'
 import { PageHeader } from '../../../../core/widgets/page_header'
 import { Empty, Spinner } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
-import { useWindowWidth } from '../../../../core/widgets/window_width'
 import { t } from '../../../../l10n/en'
 import type { QuestFlow, ReadableView } from '../../../workspace/state_management/workspace_store'
 import { openRow, rowsOf, stepFrom, withWholeSagas } from '../../domain/board'
 import type { Row } from '../../domain/board'
-import { DETAIL_FLOATS_BELOW, DETAIL_IS_PAGE_BELOW } from '../../../../core/constants/constants'
 import { EMPTY_BOARD, filterEntries, isFiltering, showsSection } from '../../domain/search'
 import type { BoardView } from '../../domain/search'
 import { runFlowKey } from '../state_management/flow_keys'
@@ -60,6 +59,11 @@ type PageProps = {
   onSheet: (sheet: Sheet) => void
 }
 
+// The list item to focus again once the details close: the quest in hand's
+// title on its card when that's what's open, otherwise the board's picked row.
+export const pickedSelectorOf = (activeId: string | null) =>
+  activeId === null ? '.qrow.sel .qrow-open' : `.active-q[aria-labelledby="active-title-${activeId.replace(/["\\]/g, '\\$&')}"] .title-btn`
+
 export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, savedQuest, isRefreshing, isSheetOpen, letterKeys, edits, flow, actions, questNotes, board, onBoard, onOpen, onFold, onSheet }: PageProps) => {
   const shown = board ?? EMPTY_BOARD
   const { filters } = shown
@@ -78,19 +82,10 @@ export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, sa
   const activeOpen = view.activeQuests.find(quest => quest.id === picked) ?? null
   const search = shown.search.trim()
   const searchBox = useRef<HTMLInputElement>(null)
-  const width = useWindowWidth()
-  const isFloating = width < DETAIL_FLOATS_BELOW
-  const isPaged = width < DETAIL_IS_PAGE_BELOW
-  const [isDetailOpen, setDetailOpen] = useState(initialDetailOpen)
-  const wasFloating = useRef(isFloating)
-  useEffect(() => {
-    if (wasFloating.current !== isFloating) setDetailOpen(false)
-    wasFloating.current = isFloating
-  }, [isFloating])
-  const showDetail = !isFloating || isDetailOpen
+  const layout = useListDetail(initialDetailOpen)
   const openDetail = (id: string) => {
     onOpen(id)
-    setDetailOpen(true)
+    layout.open()
   }
   const [dragged, setDragged] = useState<Row | null>(null)
   const [overId, setOverId] = useState<string | null>(null)
@@ -129,8 +124,8 @@ export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, sa
   const canStart = (row: Row | null): row is Row => row !== null && row.quest.sealedBecause === null && flow?.kind !== 'working'
 
   useQuestKeys(!isSheetOpen, letterKeys, (key: QuestKey) => {
-    if (key.kind === 'cancel' && isFloating && isDetailOpen) {
-      setDetailOpen(false)
+    if (key.kind === 'cancel' && layout.isFloating && layout.isOpen) {
+      layout.close()
 
       return
     }
@@ -208,9 +203,15 @@ export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, sa
   )
 
   return (
-    <main class={isFloating ? 'quests floating' : 'quests'}>
-      <PageHeader title={t.nav.quests} meta={view.name} metaIsScope />
-      {!(isPaged && isDetailOpen) && <div class="qlist">
+    <ListDetail
+      layout={layout}
+      page="quests"
+      listClass="qlist"
+      backLabel={t.narrow.back}
+      closeLabel={t.narrow.closeDetail}
+      pickedSelector={pickedSelectorOf(activeOpen?.id ?? null)}
+      header={<PageHeader title={t.nav.quests} meta={view.name} metaIsScope />}
+      list={<>
         {flow !== undefined && <FlowCard flow={flow} actions={actions} />}
         {flow === undefined && view.activeQuests.map(active => active.review !== null
           ? showsSection(filters, 'judgement') && <JudgementCard key={active.id} active={active} session={active.session ?? view.session} actions={actions} kind="compact" />
@@ -269,14 +270,8 @@ export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, sa
             <span class="sec-sub">{t.board.victoriesLine(view.victoryCount, last === null ? null : dayOf(last))}</span>
           </section>
         )}
-      </div>}
-      {isFloating && isDetailOpen && (
-        <button type="button" class={isPaged ? 'link-btn detail-back' : 'icon-btn detail-close'} aria-label={isPaged ? t.narrow.back : t.narrow.closeDetail} onClick={() => setDetailOpen(false)}>
-          {isPaged ? t.narrow.back : '✕'}
-        </button>
-      )}
-      {showDetail && activeOpen !== null && <ActiveDetail engine={engine} realm={view.key} active={activeOpen} isSaved={activeOpen.id === savedQuest} edits={edits} />}
-      {showDetail && activeOpen === null && <QuestDetail
+      </>}
+      detail={activeOpen !== null ? <ActiveDetail engine={engine} realm={view.key} active={activeOpen} isSaved={activeOpen.id === savedQuest} edits={edits} /> : <QuestDetail
         engine={engine}
         realm={view.key}
         row={open}
@@ -294,6 +289,6 @@ export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, sa
         onPlayNext={() => open !== null && void edits.togglePlayNext(view.key, open.quest)}
         onActiveSaga={() => open !== null && toggleActiveSaga(open)}
       />}
-    </main>
+    />
   )
 }

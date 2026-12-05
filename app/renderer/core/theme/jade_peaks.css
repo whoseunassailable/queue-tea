@@ -312,8 +312,8 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .panel-pad{padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px}
 
 /* quests */
-.rm .quests{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
-.rm .qlist{flex:1 1 480px;min-width:0;display:flex;flex-direction:column;gap:16px}
+/* Quests' widths on the shared list-and-details layout (core/widgets/list_detail.css) */
+.rm .quests{--ld-list-basis:480px;--ld-detail-basis:300px;--ld-detail-max:380px}
 .rm .active-q{padding:14px 18px 16px;display:flex;flex-direction:column;gap:6px}
 .rm .aq-title{margin:0;font-family:'Marcellus',Georgia,serif;font-size:19px;line-height:24px}
 .rm .board-list{padding:14px 14px 12px;display:flex;flex-direction:column;gap:8px}

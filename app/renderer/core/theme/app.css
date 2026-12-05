@@ -298,6 +298,20 @@ body,
   min-height: var(--control-button);
 }
 
+/* Titles in --font-title are always regular. Marcellus has one weight and is
+   never smeared into a bold (jade_peaks.css), but a title's figures may come
+   from a face with real bold weights, so a heading left at the browser's bold,
+   or at the mockup's 700, would draw its digits heavier than its letters. One
+   rule for every title, so a new heading can't bring the bold back. */
+.rm h1,
+.rm h2,
+.rm .sec-h h2,
+.rm .q-title,
+.rm .plaque-name,
+.rm .win-title {
+  font-weight: var(--weight-regular);
+}
+
 .rm .page-h-title,
 .rm .page-h h1 {
   margin: 0;

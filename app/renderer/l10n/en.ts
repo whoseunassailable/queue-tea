@@ -1128,8 +1128,10 @@ export const t = {
     emptyLine: 'File a quest in Quests, or with /steep in Claude Code, and plan it here.',
     noMatch: 'No quests match these filters.',
     clearFilters: 'Clear filters',
-    summary: (quests: number, points: number, unestimated: number) =>
-      `${plural(quests, 'quest', 'quests')} · ${plural(points, 'effort point', 'effort points')}${unestimated === 0 ? '' : ` · ${unestimated} not estimated`}`,
+    // Sagas are counted apart from quests, the way the board counts, and last,
+    // so a narrow header shortens them away before the effort points.
+    summary: (quests: number, sagas: number, points: number, unestimated: number) =>
+      `${plural(quests, 'quest', 'quests')} · ${plural(points, 'effort point', 'effort points')}${unestimated === 0 ? '' : ` · ${unestimated} not estimated`}${sagas === 0 ? '' : ` · ${plural(sagas, 'saga', 'sagas')}`}`,
     search: 'Search the backlog',
     searchHint: 'Titles and tags',
     filter: { status: 'Status', priority: 'Priority', difficulty: 'Difficulty', realm: 'Realm', tags: 'Tags', openRealm: (name: string) => `${name} (open now)`, noTags: 'No quest has a tag yet.' },
@@ -1208,6 +1210,8 @@ export const t = {
     pane: {
       label: 'Quest plan',
       close: 'Close',
+      closeFloating: 'Close the quest plan',
+      back: '‹ Plan',
       realm: (name: string) => `In ${name}`,
       points: 'Effort points',
       pointsHint: 'A size, never a time. Measured time stays in the Chronicle.',

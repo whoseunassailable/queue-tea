@@ -10,6 +10,7 @@ import { DETAIL_FLOATS_BELOW, DETAIL_IS_PAGE_BELOW, NEW_NOTE_SHORTCUT } from '..
 import { Dialog } from '../../../../core/widgets/dialog'
 import { Field } from '../../../../core/widgets/field'
 import { PageHeader } from '../../../../core/widgets/page_header'
+import { ShowInFinder } from '../../../../core/widgets/show_in_finder'
 import { ActionLine, Empty, Failed, Loading, Spinner } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
 import { useWindowWidth } from '../../../../core/widgets/window_width'
@@ -625,7 +626,7 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
       {groups.length === 0 && query.trim() === '' && shown === 'journal' && <p class="hint">{t.notebook.noJournal}</p>}
       {view.unreadable.length > 0 && (
         <p class="hint" role="status">
-          {t.notebook.unreadable(view.unreadable)}
+          {t.notebook.unreadable(view.unreadable)} <ShowInFinder engine={engine} label={t.notebook.showInFinder} onShow={() => engine.showNotes(realm.key)} />
         </p>
       )}
       <div class="nt-list-foot">

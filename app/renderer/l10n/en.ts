@@ -964,6 +964,8 @@ export const t = {
     emptyRange: 'Nothing in these four weeks.',
     overdueGroup: 'Overdue quests',
     unreadable: (n: number) => `${plural(n, "event in Calendar.json couldn't", "events in Calendar.json couldn't")} be read, so ${n === 1 ? "it's" : "they're"} left in the file as ${n === 1 ? 'it is' : 'they are'}.`,
+    // Calendar.json sits in the realm's notes folder, so this shows that folder.
+    showInFinder: 'Show in Finder',
     clock: (zone: string) => `Times are on your Mac's clock, ${zone}.`,
     saved: (title: string) => `Saved ${title}.`,
     removed: (title: string) => `Removed ${title}.`,

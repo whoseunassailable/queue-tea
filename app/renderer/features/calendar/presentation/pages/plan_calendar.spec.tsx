@@ -242,11 +242,26 @@ describe('every state', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'November 2026' })).toBeTruthy())
   })
 
-  it("says when some of the file couldn't be read, and shows the rest", async () => {
-    await open({ over: { readCalendar: vi.fn(async () => ok<CalendarView>({ events: [CALL], unreadable: 2 })) } })
+  it("says when some of the file couldn't be read, shows the rest, and offers Show in Finder for the file", async () => {
+    const showNotes = vi.fn(async () => ok(null))
+    await open({ over: { readCalendar: vi.fn(async () => ok<CalendarView>({ events: [CALL], unreadable: 2 })), showNotes } })
 
-    expect(await screen.findByText(c.unreadable(2))).toBeTruthy()
+    const line = await screen.findByText(c.unreadable(2))
     expect(screen.getByRole('button', { name: c.editEvent('Call with Ana') })).toBeTruthy()
+    const show = within(line).getByRole('button', { name: c.showInFinder })
+    expect(show.className).toBe('chip-btn')
+    await act(async () => void fireEvent.click(show))
+    // Calendar.json sits in the realm's notes folder, which Notes shows the same way.
+    expect(showNotes).toHaveBeenCalledWith(KEY)
+  })
+
+  it("says in the line why the folder couldn't be shown", async () => {
+    const showNotes = vi.fn(async () => ({ ok: false as const, error: { message: "Couldn't show the folder." } }))
+    await open({ over: { readCalendar: vi.fn(async () => ok<CalendarView>({ events: [CALL], unreadable: 1 })), showNotes } })
+
+    const line = await screen.findByText(c.unreadable(1))
+    await act(async () => void fireEvent.click(within(line).getByRole('button', { name: c.showInFinder })))
+    expect((await within(line).findByRole('alert')).textContent).toBe("Couldn't show the folder.")
   })
 })
 

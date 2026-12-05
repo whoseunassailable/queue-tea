@@ -190,7 +190,9 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
   const tree = isBoard ? null : backlogOf(shown, state.filters, state.search, folded)
   const sum = tree === null ? null : pointsOf(tree.matches)
   // Every realm the plan read is in view, or only the ones named.
-  const names = shown.length === plan.realms.length && shown.length > 0 ? t.plan.allRealms : shown.map(r => r.name).join(', ')
+  // All realms only when none was left out: plan.realms drops a realm whose
+  // record couldn't be read, so it alone can't say every realm is shown.
+  const names = plan.unreadable.length === 0 && shown.length === plan.realms.length && shown.length > 0 ? t.plan.allRealms : shown.map(r => r.name).join(', ')
   const open = openCountOf(shown)
 
   const backlog = (groups: NonNullable<typeof tree>['groups']) => {

@@ -197,7 +197,11 @@ export const ListDetail = ({ layout, page, listClass, detailClass, header, list,
               event.stopPropagation()
               focusTitle(details.current)
             } else if (mode === 'side') {
-              // Beside the list the details stay, and focus goes back to the picked item.
+              // Beside the list the details stay, and focus goes back to the
+              // picked item, from a select, a box or a button alike. The page's
+              // own Esc never hears it, or it would close them from some
+              // controls and not others (Plan's skips a select as typing).
+              event.stopPropagation()
               focusPicked()
             } else {
               // Over the list, or as a page, they close, and focus goes back

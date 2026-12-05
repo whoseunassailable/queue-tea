@@ -1110,6 +1110,57 @@ describe('the Notes page', () => {
     expect(screen.queryByRole('complementary', { name: t.notebook.inspector })).toBeNull()
   })
 
+  it('Esc in the note\'s text goes to its title, and from the title, a select or a button back to the open note\'s row', async () => {
+    window.innerWidth = 1440
+    await open(memoryNotes([note({ id: 'a', title: 'Alpha', updated: '2026-11-08' }), note({ id: 'b', title: 'Beta' })]))
+    const title = (await screen.findByDisplayValue('Alpha')) as HTMLInputElement
+    const row = () => screen.getByRole('button', { name: /^Alpha/, current: true })
+
+    body().focus()
+    fireEvent.keyDown(body(), { key: 'Escape' })
+    expect(document.activeElement).toBe(title)
+
+    fireEvent.keyDown(title, { key: 'Escape' })
+    expect(document.activeElement).toBe(row())
+
+    for (const control of [screen.getByLabelText(t.notebook.type), screen.getByRole('button', { name: t.notebook.history.open })]) {
+      control.focus()
+      fireEvent.keyDown(control, { key: 'Escape' })
+      expect(document.activeElement).toBe(row())
+    }
+    expect(title.value).toBe('Alpha')
+  })
+
+  it('Esc on a changed title only puts the saved one back, and the next Esc leaves the note', async () => {
+    window.innerWidth = 1440
+    await open(memoryNotes([note({ id: 'a', title: 'Alpha', updated: '2026-11-08' }), note({ id: 'b', title: 'Beta' })]))
+    const title = (await screen.findByDisplayValue('Alpha')) as HTMLInputElement
+    title.focus()
+    fireEvent.input(title, { target: { value: 'Alph' } })
+
+    fireEvent.keyDown(title, { key: 'Escape' })
+    expect(title.value).toBe('Alpha')
+    expect(document.activeElement).toBe(title)
+
+    fireEvent.keyDown(title, { key: 'Escape' })
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Alpha/, current: true }))
+  })
+
+  it('below 900 px, Esc from the note\'s title opens the list on the open note\'s row', async () => {
+    window.innerWidth = 700
+    await open(memoryNotes([note({ id: 'a', title: 'Alpha', updated: '2026-11-08' }), note({ id: 'b', title: 'Beta' })]))
+    const title = (await screen.findByDisplayValue('Alpha')) as HTMLInputElement
+    expect(screen.queryByLabelText(t.notebook.search)).toBeNull()
+
+    body().focus()
+    await act(async () => void fireEvent.keyDown(body(), { key: 'Escape' }))
+    expect(document.activeElement).toBe(title)
+    await act(async () => void fireEvent.keyDown(title, { key: 'Escape' }))
+
+    expect(screen.getByLabelText(t.notebook.search)).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Alpha/, current: true }))
+  })
+
   it('⇧⌘N from another screen opens Notes on a new Untitled note in Inbox', async () => {
     const notes = memoryNotes([note()])
     await open(notes)

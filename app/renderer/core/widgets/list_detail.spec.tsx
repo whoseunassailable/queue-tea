@@ -181,6 +181,40 @@ describe('the list-and-details layout', () => {
     }
   })
 
+  it('wide, the page\'s own Esc never hears an Esc that leaves the details, so a select and a box do the same thing', () => {
+    render(<Page withTitle />)
+    byKeys('First')
+    const heard: string[] = []
+    const onKey = (event: KeyboardEvent) => heard.push(event.key)
+    window.addEventListener('keydown', onKey)
+
+    for (const control of [screen.getByRole('combobox', { name: 'Difficulty' }), screen.getByRole('checkbox', { name: 'Done' })]) {
+      control.focus()
+      fireEvent.keyDown(control, { key: 'Escape' })
+    }
+    window.removeEventListener('keydown', onKey)
+
+    expect(heard).toEqual([])
+    expect(detail()).not.toBeNull()
+  })
+
+  it('floating, the page still hears the Esc that closes the details, for what else its own Esc does', () => {
+    setWidth(1100)
+    render(<Page withTitle />)
+    byKeys('Second')
+    const heard: string[] = []
+    const onKey = (event: KeyboardEvent) => heard.push(event.key)
+    window.addEventListener('keydown', onKey)
+
+    const box = screen.getByRole('checkbox', { name: 'Done' })
+    box.focus()
+    fireEvent.keyDown(box, { key: 'Escape' })
+    window.removeEventListener('keydown', onKey)
+
+    expect(heard).toEqual(['Escape'])
+    expect(detail()).toBeNull()
+  })
+
   it('Esc in a text field takes focus to the details\' title, and a second Esc leaves them', () => {
     setWidth(1100)
     render(<Page withTitle />)

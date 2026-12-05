@@ -120,8 +120,10 @@
 .rm .ld-detail :is(h1, h2, h3)[tabindex="-1"]:focus-visible::before {
   content: '';
   position: absolute;
-  top: 3px;
-  bottom: 3px;
+  /* The title's own box, from its top to its bottom, so the bar fits a
+     pane's title of any size the same way, its lines and all. */
+  top: 0;
+  bottom: 0;
   left: calc(0px - var(--space-2h));
   width: 3px;
   border-radius: 2px;

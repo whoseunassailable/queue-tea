@@ -206,6 +206,17 @@ for (const width of [1440, 1100]) {
   }
 }
 
+// Each page's text field in the details and their title, where they aren't
+// Home's and Quests' (the description box, and the title's .d-title). Plan's
+// pane has no text box but its add-tag field, and its title is the plain
+// heading in the pane's head. Kept by page name, so PAGES needs no change for
+// a page to take part.
+const DETAIL_PARTS: Record<string, { textField: string; title: string }> = {
+  'Plan backlog': { textField: '.pl-pane input.input', title: '.pl-pane-head h2' },
+  'Plan board': { textField: '.pl-pane input.input', title: '.pl-pane-head h2' },
+}
+const detailPartsOf = (name: string) => DETAIL_PARTS[name] ?? { textField: 'textarea', title: '.d-title' }
+
 // Presses Tab until focus is on what matches the selector inside the details.
 const tabTo = async (selector: string) => {
   for (let i = 0; i < 40; i++) {
@@ -217,26 +228,31 @@ const tabTo = async (selector: string) => {
 
 for (const width of [1440, 1100]) {
   for (const { name, hash, item, title } of PAGES) {
-    test(`at ${width} px on ${name}, Esc on a select in the details leaves them, as it does from anywhere but a text field`, async () => {
-      await sizeTo(width)
-      const { row } = await openByKeys(hash, item, title)
-      await tabTo('select')
+    for (const control of ['select', 'button']) {
+      test(`at ${width} px on ${name}, Esc on a ${control} in the details leaves them, as it does from anywhere but a text field`, async () => {
+        await sizeTo(width)
+        const { row } = await openByKeys(hash, item, title)
+        await tabTo(control)
 
-      await page.keyboard.press('Escape')
+        await page.keyboard.press('Escape')
 
-      // Beside the list the details stay and focus goes back to the row; over it they close.
-      if (width < DETAIL_FLOATS_BELOW) await expect(page.locator('.ld-detail')).toHaveCount(0)
-      await expect(row).toBeFocused()
-    })
+        // Beside the list the details stay and focus goes back to the row,
+        // from a select and a button alike; over it they close.
+        if (width < DETAIL_FLOATS_BELOW) await expect(page.locator('.ld-detail')).toHaveCount(0)
+        else await expect(page.locator('.ld-detail')).toHaveCount(1)
+        await expect(row).toBeFocused()
+      })
+    }
 
     test(`at ${width} px on ${name}, Esc in a text field in the details goes to their title, and a second Esc leaves them`, async () => {
       await sizeTo(width)
+      const parts = detailPartsOf(name)
       const { row } = await openByKeys(hash, item, title)
-      await tabTo('textarea')
+      await tabTo(parts.textField)
 
       await page.keyboard.press('Escape')
 
-      await expect(page.locator('.ld-detail .d-title')).toBeFocused()
+      await expect(page.locator(`.ld-detail ${parts.title}`)).toBeFocused()
 
       await page.keyboard.press('Escape')
 

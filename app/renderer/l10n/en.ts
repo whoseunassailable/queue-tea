@@ -1727,12 +1727,15 @@ export const t = {
     orbSub: 'All realms',
     orbLabel: (left: number) => `${left}% of the 5-hour allowance left`,
     left: 'left',
-    used: (percent: number, refills: string | null) => (refills === null ? `${percent}% used` : `${percent}% used · refills ${refills}`),
+    // The figure alone, kept to one line; when the allowance refills is its
+    // own smaller line under it, so a narrow card never breaks the figure.
+    used: (percent: number) => `${percent}% used`,
+    refills: (at: string) => `Refills at ${at}`,
     from: (at: string) => `From Claude Code at ${at}.`,
     rules: (tokens: string, percent: number) => `A fresh conversation starts past ${tokens} tokens, and a handoff note is written at ${percent}% used.`,
     unknown: 'Not reported yet',
     unknownLine: 'It shows once a Claude Code session has reported it.',
-    lastSeen: (percent: number, at: string) => `${percent}% at ${at}, last seen`,
+    lastSeen: (at: string) => `Last seen at ${at}.`,
     today: 'Today',
     onQuests: 'On quests',
     elsewhere: 'Elsewhere',

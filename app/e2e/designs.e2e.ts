@@ -305,9 +305,10 @@ test('Next version files a quest from the open comments and shows the version co
   await expect
     .poll(async () => JSON.parse(await readFile(join(home, '.queue-tea/projects/gait-abc123.json'), 'utf8')).tasks.map((task: { title: string }) => task.title))
     .toEqual(["Designs 5.4.4 from 5.4.3's feedback"])
-  const comments = (await onDisk('5.4.3', 'comments.json')).comments as { id: string; sentTo: string | null }[]
-  expect(comments.map(c => c.sentTo)).toEqual(['5.4.4', '5.4.4', null, '5.4.4'])
-  expect((await onDisk('5.4.3', 'version.json')).next).toEqual({ label: '5.4.4', quest: "Designs 5.4.4 from 5.4.3's feedback" })
+  await expect
+    .poll(async () => ((await onDisk('5.4.3', 'comments.json')).comments as { id: string; sentTo: string | null }[]).map(c => c.sentTo))
+    .toEqual(['5.4.4', '5.4.4', null, '5.4.4'])
+  await expect.poll(async () => (await onDisk('5.4.3', 'version.json')).next).toEqual({ label: '5.4.4', quest: "Designs 5.4.4 from 5.4.3's feedback" })
 })
 
 test('nothing in the window threw', () => {

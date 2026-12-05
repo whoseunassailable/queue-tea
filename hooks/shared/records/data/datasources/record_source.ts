@@ -8,6 +8,7 @@ import { readHelperUsage } from '../../domain/services/helper_usage'
 import { readHelperReports } from '../../domain/services/helper_reports'
 import { foldCriteria } from '../../domain/services/queue_rules'
 import { readTestProfile } from '../../domain/services/test_profile'
+import { jsonFaultPlace } from '../../domain/services/json_place'
 import { RECORD_TEXT } from '../../domain/constants/record_text'
 
 // FNV-1a, 32 bits: a short, stable code for a path.
@@ -163,26 +164,26 @@ export const backupPath = (file: string): string => `${file}.bak`
 
 // Why a record's text can't be read, in plain words, and whether a newer
 // Queue-tea wrote it: going back to an older copy would then lose its work.
-export const whyUnreadable = (text: string): { reason: string; isNewer: boolean } => {
+// Bad JSON names the line and column where it goes wrong. The parser's own
+// message is passed on apart, for the caller to log; a person never reads it.
+export const whyUnreadable = (text: string): { reason: string; isNewer: boolean; parserError?: string } => {
   let parsed: unknown
   try {
     parsed = JSON.parse(text)
   } catch (err) {
-    return { reason: `it isn't valid JSON (${err instanceof Error ? err.message : String(err)})`, isNewer: false }
+    return { reason: RECORD_TEXT.notJson(jsonFaultPlace(text)), isNewer: false, parserError: err instanceof Error ? err.message : String(err) }
   }
   const version = (parsed as { version?: unknown } | null)?.version
-  if (typeof version === 'number' && version > 2) {
-    return { reason: `it was written by a newer Queue-tea (record version ${version}); update Queue-tea to read it`, isNewer: true }
-  }
+  if (typeof version === 'number' && version > 2) return { reason: RECORD_TEXT.newer(version), isNewer: true }
 
-  return { reason: "it isn't a Queue-tea record", isNewer: false }
+  return { reason: RECORD_TEXT.notRecord, isNewer: false }
 }
 
 // What the menu says about a record that can't be read: why, and whether
 // the last good copy can take its place. Null when it reads after all. A file
 // Claude Code won't open says so, with what to check, since Try again alone
 // can't fix that; the error itself goes to the debug log from the caller.
-export const readProblem = async (host: Host, file: string): Promise<LoadError | null> => {
+export const readProblem = async (host: Host, file: string, log?: (text: string) => void): Promise<LoadError | null> => {
   let text: string
   try {
     if (!(await host.exists(file))) return null
@@ -193,6 +194,7 @@ export const readProblem = async (host: Host, file: string): Promise<LoadError |
   }
   if (parseRecord(text) !== 'unreadable') return null
   const why = whyUnreadable(text)
+  if (why.parserError !== undefined) log?.(`record ${file} isn't valid JSON: ${why.parserError}`)
   const bak = backupPath(file)
   const canRestore = !why.isNewer && (await host.exists(bak)) && parseRecord(await host.read(bak)) !== 'unreadable'
 

@@ -54,3 +54,12 @@ describe("the other realms with time, for one realm's chronicle", () => {
     expect(data(await readChronicle(deps, null, null)).others).toEqual([])
   })
 })
+
+describe('the records left out', () => {
+  it("names a broken realm across all realms, and none for one realm's own chronicle", async () => {
+    await writeFile(join(projects(), 'broken-444444.json'), '{ not a record')
+
+    expect(data(await readChronicle(deps, null, null)).unreadable).toEqual([{ key: 'broken-444444', name: 'broken' }])
+    expect(data(await readChronicle(deps, HERE, null)).unreadable).toEqual([])
+  })
+})

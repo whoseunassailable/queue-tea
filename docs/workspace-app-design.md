@@ -1119,7 +1119,7 @@ In the Jade Peaks mockups each helper is a party member: its logo in an 88 px go
 │   Detected · Working  │                                                                                           │
 │                       │   ┌──────────────────────────────────────────────────────────────────────────────┐        │
 │▍● ⚠ queue-tie         │   │ ⚠ Couldn't read your task record                                             │        │
-│▍  Couldn't read       │   │ It isn't valid JSON (Unexpected token '}' at position 1832).                 │        │
+│▍  Couldn't read       │   │ It isn't valid JSON (line 41, column 7).                                     │        │
 │                       │   │                                                                              │        │
 │                       │   │ It is left as it is. Use the last good copy, try again, or look at           │        │
 │                       │   │ the file in ~/.queue-tea/projects.                                           │        │

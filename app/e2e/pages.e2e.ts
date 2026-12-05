@@ -122,7 +122,11 @@ test('Chronicle shows the week, and goes back to the last', async () => {
 test('All realms is remembered, and says what it left out', async () => {
   await page.getByRole('button', { name: 'All realms' }).click()
 
-  await expect(page.getByText("1 realm can't be read, so it's left out.")).toBeVisible()
+  const leftOut = page.getByText("broken's record couldn't be read, so it's left out of these figures.")
+  await expect(leftOut).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open broken' })).toBeVisible()
+  // The note sits in the panel whose figures it explains, never bare on the sky.
+  expect(await leftOut.evaluate(el => el.closest('.panel')?.getAttribute('aria-labelledby') ?? null)).toBe('week-h')
   await expect.poll(async () => JSON.parse(await readFile(join(home, 'user-data/settings.json'), 'utf8')).chronicleScope).toBe('all')
 })
 
@@ -197,9 +201,39 @@ test('the Hoard counts every realm that reads', async () => {
   await expect(page.getByText('alpha · 2 victories')).toBeVisible()
   await expect(page.getByText('beta · 0 victories')).toBeVisible()
   await expect(page.getByText('0 gold', { exact: true })).toBeVisible()
-  await expect(page.getByText("1 realm can't be read, so it's left out.")).toBeVisible()
+  // With broken's record unreadable the total is unknown, not alpha and beta's sum.
+  const leftOut = page.getByText("broken's record couldn't be read, so your level, gold and badges can't be counted until it reads.")
+  await expect(leftOut).toBeVisible()
+  // In "Your hoard", under the rows it explains, never bare on the sky.
+  expect(await leftOut.evaluate(el => el.closest('.panel')?.getAttribute('aria-labelledby') ?? null)).toBe('gold-h')
+  await expect(page.locator('.gold-big')).toHaveText('Unknown total gold')
+  await expect(page.getByText("broken · couldn't be read")).toBeVisible()
+  // The dragon's stages: nothing reads as reached. Every stage past the egg
+  // wears the locked look, and there is no "you are here".
+  await expect(page.locator('.stage-i.locked')).toHaveCount(4)
+  await expect(page.locator('.stage-i.now, .stage-i.done')).toHaveCount(0)
+  await expect(page.locator('.stages').getByText(/you are here/)).toHaveCount(0)
+  for (const tile of await page.locator('.stage-i.locked').all()) {
+    expect(Number(await tile.locator('.art').evaluate(el => getComputedStyle(el).opacity))).toBeLessThan(1)
+  }
+  await expect(page.locator('.hud').getByText('Lv —')).toBeVisible()
   await page.waitForTimeout(200)
   await shot('hoard')
+})
+
+test("Plan names the realm it left out, and its link opens that realm's record", async () => {
+  await page.evaluate(() => { window.location.hash = '#/plan' })
+
+  const leftOut = page.getByText("broken's record couldn't be read, so it's left out of these figures.")
+  await expect(leftOut).toBeVisible()
+  await expect(page.getByText(/realms? couldn't be read, so (its|their) quests/)).toHaveCount(0)
+  // In its own strip on a panel, never bare on the sky.
+  expect(await leftOut.evaluate(el => el.closest('.panel') !== null)).toBe(true)
+  await page.getByRole('button', { name: 'Open broken' }).click()
+
+  await expect(page.getByRole('heading', { name: "Couldn't read your task record" })).toBeVisible()
+  await page.getByRole('button', { name: /^alpha/ }).click()
+  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Plan' })).toBeVisible()
 })
 
 test('the Guild Hall shows the six helpers with their logos', async () => {
@@ -332,6 +366,9 @@ test("the old Calendar link opens Plan's Calendar view in its place, and New eve
 })
 
 test('no page scrolls sideways in a narrow window, the XP pearl included', async () => {
+  // The pearl only shows while every record reads: put the broken one right.
+  await writeFile(join(home, '.queue-tea/projects/broken-fed321.json'), JSON.stringify(record('broken', [])))
+  await expect(page.locator('.hud-chip.lvl .pearl')).toBeAttached()
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(760, 900))
   await page.waitForFunction(() => window.innerWidth === 760)
   for (const hash of ['#/home', '#/mana', '#/settings', '#/hoard']) {

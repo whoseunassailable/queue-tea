@@ -6,7 +6,7 @@ import type { FinishOutcome, LogOutcome, Reply, Victory } from '../../../../shar
 import { MESSAGES } from '../../../core/messages'
 import { Refusal, reply } from '../../../core/reply'
 import { victoryOf } from '../../game/domain/services/victory'
-import { scanRecords } from '../../projects/data/projects_source'
+import { scanRecords, splitScanned } from '../../projects/data/projects_source'
 import { difficultyOf, logPathIn, questIdOf } from '../domain/task_input'
 import { edit, realmView, scopeOf } from './scope'
 import type { Scope, TasksDeps } from './scope'
@@ -34,9 +34,13 @@ const keepLog = async (d: TasksDeps, scope: Scope, id: string, path: string, rec
 // the quest is still won: the window says so with a toast in place of the panel.
 const victoryFor = async (d: TasksDeps, scope: Scope, id: string): Promise<Victory | null> => {
   try {
-    const records = (await scanRecords(d.host, d.home, d.log)).flatMap(s => (s.kind === 'readable' ? [s.record] : []))
+    const { readable, unreadable } = splitScanned(await scanRecords(d.host, d.home, d.log))
+    const victory = victoryOf(readable.map(s => s.record), scope.ctx.projectPath, id, scope.ctx.offsetMinutes, d.now())
+    // With a record left out, a level reached or a badge earned may not be new:
+    // the window shows this quest's own XP and gold, and says why the rest isn't there.
+    if (unreadable.length > 0) return { ...victory, didLevelUp: false, newBadges: [], unreadable }
 
-    return victoryOf(records, scope.ctx.projectPath, id, scope.ctx.offsetMinutes, d.now())
+    return { ...victory, unreadable }
   } catch (err) {
     d.log.error('working out the victory failed', err)
 

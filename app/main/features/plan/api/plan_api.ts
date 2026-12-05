@@ -5,7 +5,7 @@ import type { PlanRefusal, PlanView } from '../../../../shared/plan'
 import { inGameWords, MESSAGES } from '../../../core/messages'
 import { Refusal, reply } from '../../../core/reply'
 import { budgetOf } from '../../projects/data/budgets'
-import { scanRecords } from '../../projects/data/projects_source'
+import { scanRecords, splitScanned } from '../../projects/data/projects_source'
 import { realmView, scopeOf } from '../../tasks/api/scope'
 import type { TasksDeps } from '../../tasks/api/scope'
 import { applyPlanChange } from '../domain/plan_changes'
@@ -50,14 +50,13 @@ export const refusalText = (refusal: PlanRefusal): string => {
   }
 }
 
-// Every realm that reads. A broken record is counted, so the page can say
-// what it left out.
+// Every realm that reads. A broken record is named, so the page can say what
+// it left out and open it.
 export const readPlan = (d: TasksDeps): Promise<Reply<PlanView>> =>
   reply(d.log, MESSAGES.readPlan, async () => {
-    const scanned = await scanRecords(d.host, d.home, d.log)
-    const realms = scanned.flatMap(s => (s.kind === 'readable' ? [planRealmOf(s.key, s.record, budgetOf(s.key))] : []))
+    const { readable, unreadable } = splitScanned(await scanRecords(d.host, d.home, d.log))
 
-    return { realms, unreadable: scanned.length - realms.length }
+    return { realms: readable.map(s => planRealmOf(s.key, s.record, budgetOf(s.key))), unreadable }
   })
 
 // One change to one realm, under its lock: whole, or refused saying why.

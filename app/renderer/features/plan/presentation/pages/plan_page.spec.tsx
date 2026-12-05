@@ -102,7 +102,7 @@ describe('the backlog', () => {
   })
 
   it('names the realm it shows when the plan read more than one', async () => {
-    const two = { realms: [...planView().realms, planRealm('b-000002', [planQuest({ id: 'other', points: 1 })])], unreadable: 0 }
+    const two = { realms: [...planView().realms, planRealm('b-000002', [planQuest({ id: 'other', points: 1 })])], unreadable: [] }
     await open('#/plan', { readPlan: vi.fn(async () => ok(two)) })
 
     expect(document.querySelector('header.page-h .page-h-meta')!.textContent).toBe(`a · ${p.summary(4, 1, 7, 2)}`)
@@ -121,6 +121,21 @@ describe('the backlog', () => {
     await act(async () => void fireEvent.click(within(screen.getByRole('group', { name: p.modes })).getByRole('button', { name: p.switch.calendar })))
     await waitFor(() => expect(window.location.hash).toBe('#/plan/calendar'))
     expect(await screen.findByRole('button', { name: t.calendar.newEvent })).toBeTruthy()
+  })
+
+  it('names a broken realm it left out, with the way to it', async () => {
+    window.location.hash = '#/plan'
+    const { engine } = fakeEngine({ readProject: async key => ok(projectView(key, VIEW)), readPlan: vi.fn(async () => ok({ ...planView(), unreadable: [{ key: 'b-000002', name: 'side' }] })) })
+    const workspace = createWorkspace(engine)
+    await act(async () => {
+      render(<App workspace={workspace} engine={engine} />)
+      await workspace.start()
+    })
+
+    const note = await screen.findByText(t.unreadable.leftOut(t.unreadable.line(['side']), 1), { exact: false })
+    expect(note.closest('.panel')).not.toBeNull()
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: t.unreadable.open('side') })))
+    await waitFor(() => expect(workspace.getState().selected).toBe('b-000002'))
   })
 
   it('filters by search and saves the view, which reopens as it was saved', async () => {

@@ -130,6 +130,25 @@ test('a version in the history rail shows its designs, and one that does not rea
   await expect(page.getByRole('heading', { name: '5.4.3', level: 2 })).toBeVisible()
 })
 
+test('the version card keeps Next version on the right when it fits, and lines everything up on the left when it does not', async () => {
+  const head = page.locator('.dz-head')
+  const left = async (locator: ReturnType<Page['locator']>) => Math.round((await locator.boundingBox())!.x)
+  const title = head.getByRole('heading', { name: '5.4.3', level: 2 })
+  const next = head.getByRole('button', { name: 'Next version…' })
+  const caption = head.locator('.dz-next .sub')
+
+  const wide = (await head.boundingBox())!
+  expect((await next.boundingBox())!.x).toBeGreaterThan(wide.x + wide.width / 2)
+
+  for (const width of [1100, 900, 760]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect.poll(() => left(next), { message: `Next version at ${width}` }).toBe(await left(title))
+    expect(await left(caption)).toBe(await left(title))
+    expect(await caption.evaluate(el => getComputedStyle(el).textAlign)).toBe('left')
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+})
+
 test('Approve version names Rohan and the time, badges the rail, and keeps the rest of version.json', async () => {
   const before = await onDisk('5.4.3', 'version.json')
   const rail = page.getByRole('complementary', { name: 'History' })

@@ -95,7 +95,7 @@ export const NoteHistory = ({ engine, realm, note, onClose, onRestored, onRefres
               {versions.data.map(version => (
                 <li key={version.id}>
                   <button type="button" class={selected === version.id ? 'nt-item on' : 'nt-item'} aria-pressed={selected === version.id} disabled={isRestoring} onClick={() => { if (selected === version.id) return; setPreview({ kind: 'loading' }); setSelected(version.id); if (!hasConflict) setFailure(null) }}>
-                    <time dateTime={version.savedAt} title={version.savedAt}>{new Date(version.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })}</time>
+                    <time dateTime={version.savedAt} title={version.savedAt}>{t.notebook.history.savedAt(version.savedAt)}</time>
                   </button>
                 </li>
               ))}

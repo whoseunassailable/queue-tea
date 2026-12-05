@@ -34,6 +34,11 @@ const open = async (view: ProjectView, over: Partial<EngineApi> = {}) => {
 const key = (name: string, over: KeyboardEventInit = {}) => act(() => void fireEvent.keyDown(document.body, { key: name, ...over }))
 const press = (name: string | RegExp) => act(() => void fireEvent.click(screen.getByRole('button', { name })))
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name })
+// The quest in hand keeps all but Open and Finish under More.
+const fromMore = async (name: string) => {
+  await press(t.actions.more)
+  await act(() => void fireEvent.click(screen.getByRole('menuitem', { name })))
+}
 
 beforeEach(() => {
   window.location.hash = '#/home'
@@ -257,10 +262,21 @@ describe('a terminal that would not open', () => {
 })
 
 describe('the active quest', () => {
-  it('offers its four actions', async () => {
+  it('offers one primary, Finish beside it, and the rest under More', async () => {
     await open(withActive())
+    const card = screen.getByRole('heading', { level: 1, name: 'Active one' }).closest('section')!
+    const actions = within(card.querySelector<HTMLElement>('.q-actions')!)
 
-    for (const name of [t.actions.openTerminal, t.actions.finish, t.actions.back, t.actions.seal]) expect(button(name)).toBeTruthy()
+    expect(actions.getAllByRole('button').map(b => b.textContent)).toEqual([t.actions.openTerminal, t.actions.finish, `${t.actions.more}▾`])
+    expect(actions.getByRole('button', { name: t.actions.openTerminal }).className).toMatch(/\bprimary\b/)
+    expect(actions.getByRole('button', { name: t.actions.finish }).className).not.toMatch(/\b(primary|go)\b/)
+    const more = actions.getByRole('button', { name: t.actions.more })
+    expect(more.getAttribute('aria-haspopup')).toBe('menu')
+    fireEvent.click(more)
+    // Back to the board shows its key, b, at its end.
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual([`${t.actions.back}b`, t.actions.continueCodex, t.actions.seal])
+    expect(screen.getByRole('menuitem', { name: new RegExp(t.actions.back) }).getAttribute('aria-keyshortcuts')).toBe('b')
+    expect(within(screen.getByRole('menu')).getByRole('separator')).toBeTruthy()
   })
 
   it('with no session open, its first button starts Claude Code; with one, it opens that terminal', async () => {
@@ -332,11 +348,11 @@ describe('the active quest', () => {
     await waitFor(() => expect(screen.queryByText(t.flow.bringingForward)).toBeNull())
   })
 
-  it('Back to the board and b both put it back', async () => {
+  it('Back to the board, under More, and b both put it back', async () => {
     const putBackQuest = vi.fn<EngineApi['putBackQuest']>(async () => ({ ok: true, data: { view: withActive(), went: 'asked', missedCheckpoint: null, isCodexTimeLost: false } }))
     const { engine } = await open(withActive(), { putBackQuest })
 
-    await press(t.actions.back)
+    await fromMore(t.actions.back)
     await waitFor(() => expect(engine.putBackQuest).toHaveBeenCalledWith(KEY, 'active', null))
     await key('b')
     await waitFor(() => expect(engine.putBackQuest).toHaveBeenCalledTimes(2))
@@ -361,7 +377,7 @@ describe('the active quest', () => {
 describe('sealing the active quest', () => {
   const sealOpen = async (over: Partial<EngineApi> = {}) => {
     const opened = await open(withActive(), over)
-    await press(t.actions.seal)
+    await fromMore(t.actions.seal)
     await screen.findByRole('dialog')
 
     return opened
@@ -707,8 +723,8 @@ describe('the active quest and Codex', () => {
     const { engine } = await open(withActive())
 
     expect(button(t.actions.openTerminal)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: t.actions.reopenCodex })).toBeNull()
-    await press(t.actions.continueCodex)
+    await fromMore(t.actions.continueCodex)
+    expect(screen.queryByRole('menuitem', { name: t.actions.reopenCodex })).toBeNull()
 
     await waitFor(() => expect(engine.continueIn).toHaveBeenCalledWith(KEY, 'active', 'codex'))
   })
@@ -729,9 +745,9 @@ describe('the active quest and Codex', () => {
     const view = withActive({ codexSince: SINCE })
     const { engine } = await open(view, { continueIn: vi.fn(async () => ({ ok: true as const, data: { view, handover: { kind: 'opened' as const, terminal: 'terminal' as const }, isCodexTimeLost: false } })) })
 
-    await press(t.actions.continueClaude)
+    await fromMore(t.actions.continueClaude)
     await waitFor(() => expect(engine.continueIn).toHaveBeenCalledWith(KEY, 'active', 'claude'))
-    await press(t.actions.reopenCodex)
+    await fromMore(t.actions.reopenCodex)
     await waitFor(() => expect(engine.continueIn).toHaveBeenLastCalledWith(KEY, 'active', 'codex'))
   })
 
@@ -739,10 +755,10 @@ describe('the active quest and Codex', () => {
     const message = 'Claude Code is still working on Active one. Wait for its turn to end, or stop it with Esc in its terminal, then try again. Nothing has changed.'
     await open(withActive({}, 'working'), { continueIn: async () => ({ ok: false, error: { message } }) })
 
-    await press(t.actions.continueCodex)
+    await fromMore(t.actions.continueCodex)
 
     expect(await screen.findByText(message)).toBeTruthy()
-    expect(button(t.actions.continueCodex)).toBeTruthy()
+    expect(button(t.actions.more)).toBeTruthy()
   })
 })
 

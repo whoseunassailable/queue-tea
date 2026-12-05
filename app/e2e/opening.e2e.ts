@@ -88,7 +88,7 @@ test('a link to a folder it doesn\'t know asks first, and writes nothing until t
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText("fresh isn't in Queue-tea yet.")).toBeVisible()
   expect(await readdir(folder)).toEqual(before)
-  await expect(dialog.getByText('No GitHub accounts yet.')).toBeVisible()
+  await expect(dialog.getByText('No GitHub accounts on this Mac yet.')).toBeVisible()
 
   await dialog.getByRole('button', { name: 'Add realm' }).click()
 

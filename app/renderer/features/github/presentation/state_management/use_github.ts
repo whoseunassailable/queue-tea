@@ -16,7 +16,6 @@ export const useGithub = (engine: EngineApi, onAdded?: (login: string) => void) 
   const [signIn, setSignIn] = useState<SignIn>(IDLE)
   const isAlive = useRef(true)
   const isRunning = useRef(false)
-  const wasCancelled = useRef(false)
   const added = useRef(onAdded)
   added.current = onAdded
 
@@ -42,10 +41,9 @@ export const useGithub = (engine: EngineApi, onAdded?: (login: string) => void) 
   const add = async () => {
     if (isRunning.current) return
     isRunning.current = true
-    wasCancelled.current = false
     setSignIn({ status: 'starting' })
     const started = await ask(engine, () => engine.startGithubLogin())
-    if (!isAlive.current || wasCancelled.current) {
+    if (!isAlive.current) {
       // It finished starting after everyone stopped waiting for it.
       if (started.ok) void stop()
       isRunning.current = false
@@ -61,7 +59,7 @@ export const useGithub = (engine: EngineApi, onAdded?: (login: string) => void) 
     setSignIn({ status: 'code', code: started.data.code, note: null })
     const outcome = await ask(engine, () => engine.awaitGithubLogin())
     isRunning.current = false
-    if (!isAlive.current || wasCancelled.current) return
+    if (!isAlive.current) return
     if (!outcome.ok) {
       setSignIn({ status: 'failed', message: outcome.message })
 
@@ -78,13 +76,7 @@ export const useGithub = (engine: EngineApi, onAdded?: (login: string) => void) 
     if (!opened.ok && isAlive.current) setSignIn({ status: 'code', code, note: opened.message })
   }
 
-  const cancel = async () => {
-    wasCancelled.current = true
-    setSignIn(IDLE)
-    await stop()
-  }
-
-  return { accounts, signIn, isSigningIn: signIn.status === 'starting' || signIn.status === 'code', read: () => void read(), add: () => void add(), openGithub: (code: string) => void openGithub(code), cancel: () => void cancel() }
+  return { accounts, signIn, isSigningIn: signIn.status === 'starting' || signIn.status === 'code', read: () => void read(), add: () => void add(), openGithub: (code: string) => void openGithub(code) }
 }
 
 export type Github = ReturnType<typeof useGithub>

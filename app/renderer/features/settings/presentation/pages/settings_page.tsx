@@ -11,7 +11,7 @@ import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
 import { Spinner } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
-import { GithubAccounts } from '../../../github/presentation/widgets/github_accounts'
+import { GithubRow } from '../../../github/presentation/widgets/github_row'
 import { logPathError } from '../../../quests/domain/quest_form'
 
 const SKIES: readonly SkyChoice[] = ['auto', 'morning', 'day', 'evening', 'night']
@@ -226,14 +226,9 @@ const ThisRealm = ({ engine, realm, account, onShow, onEdit, onConnect, onSaved 
           {realm.logPath === null && <span class="sub">{t.settings.notSetLine}</span>}
         </div>
         <GitModeRow key={realm.key} engine={engine} realm={realm} onSaved={onSaved} />
-        <div class="set-row">
-          <span>
-            {t.github.question} · {account === null ? t.github.notConnected : <span class="mono">{t.github.chip(account)}</span>}
-          </span>
-          <button type="button" class="chip-btn" aria-label={account === null ? t.github.connectFor(realm.name) : t.github.changeFor(realm.name)} onClick={() => onConnect(realm)}>
-            {account === null ? t.github.connect : t.settings.change}
-          </button>
-        </div>
+        {/* Keyed by the account, so the accounts gh keeps are read again once
+            the sheet connects one, perhaps one just signed in there. */}
+        <GithubRow key={account ?? ''} engine={engine} realm={realm.name} account={account} onConnect={() => onConnect(realm)} />
       </>
     )}
   </section>
@@ -295,7 +290,6 @@ export const SettingsPage = ({ engine, selected, settings, onChange, onCopy, onS
         {page => (
           <div class="set-grid">
             {page.realm !== null && <ThisRealm engine={engine} realm={page.realm} account={settings.realmAccounts[page.realm.key] ?? null} onShow={onShow} onEdit={() => setEditing(true)} onConnect={onConnect} onSaved={read.refresh} />}
-            <GithubAccounts engine={engine} onCopy={onCopy} />
             <FromClaude page={page} onCopy={onCopy} />
             <Opening page={page} onInstall={() => void onInstall().then(isDone => isDone && read.refresh())} />
             {isEditing && page.realm !== null && <LogDialog engine={engine} realm={page.realm} onDone={read.refresh} onClose={() => setEditing(false)} />}

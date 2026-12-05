@@ -60,7 +60,7 @@ At every time, mist drifts between the three layers of peaks and the distant ló
 | `--line` | `#B8893A`, gold | `#D4AE5E` | panel rules, corner brackets |
 | `--link` | `#8E2A1E`, lacquer | `#F2C66B` | links |
 
-**Accents.** Lacquer red for the main action (`#B23C2B` to `#8E2419`, cream text at 4.8:1 or better). Jade for Finish quest, XP and the selected row (`#62C3A0`, text `#0D3A2C`). Gold for the selected tab, the level badge, earned badges and the ★.
+**Accents.** Lacquer red for the main action (`#B23C2B` to `#8E2419`, cream text at 4.8:1 or better). Jade for the Finish sheet's button, XP and the selected row (`#62C3A0`, text `#0D3A2C`). Gold for the selected tab, the level badge, earned badges and the ★.
 
 **Chips**, light and night:
 
@@ -992,12 +992,8 @@ BLOCKED… (k), then the feature dialogs: Move (drag or Part of…) and Remove a
 │                       │   This realm · Gait-feedback                                                              │
 │                       │   Record           Gait-feedback-232ca6.json · last good copy        [ Show in Finder ]   │
 │                       │   Task log         docs/task_log.md                                         [ Change… ]   │
-│                       │   GitHub account   @first-account                                           [ Change… ]   │
-│                       │                                                                                           │
-│                       │   GitHub accounts                               kept by gh; the app holds no tokens       │
-│                       │   first-account                                                                           │
-│                       │   second-account                                         your terminal's account          │
-│                       │   [ Add account… ]                                                                        │
+│                       │   GitHub           @first-account                                           [ Change… ]   │
+│                       │   On this Mac: first-account, second-account. gh keeps the accounts; the app holds no …  │
 │                       │                                                                                           │
 │                       │   Opening the app on a project                                                            │
 │                       │   queue-tea open   in a project's terminal                         [ Install command… ]   │
@@ -1277,16 +1273,24 @@ ACTIVE QUEST WITH CODEX (Home's Now card; the Active quest card in Quests)
 │ {+50 XP} {+50 gold} · 4° improving messages · 12° files changed              │
 │ With Codex since 3 Nov 14:05°. Queue-tea can't watch Codex at work: finish   │
 │ the quest here when it's done.                                               │
-│ [[ Show Codex ]] [ Finish quest… ] [ Back to the board ] [ Seal… ]           │
-│ [ Continue in Claude Code ] [ Open Codex again ]                             │
+│ [[ Show Codex ]] [ Finish quest… ] [ More ▾ ]                                │
+│                                    ┌─────────────────────────────┐           │
+│                                    │ Back to the board        b  │           │
+│                                    │ Continue in Claude Code     │           │
+│                                    │ Open Codex again            │           │
+│                                    │ ─────────────────────────── │           │
+│                                    │ Seal…                       │           │
+│                                    └─────────────────────────────┘           │
 └──────────────────────────────────────────────────────────────────────────────┘
 
 ACTIVE QUEST WITH CLAUDE CODE: the same card, its last lines
 │ Claude Code is working on it · a turn is running                             │
 │ ! Claude's 5-hour allowance is used up until 16:40°. Codex can carry on.     │
-│ [[ Open in Claude Code ]] [ Finish quest… ] [ Back to the board ] [ Seal… ]  │
-│ [ Continue in Codex ]                                                        │
+│ [[ Open in Claude Code ]] [ Finish quest… ] [ More ▾ ]                       │
+│   More: Back to the board (b) · Continue in Codex · ── · Seal…               │
 ```
+
+- **One primary on the quest in hand.** Open terminal (or Open in Claude Code, or Show Codex) is the primary, Finish quest… an outlined button beside it, and **More ▾** holds the rest: Back to the board with its key, b; Continue in Codex (or Continue in Claude Code and Open Codex again); then, set apart by a line, Seal…. The menu opens in the window's top layer, hanging from More's right edge, so no card or pane clips it and the page never scrolls sideways. It opens on its first item; ↑ ↓ Home End move, Enter or Space picks, and Esc or Tab closes it with focus back on More. The keys are unchanged: c opens, ⌘↩ or d finishes, b goes back to the board.
 
 - **Start in Codex** sits beside Start on Home's card when no quest is active, and in a quest's detail pane. It is disabled whenever Start is, and absent on a sealed quest. It runs the Start flow of 4.6 (the same git hold and ◌ lines), then toasts "Set out with Codex: <title> · <branch>". It has no letter key: s starts on Claude Code.
 - **The hint** shows while Claude's allowance is at 100% and its reset is still ahead; with no reset time it reads "Claude's 5-hour allowance is used up. Codex can carry on." It sits above Start on Home, in the detail pane while no quest is active, and on the active quest's card while Claude Code has it. It never moves Codex to the first button or starts anything.

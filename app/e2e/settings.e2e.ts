@@ -63,7 +63,7 @@ test('Open folder asks first, then adds the realm and writes nothing in the fold
   await expect(asked.getByText("my realm isn't in Queue-tea yet.")).toBeVisible()
   await expect(asked.getByText('Not a git repository, so no branches are made')).toBeVisible()
   expect(await readdir(folder)).toEqual([])
-  await expect(asked.getByText('No GitHub accounts yet.')).toBeVisible()
+  await expect(asked.getByText('No GitHub accounts on this Mac yet.')).toBeVisible()
 
   await asked.getByRole('button', { name: 'Add realm' }).click()
 

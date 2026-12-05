@@ -9,7 +9,9 @@ import { GithubPicker } from './github_picker'
 
 type ConnectProps = { engine: EngineApi; realm: string; connected: string | null; onSave: (login: string | null) => void; onCopy: (text: string) => void; onClose: () => void }
 
-// Which account a realm belongs to, kept with the app's settings.
+// Which account a realm belongs to, kept with the app's settings. The one
+// place to connect GitHub: the HUD's chip and Settings' realm row open it, and
+// signing a new account in to gh happens inside it.
 export const ConnectDialog = ({ engine, realm, connected, onSave, onCopy, onClose }: ConnectProps) => {
   const [choice, setChoice] = useState(connected)
   const [isTouched, setTouched] = useState(false)
@@ -25,9 +27,9 @@ export const ConnectDialog = ({ engine, realm, connected, onSave, onCopy, onClos
 
   return (
     <Dialog title={t.github.title(realm)} onCancel={onClose} onSubmit={submit}>
-      <p class="form-line">{t.github.line}</p>
+      <p class="form-line">{t.github.line(realm)}</p>
       {connected !== null && isGone(github.accounts, connected) && <p class="form-banner">{t.github.gone(connected)}</p>}
-      <GithubPicker github={github} picked={picked} error={isTouched && needsAnswer(github.accounts, picked) ? t.github.pickOne : undefined} onPick={setChoice} onCopy={onCopy} />
+      <GithubPicker github={github} picked={picked} error={isTouched && needsAnswer(github.accounts, picked) ? t.github.pickOne : undefined} isSignInMain onPick={setChoice} onCopy={onCopy} />
       <p class="card-note">{t.github.note}</p>
       <div class="sheet-actions">
         <button type="button" class="btn" onClick={onClose}>
@@ -35,7 +37,7 @@ export const ConnectDialog = ({ engine, realm, connected, onSave, onCopy, onClos
         </button>
         {hasAccounts(github.accounts) && (
           <button type="submit" class="btn primary">
-            {t.actions.save}
+            {t.github.save}
           </button>
         )}
       </div>

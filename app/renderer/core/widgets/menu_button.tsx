@@ -1,9 +1,28 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
+import { Fragment } from 'preact'
 import type { Ref } from 'preact'
 
 export type MenuChoice = { key: string; label: string; isDisabled?: boolean; onPick: () => void }
 
-type Props = { label: string; ariaLabel?: string; choices: readonly MenuChoice[]; isDisabled?: boolean; buttonRef?: Ref<HTMLButtonElement> }
+// keys: the shortcut that does the same, shown at the item's end. isAfterBreak:
+// a line above it, setting it apart from the items before.
+export type MenuItem = MenuChoice & { keys?: string; isAfterBreak?: boolean }
+
+// look: a chip-sized button in a card's tools, or a full button among a
+// card's closing actions, which says it opens a menu with a caret.
+type Props = { label: string; ariaLabel?: string; choices: readonly MenuItem[]; isDisabled?: boolean; look?: 'chip' | 'button'; buttonRef?: Ref<HTMLButtonElement> }
+
+// The menu sits in the window's top layer, so no card, pane or scroll box
+// clips it, anchored under the button's right edge (over it when there's no
+// room below; the sheet has the rule). Each menu gets its own anchor name.
+let anchors = 0
+
+// Where the browser can lift it (jsdom can't), the menu is a popover, shown as
+// it's drawn; elsewhere it's drawn in place.
+const canLift = typeof HTMLElement !== 'undefined' && typeof HTMLElement.prototype.showPopover === 'function'
+const lift = (menu: HTMLElement | null) => {
+  if (canLift && menu !== null && !menu.matches(':popover-open')) menu.showPopover()
+}
 
 // The keys that move between a menu's items, and where each one goes.
 const STEPS: Record<string, (at: number, count: number) => number> = {
@@ -15,9 +34,10 @@ const STEPS: Record<string, (at: number, count: number) => number> = {
 
 // A button that opens a short list of actions under it, in the look of the
 // priority menu. Opening it focuses its first item, and the arrows, Home and
-// End move between them. A press outside or Escape closes it; a pick, or
-// Escape from inside it, puts focus back on the button.
-export const MenuButton = ({ label, ariaLabel, choices, isDisabled = false, buttonRef }: Props) => {
+// End move between them; Enter or Space picks one. A press outside or Escape
+// closes it; a pick, or Escape from inside it, puts focus back on the button.
+export const MenuButton = ({ label, ariaLabel, choices, isDisabled = false, look = 'chip', buttonRef }: Props) => {
+  const [anchor] = useState(() => `--menu-${(anchors += 1)}`)
   const [isOpen, setOpen] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
   const menu = useRef<HTMLSpanElement>(null)
@@ -48,15 +68,36 @@ export const MenuButton = ({ label, ariaLabel, choices, isDisabled = false, butt
 
   return (
     <span class="prio" ref={box}>
-      <button type="button" class="chip-btn menu-btn" ref={buttonRef} aria-label={ariaLabel} aria-haspopup="menu" aria-expanded={isOpen ? 'true' : 'false'} disabled={isDisabled} onClick={() => setOpen(!isOpen)}>
+      <button type="button" class={look === 'chip' ? 'chip-btn menu-btn' : 'btn menu-btn'} style={{ anchorName: anchor }} ref={buttonRef} aria-label={ariaLabel} aria-haspopup="menu" aria-expanded={isOpen ? 'true' : 'false'} disabled={isDisabled} onClick={() => setOpen(!isOpen)}>
         {label}
+        {look === 'button' && (
+          <span class="menu-caret" aria-hidden="true">
+            ▾
+          </span>
+        )}
       </button>
       {isOpen && (
         <span
           class="prio-menu menu-list"
           role="menu"
-          ref={menu}
+          popover={canLift ? 'manual' : undefined}
+          style={{ positionAnchor: anchor }}
+          ref={element => {
+            menu.current = element
+            lift(element)
+          }}
           onKeyDown={event => {
+            // Keys pressed in the menu are the menu's: none reaches the
+            // page's own (an arrow picking another row, b, Esc closing the
+            // details). Escape and Tab close it and give focus back.
+            event.stopPropagation()
+            if (event.key === 'Escape' || event.key === 'Tab') {
+              event.preventDefault()
+              setOpen(false)
+              buttonOf()?.focus()
+
+              return
+            }
             const step = STEPS[event.key]
             const items = itemsOf()
             if (step === undefined || items.length === 0) return
@@ -65,20 +106,24 @@ export const MenuButton = ({ label, ariaLabel, choices, isDisabled = false, butt
           }}
         >
           {choices.map(choice => (
-            <button
-              key={choice.key}
-              type="button"
-              role="menuitem"
-              class="prio-item"
-              disabled={choice.isDisabled}
-              onClick={() => {
-                setOpen(false)
-                buttonOf()?.focus()
-                choice.onPick()
-              }}
-            >
-              {choice.label}
-            </button>
+            <Fragment key={choice.key}>
+              {choice.isAfterBreak === true && <span class="menu-sep" role="separator" />}
+              <button
+                type="button"
+                role="menuitem"
+                class="prio-item"
+                aria-keyshortcuts={choice.keys}
+                disabled={choice.isDisabled}
+                onClick={() => {
+                  setOpen(false)
+                  buttonOf()?.focus()
+                  choice.onPick()
+                }}
+              >
+                {choice.label}
+                {choice.keys !== undefined && <kbd aria-hidden="true">{choice.keys}</kbd>}
+              </button>
+            </Fragment>
           ))}
         </span>
       )}

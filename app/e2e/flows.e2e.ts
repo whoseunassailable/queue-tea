@@ -265,7 +265,7 @@ test('with a session open, Start asks it and opens nothing', async () => {
 
 test('with a session open, Back waits for its checkpoint, and says when it has gone', async () => {
   await noRequests()
-  await expect(button('Back to the board')).toBeVisible()
+  await expect(button('More')).toBeVisible()
 
   await page.keyboard.press('b')
 
@@ -289,7 +289,7 @@ test('when the session ends while a checkpoint is awaited, Put it back now still
   await page.getByRole('button', { name: 'Start ★', exact: true }).click()
   await expect(page.locator('.qlist .aq-title')).toHaveText('Second quest')
   await noRequests()
-  await expect(button('Back to the board')).toBeVisible()
+  await expect(button('More')).toBeVisible()
   await page.keyboard.press('b')
   await expect(page.getByText('Saving a checkpoint')).toBeVisible()
 
@@ -303,13 +303,80 @@ test('when the session ends while a checkpoint is awaited, Put it back now still
   expect((await onDisk()).requests).toEqual([])
 })
 
+// The window's size, set from main as a person would drag it.
+const resize = async (width: number) => {
+  await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 900), width)
+  await page.waitForFunction(w => window.innerWidth === w, width)
+}
+
+test("the quest in hand has one primary, Finish, and More, a menu over everything that fits the window and works by keys", async () => {
+  await page.getByRole('button', { name: /^Second quest/ }).click()
+  await expect(page.locator('.detail')).toContainText('Second quest')
+  await page.getByRole('button', { name: 'Start ★', exact: true }).click()
+  await expect(page.locator('.qlist .aq-title')).toHaveText('Second quest')
+  await noRequests()
+  await page.getByRole('link', { name: 'Home' }).click()
+  const card = page.locator('section.quest').filter({ has: questHeading('Second quest') })
+  await expect(card.locator('.q-actions > *')).toHaveCount(3)
+  await expect(card.locator('.q-actions').getByRole('button')).toHaveText([/Open in Claude Code|Open terminal/, 'Finish quest…', /^More/])
+  const more = card.getByRole('button', { name: 'More' })
+  const menu = page.getByRole('menu')
+  const was = await page.evaluate(() => window.innerWidth)
+
+  for (const width of [1440, 1100, 900]) {
+    await resize(width)
+    // Below 1180 Home floats the details only once a row is picked.
+    await page.waitForTimeout(300)
+    if (!(await more.isVisible())) await page.getByRole('button', { name: 'Show Second quest' }).press('Enter')
+    await expect(more).toBeVisible()
+    await more.click()
+    await expect(menu).toBeVisible()
+    await expect(menu.getByRole('menuitem')).toHaveText(['Back to the boardb', 'Continue in Codex', 'Seal…'])
+    // Every item is on screen and on top: no card or pane clips or covers it.
+    for (const item of await menu.getByRole('menuitem').all()) {
+      const box = (await item.boundingBox())!
+      expect(box.x, `${width}`).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width, `${width}`).toBeLessThanOrEqual(width)
+      const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest('[role="menuitem"]')?.textContent ?? null, [box.x + box.width / 2, box.y + box.height / 2])
+      expect(hit, `${width}`).toBe(await item.textContent())
+    }
+    // It hangs from More's right edge, and the page doesn't scroll sideways.
+    const [moreBox, menuBox] = [(await more.boundingBox())!, (await menu.boundingBox())!]
+    expect(Math.abs(moreBox.x + moreBox.width - (menuBox.x + menuBox.width)), `${width}`).toBeLessThanOrEqual(1)
+    expect(await page.evaluate(() => document.scrollingElement!.scrollWidth <= document.scrollingElement!.clientWidth), `${width}`).toBe(true)
+    await shot(`more-${width}`)
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    await expect(more).toBeFocused()
+  }
+
+  // By keys: Enter opens it on its first item, the arrows move, Enter picks,
+  // and Esc from what it opened gives focus back to More.
+  await page.keyboard.press('Enter')
+  await expect(menu.getByRole('menuitem', { name: 'Back to the board' })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await expect(menu.getByRole('menuitem', { name: 'Seal…' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Seal…' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(more).toBeFocused()
+  // b, the menu's key for Back to the board, still works from the page.
+  await page.keyboard.press('b')
+  await expect.poll(async () => (await stored('two')).state).toBe('queued')
+  await resize(was)
+  await page.getByRole('link', { name: 'Quests', exact: true }).click()
+})
+
 test('sealing the active quest puts it back sealed', async () => {
   await page.getByRole('button', { name: /^Second quest/ }).click()
   await expect(page.locator('.detail')).toContainText('Second quest')
   await page.getByRole('button', { name: 'Start ★', exact: true }).click()
   await expect(page.locator('.qlist .aq-title')).toHaveText('Second quest')
   await noRequests()
-  await button('Seal…').first().click()
+  await button('More').click()
+  await page.getByRole('menuitem', { name: 'Seal…' }).click()
 
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText('It goes back on the board with a checkpoint.')).toBeVisible()

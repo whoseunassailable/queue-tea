@@ -116,11 +116,14 @@ test('a locked dragon stage reads on the day sky as well as at night', async () 
   }
 })
 
+// The realm's GitHub row's own button, Connect GitHub.
+const github = () => page.locator('main .set-row').filter({ hasText: 'GitHub ·' }).getByRole('button')
+
 test("Settings' cards stack with no hole under a short one", async () => {
   for (const w of [1440, 1100]) {
     await width(w)
     await go('#/settings')
-    await expect(page.getByRole('button', { name: 'Add account…' })).toBeVisible()
+    await expect(github()).toBeVisible()
     const cards = await boxes('main .set-grid:has(#set-realm) > section')
     const columns = [...new Set(cards.map(c => Math.round(c.left)))]
     for (const left of columns) {
@@ -128,10 +131,10 @@ test("Settings' cards stack with no hole under a short one", async () => {
       for (let i = 1; i < column.length; i++) expect(column[i]!.top - column[i - 1]!.bottom, `${w} column at ${left}`).toBeLessThan(20)
     }
   }
-  // Show in Finder and Add account… are the same level of action, at one size.
+  // Show in Finder and Connect GitHub are the same level of action, at one size.
   const finder = await page.getByRole('button', { name: 'Show in Finder' }).boundingBox()
-  const add = await page.getByRole('button', { name: 'Add account…' }).boundingBox()
-  expect(add!.height).toBe(finder!.height)
+  const connect = await github().boundingBox()
+  expect(connect!.height).toBe(finder!.height)
   await shot('settings')
 })
 

@@ -2,6 +2,8 @@ import type { ComponentChildren } from 'preact'
 
 import type { ActiveQuest, SessionInfo } from '../../../../../shared/engine_api'
 import { dayAndTime, formatMinutes } from '../../../../core/domain/format'
+import { MenuButton } from '../../../../core/widgets/menu_button'
+import type { MenuItem } from '../../../../core/widgets/menu_button'
 import { Spinner } from '../../../../core/widgets/states'
 import { GoldReward, XpReward } from '../../../../core/widgets/tags'
 import { t } from '../../../../l10n/en'
@@ -12,7 +14,21 @@ import type { QuestActions } from '../state_management/flow_keys'
 // notice is a part of the card that failed to read, such as git, shown under its status.
 type CardProps = { active: ActiveQuest; session: SessionInfo; actions: QuestActions; kind: 'full' | 'compact'; onDetail?: () => void; notice?: ComponentChildren }
 
-// The quest in hand, on Home at full size and on the board in short.
+// The rest of what can happen to the quest in hand, under More: back to the
+// board (b), carrying on in the other assistant, and, set apart, Seal.
+const moreOf = (active: ActiveQuest, actions: QuestActions): MenuItem[] => {
+  const isWithCodex = active.codexSince !== null
+
+  return [
+    { key: 'back', label: t.actions.back, keys: 'b', onPick: () => actions.onBack(active) },
+    { key: 'continue', label: isWithCodex ? t.actions.continueClaude : t.actions.continueCodex, onPick: () => actions.onContinueIn(active, isWithCodex ? 'claude' : 'codex') },
+    ...(isWithCodex ? [{ key: 'reopen', label: t.actions.reopenCodex, onPick: () => actions.onContinueIn(active, 'codex') }] : []),
+    { key: 'seal', label: t.actions.seal, isAfterBreak: true, onPick: () => actions.onSealActive(active) },
+  ]
+}
+
+// The quest in hand, on Home at full size and on the board in short. One
+// primary (open its session), Finish beside it, and the rest under More.
 export const ActiveCard = ({ active, session, actions, kind, onDetail, notice }: CardProps) => {
   const started = active.started === null ? null : dayAndTime(active.started)
   const waiting = askingLine(active, session.state)
@@ -78,23 +94,10 @@ export const ActiveCard = ({ active, session, actions, kind, onDetail, notice }:
           <button type="button" class="btn primary" onClick={() => actions.onOpenClaude(active)}>
             {openLabel(active, session.state)}
           </button>
-          <button type="button" class="btn go" onClick={() => actions.onFinish(active)}>
+          <button type="button" class="btn" onClick={() => actions.onFinish(active)}>
             {t.actions.finish}
           </button>
-          <button type="button" class="btn" onClick={() => actions.onBack(active)}>
-            {t.actions.back}
-          </button>
-          <button type="button" class="btn" onClick={() => actions.onSealActive(active)}>
-            {t.actions.seal}
-          </button>
-          <button type="button" class="btn" onClick={() => actions.onContinueIn(active, isWithCodex ? 'claude' : 'codex')}>
-            {isWithCodex ? t.actions.continueClaude : t.actions.continueCodex}
-          </button>
-          {isWithCodex && (
-            <button type="button" class="btn" onClick={() => actions.onContinueIn(active, 'codex')}>
-              {t.actions.reopenCodex}
-            </button>
-          )}
+          <MenuButton look="button" label={t.actions.more} choices={moreOf(active, actions)} />
         </div>
       )}
     </section>

@@ -176,7 +176,7 @@ const Links = ({ realm, quest, isBusy, onChange, onInspect }: Pick<Props, 'realm
         <label for={`${id}-to`}>{t.plan.pane.linkTo}</label>
         <select
           id={`${id}-to`}
-          class="chip-select"
+          class="chip-select pl-link-to"
           value={to}
           aria-invalid={error === null ? undefined : 'true'}
           aria-describedby={error === null ? undefined : `${id}-error`}

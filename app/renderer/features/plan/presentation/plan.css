@@ -288,6 +288,8 @@
 /* The quest's plan, in the layout's details */
 .rm .pl-pane {
   gap: 14px;
+  /* A title with no spaces wraps rather than running out of the pane. */
+  overflow-wrap: break-word;
 }
 
 /* Floating, the layout's ✕ sits in the top right corner, so the head keeps
@@ -301,6 +303,10 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
+}
+
+.rm .pl-pane-head > div {
+  min-width: 0;
 }
 
 .rm .pl-pane-head h2 {
@@ -374,6 +380,11 @@
   min-width: 0;
 }
 
+/* The quest to link to takes the rest of its line, and no more. */
+.rm .pl-inline-form .pl-link-to {
+  flex: 1 1 140px;
+}
+
 .rm .pl-inline-form .field-error {
   flex-basis: 100%;
   margin: 0;
@@ -416,9 +427,6 @@
 }
 
 .rm .pl-count {
-  /* The body face, so a count of 1 doesn't read as a capital I. */
-  font-family: 'Nunito Sans', system-ui, sans-serif;
-  font-variant-numeric: tabular-nums;
   font-size: 12px;
   color: var(--ink3);
 }
@@ -534,12 +542,4 @@
   gap: 6px;
   flex-wrap: wrap;
   margin: 0;
-}
-
-/* The move menu stays inside its card. Its label names the quest for a
-   screen reader; the card already shows the title to the eye. */
-.rm .pl-card-foot .chip-select {
-  min-width: 0;
-  max-width: 100%;
-  text-overflow: ellipsis;
 }

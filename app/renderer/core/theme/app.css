@@ -920,7 +920,12 @@ body,
   margin-top: var(--space-2);
 }
 
+/* A menu never grows past its row: a long option (a quest's title) is cut
+   with an ellipsis instead of widening the row, its panel and the page. */
 .rm .chip-select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
   height: var(--control-small);
   padding: 0 var(--space-1h);
   border: none;

@@ -191,8 +191,16 @@ test('the Hoard counts every realm that reads', async () => {
   await expect(page.getByText('0 gold', { exact: true })).toBeVisible()
   // With broken's record unreadable the total is unknown, not alpha and beta's sum.
   await expect(page.getByText("broken's record couldn't be read, so your level, gold and badges can't be counted until it reads.")).toBeVisible()
-  await expect(page.locator('.gold-big')).toHaveText('— gold, total unknown')
+  await expect(page.locator('.gold-big')).toHaveText('Unknown total gold')
   await expect(page.getByText("broken · couldn't be read")).toBeVisible()
+  // The dragon's stages: nothing reads as reached. Every stage past the egg
+  // wears the locked look, and there is no "you are here".
+  await expect(page.locator('.stage-i.locked')).toHaveCount(4)
+  await expect(page.locator('.stage-i.now, .stage-i.done')).toHaveCount(0)
+  await expect(page.locator('.stages').getByText(/you are here/)).toHaveCount(0)
+  for (const tile of await page.locator('.stage-i.locked').all()) {
+    expect(Number(await tile.locator('.art').evaluate(el => getComputedStyle(el).opacity))).toBeLessThan(1)
+  }
   await expect(page.locator('.hud').getByText('Lv —')).toBeVisible()
   await page.waitForTimeout(200)
   await shot('hoard')

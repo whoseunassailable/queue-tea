@@ -43,8 +43,8 @@ export const scanRecord = async (host: Host, folder: string, name: string, log: 
     const text = await host.read(file)
     const record = parseRecord(text)
     if (record !== 'unreadable') return { kind: 'readable', key, file, record, modifiedAt }
-    log.warn(`record ${key} doesn't read`)
-    const { reason, isNewer } = whyUnreadable(text)
+    const { reason, isNewer, parserError } = whyUnreadable(text)
+    log.warn(parserError === undefined ? `record ${key} doesn't read` : `record ${key} doesn't read: ${parserError}`)
 
     return unreadable(reason, isNewer, !isNewer && (await canRestoreFrom(host, file)), modifiedAt)
   } catch (err) {

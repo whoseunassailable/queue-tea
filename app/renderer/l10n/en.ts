@@ -222,7 +222,9 @@ export const t = {
     goldLink: (line: string) => `Gold unknown. ${line}. Open the hoard`,
     totals: (line: string, count: number) => `${line}, so your level, gold and badges can't be counted until ${count === 1 ? 'it reads' : 'they read'}.`,
     leftOut: (line: string, count: number) => `${line}, so ${count === 1 ? "it's" : "they're"} left out of these figures.`,
-    hoardGold: 'gold, total unknown',
+    // The Hoard's figure and the words after it: "Unknown total gold".
+    hoardFigure: 'Unknown',
+    hoardGold: 'total gold',
     realmRow: (name: string) => `${name} · couldn't be read`,
     dragon: 'Your dragon',
     unknown: 'unknown',

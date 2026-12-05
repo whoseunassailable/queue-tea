@@ -205,7 +205,7 @@ test('a broken record says why, and the last good copy brings the queue back', a
   const { mem, seen } = await startSession($, on, { file: '{bad', others: { [`${FILE}.bak`]: record({ tasks: [task] }) } })
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
 
-  expect(await ui.find({ type: 'Text', text: /^It isn't valid JSON \(.+\)\.$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: "It isn't valid JSON (line 1, column 2)." })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /^It is left as it is\. Use the last good copy, try again, or look/ })).toBeDefined()
   await ui.press({ key: 'restore' })
 

@@ -485,13 +485,17 @@ describe('Hoard', () => {
     const { workspace } = await open('/hoard', { readHoard: async () => ({ ok: true, data: broken }) })
 
     expect(await screen.findByText(t.unreadable.totals(line, 1), { exact: false })).toBeTruthy()
-    expect(document.querySelector('.gold-big')?.textContent).toBe(`${t.unreadable.dash} ${t.unreadable.hoardGold}`)
+    // "Unknown" stands in the figure's place, never a dash that reads as a rule.
+    expect(document.querySelector('.gold-big.unknown')?.textContent).toBe(`${t.unreadable.hoardFigure} ${t.unreadable.hoardGold}`)
     // The realms that read keep their own gold; the broken one says so.
     expect(screen.getByText(t.hoard.goldCount(95))).toBeTruthy()
     expect(screen.getByText(t.unreadable.realmRow('side'))).toBeTruthy()
     // The dragon: no "you are here", no bar to the next level.
     expect(screen.getByText(t.unreadable.levelHead)).toBeTruthy()
     expect(document.querySelector('.stage-i.now, .stage-i.done')).toBeNull()
+    // Every stage past the egg wears the locked look, so none reads as reached.
+    expect([...document.querySelectorAll('.stage-i.locked')].map(li => li.querySelector('b')?.textContent)).toEqual(['Hatchling', 'Young', 'Adult', 'Elder'])
+    expect(document.querySelector('.stage-i:not(.locked)')?.textContent).toContain(t.hoard.stages.egg)
     expect(screen.queryByText(t.hoard.toLevel(2))).toBeNull()
     expect(screen.queryByText(t.hoard.noneYet)).toBeNull()
     // Badges say what they ask, with no count.

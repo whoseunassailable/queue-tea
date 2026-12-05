@@ -28,8 +28,8 @@ const Hoard = ({ view, totals }: { view: HoardView; totals: Totals<GameState> })
           {totals.game.gold} <span>{t.hoard.gold(totals.game.victories)}</span>
         </p>
       ) : (
-        <p class="gold-big" title={totals.line}>
-          {t.unreadable.dash} <span>{t.unreadable.hoardGold}</span>
+        <p class="gold-big unknown" title={totals.line}>
+          {t.unreadable.hoardFigure} <span>{t.unreadable.hoardGold}</span>
         </p>
       )}
       {realms.map(realm => (
@@ -61,7 +61,11 @@ const stageLine = (stage: Stage, state: 'done' | 'now' | 'locked'): string => {
 }
 
 // While a record can't be read the stages show only what each needs, with no
-// "you are here", and there's no bar to the next level.
+// "you are here", and there's no bar to the next level. Every stage past the
+// egg wears the locked look, so nothing reads as reached; the egg, which every
+// dragon has been, stays plain.
+const unknownState = (stage: Stage): 'locked' | null => (stage === 'egg' ? null : 'locked')
+
 const YourDragon = ({ totals }: { totals: Totals<GameState> }) => {
   const game = totals.kind === 'known' ? totals.game : null
 
@@ -73,7 +77,7 @@ const YourDragon = ({ totals }: { totals: Totals<GameState> }) => {
       </div>
       <ol class="stages">
         {STAGES.map(stage => {
-          const state = game === null ? null : stageState(stage, game.stage)
+          const state = game === null ? unknownState(stage) : stageState(stage, game.stage)
 
           return (
             <li key={stage} class={state === null ? 'stage-i' : `stage-i ${state}`}>

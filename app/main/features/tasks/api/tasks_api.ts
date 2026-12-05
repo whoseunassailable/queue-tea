@@ -78,11 +78,12 @@ export const readChoices = (d: TasksDeps, key: unknown, taskId: unknown): Promis
   reply(d.log, MESSAGES.readChoices, async () => {
     const { record } = await scopeOf(d, key)
     const { tasks } = record
-    const choice = (task: Task): QuestChoice => ({
-      id: task.id,
-      title: task.title,
-      detail: childrenOf(task, tasks).length > 0 ? progressText(progressOf(task, tasks)) : null,
-    })
+    const choice = (task: Task): QuestChoice => {
+      if (childrenOf(task, tasks).length === 0) return { id: task.id, title: task.title, detail: null }
+      const progress = progressOf(task, tasks)
+
+      return { id: task.id, title: task.title, detail: progressText(progress), progress: { done: progress.done, total: progress.total } }
+    }
     const id = taskId === null ? null : questIdOf(taskId)
 
     return {

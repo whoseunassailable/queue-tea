@@ -14,7 +14,7 @@ const SECOND = quest({ id: 'second', title: 'Second quest', priority: 'high' })
 const SAGA: BoardEntry = { kind: 'saga', quest: quest({ id: 'saga', title: 'The saga' }), chapters: [quest({ id: 'chapter', title: 'A chapter', parents: [{ id: 'saga', title: 'The saga' }] })], progress: { done: 0, total: 1, current: 0, blocked: 0 }, hasStar: false, shared: [] }
 const BOARD = projectView(KEY, { ready: [{ kind: 'quest', quest: FIRST }, { kind: 'quest', quest: SECOND }, SAGA], canStart: 4 })
 const CHOICES: Choices = {
-  features: [{ id: 'saga', title: 'The saga', detail: '0/1 done' }],
+  features: [{ id: 'saga', title: 'The saga', detail: '0/1 done', progress: { done: 0, total: 1 } }],
   lone: [{ id: 'second', title: 'Second quest', detail: null }],
   parents: [{ id: 'saga', title: 'The saga', detail: '0/1 done' }],
   waitFor: [{ id: 'second', title: 'Second quest', detail: null }],
@@ -229,6 +229,7 @@ describe('New quest', () => {
   it('New saga makes its title required', async () => {
     const { engine } = await openSheet()
     fireEvent.input(title(), { target: { value: 'New one' } })
+    fireEvent.click(within(dialog()).getByRole('radio', { name: t.form.inSaga }))
     fireEvent.click(within(dialog()).getByRole('checkbox', { name: t.form.newSaga }))
 
     submit()
@@ -237,25 +238,67 @@ describe('New quest', () => {
     expect(engine.fileQuest).not.toHaveBeenCalled()
   })
 
-  it('On its own clears the sagas ticked, and a saga clears On its own', async () => {
-    await openSheet()
-    const alone = () => within(dialog()).getByRole('checkbox', { name: t.form.alone }) as HTMLInputElement
-    const saga = () => within(dialog()).getByRole('checkbox', { name: /The saga/ }) as HTMLInputElement
+  it('On its own hides the sagas and says how to join one; In a saga brings back what was ticked', async () => {
+    const { engine } = await openSheet()
+    const radio = (name: string) => within(dialog()).getByRole('radio', { name }) as HTMLInputElement
+    const sagas = () => dialog().querySelector<HTMLFieldSetElement>('.saga-picks')!
 
-    expect([alone().checked, saga().checked]).toEqual([true, false])
-    fireEvent.click(saga())
-    expect([alone().checked, saga().checked]).toEqual([false, true])
-    fireEvent.click(alone())
-    expect([alone().checked, saga().checked]).toEqual([true, false])
+    expect([radio(t.form.alone).checked, radio(t.form.inSaga).checked]).toEqual([true, false])
+    expect(sagas().hidden).toBe(true)
+    expect(within(dialog()).getByText(t.form.aloneHint)).toBeTruthy()
+    fireEvent.click(radio(t.form.inSaga))
+    expect(within(dialog()).getByRole('group', { name: t.form.sagas })).toBe(sagas())
+    // Only sagas are ticks, with how far along each is; a quest without
+    // chapters waits in the select.
+    expect(within(sagas()).getAllByRole('checkbox').map(box => box.closest('label')!.textContent)).toEqual([`The saga0 of 1 ${t.form.chaptersDone}`, t.form.newSaga])
+    expect(within(dialog()).queryByRole('checkbox', { name: /Second quest/ })).toBe(null)
+    fireEvent.click(within(dialog()).getByRole('checkbox', { name: /The saga/ }))
+    fireEvent.click(radio(t.form.alone))
+    expect(sagas().hidden).toBe(true)
+    fireEvent.click(radio(t.form.inSaga))
+    expect((within(dialog()).getByRole('checkbox', { name: /The saga/ }) as HTMLInputElement).checked).toBe(true)
+    fireEvent.input(title(), { target: { value: 'New one' } })
+    submit()
+
+    await waitFor(() => expect(engine.fileQuest).toHaveBeenCalledWith(KEY, expect.objectContaining({ parent: { kind: 'task', id: 'saga' } })))
+  })
+
+  it('In a saga with nothing ticked asks for a saga, and puts focus on the first one', async () => {
+    const { engine } = await openSheet()
+    fireEvent.input(title(), { target: { value: 'New one' } })
+    fireEvent.click(within(dialog()).getByRole('radio', { name: t.form.inSaga }))
+
+    fireEvent.click(within(dialog()).getByRole('button', { name: t.actions.add }))
+
+    const first = within(dialog()).getByRole('checkbox', { name: /The saga/ })
+    await waitFor(() => expect(document.activeElement).toBe(first))
+    const group = within(dialog()).getByRole('group', { name: t.form.sagas })
+    expect(document.getElementById(group.getAttribute('aria-describedby')!)?.textContent).toBe(t.form.pickPart)
+    expect(engine.fileQuest).not.toHaveBeenCalled()
+  })
+
+  it('a quest picked from the select becomes a saga holding the new one, beside a saga ticked', async () => {
+    const { engine } = await openSheet()
+    fireEvent.input(title(), { target: { value: 'Sign in' } })
+    fireEvent.click(within(dialog()).getByRole('radio', { name: t.form.inSaga }))
+    fireEvent.click(within(dialog()).getByRole('checkbox', { name: /The saga/ }))
+    expect(within(dialog()).getByText(t.form.shareHint)).toBeTruthy()
+
+    fireEvent.change(within(dialog()).getByRole('combobox', { name: t.form.fromQuest }), { target: { value: 'second' } })
+    expect(within(dialog()).getByText(t.form.sharedHint(2))).toBeTruthy()
+    submit()
+
+    await waitFor(() => expect(engine.fileQuest).toHaveBeenCalledWith(KEY, expect.objectContaining({ parent: { kind: 'several', ids: ['saga', 'second'], title: null } })))
   })
 
   it('under two sagas asks for one set of criteria or a set each, and files a box for each saga', async () => {
     const { engine } = await openSheet()
     fireEvent.input(title(), { target: { value: 'Sign in' } })
+    fireEvent.click(within(dialog()).getByRole('radio', { name: t.form.inSaga }))
     fireEvent.click(within(dialog()).getByRole('checkbox', { name: /The saga/ }))
     expect(within(dialog()).queryByRole('radio', { name: t.form.criteriaEach })).toBe(null)
 
-    fireEvent.click(within(dialog()).getByRole('checkbox', { name: /Second quest/ }))
+    fireEvent.change(within(dialog()).getByRole('combobox', { name: t.form.fromQuest }), { target: { value: 'second' } })
     expect((within(dialog()).getByRole('radio', { name: t.form.criteriaOne }) as HTMLInputElement).checked).toBe(true)
     fireEvent.input(within(dialog()).getByLabelText(t.form.criteria), { target: { value: 'Tests pass' } })
     fireEvent.click(within(dialog()).getByRole('radio', { name: t.form.criteriaEach }))
@@ -279,6 +322,7 @@ describe('New quest', () => {
   it('a new saga ticked with another gets its own box, named once it has a title', async () => {
     const { engine } = await openSheet()
     fireEvent.input(title(), { target: { value: 'Sign in' } })
+    fireEvent.click(within(dialog()).getByRole('radio', { name: t.form.inSaga }))
     fireEvent.click(within(dialog()).getByRole('checkbox', { name: /The saga/ }))
     fireEvent.click(within(dialog()).getByRole('checkbox', { name: t.form.newSaga }))
     fireEvent.click(within(dialog()).getByRole('radio', { name: t.form.criteriaEach }))
@@ -321,8 +365,9 @@ describe('New quest', () => {
     expect(add.textContent?.trim()).toBe(t.actions.addChild)
     expect(add.closest('.qrow')?.querySelector('.qc-title')?.textContent).toBe(parent.title)
     fireEvent.click(add)
-    const pickedParent = await within(dialog()).findByRole('checkbox', { name: parent.title }) as HTMLInputElement
-    expect(pickedParent.checked).toBe(true)
+    // A quest without chapters yet is picked in the select, to become a saga.
+    const pickedParent = await within(dialog()).findByRole('combobox', { name: t.form.fromQuest }) as HTMLSelectElement
+    expect(pickedParent.value).toBe(parent.id)
     fireEvent.input(title(), { target: { value: child.title } })
     submit()
 

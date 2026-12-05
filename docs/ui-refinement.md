@@ -67,7 +67,8 @@ The page scrolls, and a panel inside it scrolls only when it holds something tha
 |---|---|---|
 | Branches graph (`.graph-scroll`) | 400 px | It pans both ways |
 | Diffs and merge logs | their own height | Long output; the buttons under them stay visible |
-| Pickers in Move, Seal and New quest (`.picks`) | 180 px | A long realm would push the dialog's buttons out of reach |
+| Pickers in Move and Seal (`.picks`) | 180 px | A long realm would push the dialog's buttons out of reach |
+| New quest's sagas (`.saga-picks`) | 224 px | The same; a gutter is kept for its scroll bar, so a saga's count and bar are never under it |
 | Free space file list (`.space-files`) | 240 px | The same, in its dialog |
 | Live terminal output (`.live-terminal`) | 300 px | It streams |
 | Guild replies (`.bubble-reply`, `.bench-reply`) | 240 px | A long answer would bury the helper's card |

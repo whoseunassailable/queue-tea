@@ -1,7 +1,7 @@
 import { defaultHelpers } from '../../../../../hooks/shared/records/domain/services/helpers'
 import { logFileIn } from '../../../../../hooks/features/tasks/domain/services/task_rules'
 import type { Difficulty, HelperId, ParentPick, Priority } from '../../../../../types'
-import type { NewQuest, Seal } from '../../../../shared/engine_api'
+import type { NewQuest, QuestChoice, Seal } from '../../../../shared/engine_api'
 import { t } from '../../../l10n/en'
 
 const TITLE_LIMIT = 200
@@ -49,6 +49,40 @@ export const tickPart = (parts: string[], part: string): string[] => {
 }
 
 export const sagasOf = (form: Pick<QuestForm, 'parts'>): string[] => form.parts.filter(p => p !== 'none')
+
+// Part of is first On its own or In a saga; In a saga with nothing ticked is
+// still no answer.
+export type PartMode = 'alone' | 'saga'
+
+export const partModeOf = (parts: readonly string[]): PartMode => (parts.includes('none') ? 'alone' : 'saga')
+
+// The sagas are ticked; a quest without chapters is picked from one list, and
+// becomes a saga holding the new quest. Picking another swaps it, and the
+// sagas ticked stay as they are.
+export const withQuestPart = (parts: string[], questIds: readonly string[], id: string | null): string[] => {
+  const kept = parts.filter(part => part !== 'none' && !questIds.includes(part))
+
+  return id === null ? kept : [...kept, id]
+}
+
+export type SagaPick = { id: string; title: string; isActive: boolean; done: number; total: number }
+export type PartChoices = { sagas: SagaPick[]; quests: QuestChoice[] }
+
+// What New quest offers, split by what each one is: a quest with chapters,
+// or the active saga, is a saga, listed active first; the rest are quests
+// that can become one. `extra` is a quest the board picked that the engine
+// didn't offer.
+export const partChoicesOf = (offered: { features: QuestChoice[]; lone: QuestChoice[] }, activeSagaId: string | null, extra?: QuestChoice | undefined): PartChoices => {
+  const all = [...offered.features, ...offered.lone]
+  const listed = extra === undefined || all.some(choice => choice.id === extra.id) ? all : [extra, ...all]
+  const isSaga = (choice: QuestChoice) => choice.progress !== undefined || choice.id === activeSagaId
+  const unique = listed.filter((choice, i) => listed.findIndex(other => other.id === choice.id) === i)
+  const sagas = unique
+    .filter(isSaga)
+    .map(choice => ({ id: choice.id, title: choice.title, isActive: choice.id === activeSagaId, done: choice.progress?.done ?? 0, total: choice.progress?.total ?? 0 }))
+
+  return { sagas: [...sagas.filter(saga => saga.isActive), ...sagas.filter(saga => !saga.isActive)], quests: unique.filter(choice => !isSaga(choice)) }
+}
 
 export const asksCriteriaMode = (form: Pick<QuestForm, 'parts'>): boolean => sagasOf(form).length >= 2
 

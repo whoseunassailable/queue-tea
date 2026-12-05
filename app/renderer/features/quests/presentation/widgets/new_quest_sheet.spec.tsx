@@ -22,7 +22,7 @@ const open = async () => {
   button.focus()
   fireEvent.click(button)
   const sheet = await screen.findByRole('dialog')
-  await within(sheet).findByRole('checkbox', { name: t.form.alone })
+  await within(sheet).findByRole('radio', { name: t.form.alone })
 
   return { button, sheet }
 }

@@ -4,7 +4,7 @@ import type { BoardEntry } from '../../../../shared/engine_api'
 import { quest } from '../../../test_support'
 import { isTyping, questKeyOf } from '../presentation/state_management/quest_keys'
 import { openRow, rowsOf, stepFrom } from './board'
-import { asksCriteriaMode, emptyQuestForm, questOf, sealError, sealOf, tickPart, titleError, validateQuest, withCriteriaMode } from './quest_form'
+import { asksCriteriaMode, emptyQuestForm, partChoicesOf, partModeOf, questOf, sealError, sealOf, tickPart, titleError, validateQuest, withCriteriaMode, withQuestPart } from './quest_form'
 
 const press = (key: string, over: Partial<KeyboardEvent> = {}) => ({ key, metaKey: false, ctrlKey: false, altKey: false, ...over })
 
@@ -16,7 +16,7 @@ describe('the New quest form', () => {
   })
 
   it('wants Part of answered when the answer was left open', () => {
-    expect(validateQuest({ ...emptyQuestForm([]), title: 'A' })).toEqual({ part: 'Pick what it is part of first, or On its own.' })
+    expect(validateQuest({ ...emptyQuestForm([]), title: 'A' })).toEqual({ part: 'Pick a saga, or choose On its own.' })
     expect(validateQuest({ ...emptyQuestForm(['none']), title: 'A' })).toEqual({})
   })
 
@@ -39,6 +39,41 @@ describe('the New quest form', () => {
     expect(tickPart(['t-2'], 't-1')).toEqual(['t-2', 't-1'])
     expect(tickPart(['t-2', 't-1'], 't-2')).toEqual(['t-1'])
     expect(tickPart(['none'], 'none')).toEqual([])
+  })
+
+  it('reads On its own as alone, and anything else, nothing ticked too, as In a saga', () => {
+    expect(partModeOf(['none'])).toBe('alone')
+    expect(partModeOf([])).toBe('saga')
+    expect(partModeOf(['t-1', 'new'])).toBe('saga')
+  })
+
+  it('a quest picked to become a saga swaps for the last one picked, and keeps the sagas ticked', () => {
+    const quests = ['q-1', 'q-2']
+
+    expect(withQuestPart(['none'], quests, 'q-1')).toEqual(['q-1'])
+    expect(withQuestPart(['t-1', 'q-1'], quests, 'q-2')).toEqual(['t-1', 'q-2'])
+    expect(withQuestPart(['t-1', 'q-2'], quests, null)).toEqual(['t-1'])
+  })
+
+  it('lists sagas, the active one first, and puts quests without chapters behind the select', () => {
+    const offered = {
+      features: [
+        { id: 'insole', title: 'Insole', detail: '0/6 done', progress: { done: 0, total: 6 } },
+        { id: 'mana', title: 'Mana', detail: null },
+        { id: 'notes', title: 'Notes', detail: '2/5 done', progress: { done: 2, total: 5 } },
+      ],
+      lone: [{ id: 'docs', title: 'Docs', detail: null }],
+    }
+
+    const { sagas, quests } = partChoicesOf(offered, 'notes')
+    expect(sagas).toEqual([
+      { id: 'notes', title: 'Notes', isActive: true, done: 2, total: 5 },
+      { id: 'insole', title: 'Insole', isActive: false, done: 0, total: 6 },
+    ])
+    expect(quests.map(quest => quest.id)).toEqual(['mana', 'docs'])
+    // A quest the board picked joins where it belongs, once.
+    expect(partChoicesOf(offered, null, { id: 'big', title: 'Big', detail: null, progress: { done: 1, total: 2 } }).sagas[0]?.id).toBe('big')
+    expect(partChoicesOf(offered, null, { id: 'docs', title: 'Docs', detail: null }).quests.map(quest => quest.id)).toEqual(['mana', 'docs'])
   })
 
   it('asks one set or a set each only with two sagas or more, a new one counted', () => {

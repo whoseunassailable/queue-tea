@@ -393,6 +393,9 @@ describe('what the forms offer', () => {
     if (!choices.ok) throw new Error('should read')
     expect(choices.data.features.map(c => c.id)).toEqual(['saga'])
     expect(choices.data.features[0]?.detail).toContain('0/1')
+    // A saga's bar reads its chapters as figures; a quest without any has none.
+    expect(choices.data.features[0]?.progress).toEqual({ done: 0, total: 1 })
+    expect(choices.data.lone.find(c => c.id === 'lone')?.progress).toBeUndefined()
     expect(choices.data.lone.map(c => c.id)).toContain('lone')
     expect(choices.data.parents.map(c => c.id)).not.toContain('lone')
     expect(choices.data.parents.map(c => c.id)).not.toContain('chapter')

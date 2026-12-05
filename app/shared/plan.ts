@@ -12,6 +12,11 @@ export const PLAN_STATUSES: readonly PlanStatus[] = ['ready', 'blocked', 'active
 // What the backlog shows while no status is picked: everything still open.
 export const OPEN_STATUSES: readonly PlanStatus[] = ['ready', 'blocked', 'active', 'review']
 
+// A quest the board counts as open: not won yet, and not a saga, which is a
+// lane of chapters rather than a card. The active quest counts. The realm's
+// count in the sidebar counts the same set.
+export const isOpenQuest = (quest: Pick<PlanQuest, 'isSaga' | 'status'>): boolean => !quest.isSaga && quest.status !== 'done'
+
 export const PLAN_PRIORITIES: readonly Priority[] = ['urgent', 'high', 'mid', 'okay', 'low']
 export const PLAN_DIFFICULTIES: readonly Difficulty[] = ['light', 'medium', 'hard']
 

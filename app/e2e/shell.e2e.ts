@@ -154,6 +154,23 @@ test('what can\'t run stays dim, and Return leaves it open', async () => {
   await page.keyboard.press('Escape')
 })
 
+test('the palette, opened on Home with nothing focused, leaves focus on the page when it closes', async () => {
+  const was = await page.evaluate(() => window.location.hash)
+  await page.evaluate(() => {
+    window.location.hash = '#/home'
+    ;(document.activeElement as HTMLElement | null)?.blur()
+  })
+  await page.keyboard.press('Meta+k')
+  await expect(palette()).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  await expect(palette()).toBeHidden()
+  await expect.poll(() => page.evaluate(() => document.activeElement !== document.body && document.activeElement?.closest('.main') != null)).toBe(true)
+  await page.evaluate(h => {
+    window.location.hash = h
+  }, was)
+})
+
 test('the menu bar is the real one, and its items reach the window', async () => {
   await clickMenu('File', 'New quest')
 
@@ -173,6 +190,62 @@ test('a letter typed in a field stays a letter, though the menu shows it', async
 
   await expect(title).toHaveValue('sdbkxy')
   await page.keyboard.press('Escape')
+})
+
+// Where focus is after each of `count` presses of `key`: true while it stays
+// inside the open dialog.
+const tabsStayInDialog = async (key: 'Tab' | 'Shift+Tab', count: number) => {
+  const inside: boolean[] = []
+  for (let i = 0; i < count; i += 1) {
+    await page.keyboard.press(key)
+    inside.push(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') != null))
+  }
+
+  return inside
+}
+const focusedName = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent?.trim() ?? '')
+
+test('New quest, opened by keyboard, keeps Tab and Shift+Tab inside it, and Esc gives focus back to its button', async () => {
+  const newQuest = page.locator('.top').getByRole('button', { name: 'New quest' })
+  await newQuest.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog')).toBeVisible()
+
+  expect(await tabsStayInDialog('Tab', 25)).toEqual(Array(25).fill(true))
+  expect(await tabsStayInDialog('Shift+Tab', 25)).toEqual(Array(25).fill(true))
+  await shot('new-quest-tabbed')
+  await page.keyboard.press('Escape')
+
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(newQuest).toBeFocused()
+})
+
+test('New quest, submitted empty from its button, puts focus on the Title field', async () => {
+  await page.locator('.top').getByRole('button', { name: 'New quest' }).click()
+  const sheet = page.getByRole('dialog')
+  await sheet.getByRole('button', { name: 'Add to the board' }).focus()
+  await page.keyboard.press('Enter')
+
+  await expect(sheet.getByLabel('Title *')).toBeFocused()
+  await expect(sheet.getByText('Title is required.')).toBeVisible()
+  await page.keyboard.press('Escape')
+})
+
+test('Seal, opened from the details by keyboard, keeps focus inside it, and Esc gives it back to Seal…', async () => {
+  await page.goto(page.url().replace(/#.*$/, '#/quests'))
+  await page.locator('.qrow-open').first().click()
+  const seal = page.locator('.detail').getByRole('button', { name: 'Seal…' })
+  await seal.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Seal…' })).toBeVisible()
+
+  expect(await tabsStayInDialog('Tab', 25)).toEqual(Array(25).fill(true))
+  expect(await tabsStayInDialog('Shift+Tab', 25)).toEqual(Array(25).fill(true))
+  await page.keyboard.press('Escape')
+
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(seal).toBeFocused()
+  expect(await focusedName()).toBe('Seal…')
 })
 
 test('the window drags from a strip across its top, with nothing to press under it, and a dialog stays clear of it', async () => {

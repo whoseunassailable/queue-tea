@@ -29,7 +29,7 @@ const reasonOf = (skip: ImportSkip) => (skip.reason === 'zone' && skip.detail !=
 
 // What a picked file would do to the calendar, and the button that does it.
 // Only new and changed events go to main; the ones already here stay as they are.
-const ImportSheet = ({ engine, realm, preview, here, onView, onSay, onClose }: Pick<Props, 'engine' | 'realm' | 'here' | 'onView' | 'onSay'> & { preview: CalendarImportPreview; onClose: () => void }) => {
+const ImportSheet = ({ engine, realm, preview, here, onView, onSay, returnFocus, onClose }: Pick<Props, 'engine' | 'realm' | 'here' | 'onView' | 'onSay'> & { preview: CalendarImportPreview; returnFocus: () => HTMLElement | null | undefined; onClose: () => void }) => {
   const [failure, setFailure] = useState<string | null>(null)
   const [isImporting, setImporting] = useState(false)
   const isSending = useRef(false)
@@ -53,7 +53,7 @@ const ImportSheet = ({ engine, realm, preview, here, onView, onSay, onClose }: P
   }
 
   return (
-    <Dialog title={f.title(preview.file)} isSheet onCancel={onClose} onSubmit={() => void submit()}>
+    <Dialog title={f.title(preview.file)} isSheet returnFocus={returnFocus} onCancel={onClose} onSubmit={() => void submit()}>
       {failure !== null && (
         <p class="form-banner" role="alert">
           {failure}
@@ -128,12 +128,10 @@ export const useCalendarFiles = ({ engine, realm, events, here, onView, onSay, i
       else if (answer.data !== null) onSay(f.exported(answer.data.events, answer.data.file))
     }
   }
-  const focusBack = (kind: Kind) => requestAnimationFrame(() => (more.current ?? buttons.current[kind])?.focus())
-  const closeFailure = () => {
-    const kind = failure?.kind
-    setFailure(null)
-    if (kind !== undefined) focusBack(kind)
-  }
+  // Each sheet hands focus back to the button that ran it (its button was
+  // disabled while it ran, so what had focus is gone), or to the menu.
+  const returnTo = (kind: Kind) => () => more.current ?? buttons.current[kind]
+  const closeFailure = () => setFailure(null)
 
   const kinds: readonly Kind[] = canExport ? ['import', 'export'] : ['import']
   const labelOf = (kind: Kind) => (kind === 'import' ? f.import : f.export)
@@ -169,14 +167,12 @@ export const useCalendarFiles = ({ engine, realm, events, here, onView, onSay, i
           here={here}
           onView={onView}
           onSay={onSay}
-          onClose={() => {
-            setPreview(null)
-            focusBack('import')
-          }}
+          returnFocus={returnTo('import')}
+          onClose={() => setPreview(null)}
         />
       )}
       {failure !== null && (
-        <Dialog title={failure.kind === 'import' ? f.readFailed : f.exportFailed} onCancel={closeFailure} onSubmit={() => void run(failure.kind)}>
+        <Dialog title={failure.kind === 'import' ? f.readFailed : f.exportFailed} returnFocus={returnTo(failure.kind)} onCancel={closeFailure} onSubmit={() => void run(failure.kind)}>
           <p class="form-line" role="alert">
             {failure.message}
           </p>

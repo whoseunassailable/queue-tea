@@ -13,6 +13,6 @@ export const jotIdea = async (engine: EngineApi, workspace: Workspace, key: stri
   const pending = workspace.getState().toasts.at(-1)?.id
   const answer = await ask(engine, () => engine.createNote(key, input))
   if (pending !== undefined) workspace.dismiss(pending)
-  if (answer.ok) workspace.say({ tone: 'success', text: t.palette.jotted(input.title), action: { label: t.palette.openNote, run: () => onOpen(answer.data.id) } })
+  if (answer.ok) workspace.say({ tone: 'success', text: t.palette.jotted(input.title), action: { label: t.palette.openNote, run: () => onOpen(answer.data.id), isGoing: true } })
   else workspace.say({ tone: 'error', text: t.palette.jotFailed(input.title, answer.message), action: { label: t.failed.tryAgain, run: () => void jotIdea(engine, workspace, key, text, onOpen) } })
 }

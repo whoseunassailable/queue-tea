@@ -203,6 +203,7 @@ const Content = ({ state, workspace, engine, route, edits, flows, actionsFor, sh
           window.location.hash = hrefOf(ROUTES.notes)
         }}
         onOpenRealm={realm => void workspace.pick(realm)}
+        isSheetOpen={isCovered}
       />
     )
   }

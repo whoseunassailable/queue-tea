@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { NO_FILTERS } from '../../../../shared/plan'
 import { planQuest, planRealm, planView } from '../test_fixtures'
+import { openCountOf } from './plan_board'
 import { backlogOf, dropBefore, foldKey, pointsOf, stepBefore } from './plan_tree'
 
 const realm = planView().realms[0]!
@@ -40,7 +41,13 @@ describe('the backlog tree', () => {
 
   it('counts effort points of the matches, sagas aside', () => {
     const { matches } = backlogOf([realm], NO_FILTERS, '', new Set())
-    expect(pointsOf(matches)).toEqual({ quests: 5, points: 7, unestimated: 2 })
+    expect(pointsOf(matches)).toEqual({ quests: 4, sagas: 1, points: 7, unestimated: 2 })
+  })
+
+  it('counts as many quests as the board does, a saga counted apart', () => {
+    const { matches } = backlogOf([realm], NO_FILTERS, '', new Set())
+    expect(realm.quests.some(q => q.isSaga)).toBe(true)
+    expect(pointsOf(matches).quests).toBe(openCountOf([realm]).quests)
   })
 })
 

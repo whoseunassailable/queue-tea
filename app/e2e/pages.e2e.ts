@@ -347,3 +347,33 @@ test('on the Plan board every move menu stays inside its card, even narrow', asy
     expect(Math.max(...spill), `at ${width} px`).toBeLessThanOrEqual(0.5)
   }
 })
+
+test('titles are drawn at the regular weight, so their figures are no heavier than their letters', async () => {
+  // Marcellus has one weight, but a title's figures may come from a face with
+  // real bold ones: a title left at the browser's bold, or at the mockup's 700,
+  // would draw "6" heavier than the words beside it.
+  const titles = () =>
+    page.locator('h1, h2, .q-title, .plaque-name, .win-title').evaluateAll(els =>
+      els
+        .filter(el => getComputedStyle(el).fontFamily.includes('Marcellus'))
+        .map(el => `${(el.textContent ?? '').trim().slice(0, 40)} ${getComputedStyle(el).fontWeight}`),
+    )
+  const heavy = async () => (await titles()).filter(line => !line.endsWith(' 400'))
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 800))
+  await page.waitForFunction(() => window.innerWidth === 1440)
+
+  await page.evaluate(() => { window.location.hash = '#/home' })
+  await expect(page.locator('.q-title').first()).toBeVisible()
+  expect((await titles()).length).toBeGreaterThan(0)
+  expect(await heavy()).toEqual([])
+
+  await page.evaluate(() => { window.location.hash = '#/plan/board' })
+  await expect(page.locator('.pl-col-head h2').first()).toBeVisible()
+  expect(await heavy()).toEqual([])
+
+  await page.evaluate(() => { window.location.hash = '#/plan' })
+  await page.getByRole('button', { name: 'Plan Fix the documentation that explains how a realm reads its quests' }).click()
+  await expect(page.locator('.pl-pane-head h2')).toBeVisible()
+  expect(await heavy()).toEqual([])
+  await page.keyboard.press('Escape')
+})

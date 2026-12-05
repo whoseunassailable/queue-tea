@@ -368,10 +368,6 @@
   gap: 2px;
 }
 
-.rm .dz-tools .icon-btn:disabled {
-  opacity: 0.4;
-}
-
 .rm .dz-zoom {
   min-width: 52px;
   height: 30px;
@@ -750,9 +746,4 @@
 .rm .dz-neighbours {
   display: inline-flex;
   gap: 12px;
-}
-
-.rm .dz-neighbours .link-btn:disabled {
-  opacity: 0.45;
-  cursor: default;
 }

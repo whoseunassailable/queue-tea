@@ -49,6 +49,7 @@ export const TasteSheet = ({ engine, realm, questId, questTitle, round, rows, sh
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const box = useRef<HTMLDivElement>(null)
+  const undoButton = useRef<HTMLButtonElement>(null)
   useModalFocus(box, onClose)
   useLayoutEffect(() => {
     box.current?.querySelector<HTMLElement>('.tq-choices button')?.focus()
@@ -101,6 +102,12 @@ export const TasteSheet = ({ engine, realm, questId, questTitle, round, rows, sh
     if (!saved.ok) {
       setFailure(saved.message)
       return
+    }
+    // Undo goes once its decision is undone: focus held on it moves to the
+    // choice that was undone, beside it, where the reviewer picks again,
+    // rather than to the dialog's first control at the top (modal_focus).
+    if (next === null && picked !== null && document.activeElement === undoButton.current) {
+      box.current?.querySelector<HTMLElement>(`.tq-choices [data-choice="${picked}"]`)?.focus()
     }
     setChosen(was => ({ ...was, [row.index]: next }))
     onChanged()
@@ -216,6 +223,7 @@ export const TasteSheet = ({ engine, realm, questId, questTitle, round, rows, sh
                     <button
                       key={c}
                       type="button"
+                      data-choice={c}
                       class={cls}
                       aria-pressed={choice === c}
                       aria-keyshortcuts={KEY_OF[c]}
@@ -238,7 +246,7 @@ export const TasteSheet = ({ engine, realm, questId, questTitle, round, rows, sh
                   )
                 })}
                 {picked !== null && (
-                  <button type="button" class="link-btn" aria-keyshortcuts="U" aria-disabled={busy} onClick={() => void decide(null)}>
+                  <button ref={undoButton} type="button" class="link-btn" aria-keyshortcuts="U" aria-disabled={busy} onClick={() => void decide(null)}>
                     {t.taste.sheet.undo}
                     <span class="tq-key" aria-hidden="true">
                       U

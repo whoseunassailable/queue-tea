@@ -260,6 +260,20 @@ test("at 1100 px, a decision in Tea-cide's findings keeps focus on its choice wh
   const previous = sheet.getByRole('button', { name: 'Previous finding' })
   await expect(previous).toBeFocused()
   expect(await previous.evaluate(b => b.matches(':focus-visible'))).toBe(true)
+  // The dead ↓ looks it: dimmed, in the quiet ink, unlike the live ↑.
+  const look = (b: HTMLElement) => `${getComputedStyle(b).color} ${getComputedStyle(b).opacity}`
+  expect(await next.evaluate(look)).not.toBe(await previous.evaluate(look))
+
+  // Undo pressed by keyboard puts focus back on the choice it undid, beside
+  // it, not on the pager at the top of the sheet.
+  await page.keyboard.press('Enter')
+  await expect(sheet).toContainText('1 of 2')
+  const undo = sheet.getByRole('button', { name: /^Undo/ })
+  await undo.focus()
+  await page.keyboard.press('Enter')
+  await expect(undo).toHaveCount(0)
+  await expect(fix).toBeFocused()
+  expect(await fix.evaluate(b => b.matches(':focus-visible'))).toBe(true)
 
   await page.keyboard.press('Escape')
   await expect(sheet).toBeHidden()

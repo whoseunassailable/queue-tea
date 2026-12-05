@@ -160,7 +160,10 @@ test('a broken record says why, and the last good copy puts it right', async () 
   // Where it goes wrong, in the reader's terms; never the parser's own words.
   await expect(page.getByText("It isn't valid JSON (line 1, column 3).")).toBeVisible()
   await expect(page.getByText(/Expected property name|in JSON at position/)).toHaveCount(0)
-  await expect(page.getByText('Nothing can start or change in my realm until its record reads.', { exact: false })).toBeVisible()
+  const noChange = page.getByText('Nothing can start or change in my realm until its record reads.', { exact: false })
+  await expect(noChange).toBeVisible()
+  // Inside the failed panel, under its actions, never bare on the sky.
+  expect(await noChange.evaluate(el => el.closest('.panel')?.getAttribute('aria-labelledby') ?? null)).toBe('failed-h')
   await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link')).toHaveCount(0)
   // The HUD can't count a record it can't read: dashes and the reason, never a
   // reset to level 1, 0 days and 0 gold.
@@ -174,7 +177,9 @@ test('a broken record says why, and the last good copy puts it right', async () 
   await page.getByRole('link', { name: 'Hoard', exact: true }).click()
   await expect(page.locator('.gold-big')).toHaveText('Unknown total gold')
   await expect(page.locator('.stage-i.locked')).toHaveCount(4)
-  await expect(page.getByText(/so your level, gold and badges can't be counted until it reads/)).toBeVisible()
+  const leftOut = page.getByText(/so your level, gold and badges can't be counted until it reads/)
+  await expect(leftOut).toBeVisible()
+  expect(await leftOut.evaluate(el => el.closest('.panel')?.getAttribute('aria-labelledby') ?? null)).toBe('gold-h')
   await page.getByRole('button', { name: 'Open my realm' }).click()
   await expect(page.getByRole('heading', { name: "Couldn't read your task record" })).toBeVisible()
   await page.waitForTimeout(100)

@@ -120,8 +120,11 @@ test('Chronicle shows the week, and goes back to the last', async () => {
 test('All realms is remembered, and says what it left out', async () => {
   await page.getByRole('button', { name: 'All realms' }).click()
 
-  await expect(page.getByText("broken's record couldn't be read, so it's left out of these figures.")).toBeVisible()
+  const leftOut = page.getByText("broken's record couldn't be read, so it's left out of these figures.")
+  await expect(leftOut).toBeVisible()
   await expect(page.getByRole('button', { name: 'Open broken' })).toBeVisible()
+  // The note sits in the panel whose figures it explains, never bare on the sky.
+  expect(await leftOut.evaluate(el => el.closest('.panel')?.getAttribute('aria-labelledby') ?? null)).toBe('week-h')
   await expect.poll(async () => JSON.parse(await readFile(join(home, 'user-data/settings.json'), 'utf8')).chronicleScope).toBe('all')
 })
 
@@ -190,7 +193,10 @@ test('the Hoard counts every realm that reads', async () => {
   await expect(page.getByText('beta · 0 victories')).toBeVisible()
   await expect(page.getByText('0 gold', { exact: true })).toBeVisible()
   // With broken's record unreadable the total is unknown, not alpha and beta's sum.
-  await expect(page.getByText("broken's record couldn't be read, so your level, gold and badges can't be counted until it reads.")).toBeVisible()
+  const leftOut = page.getByText("broken's record couldn't be read, so your level, gold and badges can't be counted until it reads.")
+  await expect(leftOut).toBeVisible()
+  // In "Your hoard", under the rows it explains, never bare on the sky.
+  expect(await leftOut.evaluate(el => el.closest('.panel')?.getAttribute('aria-labelledby') ?? null)).toBe('gold-h')
   await expect(page.locator('.gold-big')).toHaveText('Unknown total gold')
   await expect(page.getByText("broken · couldn't be read")).toBeVisible()
   // The dragon's stages: nothing reads as reached. Every stage past the egg

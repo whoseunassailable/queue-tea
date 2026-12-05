@@ -12,8 +12,9 @@ import { t } from '../../../../l10n/en'
 import { STAGES, stageState, stageXp } from '../../domain/stages'
 
 // Each realm that reads keeps its own gold. The total is unknown while any
-// record can't be read, and those realms say so in their own row.
-const Hoard = ({ view, totals }: { view: HoardView; totals: Totals<GameState> }) => {
+// record can't be read, and those realms say so in their own row, with the
+// note under the rows saying why and where to put it right.
+const Hoard = ({ view, totals, onOpenRealm }: { view: HoardView; totals: Totals<GameState>; onOpenRealm: (key: string) => void }) => {
   const { realms } = view
   const most = Math.max(1, ...realms.map(r => r.gold))
 
@@ -48,7 +49,11 @@ const Hoard = ({ view, totals }: { view: HoardView; totals: Totals<GameState> })
           <span class="track" />
         </div>
       ))}
-      {totals.kind === 'known' && <p class="card-note">{totals.game.victories === 0 ? t.hoard.noneYet : t.hoard.note}</p>}
+      {totals.kind === 'known' ? (
+        <p class="card-note">{totals.game.victories === 0 ? t.hoard.noneYet : t.hoard.note}</p>
+      ) : (
+        <LeftOut line={t.unreadable.totals(totals.line, totals.count)} open={totals.open} onOpen={onOpenRealm} />
+      )}
     </section>
   )
 }
@@ -146,9 +151,8 @@ export const HoardPage = ({ engine, onOpenRealm }: { engine: EngineApi; onOpenRe
 
           return (
             <>
-              {totals.kind === 'unknown' && <LeftOut line={t.unreadable.totals(totals.line, totals.count)} open={totals.open} onOpen={onOpenRealm} />}
               <div class="hoard-grid">
-                <Hoard view={view} totals={totals} />
+                <Hoard view={view} totals={totals} onOpenRealm={onOpenRealm} />
                 <YourDragon totals={totals} />
               </div>
               <section class="panel panel-pad" aria-labelledby="badges-h">

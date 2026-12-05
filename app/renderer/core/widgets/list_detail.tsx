@@ -1,5 +1,5 @@
 import type { ComponentChildren, RefObject } from 'preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 
 import { t } from '../../l10n/en'
 import { DETAIL_FLOATS_BELOW, DETAIL_IS_PAGE_BELOW } from '../constants/constants'
@@ -7,7 +7,7 @@ import { useWindowWidth } from './window_width'
 import './list_detail.css'
 
 // One list-and-details layout for every page that shows a list with the
-// picked item's details beside it (Home and Quests). Wide, the details sit
+// picked item's details beside it (Home, Quests and Plan). Wide, the details sit
 // beside the list and stay pinned under the top while the list scrolls, with
 // their own scroll when they're taller than the window. Narrower, they float
 // over the list with a close button; narrowest, they're a page of their own
@@ -100,6 +100,8 @@ type Props = {
   detailClass?: string
   header?: ComponentChildren
   list: ComponentChildren
+  // Null when there's nothing to show, as on Plan before a quest is opened:
+  // the list takes the width and the details stay shut, whatever the window.
   detail: ComponentChildren
   // The way back's text: "‹ " and the page it goes to ("‹ Quests").
   backLabel: string
@@ -149,9 +151,12 @@ export const escapeInDetails = (event: Pick<KeyboardEvent, 'key' | 'defaultPreve
 }
 
 export const ListDetail = ({ layout, page, listClass, detailClass, header, list, detail, backLabel, closeLabel, pickedSelector }: Props) => {
-  const { mode, isOpen, isPaged, isFloating } = layout
+  const { mode, isPaged, isFloating } = layout
+  const hasDetail = detail !== null && detail !== undefined && detail !== false
+  const isOpen = layout.isOpen && hasDetail
   const back = useRef<HTMLButtonElement>(null)
   const details = useRef<HTMLDivElement>(null)
+  const root = useRef<HTMLElement>(null)
   const isListShown = !(isPaged && isOpen)
   // Floating, the details are a sheet over the list: what they cover can't
   // take focus or a press, and a press on the list closes them.
@@ -165,6 +170,33 @@ export const ListDetail = ({ layout, page, listClass, detailClass, header, list,
   const wasFocusInDetails = active !== null && details.current?.contains(active) === true
   const wasFocusInList = active !== null && layout.list.current?.contains(active) === true
   const isFocusLost = () => document.activeElement === null || document.activeElement === document.body
+
+  // Floating, the details start where the list does, so the page's header
+  // and its controls (Plan's views and filters) stay in reach. The sheet
+  // rises no higher than the title strip once the header scrolls away; this
+  // tells it where the list is now, whenever a scroll, a resize or a header
+  // that grows moves it.
+  useLayoutEffect(() => {
+    const ld = root.current
+    if (!isFloatShown || ld === null) return
+    const place = () => {
+      const top = layout.list.current?.getBoundingClientRect().top
+      if (top !== undefined) ld.style.setProperty('--ld-list-top', `${Math.round(top)}px`)
+    }
+    place()
+    document.addEventListener('scroll', place, { capture: true, passive: true })
+    window.addEventListener('resize', place)
+    // jsdom has no ResizeObserver; the app's Chromium always does.
+    const size = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
+    size?.observe(ld)
+
+    return () => {
+      document.removeEventListener('scroll', place, { capture: true })
+      window.removeEventListener('resize', place)
+      size?.disconnect()
+      ld.style.removeProperty('--ld-list-top')
+    }
+  }, [isFloatShown])
 
   // As a page of its own the list is gone, so focus goes to the way back,
   // unless a sheet opened from the details is up: focus stays in it.
@@ -204,6 +236,7 @@ export const ListDetail = ({ layout, page, listClass, detailClass, header, list,
 
   return (
     <main
+      ref={root}
       class={['ld', page, mode === 'side' ? '' : 'floating', isPaged ? 'paged' : ''].filter(name => name !== '').join(' ')}
       onClick={event => {
         // A press on the list behind the sheet lands here, as the list is inert.
@@ -226,7 +259,7 @@ export const ListDetail = ({ layout, page, listClass, detailClass, header, list,
           {list}
         </div>
       )}
-      {layout.isDetailShown && (
+      {layout.isDetailShown && hasDetail && (
         <div
           class={detailClass === undefined ? 'ld-detail' : `ld-detail ${detailClass}`}
           ref={details}

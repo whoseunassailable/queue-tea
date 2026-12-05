@@ -161,7 +161,7 @@ export const MergeReview = ({ engine, realm, id, remotes, onChanged }: { engine:
         </>}
         {op.stage === 'failed' && <p role="status">{t.branches.retained}</p>}
         <details class="merge-log" open><summary>{t.branches.operationLog}</summary><ol>{op.events.map((event, i) => <li key={i}>
-          <time>{new Date(event.at).toLocaleTimeString()}</time> <strong>{t.activity.status[event.status]}</strong><code>{event.command}</code>
+          <time dateTime={new Date(event.at).toISOString()}>{t.branches.logAt(event.at)}</time> <strong>{t.activity.status[event.status]}</strong><code>{event.command}</code>
           {event.output && <pre class="live-terminal" role="log" aria-label={t.branches.operationOutput}>{event.output}</pre>}
         </li>)}</ol></details>
         <div class="q-actions">

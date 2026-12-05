@@ -16,7 +16,7 @@ import { useWindowWidth } from '../../../../core/widgets/window_width'
 import { t } from '../../../../l10n/en'
 import type { ReadableView } from '../../../workspace/state_management/workspace_store'
 import { dayName } from '../../../../core/domain/format'
-import { captureOf, dailyBodyOf, dayError, folderKeyOf, folderNameError, folderPageOf, foldersOf, isDay, journalOf, localDay, questLinesOf, whenOf } from '../../domain/notes_view'
+import { byName, captureOf, dailyBodyOf, dayError, folderKeyOf, folderNameError, folderPageOf, foldersOf, isDay, journalOf, localDay, questLinesOf, whenOf } from '../../domain/notes_view'
 import { useNotesAsks } from '../state_management/notes_asks'
 import { useBrewDrag } from '../state_management/brew_drag'
 import { useBrewMood } from '../state_management/brew_mood'
@@ -366,7 +366,7 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
   const isEmpty = live.length === 0 && shown === 'notes'
   const today = localDay(new Date())
   const yesterday = localDay(new Date(Date.now() - 86_400_000))
-  const folders = [...new Set(live.map(note => note.folder))].sort()
+  const folders = [...new Set(live.map(note => note.folder))].sort(byName)
   const pageNotes = listed.groups.flatMap(group => group.visible)
   const focusId = pageNotes.some(note => note.id === open?.id) ? open?.id : pageNotes[0]?.id
   const turnPage = (by: number) => {

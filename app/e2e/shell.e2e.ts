@@ -8,6 +8,8 @@ import type { ElectronApplication, Page } from '@playwright/test'
 import type { ProjectRecord, Task } from '../../types'
 import { TITLE_BAR_PX } from '../shared/window_chrome'
 
+import { drawnFaces } from './rendered_fonts'
+
 const APP = join(__dirname, '..')
 const KEY = 'demo-abc123'
 const SHOTS = process.env.QUEUE_TEA_SHOTS
@@ -192,6 +194,16 @@ test('the HUD row drags the window between its chips, and each chip stays pressa
   })
 
   expect(regions).toEqual({ row: 'drag', chips: ['no-drag'] })
+})
+
+test("the HUD's level badge draws its figures from Nunito Sans", async () => {
+  // Marcellus draws 1 as I and 0 as O. Every record here reads, so the badge
+  // always has a level to show.
+  await expect(page.locator('.hud .lvl-badge')).toHaveText(/\d/)
+  const faces = await drawnFaces(page, '.hud .lvl-badge')
+
+  expect(faces.figures).toBeGreaterThan(0)
+  expect(faces.body).toBeGreaterThanOrEqual(faces.figures)
 })
 
 test('below 1180 px the detail floats over the list, and closes', async () => {

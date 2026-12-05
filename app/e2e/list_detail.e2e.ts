@@ -58,10 +58,13 @@ const TASKS = [
   }),
 ]
 
-// Each page on the layout, with the list item that picks a quest and its title.
-const PAGES = [
+// Each page on the layout, with the list item that picks a quest and its
+// title, or null where the item is the title itself.
+const PAGES: { name: string; hash: string; item: string; title: string | null }[] = [
   { name: 'Home', hash: '#/home', item: '.hcard .hc-pick', title: '.hc-title' },
   { name: 'Quests', hash: '#/quests', item: '.qrow-open', title: '.qc-title' },
+  { name: 'Plan backlog', hash: '#/plan', item: '.pl-title', title: null },
+  { name: 'Plan board', hash: '#/plan/board', item: '.pl-card-title', title: null },
 ]
 
 test.beforeAll(async () => {
@@ -87,14 +90,14 @@ const sizeTo = async (width: number) => {
 
 // Opens the page at the top of its list and picks a waiting quest near the
 // top, so a scroll carries its row out of sight. Gives back the row and its title.
-const pickSecond = async (hash: string, item: string, title: string) => {
+const pickSecond = async (hash: string, item: string, title: string | null) => {
   await page.evaluate(h => {
     window.location.hash = h
   }, hash)
   await page.locator('.main').evaluate(main => main.scrollTo(0, 0))
   const picked = page.locator(item).nth(1)
   // Without the main quest's ★, which the details show as a tag of their own.
-  const name = (await picked.locator(title).textContent())!.replace('★', '').trim()
+  const name = (await (title === null ? picked : picked.locator(title)).textContent())!.replace('★', '').trim()
   await picked.click()
 
   return { picked, name }
@@ -129,6 +132,56 @@ for (const width of [1440, 1100, 900]) {
       await expect(page.locator('.ld-detail')).toContainText(picked)
     })
   }
+}
+
+// Floating, Plan's details start under its header, which holds the view
+// switch, Filters and saved views, and rise only to the title strip once the
+// header has scrolled away.
+for (const width of [1100, 900]) {
+  for (const { name, hash, item } of PAGES.filter(p => p.name.startsWith('Plan'))) {
+    test(`at ${width} px, ${name}'s floating plan starts under the page header, so its views and filters stay in reach`, async () => {
+      await sizeTo(width)
+      await pickSecond(hash, item, null)
+      const float = page.locator('.ld-detail')
+      await expect(float).toBeVisible()
+      const header = (await page.locator('.page-h').boundingBox())!
+      const topOf = async () => (await float.boundingBox())!.y
+
+      await expect.poll(topOf).toBeGreaterThanOrEqual(header.y + header.height)
+      // A trial click fails if anything covers the button.
+      await page.getByRole('button', { name: 'Board', exact: true }).click({ trial: true })
+      await page.getByRole('button', { name: 'Filters', exact: true }).click({ trial: true })
+
+      await page.locator('.main').evaluate(main => main.scrollTo(0, main.scrollHeight))
+      const strip = (await page.getByTestId('title-bar').boundingBox())!
+      await expect.poll(topOf).toBeLessThan(header.y + header.height)
+      expect(await topOf()).toBeGreaterThanOrEqual(strip.y + strip.height)
+    })
+  }
+}
+
+test('at 1100 px, with a plan open over the backlog, Board still switches to the board', async () => {
+  await sizeTo(1100)
+  await pickSecond('#/plan', '.pl-title', null)
+  await expect(page.locator('.ld-detail')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Board', exact: true }).click()
+
+  await expect(page.locator('.pl-board')).toBeVisible()
+})
+
+for (const width of [1440, 1100]) {
+  test(`at ${width} px, the board marks the card whose plan is open, as the backlog marks its row`, async () => {
+    await sizeTo(width)
+    const { name: picked } = await pickSecond('#/plan/board', '.pl-card-title', null)
+    await expect(page.locator('.ld-detail')).toContainText(picked)
+
+    const open = page.locator('.pl-card.open')
+    await expect(open).toHaveCount(1)
+    await expect(open).toHaveAttribute('aria-current', 'true')
+    await expect(open.locator('.pl-card-title')).toHaveText(picked)
+    await expect(page.locator('.pl-card[aria-current]')).toHaveCount(1)
+  })
 }
 
 for (const { name, hash, item, title } of PAGES) {
@@ -398,4 +451,30 @@ test('a taste sheet opened from the details at 1440 px stays open at 1100 px, ov
   // Esc giving focus back to Review findings is #58's, covered by its taste-sheet test.
   await sheet.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(sheet).toHaveCount(0)
+})
+
+for (const width of [1440, 1100]) {
+  test(`at ${width} px, Escape closes the plan on Plan and focus goes back to the picked row`, async () => {
+    await sizeTo(width)
+    const { name: picked } = await pickSecond('#/plan', '.pl-title', null)
+    await expect(page.locator('.ld-detail')).toContainText(picked)
+
+    await page.keyboard.press('Escape')
+
+    await expect(page.locator('.ld-detail')).toHaveCount(0)
+    await expect(page.locator('.pl-title').nth(1)).toBeFocused()
+  })
+}
+
+test('Plan keeps a plan opened in the backlog out of the board', async () => {
+  await sizeTo(1440)
+  const { name: picked } = await pickSecond('#/plan', '.pl-title', null)
+  await expect(page.locator('.ld-detail')).toContainText(picked)
+
+  await page.evaluate(() => {
+    window.location.hash = '#/plan/board'
+  })
+
+  await expect(page.locator('.pl-board')).toBeVisible()
+  await expect(page.locator('.ld-detail')).toHaveCount(0)
 })

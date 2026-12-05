@@ -6,6 +6,7 @@ import { _electron as electron, expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from '@playwright/test'
 
 import { brewQuestDrafts, plantBrewQuest } from './fake_brewquest'
+import { drawnFaces } from './rendered_fonts'
 
 // The Notes tab end to end: notes are real Markdown files in the home folder,
 // and BrewQuest files quests into the realm's real record.
@@ -422,6 +423,28 @@ test('the picker links a quest by id, saves it in Markdown and opens that quest 
   await link.click()
   expect(page.url()).toContain('#/quests')
   await expect(page.getByRole('complementary', { name: 'Quest details' }).getByRole('heading', { name: 'Write the report' })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test("a note's title and headings draw their figures from Nunito Sans, not Marcellus' I and O", async () => {
+  await page.keyboard.press('Meta+6')
+  const capture = page.getByLabel('Jot an idea')
+  await capture.fill('Note 1')
+  await capture.press('Meta+Enter')
+  await expect(page.getByLabel('Title *')).toHaveValue('Note 1')
+  const body = page.getByRole('combobox', { name: 'Note' })
+  await body.fill('## Step 1 of 30')
+  await expect(page.getByText(/^Saved \d\d:\d\d$/)).toBeVisible()
+
+  const title = await drawnFaces(page, '#nt-title')
+  expect(title).toEqual({ body: 1, title: 5, figures: 1 })
+
+  await page.getByRole('button', { name: 'Read', exact: true }).click()
+  await expect(page.locator('.nt-md-h')).toHaveText('Step 1 of 30')
+  const heading = await drawnFaces(page, '.nt-md-h')
+  expect(heading.body).toBe(heading.figures)
+  expect(heading.title).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'Write', exact: true }).click()
   expect(errors).toEqual([])
 })
 

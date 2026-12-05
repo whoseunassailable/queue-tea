@@ -94,6 +94,15 @@ Every view that waits uses the three panels in `app/renderer/core/widgets/states
 
 Notes keeps its own failed panel, which adds a ✕ and **Show in Finder** under the same title, line and actions. The panels are covered by `app/renderer/core/widgets/states.spec.tsx`.
 
+## Buttons and card grids
+
+- **One size for a secondary action in a card.** A row's action, a card's tools and a card's own small action (Show in Finder, Add account…, Fit width, + Child) are `.chip-btn`, 28 px. `.btn`, 36 px, is for a page header's actions, a sheet or dialog's actions, and a card's closing actions beside its primary (Review work, Open terminal). `.chip-btn` is also the chip that filters or toggles.
+- **No holes in a card grid.** Two cards side by side on the Hoard stretch to one height, with each card's bar at its foot. Badges fill every row, the last one too, and start at the top so their titles line up. Settings stacks its cards in columns, so a short card never leaves a hole beside a tall one.
+- **A locked dragon stage** is a grey dragon in a dashed tile on every sky, rather than the gold dragon faded, which vanished into the day sky's cream cards.
+- **The sky dial's marks are drawn,** at one size and line weight, not typed glyphs that depend on a font.
+
+`e2e/card_grids.e2e.ts` checks these at 1440, 1100 and 900 px.
+
 ## Toolbar order
 
 Home ⌘1, Plan ⌘2, Quests ⌘3, Designs ⌘4, Branches ⌘5, Notes ⌘6, Chronicle ⌘7; ⌘8 and ⌘9 are free. Mana is part of the Chronicle, and `#/mana` opens it. Calendar is Plan's third view, at `#/plan/calendar`, and `#/calendar` opens it. The order is one list, `TAB_ORDER` in `app/shared/tabs.ts`, which the tabs, the palette's Go to and the View menu all number from, so they can't disagree.

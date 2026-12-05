@@ -111,6 +111,18 @@ describe('Settings', () => {
 
     await waitFor(() => expect(engine.showRecord).toHaveBeenCalledWith('a-000001'))
   })
+
+  it('draws every secondary action in its cards at one size', async () => {
+    await open('/settings')
+    await screen.findByText('a-000001.json')
+    await screen.findByRole('button', { name: t.github.add })
+
+    const cards = Array.from(document.querySelectorAll('main .set-grid > section'))
+    // Switches and segmented choices are controls, not actions.
+    const actions = cards.flatMap(card => Array.from(card.querySelectorAll('button'))).filter(button => !button.matches('.switch') && button.closest('.seg') === null)
+    expect(actions.length).toBeGreaterThan(4)
+    for (const button of actions) expect(button.className, button.textContent ?? '').toMatch(/\bchip-btn\b/)
+  })
 })
 
 describe('the task log path in Settings', () => {

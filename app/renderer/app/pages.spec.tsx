@@ -322,7 +322,7 @@ describe('Chronicle: right now', () => {
     expect(await screen.findByRole('img', { name: t.mana.orbLabel(38) })).toBeTruthy()
     expect(screen.getByRole('heading', { name: t.mana.orb })).toBeTruthy()
     expect(t.mana.orb).toBe('Mana · all realms')
-    expect(screen.getByText(t.mana.used(62, null))).toBeTruthy()
+    expect(screen.getByText(t.mana.used(62))).toBeTruthy()
   })
 
   it('says the allowance is unknown with nothing reported', async () => {
@@ -333,10 +333,41 @@ describe('Chronicle: right now', () => {
     expect(screen.queryByRole('img', { name: /allowance left/ })).toBeNull()
   })
 
-  it('marks a figure as the last one seen', async () => {
+  it('reads an old figure as used, like a live one, and says in the note when it was seen', async () => {
     await open('/chronicle', { readMana: async () => mana({ allowance: { percent: 62, resetsAt: null, seenAt: new Date(2026, 9, 27, 15, 10).getTime(), isStale: true } }) })
 
-    expect(await screen.findByText(t.mana.lastSeen(62, '15:10'))).toBeTruthy()
+    const figure = await screen.findByText('62% used')
+    expect(figure.classList.contains('mana-used')).toBe(true)
+    const seen = screen.getByText('Last seen at 15:10.')
+    expect(seen.closest('.card-note')?.classList.contains('stale')).toBe(true)
+    expect(figure.textContent).not.toMatch(/seen/i)
+    expect(screen.getByText(t.mana.left)).toBeTruthy()
+  })
+
+  it('keeps the figure apart from when the allowance refills, which is its own line, and only while live', async () => {
+    const resetsAt = new Date(2026, 9, 27, 18, 5).toISOString()
+    await open('/chronicle', { readMana: async () => mana({ allowance: { ...MANA.allowance!, percent: 62, resetsAt } }) })
+
+    const figure = await screen.findByText(t.mana.used(62))
+    expect(figure.textContent).toBe('62% used')
+    const refills = screen.getByText(t.mana.refills('18:05'))
+    expect(refills.classList.contains('mana-refills')).toBe(true)
+    expect(figure.contains(refills)).toBe(false)
+  })
+
+  it('leaves out the refill time when the reading is old', async () => {
+    const resetsAt = new Date(2026, 9, 27, 18, 5).toISOString()
+    await open('/chronicle', { readMana: async () => mana({ allowance: { percent: 62, resetsAt, seenAt: new Date(2026, 9, 27, 15, 10).getTime(), isStale: true } }) })
+
+    expect(await screen.findByText('62% used')).toBeTruthy()
+    expect(document.querySelector('.mana-refills')).toBeNull()
+  })
+
+  it('says where a live figure came from in the note', async () => {
+    await open('/chronicle')
+
+    const from = await screen.findByText(t.mana.from('17:48'))
+    expect(from.closest('.card-note')?.classList.contains('stale')).toBe(false)
   })
 
   it('shows the rules with the session\'s own values', async () => {

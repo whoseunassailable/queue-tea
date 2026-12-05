@@ -46,8 +46,8 @@ export const FailedRecord = ({ view, letterKeys, isSheetOpen, onRestore, onRetry
             {t.settings.showInFinder}
           </button>
         </div>
+        <p class="card-note">{`${t.failedRecord.noChange(view.name)} ${t.failedRecord.others}`}</p>
       </section>
-      <p class="hint">{`${t.failedRecord.noChange(view.name)} ${t.failedRecord.others}`}</p>
     </main>
   )
 }

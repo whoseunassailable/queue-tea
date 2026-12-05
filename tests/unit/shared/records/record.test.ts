@@ -110,12 +110,34 @@ test('a copy that fails says so', async () => {
 })
 
 test('why a record cannot be read: bad JSON, a newer Queue-tea, or not a record', () => {
-  expect(whyUnreadable('{bad').reason).toMatch(/^it isn't valid JSON \(.+\)$/)
+  expect(whyUnreadable('{bad').reason).toBe("it isn't valid JSON (line 1, column 2)")
   expect(whyUnreadable(json({ ...emptyRecord('p', '/p'), version: 3 as 1 }))).toEqual({
     reason: 'it was written by a newer Queue-tea (record version 3); update Queue-tea to read it',
     isNewer: true,
   })
   expect(whyUnreadable('[1, 2]')).toEqual({ reason: "it isn't a Queue-tea record", isNewer: false })
+})
+
+test('bad JSON says the line and column it goes wrong at, never the parser’s words, which are passed on to log', () => {
+  const why = whyUnreadable('{ not json')
+
+  expect(why.reason).toBe("it isn't valid JSON (line 1, column 3)")
+  expect(why.parserError).toBeDefined()
+  expect(why.reason).not.toContain(why.parserError!)
+  expect(whyUnreadable('{\n  "a": 1,\n  "b": ]\n}').reason).toBe("it isn't valid JSON (line 3, column 8)")
+  expect(whyUnreadable('{"tasks": [').reason).toBe("it isn't valid JSON (line 1, column 12)")
+  expect(whyUnreadable('[1, 2]').parserError).toBeUndefined()
+})
+
+test('a broken record’s parser message goes to the log, and its reason names only the place', async () => {
+  const mem = memoryHost({ files: { [FILE]: '{ not json' } })
+  const logged: string[] = []
+
+  const problem = await readProblem(mem.host, FILE, text => logged.push(text))
+
+  expect(problem?.reason).toBe("it isn't valid JSON (line 1, column 3)")
+  expect(logged).toHaveLength(1)
+  expect(logged[0]).toContain(`record ${FILE} isn't valid JSON: `)
 })
 
 test('each write keeps the record it replaced as the last good copy', async () => {

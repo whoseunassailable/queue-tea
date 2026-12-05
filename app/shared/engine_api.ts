@@ -168,11 +168,19 @@ export type GameState = {
   badges: Badge[]
 }
 
-// What the HUD draws: the game, and the mana from the newest session.
-export type GameView = GameState & { allowance: Allowance | null }
+// A realm whose record can't be read, named so a screen can say which and
+// open it, where the record can be put right.
+export type RealmRef = { key: string; name: string }
 
-// unreadable counts the records left out because they can't be read.
-export type HoardView = { game: GameState; realms: { key: string; name: string; victories: number; gold: number }[]; unreadable: number }
+// What the HUD draws: the game, and the mana from the newest session.
+// unreadable names the records the game couldn't count: while there are any,
+// the game's totals are unknown, not the sum of the rest.
+export type GameView = GameState & { allowance: Allowance | null; unreadable: RealmRef[] }
+
+// unreadable names the records left out because they can't be read; the
+// game's totals are unknown while there are any, and the realms that read
+// still show their own gold.
+export type HoardView = { game: GameState; realms: { key: string; name: string; victories: number; gold: number }[]; unreadable: RealmRef[] }
 
 export type DayTime = { day: string; onQuests: number; elsewhere: number }
 
@@ -219,8 +227,9 @@ export type ChronicleWeek = {
   isThisWeek: boolean
 }
 // others names the other realms that have time this week, for one realm's
-// chronicle; it's empty across all realms.
-export type ChronicleView = ChronicleWeek & { unreadable: number; others: string[] }
+// chronicle; it's empty across all realms. unreadable names the records left
+// out of the week's figures.
+export type ChronicleView = ChronicleWeek & { unreadable: RealmRef[]; others: string[] }
 
 export type ManaActive = { title: string; isBoss: boolean; minutes: number; understandingMessages: number; improvingMessages: number; filesRead: number; filesChanged: number }
 export type ManaLines = { added: number; removed: number; since: string }
@@ -387,6 +396,9 @@ export type Victory = {
   hoard: number
   stage: Stage
   newBadges: BadgeId[]
+  // Other records that couldn't be read: the level, hoard, stage and badges
+  // above leave them out, so the panel doesn't show them.
+  unreadable: RealmRef[]
 }
 
 // logFailedAt is the path when the row couldn't be written; the win stands.

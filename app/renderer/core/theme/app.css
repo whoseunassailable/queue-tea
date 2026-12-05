@@ -1015,6 +1015,12 @@ body,
   filter: hue-rotate(-140deg) saturate(1.3);
 }
 
+/* "Unknown" sits where the Hoard's gold figure goes, at its size, in the
+   muted ink, so it reads as a word and not as an amount. */
+.rm .gold-big.unknown {
+  color: var(--ink3);
+}
+
 .rm .stage-dragon {
   display: block;
   line-height: 0;
@@ -1562,6 +1568,11 @@ body,
 
   .rm .hud-chip .hud-sub {
     display: none;
+  }
+
+  /* An unknown level keeps its second line: it's the one that says why. */
+  .rm .hud-chip.lvl.unknown .road-hook {
+    display: block;
   }
 
   .rm .hud-chip.lvl {

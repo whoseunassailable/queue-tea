@@ -97,6 +97,12 @@ const Content = ({ state, workspace, engine, route, edits, flows, actionsFor, sh
   }, [route])
   const isCovered = sheet !== null || isPaletteOpen
   const { projects, project, game, selected } = state
+  // A realm whose record can't be read, opened from a page's line about it: its
+  // own page says why and how to put it right.
+  const openRealm = (key: string) => {
+    void workspace.pick(key)
+    window.location.hash = hrefOf(ROUTES.home)
+  }
   // These don't belong to a realm, so they don't wait for one to be picked.
   if (route === ROUTES.guild || route === ROUTES.guildTeacide) {
     const row = projects.status === 'ready' ? projects.data.find(p => p.key === selected) : undefined
@@ -120,7 +126,7 @@ const Content = ({ state, workspace, engine, route, edits, flows, actionsFor, sh
 
     return <GuildPage engine={engine} realm={realm} onCopy={onCopy} />
   }
-  if (route === ROUTES.hoard) return <HoardPage engine={engine} />
+  if (route === ROUTES.hoard) return <HoardPage engine={engine} onOpenRealm={openRealm} />
   if (route === ROUTES.library) return <LibraryPage engine={engine} />
   if (route === ROUTES.settings) {
     return <SettingsPage engine={engine} selected={selected} settings={state.settings} onChange={patch => void workspace.changeSettings(patch)} onCopy={onCopy} onShow={key => void realms.show(key)} onInstall={realms.install} onConnect={onConnect} />
@@ -173,6 +179,7 @@ const Content = ({ state, workspace, engine, route, edits, flows, actionsFor, sh
         scope={state.settings.chronicleScope}
         onScope={chronicleScope => void workspace.changeSettings({ chronicleScope })}
         onFollowUp={title => onSheet({ kind: 'new', parentId: null, title })}
+        onOpenRealm={openRealm}
       />
     )
   }
@@ -491,7 +498,7 @@ export const App = ({ workspace, engine }: { workspace: Workspace; engine: Engin
               ),
             )}
           </nav>}
-          <Hud game={state.game} quest={questAheadOf(readable)} onRetry={() => void workspace.refresh()}>
+          <Hud game={state.game} quest={questAheadOf(readable)} onRetry={() => void workspace.refresh()} onOpenRealm={pickRealm}>
             {readable !== null && <GithubChip login={state.settings.realmAccounts[readable.key] ?? null} onOpen={() => setConnecting(readable)} />}
           </Hud>
           <SkyDial sky={state.settings.sky} onPick={sky => void workspace.setSky(sky)} />

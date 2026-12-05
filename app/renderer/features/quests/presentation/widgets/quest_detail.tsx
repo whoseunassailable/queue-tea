@@ -56,7 +56,7 @@ const EditableTitle = ({ title, onSave }: { title: string; onSave: (title: strin
   }
   if (draft === null) {
     return (
-      <h2 class="d-title">
+      <h2 class="d-title" tabIndex={-1}>
         <button type="button" class="title-btn" aria-label={t.actions.editTitle(title)} onClick={() => setDraft(title)}>
           {title}
         </button>

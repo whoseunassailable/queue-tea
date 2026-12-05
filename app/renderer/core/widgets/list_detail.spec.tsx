@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact'
+import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { DETAIL_FLOATS_BELOW, DETAIL_IS_PAGE_BELOW } from '../constants/constants'
 import { ListDetail, listDetailModeOf, useListDetail } from './list_detail'
+import { Portal } from './portal'
 
 afterEach(cleanup)
 
@@ -19,8 +21,46 @@ const resize = (width: number) =>
 
 beforeEach(() => setWidth(1440))
 
+// A modal sheet opened from the details and drawn on the app's root, as the
+// taste sheet is: focus goes into it, and Close gives it back to its opener.
+const SheetBody = ({ onClose }: { onClose: () => void }) => {
+  const first = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => first.current?.focus(), [])
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Review sheet">
+      <button type="button" ref={first} onClick={onClose}>
+        Close the sheet
+      </button>
+    </div>
+  )
+}
+
+const Sheet = () => {
+  const [isOpen, setOpen] = useState(false)
+  const opener = useRef<HTMLButtonElement>(null)
+
+  return (
+    <>
+      <button type="button" ref={opener} onClick={() => setOpen(true)}>
+        Review
+      </button>
+      {isOpen && (
+        <Portal>
+          <SheetBody
+            onClose={() => {
+              setOpen(false)
+              opener.current?.focus()
+            }}
+          />
+        </Portal>
+      )}
+    </>
+  )
+}
+
 // A page on the layout: two items to pick, and the picked one's details.
-const Page = ({ isInitiallyOpen = false }: { isInitiallyOpen?: boolean }) => {
+const Page = ({ isInitiallyOpen = false, withTitle = false, withSheet = false }: { isInitiallyOpen?: boolean; withTitle?: boolean; withSheet?: boolean }) => {
   const layout = useListDetail(isInitiallyOpen)
 
   return (
@@ -35,15 +75,34 @@ const Page = ({ isInitiallyOpen = false }: { isInitiallyOpen?: boolean }) => {
       header={<h1>Demo</h1>}
       list={
         <>
-          <button type="button" class="picked" onClick={layout.open}>
+          <button type="button" class="picked" onClick={() => layout.open()}>
             First
           </button>
-          <button type="button" onClick={layout.open}>
+          <button type="button" onClick={() => layout.open()}>
             Second
           </button>
         </>
       }
-      detail={<aside class="detail">Details of First</aside>}
+      detail={
+        <aside class="detail">
+          {withTitle && (
+            <h2 tabIndex={-1} class="d-title">
+              First
+            </h2>
+          )}
+          Details of First
+          {withSheet && <Sheet />}
+          {withTitle && (
+            <>
+              <select aria-label="Difficulty">
+                <option>Medium</option>
+              </select>
+              <input type="checkbox" aria-label="Done" />
+              <textarea aria-label="Description" />
+            </>
+          )}
+        </aside>
+      }
     />
   )
 }
@@ -108,8 +167,11 @@ describe('the list-and-details layout', () => {
 
     expect(list()).toBeNull()
     expect(detail()).toBeTruthy()
-    const back = screen.getByRole('button', { name: '‹ Demo' })
-    expect(back.classList.contains('detail-back')).toBe(true)
+    // A chip inside the details, named for where it goes.
+    const back = screen.getByRole('button', { name: 'Back to Demo' })
+    expect(back.classList.contains('chip-btn')).toBe(true)
+    expect(back.textContent).toBe('‹ Demo')
+    expect(detail()?.firstElementChild).toBe(back)
     expect(document.activeElement).toBe(back)
 
     fireEvent.click(back)
@@ -126,10 +188,189 @@ describe('the list-and-details layout', () => {
     expect(document.activeElement).toBe(document.body)
   })
 
+  // A press takes focus to the button first, as Chromium's does.
+  const pressReview = () => {
+    const review = screen.getByRole('button', { name: 'Review' })
+    review.focus()
+    fireEvent.click(review)
+  }
+
+  // The sheet is the details' own: shut, they'd take it with them.
+  for (const width of [1000, 800]) {
+    it(`keeps the details open on crossing to ${width} px while a sheet opened from them is up, and Close gives focus back to its opener`, async () => {
+      render(<Page withSheet />)
+      pressReview()
+      const sheet = () => screen.queryByRole('dialog', { name: 'Review sheet' })
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close the sheet' }))
+
+      await resize(width)
+      expect(detail()).toBeTruthy()
+      expect(sheet()).toBeTruthy()
+      // Focus stays in the sheet, not on the way back or the page.
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close the sheet' }))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close the sheet' }))
+      expect(sheet()).toBeNull()
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Review' }))
+    })
+  }
+
+  it('shuts the details on the crossing once the sheet opened from them has closed', async () => {
+    render(<Page withSheet isInitiallyOpen />)
+    pressReview()
+    fireEvent.click(screen.getByRole('button', { name: 'Close the sheet' }))
+    await resize(1000)
+
+    expect(detail()).toBeNull()
+  })
+
   it('can open already open, for a page reached with an item picked', () => {
     setWidth(1000)
     render(<Page isInitiallyOpen />)
 
     expect(detail()).toBeTruthy()
+  })
+
+  // A click with no pointer is Enter or Space on the item; a mouse's has detail 1.
+  const byKeys = (name: string) => fireEvent.click(screen.getByRole('button', { name }), { detail: 0 })
+  const byMouse = (name: string) => fireEvent.click(screen.getByRole('button', { name }), { detail: 1 })
+  const title = () => document.querySelector('.d-title')
+
+  it('wide, opened from the keyboard, takes focus to the details\' title, and Esc gives it back to the picked item', () => {
+    render(<Page withTitle />)
+
+    byKeys('First')
+    expect(document.activeElement).toBe(title())
+
+    fireEvent.keyDown(title()!, { key: 'Escape' })
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'First' }))
+  })
+
+  it('wide, Esc on a select or a box in the details gives focus back to the picked item', () => {
+    render(<Page withTitle />)
+    byKeys('First')
+
+    for (const name of ['Difficulty', 'Done']) {
+      const control = screen.getByRole(name === 'Done' ? 'checkbox' : 'combobox', { name })
+      control.focus()
+      fireEvent.keyDown(control, { key: 'Escape' })
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'First' }))
+    }
+  })
+
+  it('wide, the page\'s own Esc never hears an Esc that leaves the details, so a select and a box do the same thing', () => {
+    render(<Page withTitle />)
+    byKeys('First')
+    const heard: string[] = []
+    const onKey = (event: KeyboardEvent) => heard.push(event.key)
+    window.addEventListener('keydown', onKey)
+
+    for (const control of [screen.getByRole('combobox', { name: 'Difficulty' }), screen.getByRole('checkbox', { name: 'Done' })]) {
+      control.focus()
+      fireEvent.keyDown(control, { key: 'Escape' })
+    }
+    window.removeEventListener('keydown', onKey)
+
+    expect(heard).toEqual([])
+    expect(detail()).not.toBeNull()
+  })
+
+  it('floating, the page still hears the Esc that closes the details, for what else its own Esc does', () => {
+    setWidth(1100)
+    render(<Page withTitle />)
+    byKeys('Second')
+    const heard: string[] = []
+    const onKey = (event: KeyboardEvent) => heard.push(event.key)
+    window.addEventListener('keydown', onKey)
+
+    const box = screen.getByRole('checkbox', { name: 'Done' })
+    box.focus()
+    fireEvent.keyDown(box, { key: 'Escape' })
+    window.removeEventListener('keydown', onKey)
+
+    expect(heard).toEqual(['Escape'])
+    expect(detail()).toBeNull()
+  })
+
+  it('Esc in a text field takes focus to the details\' title, and a second Esc leaves them', () => {
+    setWidth(1100)
+    render(<Page withTitle />)
+    byKeys('Second')
+    const field = screen.getByRole('textbox', { name: 'Description' })
+    field.focus()
+
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(document.activeElement).toBe(title())
+    expect(detail()).not.toBeNull()
+
+    fireEvent.keyDown(title()!, { key: 'Escape' })
+    expect(detail()).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'First' }))
+  })
+
+  it('floating, Esc on a select in the details closes them', () => {
+    setWidth(1100)
+    render(<Page withTitle />)
+    byKeys('Second')
+    const select = screen.getByRole('combobox', { name: 'Difficulty' })
+    select.focus()
+
+    fireEvent.keyDown(select, { key: 'Escape' })
+    expect(detail()).toBeNull()
+  })
+
+  it('wide, opened with the mouse, leaves focus where the press put it', () => {
+    render(<Page withTitle />)
+
+    byMouse('First')
+    expect(document.activeElement).not.toBe(title())
+  })
+
+  it('floating, opened from the keyboard, takes focus to the title and leaves the covered list inert until they close', () => {
+    setWidth(1100)
+    render(<Page withTitle />)
+
+    byKeys('Second')
+    expect(document.activeElement).toBe(title())
+    expect(list()?.hasAttribute('inert')).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close the details' }))
+    expect(list()?.hasAttribute('inert')).toBe(false)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'First' }))
+  })
+
+  it('floating, a press on the list behind the details closes them', () => {
+    setWidth(1100)
+    render(<Page withTitle />)
+    byMouse('Second')
+
+    fireEvent.click(root())
+    expect(detail()).toBeNull()
+  })
+
+  it('opened by a call that says it was the keyboard\'s, as Enter with no row focused does, takes focus to the title, focusable or not', () => {
+    const Opener = () => {
+      const layout = useListDetail()
+
+      return (
+        <ListDetail
+          layout={layout}
+          page="demo"
+          backLabel="‹ Demo"
+          closeLabel="Close the details"
+          list={
+            <button type="button" onClick={() => layout.open(true)}>
+              Open
+            </button>
+          }
+          // A pane whose title has no tabIndex of its own is given one.
+          detail={<h2 class="d-title">Title</h2>}
+        />
+      )
+    }
+    render(<Opener />)
+
+    byMouse('Open')
+    expect(document.activeElement).toBe(title())
   })
 })

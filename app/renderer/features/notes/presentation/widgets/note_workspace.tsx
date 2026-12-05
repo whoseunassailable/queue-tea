@@ -12,6 +12,7 @@ import { ask } from '../../../../core/api/engine_client'
 import { NOTE_AUTOSAVE_MS, NOTE_PICKER_QUEST_ROWS, NOTE_PICKER_ROWS } from '../../../../core/constants/constants'
 import { dayOf } from '../../../../core/domain/format'
 import { Field } from '../../../../core/widgets/field'
+import { escapeInDetails } from '../../../../core/widgets/list_detail'
 import { Spinner } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
 import { t } from '../../../../l10n/en'
@@ -57,7 +58,7 @@ export type Layout = 'wide' | 'mid' | 'narrow'
 // saveRef: how the page saves the open note before it moves notes itself.
 export type NoteMode = 'write' | 'read' | 'graph'
 
-type Props = { engine: EngineApi; realm: string; realmName: string; note: Note; notes: readonly Note[]; folders: string[]; quests: Map<string, QuestLine>; isNew: boolean; held: Held | null; layout: Layout; mode: NoteMode; onMode: (mode: NoteMode) => void; graph: GraphSettings; onGraph: (next: GraphSettings) => void; kept: MutableRef<GraphKept>; onShowList: () => void; saveRef: MutableRef<(() => Promise<boolean>) | null>; actions: NoteActions; brewDrag: BrewDrag; brewMood: BrewMoodState; isBrewRequested: boolean; onBrewHandled: () => void }
+type Props = { engine: EngineApi; realm: string; realmName: string; note: Note; notes: readonly Note[]; folders: string[]; quests: Map<string, QuestLine>; isNew: boolean; held: Held | null; layout: Layout; mode: NoteMode; onMode: (mode: NoteMode) => void; graph: GraphSettings; onGraph: (next: GraphSettings) => void; kept: MutableRef<GraphKept>; onShowList: () => void; onLeave: () => void; saveRef: MutableRef<(() => Promise<boolean>) | null>; actions: NoteActions; brewDrag: BrewDrag; brewMood: BrewMoodState; isBrewRequested: boolean; onBrewHandled: () => void }
 
 const PICKER_WIDTH = 320
 
@@ -159,7 +160,7 @@ const QuestList = ({ note, quests, onOpen }: { note: Note; quests: Map<string, Q
 // One note, open: its editor, what it links to and from, and BrewQuest. Every
 // change saves itself a moment after typing stops, over the file it was read
 // from; a file changed meanwhile stops the saving and asks what to keep.
-export const NoteWorkspace = ({ engine, realm, realmName, note, notes, folders, quests, isNew, held, layout, mode, onMode, graph, onGraph, kept, onShowList, saveRef, actions, brewDrag, brewMood, isBrewRequested, onBrewHandled }: Props) => {
+export const NoteWorkspace = ({ engine, realm, realmName, note, notes, folders, quests, isNew, held, layout, mode, onMode, graph, onGraph, kept, onShowList, onLeave, saveRef, actions, brewDrag, brewMood, isBrewRequested, onBrewHandled }: Props) => {
   const start = held?.change ?? changeOf(note)
   const [draft, setDraft] = useState<NoteChange>(start)
   const [titleText, setTitleText] = useState(start.title)
@@ -455,11 +456,25 @@ export const NoteWorkspace = ({ engine, realm, realmName, note, notes, folders, 
   }
 
   return (
-    <div class={isFloating ? 'nt-open floats' : 'nt-open'}>
+    <div
+      class={isFloating ? 'nt-open floats' : 'nt-open'}
+      onKeyDown={event => {
+        // Esc does here what it does in every page's details: in a text field
+        // it takes focus to the note's title, and from the title, or from
+        // anything else, back to the list. The floating inspector, the link
+        // picker and the sheets keep their own Esc.
+        const escape = escapeInDetails(event, event.currentTarget)
+        if (escape === null) return
+        event.preventDefault()
+        event.stopPropagation()
+        if (escape === 'toTitle' && event.target !== titleBox.current) titleBox.current?.focus()
+        else onLeave()
+      }}
+    >
       <section class="nt-editor panel" aria-label={t.notebook.body} {...brewDrag.target('editor', isLive, () => void brew())}>
         <header class="nt-head">
           {layout === 'narrow' && (
-            <button type="button" id="nt-show-list" class="chip-btn" onClick={onShowList}>
+            <button type="button" id="nt-show-list" class="chip-btn" aria-label={t.narrow.backTo(t.nav.notes)} onClick={onShowList}>
               {t.notebook.showList}
             </button>
           )}
@@ -548,8 +563,9 @@ export const NoteWorkspace = ({ engine, realm, realmName, note, notes, folders, 
             onInput={event => setTitleText((event.target as HTMLInputElement).value)}
             onBlur={commitTitle}
             onKeyDown={event => {
-              if (event.key === 'Escape') {
-                // Esc puts the saved title back.
+              // Esc puts the saved title back, if it was changed; on the saved
+              // title it goes on up, and leaves the note for the list.
+              if (event.key === 'Escape' && (titleText !== latest.current.title || errors.title !== undefined)) {
                 event.stopPropagation()
                 setTitleText(latest.current.title)
                 setErrors(was => ({ ...was, title: undefined }))

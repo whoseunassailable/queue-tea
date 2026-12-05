@@ -82,6 +82,9 @@
 
 /* Below 900 px the details are a page of their own, with a way back. */
 .rm .ld.paged .ld-detail {
+  /* The details panel's own padding (.detail), so the way back lines up with
+     what the panel shows. */
+  --ld-back-inset: var(--space-4h);
   position: static;
   width: 100%;
   max-width: none;
@@ -89,7 +92,40 @@
   box-shadow: none;
 }
 
-.rm .detail-back {
-  flex-basis: 100%;
-  text-align: left;
+/* The way back is a chip in the head of the details' first panel, like
+   Tea-cide's "‹ Guild Hall" in its header: it sits in the panel's top left
+   corner, and the margin under it pulls the panel up behind it, so it never
+   floats bare on the sky. The panel's first line moves down to make room. */
+.rm .ld.paged .ld-detail > .detail-back {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  flex: none;
+  height: var(--control-tab);
+  margin: var(--ld-back-inset) 0 calc(0px - var(--control-tab) - var(--ld-back-inset) - var(--space-3h)) var(--ld-back-inset);
+}
+
+.rm .ld.paged .ld-detail > .detail-back + * > :first-child {
+  margin-top: calc(var(--control-tab) + var(--space-2h));
+}
+
+/* The details' title takes focus when they open from the keyboard. Its mark
+   is a gold bar at its left, as a picked row has, in the panel's padding:
+   a ring round it read like a text box to type in. */
+.rm .ld-detail :is(h1, h2, h3)[tabindex="-1"]:focus-visible {
+  position: relative;
+  outline: none;
+}
+
+.rm .ld-detail :is(h1, h2, h3)[tabindex="-1"]:focus-visible::before {
+  content: '';
+  position: absolute;
+  /* The title's own box, from its top to its bottom, so the bar fits a
+     pane's title of any size the same way, its lines and all. */
+  top: 0;
+  bottom: 0;
+  left: calc(0px - var(--space-2h));
+  width: 3px;
+  border-radius: 2px;
+  background: var(--line);
 }

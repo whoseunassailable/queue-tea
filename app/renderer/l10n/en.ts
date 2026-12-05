@@ -589,7 +589,9 @@ export const t = {
     newNoteKeys: NEW_NOTE_KEYS,
     archivedHeader: 'Archived',
     details: 'Details',
-    showList: 'Notes',
+    // The way back to the list below 900 px, shown like every other page's
+    // ("‹ Quests"); its name is t.narrow.backTo(t.nav.notes).
+    showList: '‹ Notes',
     closeList: 'Close the note list',
     today: (time: string) => `Today ${time}`,
     yesterday: 'Yesterday',
@@ -1426,6 +1428,7 @@ export const t = {
     showRealms: 'Show the realms',
     closeDetail: 'Close the quest details',
     back: '‹ Quests',
+    backTo: (page: string) => `Back to ${page}`,
     section: 'Go to a section',
   },
   notes: {

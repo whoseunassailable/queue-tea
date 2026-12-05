@@ -318,7 +318,7 @@ test('at 1100 px, a press on the list behind the floating details closes them', 
 
 // The taste sheet is drawn from the details: shut on the resize, they'd take
 // it with them and focus would fall to the page.
-test('a taste sheet opened from the details at 1440 px stays open at 1100 px, and Esc gives focus back to Review findings', async () => {
+test('a taste sheet opened from the details at 1440 px stays open at 1100 px, over the details still open, with focus in it', async () => {
   await sizeTo(1440)
   await page.evaluate(() => {
     window.location.hash = '#/quests'
@@ -334,7 +334,7 @@ test('a taste sheet opened from the details at 1440 px stays open at 1100 px, an
   await expect(page.locator('.ld.floating .ld-detail')).toContainText('A quest Tea-cide tasted')
   expect(await sheet.evaluate(box => box.contains(document.activeElement))).toBe(true)
 
-  await page.keyboard.press('Escape')
+  // Esc giving focus back to Review findings is #58's, covered by its taste-sheet test.
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(sheet).toHaveCount(0)
-  await expect(review).toBeFocused()
 })

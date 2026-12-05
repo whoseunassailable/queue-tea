@@ -62,14 +62,22 @@ export const Field = ({ label, value, error, isRequired, isLong, type = 'text', 
   )
 }
 
-// A group of choices with its one error under it.
-export const Group = ({ label, error, children }: { label: string; error?: string | undefined; children: ComponentChildren }) => (
-  <fieldset class="form-group">
-    <legend>{label}</legend>
-    {children}
-    {error !== undefined && <p class="field-error">{error}</p>}
-  </fieldset>
-)
+// A group of choices with its one error under it, which describes the group.
+export const Group = ({ label, error, children }: { label: string; error?: string | undefined; children: ComponentChildren }) => {
+  const errorId = `${useId()}-error`
+
+  return (
+    <fieldset class="form-group" aria-describedby={error === undefined ? undefined : errorId}>
+      <legend>{label}</legend>
+      {children}
+      {error !== undefined && (
+        <p class="field-error" id={errorId}>
+          {error}
+        </p>
+      )}
+    </fieldset>
+  )
+}
 
 export const Pick = ({ name, label, detail, isPicked, onPick }: { name: string; label: string; detail?: string | null | undefined; isPicked: boolean; onPick: () => void }) => (
   <label class="pick">

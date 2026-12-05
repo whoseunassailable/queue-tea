@@ -38,7 +38,7 @@ export const BrewQuestCard = ({ line, drag, mood, onBrew }: { line: string; drag
   </div>
 )
 
-type SheetProps = { engine: EngineApi; realm: string; realmName: string; note: Note; quests: Map<string, QuestLine>; onFiled: (filed: NoteFiled, count: number) => void; onRefresh: () => void; onClose: () => void }
+type SheetProps = { engine: EngineApi; realm: string; realmName: string; note: Note; quests: Map<string, QuestLine>; onFiled: (filed: NoteFiled, count: number) => void; onRefresh: () => void; returnFocus?: () => HTMLElement | null | undefined; onClose: () => void }
 
 // Reading: BrewQuest at work, with what it opened last. failed: the read
 // couldn't even start, so there's nothing to review yet.
@@ -50,7 +50,7 @@ const NO_ERRORS: ReviewErrors = { rows: {}, parents: {} }
 // opens on Claude's reading of the note and the project; whenever that fails
 // the checklist draft is shown with the reason, and "Use the checklist instead"
 // skips the reading.
-export const BrewSheet = ({ engine, realm, realmName, note, quests, onFiled, onRefresh, onClose }: SheetProps) => {
+export const BrewSheet = ({ engine, realm, realmName, note, quests, onFiled, onRefresh, returnFocus, onClose }: SheetProps) => {
   const [withLinked, setWithLinked] = useState(true)
   const [phase, setPhase] = useState<Phase>(() => {
     const kept = keptDraft(engine, realm, note)
@@ -174,7 +174,7 @@ export const BrewSheet = ({ engine, realm, realmName, note, quests, onFiled, onR
   let n = 0
 
   return (
-    <Dialog title={t.notebook.brew.sheet(note.title)} isSheet onCancel={onClose} onSubmit={() => void submit()}>
+    <Dialog title={t.notebook.brew.sheet(note.title)} isSheet returnFocus={returnFocus} onCancel={onClose} onSubmit={() => void submit()}>
       <div class="nt-sheet-head">
         <Robot mood={mood} />
         <div class="nt-sheet-say">

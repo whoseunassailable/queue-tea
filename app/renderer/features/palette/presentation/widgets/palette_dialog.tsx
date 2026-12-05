@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { EngineApi, Reply } from '../../../../../shared/engine_api'
 import type { NotesView } from '../../../../../shared/notes'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
+import { useModalFocus } from '../../../../core/widgets/modal_focus'
 import { Spinner } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
 import { t } from '../../../../l10n/en'
@@ -24,6 +25,8 @@ export const PaletteDialog = ({ engine, input, onClose }: Props) => {
   const [query, setQuery] = useState('')
   const [at, setAt] = useState(0)
   const box = useRef<HTMLInputElement>(null)
+  const dialog = useRef<HTMLDivElement>(null)
+  useModalFocus(dialog)
   useLayoutEffect(() => box.current?.focus(), [])
   const key = input.view?.key ?? null
   const read = useEngineRead(engine, () => (key === null ? Promise.resolve(NO_NOTES) : engine.readNotes(key)), [key])
@@ -66,7 +69,7 @@ export const PaletteDialog = ({ engine, input, onClose }: Props) => {
 
   return (
     <div class="scrim palette-scrim" onClick={event => event.target === event.currentTarget && onClose()}>
-      <div class="palette panel" role="dialog" aria-modal="true" aria-label={t.palette.label}>
+      <div ref={dialog} class="palette panel" role="dialog" aria-modal="true" aria-label={t.palette.label}>
         <input
           ref={box}
           class="input palette-input"

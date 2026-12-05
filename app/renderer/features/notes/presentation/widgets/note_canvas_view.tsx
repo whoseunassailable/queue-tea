@@ -55,7 +55,7 @@ const isControl = (target: EventTarget | null) => target instanceof Element && t
 const leafOf = (path: string) => path.split('/').at(-1) ?? path
 
 // Picks a note or a quest in play, as the [[ picker ranks them.
-const AddCard = ({ notes, quests, onAdd, onClose }: { notes: readonly Note[]; quests: Map<string, QuestLine>; onAdd: (card: NewCard) => void; onClose: () => void }) => {
+const AddCard = ({ notes, quests, onAdd, returnFocus, onClose }: { notes: readonly Note[]; quests: Map<string, QuestLine>; onAdd: (card: NewCard) => void; returnFocus: () => HTMLElement | null; onClose: () => void }) => {
   const [query, setQuery] = useState('')
   const picks = linkPicksOf(notes, quests, query, '', NOTE_PICKER_ROWS, NOTE_PICKER_QUEST_ROWS)
   const options: { key: string; title: string; said: string; sub: string; card: NewCard }[] = [
@@ -68,7 +68,7 @@ const AddCard = ({ notes, quests, onAdd, onClose }: { notes: readonly Note[]; qu
   }
 
   return (
-    <Dialog title={t.notebook.canvas.addCardTitle} onCancel={onClose} onSubmit={() => options[0] !== undefined && add(options[0].card)}>
+    <Dialog title={t.notebook.canvas.addCardTitle} returnFocus={returnFocus} onCancel={onClose} onSubmit={() => options[0] !== undefined && add(options[0].card)}>
       <div class="form-field">
         <label for="nc-find">{t.notebook.canvas.find}</label>
         <input id="nc-find" type="search" class="input" value={query} placeholder={t.notebook.canvas.findPlaceholder} autoComplete="off" onInput={event => setQuery((event.target as HTMLInputElement).value)} />
@@ -98,7 +98,7 @@ const AddCard = ({ notes, quests, onAdd, onClose }: { notes: readonly Note[]; qu
 
 const linkError = (text: string): string | undefined => (text.trim() === '' ? t.notebook.canvas.linkRequired : bookmarkUrlOf(text) === null ? t.notebook.canvas.linkBad : undefined)
 
-const AddLink = ({ onAdd, onClose }: { onAdd: (card: NewCard) => void; onClose: () => void }) => {
+const AddLink = ({ onAdd, returnFocus, onClose }: { onAdd: (card: NewCard) => void; returnFocus: () => HTMLElement | null; onClose: () => void }) => {
   const [text, setText] = useState('')
   const [error, setError] = useState<string | undefined>(undefined)
   const submit = () => {
@@ -110,7 +110,7 @@ const AddLink = ({ onAdd, onClose }: { onAdd: (card: NewCard) => void; onClose: 
   }
 
   return (
-    <Dialog title={t.notebook.canvas.addLinkTitle} onCancel={onClose} onSubmit={submit}>
+    <Dialog title={t.notebook.canvas.addLinkTitle} returnFocus={returnFocus} onCancel={onClose} onSubmit={submit}>
       <Field label={t.notebook.canvas.webLink} isRequired value={text} error={error} onInput={setText} onBlur={() => setError(linkError(text))} />
       <div class="sheet-actions">
         <button type="button" class="btn" onClick={onClose}>
@@ -689,19 +689,15 @@ export const NoteCanvasView = ({ engine, realm, notes, quests, layout, kept, onS
           notes={notes}
           quests={quests}
           onAdd={add}
-          onClose={() => {
-            setAdding(null)
-            addCardButton.current?.focus()
-          }}
+          returnFocus={() => addCardButton.current}
+          onClose={() => setAdding(null)}
         />
       )}
       {adding === 'link' && (
         <AddLink
           onAdd={add}
-          onClose={() => {
-            setAdding(null)
-            addLinkButton.current?.focus()
-          }}
+          returnFocus={() => addLinkButton.current}
+          onClose={() => setAdding(null)}
         />
       )}
     </section>

@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { EngineApi, TasteShot } from '../../../../../shared/engine_api'
 import type { TasteChoice } from '../../../../../../types'
 import { ask } from '../../../../core/api/engine_client'
+import { useModalFocus } from '../../../../core/widgets/modal_focus'
 import { Portal } from '../../../../core/widgets/portal'
 import { Spinner } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
@@ -48,6 +49,7 @@ export const TasteSheet = ({ engine, realm, questId, questTitle, round, rows, sh
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const box = useRef<HTMLDivElement>(null)
+  useModalFocus(box)
   useLayoutEffect(() => {
     box.current?.querySelector<HTMLElement>('.tq-choices button')?.focus()
   }, [])

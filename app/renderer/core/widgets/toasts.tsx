@@ -34,7 +34,8 @@ const Item = ({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number) => v
 }
 
 export const Toasts = ({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) => (
-  <div class="toasts">
+  // Drawn over the scrim, so an open dialog leaves them pressable and read out.
+  <div class="toasts" data-over-dialogs>
     {toasts.map(toast => (
       <Item key={toast.id} toast={toast} onDismiss={onDismiss} />
     ))}

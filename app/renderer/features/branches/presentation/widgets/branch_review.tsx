@@ -90,7 +90,7 @@ const ReviewContents = ({ engine, realm, review, onTarget, onRefresh, onAdopt }:
       {tab === 'checks' && <>
         <p class="hint">{t.branches.checkHint}</p>
         {review.checks.length === 0 ? <p>{t.branches.noChecks}</p> : <ol class="activity-list">{review.checks.map(run => <li key={run.id}>
-          <time>{new Date(run.at).toLocaleString()}</time><strong>{run.name}</strong> <span class={`activity-status ${run.status === 'succeeded' ? 'succeeded' : run.status === 'running' ? 'running' : 'failed'}`}>{t.branches.checkStatus[run.status]}</span>
+          <time dateTime={new Date(run.at).toISOString()}>{t.branches.checkRanAt(run.at)}</time><strong>{run.name}</strong> <span class={`activity-status ${run.status === 'succeeded' ? 'succeeded' : run.status === 'running' ? 'running' : 'failed'}`}>{t.branches.checkStatus[run.status]}</span>
           <code class="activity-subject">{run.command}</code>
           <p class="hint">{t.branches.checkedTree(run.tree.slice(0, 7))}{review.operation?.tree && run.tree !== review.operation.tree ? ` · ${t.branches.staleChecks}` : ''}</p>
           {run.exitCode !== null && <p>{t.branches.exitCode(run.exitCode)}</p>}

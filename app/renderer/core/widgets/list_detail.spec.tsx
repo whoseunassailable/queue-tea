@@ -89,6 +89,23 @@ describe('the list-and-details layout', () => {
     expect(detail()).toBeNull()
   })
 
+  it('floating, tells the details where the list starts, again on every scroll, and forgets it once they close', () => {
+    setWidth(1100)
+    render(<Page />)
+    let top = 240
+    list()!.getBoundingClientRect = () => ({ top }) as DOMRect
+
+    fireEvent.click(screen.getByRole('button', { name: 'Second' }))
+    expect(root().style.getPropertyValue('--ld-list-top')).toBe('240px')
+
+    top = -600
+    fireEvent.scroll(document.body)
+    expect(root().style.getPropertyValue('--ld-list-top')).toBe('-600px')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close the details' }))
+    expect(root().style.getPropertyValue('--ld-list-top')).toBe('')
+  })
+
   it('after ✕, gives focus back to the picked item in the list', () => {
     setWidth(1100)
     render(<Page />)
@@ -124,6 +141,23 @@ describe('the list-and-details layout', () => {
 
     expect(detail()).toBeNull()
     expect(document.activeElement).toBe(document.body)
+  })
+
+  it('with nothing to detail, draws no details and no way back, and keeps the list, whatever the width', async () => {
+    const Bare = () => {
+      const layout = useListDetail(true)
+
+      return <ListDetail layout={layout} page="demo" backLabel="‹ Demo" closeLabel="Close the details" list={<p>The list</p>} detail={null} />
+    }
+    render(<Bare />)
+    expect(detail()).toBeNull()
+
+    for (const width of [1000, 800]) {
+      await resize(width)
+      expect(detail()).toBeNull()
+      expect(list()?.textContent).toBe('The list')
+      expect(screen.queryByRole('button', { name: '‹ Demo' })).toBeNull()
+    }
   })
 
   it('can open already open, for a page reached with an item picked', () => {

@@ -14,10 +14,10 @@ export const BranchGraph = ({ graph, onSelect }: { graph: Graph; onSelect: (id: 
       <span class="sec-sub">{t.branches.graphSub(graph.commits.length, graph.heads.length)}</span>
     </div>
     <div class="graph-tools">
-      <button class="btn" type="button" onClick={() => setZoom(Math.max(.5, zoom - .2))} aria-label={t.branches.zoomOut}>−</button>
-      <button class="btn" type="button" onClick={() => setZoom(Math.min(2, zoom + .2))} aria-label={t.branches.zoomIn}>+</button>
-      <button class="btn" type="button" onClick={() => setZoom(Math.max(.3, Math.min(1, (scroller.current?.clientWidth ?? layout.width) / layout.width)))}>{t.branches.fit}</button>
-      <button class="btn" type="button" onClick={() => {
+      <button class="chip-btn" type="button" onClick={() => setZoom(Math.max(.5, zoom - .2))} aria-label={t.branches.zoomOut}>−</button>
+      <button class="chip-btn" type="button" onClick={() => setZoom(Math.min(2, zoom + .2))} aria-label={t.branches.zoomIn}>+</button>
+      <button class="chip-btn" type="button" onClick={() => setZoom(Math.max(.3, Math.min(1, (scroller.current?.clientWidth ?? layout.width) / layout.width)))}>{t.branches.fit}</button>
+      <button class="chip-btn" type="button" onClick={() => {
         const task = graph.tasks.find(q => q.state === 'working')
         const node = layout.nodes.find(n => n.id === task?.head)
         if (node) scroller.current?.scrollTo({ top: Math.max(0, node.y * zoom - 80), left: Math.max(0, node.x * zoom - 80) })

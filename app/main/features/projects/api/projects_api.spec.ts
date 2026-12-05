@@ -120,6 +120,15 @@ describe('listing the realms', () => {
     expect(rows.find(r => r.kind === 'unreadable')?.name).toBe('broken')
   })
 
+  it('a record that isn’t JSON says the line and column, and the parser’s own words go only to the log', async () => {
+    await put('broken-000002.json', '{ not json')
+
+    const reply = await readProject(deps, 'broken-000002')
+
+    expect(reply).toMatchObject({ ok: true, data: { kind: 'unreadable', reason: "it isn't valid JSON (line 1, column 3)" } })
+    expect(logged.join('\n')).toMatch(/record broken-000002 doesn't read: .*JSON/)
+  })
+
   it('a record from a newer Queue-tea reads as unreadable and says so, untouched', async () => {
     const newer = JSON.stringify({ version: 3, tasks: [] })
     await put('new-000003.json', newer)

@@ -516,7 +516,7 @@ describe('a narrower window', () => {
     expect(document.querySelector('.detail')).toBeTruthy()
     expect(document.querySelector('.qlist')).toBeNull()
 
-    await act(() => void fireEvent.click(screen.getByRole('button', { name: t.narrow.back })))
+    await act(() => void fireEvent.click(screen.getByRole('button', { name: t.narrow.backTo('Quests') })))
 
     expect(document.querySelector('.qlist')).toBeTruthy()
     expect(document.querySelector('.detail')).toBeNull()

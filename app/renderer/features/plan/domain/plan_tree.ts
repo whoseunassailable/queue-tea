@@ -63,12 +63,13 @@ export const backlogOf = (realms: readonly PlanRealm[], filters: PlanFilters, se
   return { groups, matches }
 }
 
-// What the summary counts: effort points of what matched, sagas aside, since
-// a saga's size is its chapters'.
-export const pointsOf = (quests: readonly PlanQuest[]): { quests: number; points: number; unestimated: number } => {
+// What the summary counts. A saga is a heading over its chapters, not a quest:
+// it is counted apart, so the backlog says as many quests as the board and the
+// sidebar do, and its size is its chapters' points.
+export const pointsOf = (quests: readonly PlanQuest[]): { quests: number; sagas: number; points: number; unestimated: number } => {
   const sized = quests.filter(q => !isSaga(q))
 
-  return { quests: quests.length, points: sized.reduce((sum, q) => sum + (q.points ?? 0), 0), unestimated: sized.filter(q => q.points === null).length }
+  return { quests: sized.length, sagas: quests.length - sized.length, points: sized.reduce((sum, q) => sum + (q.points ?? 0), 0), unestimated: sized.filter(q => q.points === null).length }
 }
 
 // Where a keyboard move puts a quest among the quests beside it: the id to

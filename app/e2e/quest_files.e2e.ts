@@ -84,7 +84,7 @@ test("an image picked for a quest's description is kept in the realm's notes fol
 
   // Main keeps a description trimmed, and the box shows what main kept.
   await expect(box).toHaveValue(`Why it matters\n![mock.png](<${SAVED}>)`)
-  expect((await stored()).description).toBe(`Why it matters\n![mock.png](<${SAVED}>)`)
+  await expect.poll(async () => (await stored()).description).toBe(`Why it matters\n![mock.png](<${SAVED}>)`)
   const vault = join(home, '.queue-tea/notes', KEY)
   expect(await readdir(join(vault, 'attachments'))).toEqual([SAVED.split('/')[1]])
   expect(await readFile(join(vault, SAVED))).toEqual(PNG)

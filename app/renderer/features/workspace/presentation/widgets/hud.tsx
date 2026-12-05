@@ -3,6 +3,8 @@ import type { ComponentChildren } from 'preact'
 import type { GameView } from '../../../../../shared/engine_api'
 import { hrefOf, ROUTES } from '../../../../config/routing/routes'
 import { manaLeft, refillTime } from '../../../../core/domain/format'
+import { totalsOf } from '../../../../core/domain/totals'
+import type { Totals } from '../../../../core/domain/totals'
 import { Spinner } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 import { isStreakAtRisk, momentumOf } from '../../domain/momentum'
@@ -41,6 +43,47 @@ const Level = ({ game, quest }: { game: GameView; quest: QuestAhead | null }) =>
     </a>
   )
 }
+
+type Unknown = Extract<Totals<GameView>, { kind: 'unknown' }>
+
+// While a record can't be read: a dash for each figure, the line saying which
+// record, and the level chip leads to that realm, where it can be put right.
+const UnknownLevel = ({ unknown, onOpen }: { unknown: Unknown; onOpen: (key: string) => void }) => (
+  <a class="hud-chip panel lvl unknown" href={hrefOf(ROUTES.home)} aria-label={t.unreadable.levelLink(unknown.line, unknown.open.name)} title={unknown.line} onClick={() => onOpen(unknown.open.key)}>
+    <span class="lvl-badge">{t.unreadable.level}</span>
+    <span class="road-stack">
+      <span class="road-head">
+        <b>{t.unreadable.levelHead}</b>
+      </span>
+      <span class="hud-sub road-hook">{unknown.line}</span>
+    </span>
+  </a>
+)
+
+const UnknownStreak = ({ unknown }: { unknown: Unknown }) => (
+  <a class="hud-chip panel" href={hrefOf(ROUTES.chronicle)} aria-label={t.unreadable.streakLink(unknown.line)} title={unknown.line}>
+    <svg class="ico flame" width="22" height="22" viewBox="0 0 16 16" aria-hidden="true">
+      <path d={FLAME} />
+    </svg>
+    <span class="hud-stack">
+      <b>{t.unreadable.streak}</b>
+      <span class="hud-sub">{t.unreadable.best}</span>
+    </span>
+  </a>
+)
+
+const UnknownGold = ({ unknown }: { unknown: Unknown }) => (
+  <a class="hud-chip panel" href={hrefOf(ROUTES.hoard)} aria-label={t.unreadable.goldLink(unknown.line)} title={unknown.line}>
+    <svg class="ico coin" width="22" height="22" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="6" />
+      <path d={COIN} />
+    </svg>
+    <span class="hud-stack">
+      <b>{t.unreadable.dash}</b>
+      <span class="hud-sub">{t.hud.gold}</span>
+    </span>
+  </a>
+)
 
 const Streak = ({ game }: { game: GameView }) => (
   <a class={isStreakAtRisk(game) ? 'hud-chip panel risk' : 'hud-chip panel'} href={hrefOf(ROUTES.chronicle)} aria-label={t.hud.streakLink(game.streak, game.bestStreak)} title={t.hud.best(game.bestStreak)}>
@@ -87,9 +130,9 @@ const Mana = ({ game }: { game: GameView }) => {
   )
 }
 
-type HudProps = { game: Load<GameView>; quest: QuestAhead | null; onRetry: () => void; children?: ComponentChildren }
+type HudProps = { game: Load<GameView>; quest: QuestAhead | null; onRetry: () => void; onOpenRealm: (key: string) => void; children?: ComponentChildren }
 
-export const Hud = ({ game, quest, onRetry, children }: HudProps) => {
+export const Hud = ({ game, quest, onRetry, onOpenRealm, children }: HudProps) => {
   if (game.status === 'loading') {
     return (
       <div class="hud" role="status">
@@ -113,11 +156,23 @@ export const Hud = ({ game, quest, onRetry, children }: HudProps) => {
     )
   }
 
+  const totals = totalsOf(game.data, game.data.unreadable)
+
   return (
     <div class="hud">
-      <Level game={game.data} quest={quest} />
-      <Streak game={game.data} />
-      <Gold game={game.data} />
+      {totals.kind === 'known' ? (
+        <>
+          <Level game={game.data} quest={quest} />
+          <Streak game={game.data} />
+          <Gold game={game.data} />
+        </>
+      ) : (
+        <>
+          <UnknownLevel unknown={totals} onOpen={onOpenRealm} />
+          <UnknownStreak unknown={totals} />
+          <UnknownGold unknown={totals} />
+        </>
+      )}
       <Mana game={game.data} />
       {children}
     </div>

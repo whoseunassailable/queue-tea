@@ -8,6 +8,9 @@ const ATTENTION_PERCENT = 90
 const Orb = ({ allowance, view }: { allowance: ManaAllowance; view: ManaView }) => {
   const left = manaLeft(allowance)
   const used = Math.round(allowance.percent)
+  const seen = clockTime(allowance.seenAt)
+  // An old reading's refill time may already have passed, so it isn't shown.
+  const refills = allowance.isStale ? null : refillTime(allowance)
   const rules = t.mana.rules(view.options.freshAtTokens.toLocaleString('en-US'), view.options.handoffAtPercent)
 
   return (
@@ -24,18 +27,26 @@ const Orb = ({ allowance, view }: { allowance: ManaAllowance; view: ManaView }) 
         </div>
       </div>
       <div class="chron-mana-text">
-        <p class="big mana-used">{allowance.isStale ? t.mana.lastSeen(used, clockTime(allowance.seenAt)) : t.mana.used(used, refillTime(allowance))}</p>
-        <p class="card-note">{allowance.isStale ? rules : `${t.mana.from(clockTime(allowance.seenAt))} ${rules}`}</p>
+        <p class="big mana-used">{t.mana.used(used)}</p>
+        {refills !== null && <p class="mana-refills">{t.mana.refills(refills)}</p>}
+        {/* When the reading is old the note says so first, and that line stays
+            when the card is narrow. */}
+        <p class={allowance.isStale ? 'card-note stale' : 'card-note'}>
+          <span>{allowance.isStale ? t.mana.lastSeen(seen) : t.mana.from(seen)}</span> <span class="mana-rules">{rules}</span>
+        </p>
       </div>
     </div>
   )
 }
 
 // The allowance is the account's, whichever realms the page shows, so its
-// title says so.
+// meta line says so.
 const ManaCard = ({ view }: { view: ManaView }) => (
   <section class="panel panel-pad chron-mana" aria-labelledby="mana-h">
-    <h3 id="mana-h">{t.mana.orb}</h3>
+    <div class="sec-row">
+      <h2 id="mana-h">{t.mana.orb}</h2>
+      <span class="sec-sub">{t.mana.orbSub}</span>
+    </div>
     {view.allowance === null ? (
       <div class="chron-mana-text">
         <p class="big mana-used">{t.mana.unknown}</p>
@@ -49,7 +60,10 @@ const ManaCard = ({ view }: { view: ManaView }) => (
 
 const Today = ({ today }: { today: DayTime }) => (
   <section class="panel panel-pad" aria-labelledby="today-h">
-    <h3 id="today-h">{t.mana.today(`${weekdayOf(today.day)} ${Number(today.day.slice(8, 10))}`)}</h3>
+    <div class="sec-row">
+      <h2 id="today-h">{t.mana.today}</h2>
+      <span class="sec-sub">{`${weekdayOf(today.day)} ${Number(today.day.slice(8, 10))}`}</span>
+    </div>
     <p class="big">{formatMinutes(today.onQuests + today.elsewhere)}</p>
     <dl class="kv">
       <dt>{t.mana.onQuests}</dt>
@@ -60,16 +74,18 @@ const Today = ({ today }: { today: DayTime }) => (
   </section>
 )
 
-// Across all realms the quest in hand is still this realm's, so its title
-// names the realm.
+// Across all realms the quest in hand is still this realm's, so its title's
+// meta line names the realm.
 const Quest = ({ view, realm }: { view: ManaView; realm: string | null }) => {
   const { active, lines } = view
   if (active === null) return null
-  const head = active.isBoss ? t.mana.boss : t.mana.active
 
   return (
     <section class="panel panel-pad chron-quest" aria-labelledby="quest-h">
-      <h3 id="quest-h">{realm === null ? head : t.mana.inRealm(head, realm)}</h3>
+      <div class="sec-row">
+        <h2 id="quest-h">{active.isBoss ? t.mana.boss : t.mana.active}</h2>
+        {realm !== null && <span class="sec-sub">{realm}</span>}
+      </div>
       <p>{t.mana.questLine(active.title, formatMinutes(active.minutes))}</p>
       <dl class="kv">
         <dt>{t.mana.messages}</dt>

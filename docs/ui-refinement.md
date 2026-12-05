@@ -28,7 +28,7 @@ The tokens live in `app/renderer/core/theme/tokens.css`, set on `.rm`. `app/rend
 | Spacing | `--space-half` 2 px, `--space-1` 4, `--space-1h` 6, `--space-2` 8, `--space-2h` 10, `--space-3` 12, `--space-3h` 14, `--space-4` 16, `--space-4h` 18, `--space-5` 20, `--space-6` 24, `--space-8` 32 | Any margin, padding or gap. The half steps exist because the mockup uses 6, 10, 14 and 18 px. |
 | Padding by role | `--pad-panel`, `--pad-card`, `--pad-sheet`, `--pad-state`, `--pad-field` | The inside of a panel, a card in a panel, a sheet, a state panel, a text field |
 | Gaps by role | `--gap-page`, `--gap-stack`, `--gap-inline`, `--gap-tight` | Between a page's panels, stacked rows, buttons in a row, a glyph and its word |
-| Type | `--font-body`, `--font-title`, `--font-mono`; sizes `--text-caption` 11 px to `--text-page` 26 px; `--leading-*`; weights `--weight-regular` 400 to `--weight-heavy` 800 | Text. Titles use `--font-title` (Marcellus); branches, paths and commands use `--font-mono`. |
+| Type | `--font-body`, `--font-title`, `--font-mono`; sizes `--text-caption` 11 px to `--text-page` 26 px; `--leading-*`; weights `--weight-regular` 400 to `--weight-heavy` 800 | Text. Titles use `--font-title` (Marcellus); branches, paths and commands use `--font-mono`. `--font-title` puts QT Figures first, a face of only the digits and % from Nunito Sans, so a number in any title reads as a number; a sheet names the token, never Marcellus (`tokens.spec.ts` checks). |
 | Shape | `--radius-small` 6 px, `--radius` 8, `--radius-panel` 10, `--radius-pill` 999px | Corners. Panels are 10, buttons and chips are pills. |
 | Controls | `--control-small` 24 px, `--control` 28, `--control-tab` 32, `--control-button` 36, `--control-icon` 42 | Heights of chips, rows, tabs, buttons and the round icon buttons |
 | Containers | `--width-state` 480 px, `--width-confirm` 480, `--width-sheet` 600, `--width-wide-sheet` 1000, `--width-palette` 600, `--width-detail` 380, `--width-page` 1100 | The widths a state, a dialog, a sheet, the palette, the detail pane (beside the list or floating over it) and a page grow to |
@@ -94,6 +94,15 @@ Every view that waits uses the three panels in `app/renderer/core/widgets/states
 - **Failed:** an optional title, what went wrong in plain words, **Try again**, and any other way to put it right beside it.
 
 Notes keeps its own failed panel, which adds a ✕ and **Show in Finder** under the same title, line and actions. The panels are covered by `app/renderer/core/widgets/states.spec.tsx`.
+
+## Buttons and card grids
+
+- **One size for a secondary action in a card.** A row's action, a card's tools and a card's own small action (Show in Finder, Add account…, Fit width, + Child) are `.chip-btn`, 28 px. `.btn`, 36 px, is for a page header's actions, a sheet or dialog's actions, and a card's closing actions beside its primary (Review work, Open terminal). `.chip-btn` is also the chip that filters or toggles.
+- **No holes in a card grid.** Two cards side by side on the Hoard stretch to one height, with each card's bar at its foot. Badges fill every row, the last one too, and start at the top so their titles line up. Settings stacks its cards in columns, so a short card never leaves a hole beside a tall one.
+- **A locked dragon stage** is a grey dragon in a dashed tile on every sky, rather than the gold dragon faded, which vanished into the day sky's cream cards.
+- **The sky dial's marks are drawn,** at one size and line weight, not typed glyphs that depend on a font.
+
+`e2e/card_grids.e2e.ts` checks these at 1440, 1100 and 900 px.
 
 ## Toolbar order
 

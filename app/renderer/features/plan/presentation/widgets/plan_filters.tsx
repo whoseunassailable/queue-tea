@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact'
 import { useId, useState } from 'preact/hooks'
 
 import { PLAN_DIFFICULTIES, PLAN_PRIORITIES, PLAN_STATUSES } from '../../../../../shared/plan'
@@ -20,10 +21,13 @@ type Props = {
   onOpenView: (view: SavedPlanView | null) => void
   onViews: (views: SavedPlanView[], said: string, opened: string | null) => void
   newId: () => string
+  // The board's swimlanes, which a saved view keeps too, so they sit with the
+  // filters in the header rather than under it, where an open plan floats.
+  lanes?: ComponentChildren
 }
 
 // Search, the filters, and the saved views that hold them.
-export const PlanFilterBar = ({ state, realms, openRealm, tags, views, viewId, onState, onOpenView, onViews, newId }: Props) => {
+export const PlanFilterBar = ({ state, realms, openRealm, tags, views, viewId, onState, onOpenView, onViews, newId, lanes }: Props) => {
   const [isOpen, setOpen] = useState(false)
   const [naming, setNaming] = useState<{ name: string; error: ViewError | null; isTouched: boolean } | null>(null)
   const searchId = useId()
@@ -66,6 +70,7 @@ export const PlanFilterBar = ({ state, realms, openRealm, tags, views, viewId, o
             {t.filters.clearAll}
           </button>
         ) : null}
+        {lanes}
         <span class="pl-tools-gap" />
         <label class="sr" for={`${panelId}-views`}>
           {t.plan.views.open}

@@ -61,3 +61,40 @@ describe('the design tokens', () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order)
   })
 })
+
+// Marcellus draws 1 as I and 0 as O, so "2026" reads as "2O26". The title
+// token puts a digits-only face from Nunito Sans in front of it; a sheet that
+// names Marcellus itself skips that face, and its figures break again.
+describe('figures in titles', () => {
+  const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '')
+  const faces = [...tokens.matchAll(/@font-face\s*\{([^}]*)\}/g)].map(match => match[1]!).filter(face => /font-family:\s*'QT Figures'/.test(face))
+
+  it('names --font-title wherever a title is drawn, never Marcellus itself', () => {
+    const direct = sheets.filter(sheet => !sheet.name.endsWith('tokens.css') && /Marcellus/.test(withoutComments(sheet.text))).map(sheet => sheet.name)
+    const inline = filesUnder(RENDERER, '.tsx')
+      .filter(path => !path.endsWith('.spec.tsx'))
+      .filter(path => /Marcellus/.test(readFileSync(path, 'utf8')))
+      .map(path => relative(RENDERER, path))
+
+    expect([...direct, ...inline]).toEqual([])
+  })
+
+  it('puts the figures face before Marcellus in the title token', () => {
+    const title = tokens.match(/--font-title:\s*([^;]+);/)?.[1] ?? ''
+
+    expect(title.split(',').map(name => name.trim().replace(/'/g, '')).slice(0, 2)).toEqual(['QT Figures', 'Marcellus'])
+  })
+
+  it('serves the digits and % from Nunito Sans at every weight the window loads', () => {
+    const main = readFileSync(join(RENDERER, 'main.tsx'), 'utf8')
+    const weights = [...main.matchAll(/@fontsource\/nunito-sans\/(\d+)\.css/g)].map(match => match[1]!)
+
+    expect(weights.length).toBeGreaterThan(0)
+    for (const weight of weights) {
+      const face = faces.find(text => new RegExp(`font-weight:\\s*${weight}\\b`).test(text))
+      expect(face, `a QT Figures face at ${weight}`).toBeDefined()
+      expect(face).toContain(`@fontsource/nunito-sans/files/nunito-sans-latin-${weight}-normal.woff2`)
+      expect(face).toMatch(/unicode-range:\s*U\+0025,\s*U\+0030-0039;/)
+    }
+  })
+})

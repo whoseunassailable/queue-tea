@@ -129,7 +129,7 @@ test('New quest checks its fields, files the quest, and never starts it', async 
   await expect(dialog()).toBeHidden()
 
   await expect(page.locator('.qrow').filter({ hasText: 'Filed from the app' })).toBeVisible()
-  expect(await titled('Filed from the app')).toMatchObject({ state: 'queued', priority: 'urgent', started: null, branch: null, parentIds: [] })
+  await expect.poll(() => titled('Filed from the app')).toMatchObject({ state: 'queued', priority: 'urgent', started: null, branch: null, parentIds: [] })
 })
 
 test('a chapter goes in under its saga, inline', async () => {
@@ -138,7 +138,7 @@ test('a chapter goes in under its saga, inline', async () => {
   await page.keyboard.press('Enter')
 
   await expect(page.locator('.qrow.child').filter({ hasText: 'Filed under the saga' })).toBeVisible()
-  expect((await titled('Filed under the saga'))?.parentIds).toEqual(['saga'])
+  await expect.poll(async () => (await titled('Filed under the saga'))?.parentIds).toEqual(['saga'])
 })
 
 test('sagas fold, and the fold stays', async () => {
@@ -157,7 +157,7 @@ test('seal with a reason, then unseal', async () => {
   await expect(dialog()).toBeHidden()
 
   await expect(page.locator('.fold .qrow.sealed')).toContainText('waiting for the clinic')
-  expect((await stored('one')).blockedReason).toBe('waiting for the clinic')
+  await expect.poll(async () => (await stored('one')).blockedReason).toBe('waiting for the clinic')
 
   await page.locator('.fold .qrow.sealed .qrow-open').click()
   await page.getByRole('button', { name: 'Unseal' }).click()
@@ -180,12 +180,12 @@ test('a plain quest is removed at once, and Undo brings it back', async () => {
   await pickRow('Filed under the saga')
   await page.keyboard.press('x')
   await expect(page.locator('.qrow').filter({ hasText: 'Filed under the saga' })).toHaveCount(0)
-  expect((await titled('Filed under the saga'))?.state).toBe('removed')
+  await expect.poll(async () => (await titled('Filed under the saga'))?.state).toBe('removed')
 
   await toast(/Removed/).getByRole('button', { name: 'Undo' }).click()
 
   await expect(page.locator('.qrow').filter({ hasText: 'Filed under the saga' })).toBeVisible()
-  expect((await titled('Filed under the saga'))?.state).toBe('queued')
+  await expect.poll(async () => (await titled('Filed under the saga'))?.state).toBe('queued')
 })
 
 test('a saga asks before it goes', async () => {
@@ -224,7 +224,7 @@ test('the plus inside a newly filed quest saves its first child under that quest
   const parent = (await titled('Filed from the app'))!
   const row = page.locator('.qrow').filter({ has: page.getByText(parent.title, { exact: true }) })
   const add = row.getByRole('button', { name: `Add a child task to ${parent.title}`, exact: true })
-  await expect(add).toHaveText('+')
+  await expect(add).toHaveText('+ Child')
   await add.click()
   await expect(dialog().getByRole('checkbox', { name: parent.title, exact: true })).toBeChecked()
   await dialog().getByLabel('Title *').fill('First child from the card')
@@ -233,7 +233,7 @@ test('the plus inside a newly filed quest saves its first child under that quest
 
   const child = page.locator('.qrow.child').filter({ hasText: 'First child from the card' })
   await expect(child).toBeVisible()
-  expect(await titled('First child from the card')).toMatchObject({ parentIds: [parent.id], state: 'queued', started: null, branch: null })
+  await expect.poll(() => titled('First child from the card')).toMatchObject({ parentIds: [parent.id], state: 'queued', started: null, branch: null })
   await expect(child.getByRole('button', { name: /Add a child task/ })).toHaveCount(0)
   await expect(add).toBeVisible()
   await row.getByRole('button', { name: `Fold ${parent.title}`, exact: true }).click()

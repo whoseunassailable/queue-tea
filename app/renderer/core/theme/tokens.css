@@ -8,6 +8,45 @@
    The colour tokens point at the theme's own colours, so they follow the sky:
    a token set here is worked out on the same element as the theme's colours,
    and the night sky's values win there. */
+/* Figures in a title. Marcellus draws 1 as I and 0 as O, so "2026" reads as
+   "2O26". This face holds only the digits and the per cent sign, taken from
+   Nunito Sans (whose figures are tabular already), and --font-title names it
+   first: any title, today's or a new one, draws its numbers from it and its
+   letters from Marcellus. Nothing per element is needed, and nothing should
+   be added: name --font-title, never Marcellus itself (tokens.spec.ts checks). */
+@font-face {
+  font-family: 'QT Figures';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('@fontsource/nunito-sans/files/nunito-sans-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0025, U+0030-0039;
+}
+@font-face {
+  font-family: 'QT Figures';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url('@fontsource/nunito-sans/files/nunito-sans-latin-600-normal.woff2') format('woff2');
+  unicode-range: U+0025, U+0030-0039;
+}
+@font-face {
+  font-family: 'QT Figures';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('@fontsource/nunito-sans/files/nunito-sans-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0025, U+0030-0039;
+}
+@font-face {
+  font-family: 'QT Figures';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 800;
+  src: url('@fontsource/nunito-sans/files/nunito-sans-latin-800-normal.woff2') format('woff2');
+  unicode-range: U+0025, U+0030-0039;
+}
+
 .rm {
   /* Spacing. A 4px step, and the in-between steps the pixel-art panels use
      for their inner padding. */
@@ -36,10 +75,11 @@
   --gap-inline: var(--space-2);
   --gap-tight: var(--space-1);
 
-  /* Type. Nunito Sans for reading, Marcellus for titles and tabs, the system
-     monospace for paths, branches and commands. */
+  /* Type. Nunito Sans for reading, Marcellus for titles and tabs (with its
+     figures from QT Figures, above), the system monospace for paths,
+     branches and commands. */
   --font-body: 'Nunito Sans', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --font-title: 'Marcellus', Georgia, 'Times New Roman', serif;
+  --font-title: 'QT Figures', 'Marcellus', Georgia, 'Times New Roman', serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
   --text-caption: 11px;
   --text-small: 12px;

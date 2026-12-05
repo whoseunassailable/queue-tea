@@ -6,6 +6,7 @@ import { _electron as electron, expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from '@playwright/test'
 
 import { brewQuestDrafts, plantBrewQuest } from './fake_brewquest'
+import { drawnFaces } from './rendered_fonts'
 
 // The Notes tab end to end: notes are real Markdown files in the home folder,
 // and BrewQuest files quests into the realm's real record.
@@ -43,6 +44,14 @@ test.beforeAll(async () => {
   page.on('pageerror', err => errors.push(String(err)))
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.getByRole('button', { name: /^Gait-feedback/ }).click()
+})
+
+// A test that narrows the window puts it back itself, but if it fails or times
+// out before then, the window would stay narrow and every later test here
+// would fail for that. This puts it back whatever happened, the way a
+// finally would, and also after a timeout, which a finally in the test can miss.
+test.afterEach(async () => {
+  await page?.setViewportSize({ width: 1440, height: 900 })
 })
 
 test.afterAll(async () => {
@@ -194,9 +203,9 @@ test('BrewQuest reads a note with Claude Code, read-only, and files its draft un
 
   const calls = await readFile(join(home, 'claude-calls'), 'utf8')
   expect(calls).toContain('--agent\nqueue-tea:brewquest\n--disallowedTools\nBash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Agent,Task\n')
-  const tasks = (await record()).tasks as { id: string; title: string; parentIds: string[]; blockedBy: string[]; description: string; priority: string }[]
-  const [parent, first, second] = tasks.slice(-3)
-  expect([parent!.title, first!.title, second!.title]).toEqual(['Threat model review', 'List the attack surface', 'Rank the threats'])
+  type Filed = { id: string; title: string; parentIds: string[]; blockedBy: string[]; description: string; priority: string }
+  await expect.poll(async () => ((await record()).tasks as Filed[]).slice(-3).map(task => task.title)).toEqual(['Threat model review', 'List the attack surface', 'Rank the threats'])
+  const [parent, first, second] = ((await record()).tasks as Filed[]).slice(-3)
   expect(first!.parentIds).toEqual([parent!.id])
   expect(first!.priority).toBe('high')
   expect(first!.description).toContain('Know what could go wrong.')
@@ -231,7 +240,13 @@ test('narrower windows float the inspector behind Details, then put the list in 
 
   await page.setViewportSize({ width: 760, height: 900 })
   await expect(page.getByLabel('Search notes')).toBeHidden()
-  await page.getByRole('button', { name: 'Notes', exact: true }).click()
+  // The way back to the list goes like every other page's: "‹ Notes", named
+  // "Back to Notes", a full target in the editor's own head, on its panel.
+  const back = page.getByRole('button', { name: 'Back to Notes', exact: true })
+  await expect(back).toHaveText('‹ Notes')
+  await expect(page.locator('.nt-editor.panel .nt-head').getByRole('button', { name: 'Back to Notes', exact: true })).toBeVisible()
+  expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(28)
+  await back.click()
   await expect(page.getByLabel('Jot an idea')).toBeFocused()
   await page.getByRole('navigation', { name: 'Notes' }).getByRole('button', { name: /^Threat model/ }).click()
   await expect(page.getByLabel('Title *')).toHaveValue('Threat model')
@@ -278,7 +293,8 @@ test('History previews an earlier save, restores it on disk, and keeps the repla
   await versions.nth(1).click()
   await expect(sheet.getByLabel('Saved note text')).toHaveText(original)
   await page.setViewportSize({ width: 760, height: 900 })
-  expect(await sheet.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+  // Polled: the narrow layout applies a frame or two after the resize.
+  await expect.poll(() => sheet.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
   await page.screenshot({ path: '/private/tmp/queue-tea-notes-history-760.png' })
   await sheet.getByRole('button', { name: 'Restore this version' }).click()
   await expect(sheet).toBeHidden()
@@ -325,10 +341,10 @@ test('a template, folder move, rename and pin survive reopening, with links stil
 
     return files.find(text => text.includes('title: "Incident review"')) ?? ''
   }
-  expect(await saved()).toContain('type: "bug"')
-  expect(await saved()).toContain('folder: "Casebook"')
-  expect(await saved()).toContain('pinned: true')
-  expect(await saved()).toContain('[[Threat model]]')
+  await expect.poll(saved).toContain('type: "bug"')
+  await expect.poll(saved).toContain('folder: "Casebook"')
+  await expect.poll(saved).toContain('pinned: true')
+  await expect.poll(saved).toContain('[[Threat model]]')
 
   await page.reload()
   await expect(page.getByLabel('Title *')).toHaveValue('Incident review')
@@ -416,5 +432,74 @@ test('the picker links a quest by id, saves it in Markdown and opens that quest 
   await link.click()
   expect(page.url()).toContain('#/quests')
   await expect(page.getByRole('complementary', { name: 'Quest details' }).getByRole('heading', { name: 'Write the report' })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test("a note's title and headings draw their figures from Nunito Sans, not Marcellus' I and O", async () => {
+  await page.keyboard.press('Meta+6')
+  const capture = page.getByLabel('Jot an idea')
+  await capture.fill('Note 1')
+  await capture.press('Meta+Enter')
+  await expect(page.getByLabel('Title *')).toHaveValue('Note 1')
+  const body = page.getByRole('combobox', { name: 'Note' })
+  await body.fill('## Step 1 of 30')
+  await expect(page.getByText(/^Saved \d\d:\d\d$/)).toBeVisible()
+
+  const title = await drawnFaces(page, '#nt-title')
+  expect(title).toEqual({ body: 1, title: 5, figures: 1 })
+
+  await page.getByRole('button', { name: 'Read', exact: true }).click()
+  await expect(page.locator('.nt-md-h')).toHaveText('Step 1 of 30')
+  const heading = await drawnFaces(page, '.nt-md-h')
+  expect(heading.body).toBe(heading.figures)
+  expect(heading.title).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'Write', exact: true }).click()
+  expect(errors).toEqual([])
+})
+
+// Esc in the note works as in every page's details: in a text field it goes
+// to the note's title, and from there, or from a select or a button, back to
+// the list, on the open note's row; below 900 px it opens the list's drawer.
+test('Esc in the note goes to its title, then back to the list, at every width', async () => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.evaluate(() => {
+    window.location.hash = '#/notes'
+  })
+  const list = page.getByRole('navigation', { name: 'Notes' })
+  await list.getByRole('button', { name: /^Threat model/ }).click()
+  const title = page.getByLabel('Title *')
+  await expect(title).toHaveValue('Threat model')
+  const row = page.locator('.nt-item[aria-current="true"]')
+  const body = page.getByRole('combobox', { name: 'Note' })
+
+  for (const width of [1440, 1100]) {
+    await page.setViewportSize({ width, height: 900 })
+    await body.focus()
+    await page.keyboard.press('Escape')
+    await expect(title).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(row).toBeFocused()
+    await expect(row).toContainText('Threat model')
+
+    await page.getByRole('button', { name: 'History', exact: true }).focus()
+    await page.keyboard.press('Escape')
+    await expect(row).toBeFocused()
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.getByLabel('Type').focus()
+  await page.keyboard.press('Escape')
+  await expect(row).toBeFocused()
+
+  await page.setViewportSize({ width: 760, height: 900 })
+  await expect(page.getByLabel('Search notes')).toBeHidden()
+  await body.focus()
+  await page.keyboard.press('Escape')
+  await expect(title).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByLabel('Search notes')).toBeVisible()
+  await expect(row).toBeFocused()
+  await expect(title).toHaveValue('Threat model')
+
+  await page.setViewportSize({ width: 1440, height: 900 })
   expect(errors).toEqual([])
 })

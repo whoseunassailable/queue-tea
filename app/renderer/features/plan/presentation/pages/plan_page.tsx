@@ -18,7 +18,7 @@ import type { QuestActions } from '../../../quests/presentation/state_management
 import type { QuestEdits } from '../../../quests/presentation/state_management/quest_edits'
 import { isTyping } from '../../../quests/presentation/state_management/quest_keys'
 import type { ReadableView, Workspace } from '../../../workspace/state_management/workspace_store'
-import { boardOf, transitionOf } from '../../domain/plan_board'
+import { boardOf, openCountOf, transitionOf } from '../../domain/plan_board'
 import type { BoardCard, Move, MoveContext } from '../../domain/plan_board'
 import { backlogOf, foldKey, isFiltered, pointsOf } from '../../domain/plan_tree'
 import type { ViewState } from '../../domain/saved_views'
@@ -190,7 +190,7 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
   const sum = tree === null ? null : pointsOf(tree.matches)
   // Every realm the plan read is in view, or only the ones named.
   const names = shown.length === plan.realms.length && shown.length > 0 ? t.plan.allRealms : shown.map(r => r.name).join(', ')
-  const open = shown.flatMap(realm => realm.quests.filter(q => !q.isSaga && q.status !== 'done'))
+  const open = openCountOf(shown)
 
   const backlog = (groups: NonNullable<typeof tree>['groups']) => {
     return (
@@ -303,7 +303,7 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
         <>
           {names}
           {names !== '' && !isEmpty && ' · '}
-          {!isEmpty && <span role="status">{sum === null ? t.plan.boardSummary(open.length, open.filter(q => q.status === 'active' || q.status === 'review').length) : t.plan.summary(sum.quests, sum.points, sum.unestimated)}</span>}
+          {!isEmpty && <span role="status">{sum === null ? t.plan.boardSummary(open.quests, open.inPlay) : t.plan.summary(sum.quests, sum.sagas, sum.points, sum.unestimated)}</span>}
         </>
       }
       actions={<PlanSwitch route={route} />}

@@ -19,8 +19,8 @@ import type { QuestActions } from '../../../quests/presentation/state_management
 import type { QuestEdits } from '../../../quests/presentation/state_management/quest_edits'
 import { isTyping } from '../../../quests/presentation/state_management/quest_keys'
 import type { ReadableView, Workspace } from '../../../workspace/state_management/workspace_store'
-import { boardOf, openCountOf, transitionOf } from '../../domain/plan_board'
-import type { BoardCard, Move, MoveContext } from '../../domain/plan_board'
+import { boardOf, FOLD_ORDER, openCountOf, transitionOf } from '../../domain/plan_board'
+import type { BoardCard, FoldStatus, Move, MoveContext } from '../../domain/plan_board'
 import { backlogOf, foldKey, isFiltered, pointsOf } from '../../domain/plan_tree'
 import type { ViewState } from '../../domain/saved_views'
 import { planEdits } from '../state_management/plan_edits'
@@ -29,7 +29,7 @@ import { BulkBar } from '../widgets/bulk_bar'
 import { PlanFilterBar } from '../widgets/plan_filters'
 import { PlanPane } from '../widgets/plan_pane'
 import { PlanSwitch } from '../widgets/plan_switch'
-import { moveRefusalText, QuestBoard } from '../widgets/quest_board'
+import { moveRefusalText, QuestBoard, WipControl } from '../widgets/quest_board'
 import '../plan.css'
 
 type Props = {
@@ -82,6 +82,9 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
   const [state, setState] = useState<ViewState>({ filters: NO_FILTERS, search: '', lanes: 'none' })
   const [viewId, setViewId] = useState<string | null>(null)
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set())
+  // The board's columns that fold first when it is narrow, kept while you
+  // switch views, as the swimlanes are.
+  const [foldOrder, setFoldOrder] = useState<readonly FoldStatus[]>(FOLD_ORDER)
   const [picked, setPicked] = useState<Picked | null>(null)
   // The backlog and the board each open their own quest: a plan opened in one
   // doesn't follow you into the other.
@@ -131,15 +134,25 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
   const openedRealm = opened === null ? undefined : realmOf(opened.realm)
   const openedQuest: PlanQuest | undefined = opened === null ? undefined : openedRealm?.quests.find(q => q.id === opened.id)
 
-  // The board's swimlanes sit in the header's tools row, with the filters.
+  const wipLimit = settings.wipLimits?.[view.key] ?? null
+  const setWip = (limit: number | null) => {
+    const { [view.key]: _gone, ...others } = settings.wipLimits ?? {}
+    props.onSettings({ wipLimits: limit === null ? others : { ...others, [view.key]: limit } })
+  }
+
+  // The board's swimlanes and its WIP limit sit in the header's tools row,
+  // with the filters, so every column's head is one short row.
   const lanesSwitch = isBoard && (
-    <div class="seg pl-lanes" role="group" aria-label={t.plan.lanes.label}>
-      <span class="hint">{t.plan.lanes.label}</span>
-      {PLAN_LANES.map((lanes: PlanLanes) => (
-        <button key={lanes} type="button" class={state.lanes === lanes ? 'on' : undefined} aria-pressed={state.lanes === lanes} onClick={() => setState({ ...state, lanes })}>
-          {t.plan.lanes[lanes]}
-        </button>
-      ))}
+    <div class="pl-board-tools">
+      <div class="seg pl-lanes" role="group" aria-label={t.plan.lanes.label}>
+        <span class="hint">{t.plan.lanes.label}</span>
+        {PLAN_LANES.map((lanes: PlanLanes) => (
+          <button key={lanes} type="button" class={state.lanes === lanes ? 'on' : undefined} aria-pressed={state.lanes === lanes} onClick={() => setState({ ...state, lanes })}>
+            {t.plan.lanes[lanes]}
+          </button>
+        ))}
+      </div>
+      <WipControl limit={wipLimit} active={view.activeQuests.length} worktrees={view.activeQuests.filter(q => q.worktreePath !== null).length} onWip={setWip} />
     </div>
   )
   const filterBar = (
@@ -241,7 +254,6 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
     const filters = state.filters.statuses.length === 0 ? { ...state.filters, statuses: [...PLAN_STATUSES] } : state.filters
     const cards: BoardCard[] = shown.flatMap(realm => realm.quests.filter(q => !q.isSaga && questMatches(q, filters, state.search)).map(quest => ({ quest, realm })))
     const lanes = boardOf(cards, state.lanes, t.plan.noSaga, p => t.priority[p])
-    const wipLimit = settings.wipLimits?.[view.key] ?? null
     const ctx: MoveContext = { openRealm: view.key, active: view.activeQuests.length, wipLimit }
     const move = (card: BoardCard, to: PlanStatus) => {
       const transition = transitionOf(card, to, ctx)
@@ -272,11 +284,6 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
 
       return true
     }
-    const setWip = (limit: number | null) => {
-      const { [view.key]: _gone, ...others } = settings.wipLimits ?? {}
-      props.onSettings({ wipLimits: limit === null ? others : { ...others, [view.key]: limit } })
-    }
-
     return (
       <>
         {cards.length === 0 ? (
@@ -285,9 +292,9 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
           <QuestBoard
             lanes={lanes}
             ctx={ctx}
-            worktrees={view.activeQuests.filter(q => q.worktreePath !== null).length}
             isBusy={isBusy}
-            onWip={setWip}
+            foldOrder={foldOrder}
+            onFoldOrder={setFoldOrder}
             onMove={move}
             onRefused={text => say(text)}
             onInspect={openPlan}

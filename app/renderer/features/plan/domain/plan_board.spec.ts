@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { planQuest, planRealm, planView } from '../test_fixtures'
-import { boardOf, countIn, openWaits, targetsOf, transitionOf } from './plan_board'
+import { boardOf, countIn, FOLD_ORDER, folded, isFoldable, openWaits, targetsOf, transitionOf, unfolded } from './plan_board'
 import type { BoardCard, MoveContext } from './plan_board'
 
 const realm = planView().realms[0]!
@@ -32,6 +32,26 @@ describe('the quest board', () => {
     const other = planRealm('b-000002', [planQuest({ id: 'x', title: 'Other' })])
     const both = [...cards, { quest: other.quests[0]!, realm: other }]
     expect(boardOf(both, 'realm', 'No saga', p => p).map(l => l.label)).toEqual(['a', 'b'])
+  })
+})
+
+describe('columns that fold to a rail', () => {
+  it('folds Done, then Sealed, then Review, and never Ready or Active', () => {
+    expect(FOLD_ORDER).toEqual(['done', 'blocked', 'review'])
+    expect(['ready', 'active'].some(s => isFoldable(s as 'ready'))).toBe(false)
+    expect(isFoldable('blocked')).toBe(true)
+  })
+
+  it('opening a folded column folds the least recently opened other one in its place', () => {
+    // One fold: Done is the rail. Opening it folds Sealed.
+    const afterDone = unfolded(FOLD_ORDER, 'done')
+    expect(afterDone).toEqual(['blocked', 'review', 'done'])
+    // Then opening Sealed folds Review, which was opened longest ago.
+    expect(unfolded(afterDone, 'blocked')).toEqual(['review', 'done', 'blocked'])
+  })
+
+  it('folding a column makes it the first to fold', () => {
+    expect(folded(FOLD_ORDER, 'review')).toEqual(['review', 'done', 'blocked'])
   })
 })
 

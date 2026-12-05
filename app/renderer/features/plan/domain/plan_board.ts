@@ -46,6 +46,19 @@ export const boardOf = (cards: readonly BoardCard[], lanes: PlanLanes, noSaga: s
   return [...found.values()].sort((a, b) => a.realmAt - b.realmAt || a.order - b.order).map(e => e.lane)
 }
 
+// The columns that fold to a rail when the board is narrow, in the order
+// they fold: the first folds first. Ready and Active never fold.
+export type FoldStatus = 'blocked' | 'review' | 'done'
+export const FOLD_ORDER: readonly FoldStatus[] = ['done', 'blocked', 'review']
+export const isFoldable = (status: PlanStatus): status is FoldStatus => (FOLD_ORDER as readonly PlanStatus[]).includes(status)
+
+// Opening a column makes it the last to fold, so the least recently opened
+// other one folds in its place.
+export const unfolded = (order: readonly FoldStatus[], status: FoldStatus): FoldStatus[] => [...order.filter(s => s !== status), status]
+
+// Folding a column makes it the first to fold.
+export const folded = (order: readonly FoldStatus[], status: FoldStatus): FoldStatus[] => [status, ...order.filter(s => s !== status)]
+
 export const countIn = (lanes: readonly BoardLane[], status: PlanStatus): number => lanes.reduce((n, lane) => n + lane.columns[status].length, 0)
 
 // What the board's summary counts: the quests still open in the realms shown,

@@ -156,6 +156,11 @@
   min-width: 0;
 }
 
+/* A narrow column breaks a long word rather than spilling out of its card. */
+.rm .pl-card-title {
+  overflow-wrap: anywhere;
+}
+
 .rm .pl-title:hover,
 .rm .pl-card-title:hover {
   color: var(--link);
@@ -400,22 +405,68 @@
   padding: 0 8px;
 }
 
+/* Swimlanes and the WIP limit stay together in the tools row, and wrap as
+   a pair. */
+.rm .pl-board-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The WIP limit, beside Swimlanes in the tools row: a pill like the switch
+   beside it, so the Active head stays one short row. */
+.rm .pl-wip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1h);
+  flex-wrap: wrap;
+  min-width: 0;
+  padding: var(--space-half) var(--space-1) var(--space-half) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  font-size: var(--text-small);
+  font-weight: var(--weight-bold);
+  color: var(--ink2);
+}
+
+.rm .pl-wip .hint {
+  margin: 0 var(--space-1h) 0 0;
+}
+
+.rm .pl-wip-count.over {
+  color: var(--urg-t);
+  font-weight: 800;
+}
+
+/* The board measures itself, not the window: beside the details at 1440 it
+   has less room than the window says. Each open column is an equal share of
+   the row and a folded one is a 44 px rail; the heads and every lane share
+   one template, so they line up (see the container queries below). */
 .rm .pl-board {
+  container: pl-board / inline-size;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  overflow-x: auto;
 }
 
 .rm .pl-board-heads,
 .rm .pl-columns {
   display: grid;
-  grid-template-columns: repeat(5, minmax(180px, 1fr));
+  grid-template-columns: minmax(0, 1fr) var(--pl-w-blocked, minmax(0, 1fr)) minmax(0, 1fr) var(--pl-w-review, minmax(0, 1fr)) var(--pl-w-done, minmax(0, 1fr));
   gap: 8px;
 }
 
+/* A head is one 40 px row: the column's name and its count. */
 .rm .pl-col-head {
-  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: var(--space-1h) var(--space-2h);
   border-radius: 8px;
   background: var(--pn);
   border: 1px solid var(--line-soft);
@@ -423,7 +474,10 @@
 
 .rm .pl-col-head h2 {
   margin: 0;
+  overflow: hidden;
   font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .rm .pl-count {
@@ -431,20 +485,78 @@
   color: var(--ink3);
 }
 
-.rm .pl-wip {
-  display: flex;
+/* A folded column's rail: the whole strip is one button that opens the
+   column, and it stays the column's drop target. Hidden while it is open. */
+.rm .pl-rail {
+  display: none;
+  flex: 1 1 auto;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-top: 6px;
-  font-size: 12px;
-  font-weight: 700;
+  min-height: 160px;
+  padding: var(--space-2h) 0;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
   color: var(--ink2);
+  font: inherit;
+  cursor: pointer;
 }
 
-.rm .pl-wip-count.over {
+.rm .pl-rail:hover {
+  background: var(--hov);
+  color: var(--ink);
+}
+
+.rm .pl-rail-name {
+  writing-mode: vertical-rl;
+  font-size: 13px;
+  font-weight: var(--weight-heavy);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* A Sealed rail with quests keeps the sealed card's red edge. */
+.rm .pl-rail.alert {
+  box-shadow: inset 0 0 0 1.5px var(--urg-t);
   color: var(--urg-t);
-  font-weight: 800;
+}
+
+/* All five columns show from 932 px of board. Below that the columns fold in
+   a fixed number, Done first unless a rail was opened (quest_board.tsx names
+   the first to fold data-fold-1 on the board and fold-1 on its head and
+   columns): one at 760 to 931 px, two at 560 to 759, three below 560. Ready
+   and Active never fold. */
+@container pl-board (max-width: 931px) {
+  .rm .pl-board[data-fold-1='blocked'] :is(.pl-board-heads, .pl-columns) { --pl-w-blocked: 44px; }
+  .rm .pl-board[data-fold-1='review'] :is(.pl-board-heads, .pl-columns) { --pl-w-review: 44px; }
+  .rm .pl-board[data-fold-1='done'] :is(.pl-board-heads, .pl-columns) { --pl-w-done: 44px; }
+  .rm .pl-board .pl-col-head.fold-1 > * { display: none; }
+  .rm .pl-board .pl-col-head.fold-1 { border-color: transparent; background: transparent; }
+  .rm .pl-board .pl-col.fold-1 { display: flex; padding: 0; }
+  .rm .pl-board .pl-col.fold-1 > :not(.pl-rail) { display: none; }
+  .rm .pl-board .pl-col.fold-1 > .pl-rail { display: flex; }
+}
+
+@container pl-board (max-width: 759px) {
+  .rm .pl-board[data-fold-2='blocked'] :is(.pl-board-heads, .pl-columns) { --pl-w-blocked: 44px; }
+  .rm .pl-board[data-fold-2='review'] :is(.pl-board-heads, .pl-columns) { --pl-w-review: 44px; }
+  .rm .pl-board[data-fold-2='done'] :is(.pl-board-heads, .pl-columns) { --pl-w-done: 44px; }
+  .rm .pl-board .pl-col-head.fold-2 > * { display: none; }
+  .rm .pl-board .pl-col-head.fold-2 { border-color: transparent; background: transparent; }
+  .rm .pl-board .pl-col.fold-2 { display: flex; padding: 0; }
+  .rm .pl-board .pl-col.fold-2 > :not(.pl-rail) { display: none; }
+  .rm .pl-board .pl-col.fold-2 > .pl-rail { display: flex; }
+}
+
+@container pl-board (max-width: 559px) {
+  .rm .pl-board[data-fold-3='blocked'] :is(.pl-board-heads, .pl-columns) { --pl-w-blocked: 44px; }
+  .rm .pl-board[data-fold-3='review'] :is(.pl-board-heads, .pl-columns) { --pl-w-review: 44px; }
+  .rm .pl-board[data-fold-3='done'] :is(.pl-board-heads, .pl-columns) { --pl-w-done: 44px; }
+  .rm .pl-board .pl-col-head.fold-3 > * { display: none; }
+  .rm .pl-board .pl-col-head.fold-3 { border-color: transparent; background: transparent; }
+  .rm .pl-board .pl-col.fold-3 { display: flex; padding: 0; }
+  .rm .pl-board .pl-col.fold-3 > :not(.pl-rail) { display: none; }
+  .rm .pl-board .pl-col.fold-3 > .pl-rail { display: flex; }
 }
 
 .rm .pl-lane {
@@ -460,6 +572,7 @@
 }
 
 .rm .pl-col {
+  min-width: 0;
   min-height: 60px;
   padding: 6px;
   border-radius: 8px;

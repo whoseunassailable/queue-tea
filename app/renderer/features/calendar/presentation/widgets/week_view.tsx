@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'preact/hooks'
 
-import { CALENDAR_HOUR_PX, CALENDAR_OPEN_HOUR } from '../../../../core/constants/constants'
+import { CALENDAR_HOUR_PX, CALENDAR_OPEN_HOUR, CALENDAR_OPEN_LEAD_PX, CALENDAR_WEEK_MIN_HOURS } from '../../../../core/constants/constants'
 import { t } from '../../../../l10n/en'
 import { weekOf } from '../../domain/calendar_days'
 import { isTimed, itemsOn, lanesOf, minutesOn } from '../../domain/calendar_items'
@@ -17,8 +17,25 @@ const px = (minutes: number) => (minutes / 60) * CALENDAR_HOUR_PX
 // events sit at their hours on the Mac's clock, side by side where they overlap.
 export const WeekView = ({ anchor, today, now, here, items, actions, onAdd }: Props) => {
   const scroller = useRef<HTMLDivElement>(null)
+  // The grid fills the window down to its bottom edge, so only the grid
+  // scrolls, and it opens with 08:00 and its label in full view.
   useLayoutEffect(() => {
-    if (scroller.current !== null) scroller.current.scrollTop = CALENDAR_OPEN_HOUR * CALENDAR_HOUR_PX
+    const grid = scroller.current
+    if (grid === null) return
+    const main = grid.closest<HTMLElement>('.main')
+    const fit = () => {
+      if (main === null) return
+      // Where the grid starts in the page, and what sits under it (the
+      // panel's edge, the page's padding), which both stay as they are.
+      const top = grid.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop
+      const under = main.scrollHeight - top - grid.offsetHeight
+      grid.style.height = `${Math.max(CALENDAR_WEEK_MIN_HOURS * CALENDAR_HOUR_PX, main.clientHeight - top - under)}px`
+    }
+    fit()
+    grid.scrollTop = CALENDAR_OPEN_HOUR * CALENDAR_HOUR_PX - CALENDAR_OPEN_LEAD_PX
+    window.addEventListener('resize', fit)
+
+    return () => window.removeEventListener('resize', fit)
   }, [])
   const days = weekOf(anchor)
   const nowMinutes = Number(now.slice(11, 13)) * 60 + Number(now.slice(14, 16))
@@ -29,7 +46,8 @@ export const WeekView = ({ anchor, today, now, here, items, actions, onAdd }: Pr
         <span class="cal-gutter" />
         {days.map(day => (
           <button key={day} type="button" class={`cal-week-day${day === today ? ' today' : ''}`} aria-current={day === today ? 'date' : undefined} aria-label={t.calendar.addOn(day)} onClick={() => onAdd(day)}>
-            {t.calendar.dayName(day)}
+            <span class="cal-day-long">{t.calendar.dayName(day)}</span>
+            <span class="cal-day-short">{t.calendar.dayShort(day)}</span>
           </button>
         ))}
       </div>

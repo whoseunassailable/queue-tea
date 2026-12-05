@@ -37,11 +37,13 @@ type Props = {
   onRefused: (text: string) => void
   onInspect: (realm: string, id: string) => void
   onOpenRealm: (realm: string) => void
+  // The quest whose plan is open, marked on its card as the backlog marks its row.
+  opened: { realm: string; id: string } | null
 }
 
 const cardKey = (card: BoardCard) => `${card.realm.key}/${card.quest.id}`
 
-const Card = ({ card, ctx, isBusy, onDrag, onTry, onInspect, onOpenRealm }: { card: BoardCard; ctx: MoveContext; isBusy: boolean; onDrag: (card: BoardCard | null) => void; onTry: (card: BoardCard, to: PlanStatus) => void } & Pick<Props, 'onInspect' | 'onOpenRealm'>) => {
+const Card = ({ card, ctx, isBusy, isOpen, onDrag, onTry, onInspect, onOpenRealm }: { card: BoardCard; ctx: MoveContext; isBusy: boolean; isOpen: boolean; onDrag: (card: BoardCard | null) => void; onTry: (card: BoardCard, to: PlanStatus) => void } & Pick<Props, 'onInspect' | 'onOpenRealm'>) => {
   const { quest, realm } = card
   const id = useId()
   const isHere = realm.key === ctx.openRealm
@@ -53,7 +55,10 @@ const Card = ({ card, ctx, isBusy, onDrag, onTry, onInspect, onOpenRealm }: { ca
 
   return (
     <li
-      class={['pl-card', quest.status, isHere ? '' : 'elsewhere', isBlocked ? 'blocked' : ''].filter(c => c !== '').join(' ')}
+      data-realm={realm.key}
+      data-quest={quest.id}
+      class={['pl-card', quest.status, isHere ? '' : 'elsewhere', isBlocked ? 'blocked' : '', isOpen ? 'open' : ''].filter(c => c !== '').join(' ')}
+      aria-current={isOpen ? 'true' : undefined}
       draggable={targets.length > 0 && !isBusy}
       onDragStart={event => {
         event.dataTransfer?.setData('text/plain', quest.id)
@@ -152,7 +157,7 @@ const WipControl = ({ ctx, onWip }: Pick<Props, 'ctx' | 'onWip'>) => {
 
 // Status columns, with lanes across them. Moves go through the same flows the
 // Quests page uses; a move that can't happen says why.
-export const QuestBoard = ({ lanes, ctx, worktrees, isBusy, onWip, onMove, onRefused, onInspect, onOpenRealm }: Props) => {
+export const QuestBoard = ({ lanes, ctx, worktrees, isBusy, onWip, onMove, onRefused, onInspect, onOpenRealm, opened }: Props) => {
   const [dragging, setDragging] = useState<BoardCard | null>(null)
   const [over, setOver] = useState<string | null>(null)
   const isLaned = lanes.length > 1 || lanes[0]?.label !== null
@@ -213,7 +218,7 @@ export const QuestBoard = ({ lanes, ctx, worktrees, isBusy, onWip, onMove, onRef
                 >
                   <ul class="pl-cards" role="list">
                     {shown.map(card => (
-                      <Card key={cardKey(card)} card={card} ctx={ctx} isBusy={isBusy} onDrag={setDragging} onTry={tryMove} onInspect={onInspect} onOpenRealm={onOpenRealm} />
+                      <Card key={cardKey(card)} card={card} ctx={ctx} isBusy={isBusy} isOpen={opened !== null && opened.realm === card.realm.key && opened.id === card.quest.id} onDrag={setDragging} onTry={tryMove} onInspect={onInspect} onOpenRealm={onOpenRealm} />
                     ))}
                   </ul>
                   {cards.length > shown.length && <p class="hint">{t.plan.doneMore(cards.length - shown.length)}</p>}

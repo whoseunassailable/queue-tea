@@ -4,6 +4,7 @@
 // docs/plan.md has the rules in words.
 
 import type { Difficulty, Priority, QuestLink } from '../../types'
+import type { RealmRef } from './engine_api'
 
 // Where a quest stands on the board. Read from the record, never stored:
 // ready and blocked are queued quests, active and review are current ones.
@@ -49,7 +50,7 @@ export type PlanQuest = {
 }
 
 export type PlanRealm = { key: string; name: string; quests: PlanQuest[] }
-export type PlanView = { realms: PlanRealm[]; unreadable: number }
+export type PlanView = { realms: PlanRealm[]; unreadable: RealmRef[] }
 
 export type PlanFilters = { statuses: PlanStatus[]; priorities: Priority[]; difficulties: Difficulty[]; realms: string[]; tags: string[] }
 export const NO_FILTERS: PlanFilters = { statuses: [], priorities: [], difficulties: [], realms: [], tags: [] }

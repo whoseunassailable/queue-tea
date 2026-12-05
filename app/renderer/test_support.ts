@@ -81,6 +81,7 @@ export const VICTORY: Victory = {
   hoard: 170,
   stage: 'hatchling',
   newBadges: [],
+  unreadable: [],
 }
 
 export const projectRow = (key: string, over: Partial<Extract<ProjectRow, { kind: 'readable' }>> = {}): ProjectRow => ({
@@ -129,10 +130,11 @@ export const GAME: GameView = {
   wonToday: true,
   badges: [{ id: 'firstFlame', need: 1, have: 1, earnedOn: '2026-10-20' }],
   allowance: { percent: 62, resetsAt: null },
+  unreadable: [],
 }
 
-const { allowance: _allowance, ...GAME_ONLY } = GAME
-export const HOARD: HoardView = { game: GAME_ONLY, realms: [{ key: 'a-000001', name: 'queue-tea', victories: 4, gold: 95 }, { key: 'b-000002', name: 'Gait-feedback', victories: 1, gold: 25 }], unreadable: 0 }
+const { allowance: _allowance, unreadable: _unreadable, ...GAME_ONLY } = GAME
+export const HOARD: HoardView = { game: GAME_ONLY, realms: [{ key: 'a-000001', name: 'queue-tea', victories: 4, gold: 95 }, { key: 'b-000002', name: 'Gait-feedback', victories: 1, gold: 25 }], unreadable: [] }
 
 const WEEK = ['2026-10-19', '2026-10-20', '2026-10-21', '2026-10-22', '2026-10-23', '2026-10-24', '2026-10-25']
 const empty = (day: string): DayTime => ({ day, onQuests: 0, elsewhere: 0 })
@@ -175,7 +177,7 @@ export const CHRONICLE: ChronicleView = {
   hasAny: true,
   hasTime: true,
   isThisWeek: true,
-  unreadable: 0,
+  unreadable: [],
   others: [],
 }
 

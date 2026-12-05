@@ -135,6 +135,27 @@ describe('Home', () => {
     expect(screen.getByText('38% mana')).toBeTruthy()
     expect(screen.getByText(String(GAME.gold))).toBeTruthy()
   })
+
+  it("shows the HUD's totals as unknown, never zeros, while a record can't be read", async () => {
+    const broken = { key: 'b-000002', name: 'demo' }
+    const { workspace } = await open({ readGame: async () => ({ ok: true, data: { ...GAME, victories: 0, xp: 0, gold: 0, level: 1, xpIntoLevel: 0, xpToNextLevel: 100, stage: 'egg', streak: 0, bestStreak: 0, unreadable: [broken] } }) })
+    const hud = document.querySelector('.hud') as HTMLElement
+
+    expect(within(hud).getByText(t.unreadable.level)).toBeTruthy()
+    expect(within(hud).getByText(t.unreadable.levelHead)).toBeTruthy()
+    expect(within(hud).getByText(t.unreadable.line(['demo']))).toBeTruthy()
+    expect(within(hud).getByText(t.unreadable.streak)).toBeTruthy()
+    expect(within(hud).getByText(t.unreadable.dash)).toBeTruthy()
+    expect(within(hud).queryByText('Lv 1')).toBeNull()
+    expect(within(hud).queryByText('0')).toBeNull()
+    expect(within(hud).queryByText(t.hud.streak(0))).toBeNull()
+    expect(within(hud).queryByRole('img', { name: /XP to Lv/ })).toBeNull()
+    // Mana isn't from the records, so it stays.
+    expect(within(hud).getByText('38% mana')).toBeTruthy()
+
+    within(hud).getByRole('link', { name: t.unreadable.levelLink(t.unreadable.line(['demo']), 'demo') }).click()
+    await waitFor(() => expect(workspace.getState().selected).toBe('b-000002'))
+  })
 })
 
 describe('Quests', () => {

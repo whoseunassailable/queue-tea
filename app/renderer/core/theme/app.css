@@ -305,6 +305,20 @@ body,
   min-height: var(--control-button);
 }
 
+/* Titles in --font-title are always regular. Marcellus has one weight and is
+   never smeared into a bold (jade_peaks.css), but a title's figures may come
+   from a face with real bold weights, so a heading left at the browser's bold,
+   or at the mockup's 700, would draw its digits heavier than its letters. One
+   rule for every title, so a new heading can't bring the bold back. */
+.rm h1,
+.rm h2,
+.rm .sec-h h2,
+.rm .q-title,
+.rm .plaque-name,
+.rm .win-title {
+  font-weight: var(--weight-regular);
+}
+
 .rm .page-h-title,
 .rm .page-h h1 {
   margin: 0;
@@ -510,13 +524,6 @@ body,
 
   .rm .chron-now > section.panel-pad {
     padding: var(--pad-card);
-  }
-
-  /* Smaller, but free to wrap: across all realms the quest card's heading
-     ends with its realm, which an ellipsis would cut. */
-  .rm .chron-now h3 {
-    margin: 0 0 var(--space-1);
-    font-size: var(--text-caption);
   }
 
   .rm .chron-mana {
@@ -915,7 +922,12 @@ body,
   margin-top: var(--space-2);
 }
 
+/* A menu never grows past its row: a long option (a quest's title) is cut
+   with an ellipsis instead of widening the row, its panel and the page. */
 .rm .chip-select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
   height: var(--control-small);
   padding: 0 var(--space-1h);
   border: none;
@@ -1022,6 +1034,12 @@ body,
 
 .rm .mana-orb.low .liquid {
   filter: hue-rotate(-140deg) saturate(1.3);
+}
+
+/* "Unknown" sits where the Hoard's gold figure goes, at its size, in the
+   muted ink, so it reads as a word and not as an amount. */
+.rm .gold-big.unknown {
+  color: var(--ink3);
 }
 
 .rm .stage-dragon {
@@ -1242,6 +1260,7 @@ body,
 }
 
 .rm .warning-strip {
+  margin: 0;
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -1249,16 +1268,6 @@ body,
   font-weight: var(--weight-bold);
   color: var(--hi-t);
   background: var(--hi-b);
-}
-
-.rm .live-line {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2h);
-  font-size: var(--text-small);
-  font-weight: var(--weight-heavy);
-  color: var(--hi-t);
 }
 
 /* The command palette. */
@@ -1637,6 +1646,11 @@ body,
 
   .rm .hud-chip .hud-sub {
     display: none;
+  }
+
+  /* An unknown level keeps its second line: it's the one that says why. */
+  .rm .hud-chip.lvl.unknown .road-hook {
+    display: block;
   }
 
   .rm .hud-chip.lvl {

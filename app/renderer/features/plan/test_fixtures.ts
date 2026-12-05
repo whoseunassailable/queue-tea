@@ -40,5 +40,5 @@ export const planView = (key = 'a-000001'): PlanView => ({
       planQuest({ id: 'docs', title: 'Write docs', status: 'done', order: 8, finished: '2026-11-24T18:00:00+01:00', points: 3 }),
     ]),
   ],
-  unreadable: 0,
+  unreadable: [],
 })

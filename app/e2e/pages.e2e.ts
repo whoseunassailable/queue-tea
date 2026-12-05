@@ -17,6 +17,8 @@ let home: string
 let app: ElectronApplication
 let page: Page
 
+const LONG_REALM = 'gamma, the realm with the longest name'
+
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 const TODAY = iso(Date.now() - new Date().getTimezoneOffset() * 60_000)
 
@@ -389,7 +391,40 @@ test('the pages with the one header name themselves, keep one primary last, and 
   }
 })
 
-test("a longer meta shortens itself rather than moving the header's buttons", async () => {
+// Below 1180 px a header's meta wraps rather than ending in "…", so the
+// counts it carries are never cut off. The long realm's name runs into every
+// page's meta that names the realm.
+test('no page header cuts its meta short in a narrower window', async () => {
+  const longFile = join(home, '.queue-tea/projects/long-0a0b0c.json')
+  await writeFile(longFile, JSON.stringify(record(LONG_REALM, Array.from({ length: 12 }, (_, i) => task({ id: `l${i}`, title: `Long quest ${i}`, ...(i % 2 === 0 ? { points: 3 } : {}) })))))
+  await page.getByRole('button', { name: new RegExp(`^${LONG_REALM}`) }).click()
+  try {
+    for (const width of [1100, 900, 760]) {
+      await sizeTo(width, 900)
+      const read: string[] = []
+      for (const [hash, name] of HEADED) {
+        // Replaced, not pushed: the window's history holds only 50 steps.
+        await page.evaluate(to => window.location.replace(to), hash)
+        await expect(page.locator('header.page-h h1')).toHaveText(name)
+        if (hash === '#/plan') await expect(page.locator('header.page-h .page-h-meta [role="status"]')).toBeVisible()
+        await page.waitForTimeout(100)
+        const metas = await page.locator('header.page-h .page-h-meta').evaluateAll(els =>
+          els.filter(el => el.getBoundingClientRect().width > 0).map(el => ({ text: el.textContent ?? '', isCut: el.scrollWidth > el.clientWidth })),
+        )
+        read.push(...metas.map(m => m.text))
+        expect(metas.filter(m => m.isCut).map(m => m.text), `${name} (${hash}) at ${width} px`).toEqual([])
+      }
+      expect(read.some(text => text.includes(LONG_REALM) && text.includes('effort point')), `Plan's count was read at ${width} px`).toBe(true)
+    }
+  } finally {
+    await sizeTo(1440, 900)
+    await page.getByRole('button', { name: /^alpha/ }).click()
+    await rm(longFile)
+    await expect(page.getByRole('button', { name: new RegExp(`^${LONG_REALM}`) })).toHaveCount(0)
+  }
+})
+
+test("a longer meta never moves the header's buttons", async () => {
   await sizeTo(920, 900)
   try {
     await page.evaluate(() => void (window.location.hash = '#/chronicle'))

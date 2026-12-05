@@ -83,6 +83,7 @@ The window opens at 1280 × 800 and can't go below 720 × 560.
 - **1180 px and wider:** sidebar, list and detail side by side.
 - **900 to 1179 px:** the detail floats over the list's right edge. The tabs wrap if they run out of room.
 - **Below 900 px:** the sidebar folds away behind ☰, the tabs become a **Go to a section** menu, and the detail opens as its own page.
+- **Below 1180 px**, a page header's meta line wraps instead of ending in "…". Beside the header's buttons it takes its own line under the title, so its length never moves them.
 
 ## States
 

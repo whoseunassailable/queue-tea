@@ -594,6 +594,29 @@ body,
   }
 }
 
+/* Below 1180 px the meta is never cut short: it wraps instead. Beside a
+   header's actions it takes its own line under the title, so its length
+   never moves them; with no actions it stays beside the title while it fits
+   and drops under it when it doesn't. */
+@media (max-width: 1179px) {
+  .rm .page-h-meta {
+    flex: 0 1 auto;
+    max-width: 100%;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  .rm .page-h-row:has(.page-h-actions) > .page-h-meta {
+    order: 1;
+    flex-basis: 100%;
+    margin-right: 0;
+    /* Its own line: nothing to sit on the title's baseline for. */
+    align-self: auto;
+    padding-bottom: 0;
+  }
+}
+
 /* Below 1000 px the Right now cards are at their narrowest beside the sidebar
    (about 220 px at 900), so their figures step down one size together: the
    Mana card's "62% used" then fits on its one line beside the orb, and Today's

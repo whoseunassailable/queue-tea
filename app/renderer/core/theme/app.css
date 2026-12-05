@@ -1835,9 +1835,9 @@ body,
 .rm .copy-line code { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Branch history and explicit review / integration flow. */
-.history-graph { padding: var(--space-4); min-width: 0; }
-.graph-tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap-inline); margin-bottom: var(--space-3); }
-.graph-tools strong { margin-right: auto; }
+/* Titled like every other panel (.sec-row); its padding and gaps come from .panel-pad. */
+.history-graph { min-width: 0; }
+.graph-tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap-inline); }
 /* The graph pans both ways, so it keeps its own scroll. */
 .graph-scroll { overflow: auto; max-height: 400px; border-radius: var(--radius-panel); background: color-mix(in srgb, currentColor 3%, transparent); }
 .commit-edge { stroke: var(--accent); stroke-width: 2; opacity: .5; fill: none; }

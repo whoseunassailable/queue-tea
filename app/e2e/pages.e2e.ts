@@ -134,13 +134,39 @@ test('Chronicle shows mana, today and the boss right now, and the week by quest'
   await page.getByRole('button', { name: 'This realm', exact: true }).click()
   await page.getByRole('button', { name: 'Later week' }).click()
 
-  await expect(page.getByRole('heading', { name: 'Mana · all realms' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Mana', exact: true })).toBeVisible()
   await expect(page.getByRole('img', { name: '38% of the 5-hour allowance left' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'The boss quest so far' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'By quest' }).getByText('Elsewhere, not on a quest')).toBeVisible()
   await expect(page.locator('.summary')).toContainText('· last week')
   await page.waitForTimeout(200)
   await shot('chronicle-now')
+})
+
+test('every Chronicle card wears the one panel title, at every width', async () => {
+  // The Mana cards came over with small uppercase labels; every card now
+  // titles itself as the app's other panels do.
+  const heads = () =>
+    page.locator('main.chron .panel:not(.page-h)').evaluateAll(cards =>
+      cards.map(card => {
+        const title = card.querySelector(':scope > .sec-row > h2')
+        const style = title === null ? null : getComputedStyle(title)
+
+        return { card: card.className, text: title?.textContent ?? null, upper: style?.textTransform ?? null, size: style?.fontSize ?? null, h3: card.querySelector(':scope > h3, :scope > .sec-row > h3') !== null }
+      }),
+    )
+  for (const width of [1440, 900]) {
+    await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 900), width)
+    await page.waitForFunction(w => window.innerWidth === w, width)
+    const found = await heads()
+    expect(found.map(h => h.text)).toEqual(['Mana', 'Today', 'The boss quest so far', 'This week', 'Victories this week'])
+    for (const head of found) {
+      expect(head.h3, head.card).toBe(false)
+      expect(head.upper, head.card).toBe('none')
+      expect(head.size, head.card).toBe(found[0]!.size)
+    }
+  }
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 800))
 })
 
 test('#/mana opens the Chronicle and leaves no step in the history', async () => {

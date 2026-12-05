@@ -100,6 +100,28 @@ describe('finding the pages', () => {
 })
 
 describe('Chronicle', () => {
+  // Every card titles itself the way the app's other panels do: a serif h2 in
+  // a .sec-row, with any detail in its .sec-sub meta line, never a small
+  // uppercase h3 of its own.
+  it('titles every card with the shared panel title', async () => {
+    await open('/chronicle')
+    await screen.findByRole('heading', { name: t.mana.boss })
+    await screen.findByText('Short branch names')
+    await press(t.chronicle.open('Short branch names'))
+    await screen.findByRole('region', { name: 'Short branch names' })
+
+    const cards = [...document.querySelectorAll<HTMLElement>('main.chron .panel:not(.page-h)')]
+    for (const card of cards) {
+      const title = card.querySelector(':scope > .sec-row > h2')
+      expect(title, card.className).not.toBeNull()
+      expect(card.querySelector(':scope > h2, :scope > h3, :scope > .sec-row > h3')).toBeNull()
+      const by = card.getAttribute('aria-labelledby')
+      if (by !== null) expect(by).toBe(title!.id)
+    }
+    expect(cards.map(card => card.querySelector(':scope > .sec-row > h2')!.textContent)).toEqual([t.mana.orb, t.mana.today, t.mana.boss, t.chronicle.week(true), t.chronicle.wins(true), 'Short branch names'])
+    expect(cards.map(card => card.querySelector(':scope > .sec-row > .sec-sub')?.textContent ?? null)).toEqual([t.mana.orbSub, 'Tue 27', null, null, null, null])
+  })
+
   it('sums up the week', async () => {
     await open('/chronicle')
 
@@ -320,8 +342,9 @@ describe('Chronicle: right now', () => {
     await open('/chronicle')
 
     expect(await screen.findByRole('img', { name: t.mana.orbLabel(38) })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: t.mana.orb })).toBeTruthy()
-    expect(t.mana.orb).toBe('Mana · all realms')
+    const card = screen.getByRole('region', { name: t.mana.orb })
+    expect(within(card).getByText(t.mana.orbSub)).toBeTruthy()
+    expect(t.mana.orbSub).toBe('All realms')
     expect(screen.getByText(t.mana.used(62, null))).toBeTruthy()
   })
 
@@ -348,7 +371,8 @@ describe('Chronicle: right now', () => {
   it("splits today's time", async () => {
     await open('/chronicle')
 
-    const today = await screen.findByRole('region', { name: t.mana.today('Tue 27') })
+    const today = await screen.findByRole('region', { name: t.mana.today })
+    expect(within(today).getByText('Tue 27')).toBeTruthy()
     expect(within(today).getByText('2h 17m')).toBeTruthy()
     expect(within(today).getByText('19m')).toBeTruthy()
   })
@@ -366,7 +390,7 @@ describe('Chronicle: right now', () => {
 
     await press(t.chronicle.allRealms)
 
-    expect(await screen.findByRole('heading', { name: t.mana.inRealm(t.mana.boss, 'a') })).toBeTruthy()
+    await waitFor(() => expect(within(screen.getByRole('region', { name: t.mana.boss })).getByText('a', { selector: '.sec-sub' })).toBeTruthy())
   })
 
     it('calls any other quest in hand the active one', async () => {
@@ -412,7 +436,7 @@ describe('Chronicle: right now', () => {
 
     expect((await screen.findByRole('alert')).textContent).toContain("Couldn't read this realm.")
     expect(screen.getByRole('img', { name: t.mana.orbLabel(38) })).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: t.mana.today('Tue 27') })).toBeNull()
+    expect(screen.queryByRole('heading', { name: t.mana.today })).toBeNull()
     readMana.mockResolvedValueOnce(mana({}))
     await press(t.failed.tryAgain)
     expect(await screen.findByRole('heading', { name: t.mana.boss })).toBeTruthy()

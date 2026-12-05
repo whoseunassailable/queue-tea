@@ -23,11 +23,19 @@ export type ListDetailLayout = {
   // Opened over the list, or as its own page. Beside the list it's always shown.
   isOpen: boolean
   isDetailShown: boolean
-  open: () => void
+  // Opened from the keyboard (true), focus goes into the details. Left out, a
+  // press on the list says which it was: a click with no pointer, from Enter
+  // or Space on a row, is the keyboard's.
+  open: (isByKeys?: boolean) => void
   close: () => void
   list: RefObject<HTMLDivElement>
   // Set by close, so the list takes focus back once it's drawn again.
   isClosedByUser: RefObject<boolean>
+  // Whether the press on the list now under way came from the keyboard.
+  isPressByKeys: RefObject<boolean>
+  // Counts the keyboard's opens, so focus moves into the details on each one,
+  // even beside the list, where they're shown all along.
+  keyOpens: number
 }
 
 export const useListDetail = (isInitiallyOpen = false): ListDetailLayout => {
@@ -36,6 +44,8 @@ export const useListDetail = (isInitiallyOpen = false): ListDetailLayout => {
   const [isOpen, setOpen] = useState(isInitiallyOpen)
   const list = useRef<HTMLDivElement>(null)
   const isClosedByUser = useRef(false)
+  const isPressByKeys = useRef(false)
+  const [keyOpens, setKeyOpens] = useState(0)
   // Crossing between beside and over the list starts with the details shut,
   // so a pane never springs open over the list on a resize.
   const wasFloating = useRef(isFloating)
@@ -50,13 +60,18 @@ export const useListDetail = (isInitiallyOpen = false): ListDetailLayout => {
     isPaged: mode === 'paged',
     isOpen,
     isDetailShown: !isFloating || isOpen,
-    open: () => setOpen(true),
+    open: (isByKeys = isPressByKeys.current) => {
+      setOpen(true)
+      if (isByKeys) setKeyOpens(n => n + 1)
+    },
     close: () => {
       isClosedByUser.current = true
       setOpen(false)
     },
     list,
     isClosedByUser,
+    isPressByKeys,
+    keyOpens,
   }
 }
 
@@ -80,32 +95,93 @@ type Props = {
 // "Back to Quests" rather than the mark.
 const placeOf = (backLabel: string) => backLabel.replace(/^‹\s*/, '')
 
+// The details' title, which takes focus when they open from the keyboard:
+// their first heading. Each pane's title has tabIndex -1 of its own; one
+// without is given it, so a pane new to the layout takes focus too.
+// Focus never scrolls the page, which would hide the tabs under the title
+// bar; the details scroll to their top if the title is above what shows.
+const focusTitle = (details: HTMLElement | null) => {
+  const title = details?.querySelector<HTMLElement>('h1, h2, h3')
+  if (details == null || title == null) return
+  if (!title.hasAttribute('tabindex')) title.tabIndex = -1
+  title.focus({ preventScroll: true })
+  if (title.getBoundingClientRect().top < details.getBoundingClientRect().top) details.scrollTop = 0
+}
+
+// A press of a key inside a text field is typing, and Escape on an open menu
+// closes that menu, so neither leaves the details.
+const isEscapeForDetails = (event: KeyboardEvent, detail: HTMLElement) => {
+  const target = event.target as HTMLElement | null
+  if (event.key !== 'Escape' || event.defaultPrevented || target === null) return false
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable) return false
+
+  return detail.querySelector('[aria-expanded="true"]') === null
+}
+
 export const ListDetail = ({ layout, page, listClass, detailClass, header, list, detail, backLabel, closeLabel, pickedSelector }: Props) => {
   const { mode, isOpen, isPaged, isFloating } = layout
   const back = useRef<HTMLButtonElement>(null)
+  const details = useRef<HTMLDivElement>(null)
   const isListShown = !(isPaged && isOpen)
+  // Floating, the details are a sheet over the list: what they cover can't
+  // take focus or a press, and a press on the list closes them.
+  const isFloatShown = isFloating && !isPaged && isOpen
+  const focusPicked = () => {
+    if (pickedSelector !== undefined) layout.list.current?.querySelector<HTMLElement>(pickedSelector)?.focus()
+  }
 
   // As a page of its own the list is gone, so focus goes to the way back.
   useEffect(() => {
     if (isPaged && isOpen) back.current?.focus()
   }, [isPaged, isOpen])
+  // Opened from the keyboard beside the list or over it, focus goes to the
+  // details' title, so Start and the rest are a Tab or two away rather than
+  // after every row still to come.
+  useEffect(() => {
+    if (layout.keyOpens === 0 || isPaged) return
+    focusTitle(details.current)
+  }, [layout.keyOpens])
   // Closed with its button or Esc: focus goes back to the picked item.
   useEffect(() => {
     if (isOpen || !layout.isClosedByUser.current) return
     layout.isClosedByUser.current = false
-    if (pickedSelector !== undefined) layout.list.current?.querySelector<HTMLElement>(pickedSelector)?.focus()
+    focusPicked()
   }, [isOpen])
 
   return (
-    <main class={['ld', page, mode === 'side' ? '' : 'floating', isPaged ? 'paged' : ''].filter(name => name !== '').join(' ')}>
+    <main
+      class={['ld', page, mode === 'side' ? '' : 'floating', isPaged ? 'paged' : ''].filter(name => name !== '').join(' ')}
+      onClick={event => {
+        // A press on the list behind the sheet lands here, as the list is inert.
+        if (isFloatShown && event.target === event.currentTarget) layout.close()
+      }}
+    >
       {header}
       {isListShown && (
-        <div class={listClass === undefined ? 'ld-list' : `ld-list ${listClass}`} ref={layout.list}>
+        <div
+          class={listClass === undefined ? 'ld-list' : `ld-list ${listClass}`}
+          ref={layout.list}
+          inert={isFloatShown}
+          onClickCapture={event => {
+            layout.isPressByKeys.current = event.detail === 0
+          }}
+          onClick={() => {
+            layout.isPressByKeys.current = false
+          }}
+        >
           {list}
         </div>
       )}
       {layout.isDetailShown && (
-        <div class={detailClass === undefined ? 'ld-detail' : `ld-detail ${detailClass}`}>
+        <div
+          class={detailClass === undefined ? 'ld-detail' : `ld-detail ${detailClass}`}
+          ref={details}
+          onKeyDown={event => {
+            // Beside the list the details stay, and Esc takes focus back to
+            // the picked item. Over the list, or as a page, the page closes them.
+            if (mode === 'side' && details.current !== null && isEscapeForDetails(event, details.current)) focusPicked()
+          }}
+        >
           {/* As a page, the way back is a chip in the details' own head, never bare on the sky. */}
           {isPaged && isOpen && (
             <button type="button" ref={back} class="chip-btn detail-back" aria-label={t.narrow.backTo(placeOf(backLabel))} onClick={layout.close}>

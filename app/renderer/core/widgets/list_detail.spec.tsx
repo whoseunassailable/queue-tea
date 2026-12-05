@@ -20,7 +20,7 @@ const resize = (width: number) =>
 beforeEach(() => setWidth(1440))
 
 // A page on the layout: two items to pick, and the picked one's details.
-const Page = ({ isInitiallyOpen = false }: { isInitiallyOpen?: boolean }) => {
+const Page = ({ isInitiallyOpen = false, withTitle = false }: { isInitiallyOpen?: boolean; withTitle?: boolean }) => {
   const layout = useListDetail(isInitiallyOpen)
 
   return (
@@ -35,15 +35,24 @@ const Page = ({ isInitiallyOpen = false }: { isInitiallyOpen?: boolean }) => {
       header={<h1>Demo</h1>}
       list={
         <>
-          <button type="button" class="picked" onClick={layout.open}>
+          <button type="button" class="picked" onClick={() => layout.open()}>
             First
           </button>
-          <button type="button" onClick={layout.open}>
+          <button type="button" onClick={() => layout.open()}>
             Second
           </button>
         </>
       }
-      detail={<aside class="detail">Details of First</aside>}
+      detail={
+        <aside class="detail">
+          {withTitle && (
+            <h2 tabIndex={-1} class="d-title">
+              First
+            </h2>
+          )}
+          Details of First
+        </aside>
+      }
     />
   )
 }
@@ -134,5 +143,75 @@ describe('the list-and-details layout', () => {
     render(<Page isInitiallyOpen />)
 
     expect(detail()).toBeTruthy()
+  })
+
+  // A click with no pointer is Enter or Space on the item; a mouse's has detail 1.
+  const byKeys = (name: string) => fireEvent.click(screen.getByRole('button', { name }), { detail: 0 })
+  const byMouse = (name: string) => fireEvent.click(screen.getByRole('button', { name }), { detail: 1 })
+  const title = () => document.querySelector('.d-title')
+
+  it('wide, opened from the keyboard, takes focus to the details\' title, and Esc gives it back to the picked item', () => {
+    render(<Page withTitle />)
+
+    byKeys('First')
+    expect(document.activeElement).toBe(title())
+
+    fireEvent.keyDown(title()!, { key: 'Escape' })
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'First' }))
+  })
+
+  it('wide, opened with the mouse, leaves focus where the press put it', () => {
+    render(<Page withTitle />)
+
+    byMouse('First')
+    expect(document.activeElement).not.toBe(title())
+  })
+
+  it('floating, opened from the keyboard, takes focus to the title and leaves the covered list inert until they close', () => {
+    setWidth(1100)
+    render(<Page withTitle />)
+
+    byKeys('Second')
+    expect(document.activeElement).toBe(title())
+    expect(list()?.hasAttribute('inert')).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close the details' }))
+    expect(list()?.hasAttribute('inert')).toBe(false)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'First' }))
+  })
+
+  it('floating, a press on the list behind the details closes them', () => {
+    setWidth(1100)
+    render(<Page withTitle />)
+    byMouse('Second')
+
+    fireEvent.click(root())
+    expect(detail()).toBeNull()
+  })
+
+  it('opened by a call that says it was the keyboard\'s, as Enter with no row focused does, takes focus to the title, focusable or not', () => {
+    const Opener = () => {
+      const layout = useListDetail()
+
+      return (
+        <ListDetail
+          layout={layout}
+          page="demo"
+          backLabel="‹ Demo"
+          closeLabel="Close the details"
+          list={
+            <button type="button" onClick={() => layout.open(true)}>
+              Open
+            </button>
+          }
+          // A pane whose title has no tabIndex of its own is given one.
+          detail={<h2 class="d-title">Title</h2>}
+        />
+      )
+    }
+    render(<Opener />)
+
+    byMouse('Open')
+    expect(document.activeElement).toBe(title())
   })
 })

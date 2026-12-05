@@ -165,3 +165,87 @@ test('at 1100 px, Escape closes the details on Quests and focus goes back to the
   await expect(page.locator('.ld-detail')).toHaveCount(0)
   await expect(page.locator('.qrow-open').nth(1)).toBeFocused()
 })
+
+const isFocusInDetails = () => page.evaluate(() => document.activeElement?.closest('.ld-detail') != null)
+
+// Opens the page at the top of its list, focuses the third row and presses
+// Enter on it, as someone using the keyboard would. Gives back the row and
+// its title.
+const openByKeys = async (hash: string, item: string, title: string) => {
+  await page.evaluate(h => {
+    window.location.hash = h
+  }, hash)
+  await page.locator('.main').evaluate(main => main.scrollTo(0, 0))
+  const row = page.locator(item).nth(2)
+  const name = (await row.locator(title).textContent())!.replace('★', '').trim()
+  await row.focus()
+  const scrolled = () => page.locator('.main').evaluate(main => main.scrollTop)
+  const before = await scrolled()
+  await page.keyboard.press('Enter')
+  // Focus moves without scrolling the page, which would hide the tabs.
+  await expect.poll(isFocusInDetails).toBe(true)
+  expect(await scrolled()).toBe(before)
+
+  return { row, name }
+}
+
+for (const width of [1440, 1100]) {
+  for (const { name, hash, item, title } of PAGES) {
+    test(`at ${width} px on ${name}, Enter on a row takes focus into its details, and Escape brings it back to the row`, async () => {
+      await sizeTo(width)
+      const { row, name: picked } = await openByKeys(hash, item, title)
+
+      await expect(page.locator('.ld-detail')).toContainText(picked)
+      await expect.poll(isFocusInDetails).toBe(true)
+
+      await page.keyboard.press('Escape')
+
+      await expect(row).toBeFocused()
+    })
+  }
+}
+
+for (const width of [1100, 900]) {
+  for (const { name, hash, item, title } of PAGES) {
+    test(`at ${width} px on ${name}, Tab from the floating details never lands on a row hidden under them`, async () => {
+      await sizeTo(width)
+      const { row, name: picked } = await openByKeys(hash, item, title)
+      await expect(page.locator('.ld.floating .ld-detail')).toContainText(picked)
+      await expect.poll(isFocusInDetails).toBe(true)
+
+      for (let i = 0; i < 20; i++) {
+        await page.keyboard.press('Tab')
+        const under = await page.evaluate(() => {
+          const sheet = document.querySelector('.ld.floating .ld-detail')
+          const focused = document.activeElement
+          if (sheet === null || focused === null || sheet.contains(focused)) return null
+          const a = sheet.getBoundingClientRect()
+          const b = focused.getBoundingClientRect()
+          const isOver = b.width > 0 && b.height > 0 && b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top
+
+          return isOver ? `${focused.tagName}.${focused.className} "${focused.textContent?.trim().slice(0, 40)}"` : null
+        })
+        expect(under, `Tab ${i + 1}`).toBeNull()
+      }
+
+      await page.keyboard.press('Escape')
+      await expect(page.locator('.ld-detail')).toHaveCount(0)
+      await expect(row).toBeFocused()
+    })
+  }
+}
+
+test('at 1100 px, a press on the list behind the floating details closes them', async () => {
+  await sizeTo(1100)
+  const { name: picked } = await pickSecond('#/quests', '.qrow-open', '.qc-title')
+  await expect(page.locator('.ld.floating .ld-detail')).toContainText(picked)
+  await expect(page.locator('.ld-list')).toHaveJSProperty('inert', true)
+
+  // The list's left edge, which the details don't cover, halfway down the window.
+  const list = (await page.locator('.ld-list').boundingBox())!
+  const y = await page.evaluate(() => window.innerHeight / 2)
+  await page.mouse.click(list.x + 40, y)
+
+  await expect(page.locator('.ld-detail')).toHaveCount(0)
+  await expect(page.locator('.ld-list')).toHaveJSProperty('inert', false)
+})

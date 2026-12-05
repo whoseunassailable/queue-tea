@@ -7,7 +7,7 @@ import { NOTE_TYPES } from '../../../../shared/notes'
 import { t } from '../../../l10n/en'
 import { activeQuest, note, projectView, quest } from '../../../test_support'
 import type { QuestLine } from './notes_view'
-import { BREW_MOODS, brewMoodOf, captureOf, dailyBodyOf, dayError, folderError, folderNameError, foldersOf, isDay, journalOf, linkOptionsOf, linkQueryAt, matches, questGroupsOf, questLineOf, questLinesOf, tagsError, tagsOf, templateChange, titleError, toggleTaskAt, withLink, linkPicksOf, sheetMoodOf } from './notes_view'
+import { BREW_MOODS, brewMoodOf, byName, captureOf, dailyBodyOf, dayError, folderError, folderNameError, foldersOf, isDay, journalOf, linkOptionsOf, linkQueryAt, matches, questGroupsOf, questLineOf, questLinesOf, tagsError, tagsOf, templateChange, titleError, toggleTaskAt, withLink, linkPicksOf, sheetMoodOf } from './notes_view'
 
 describe('days', () => {
   it.each(['2026-11-17', '2024-02-29', '2026-12-31', '2027-01-01'])('%s is a day', title => {
@@ -265,6 +265,29 @@ describe('the list', () => {
     ])
     expect(foldersOf(notes, '', true).map(g => g.folder)).toEqual(['Alpha'])
     expect(foldersOf(notes, 'bug #x', false).flatMap(g => g.notes.map(n => n.id))).toEqual(['i2'])
+  })
+
+  it('orders notes saved at the same moment by title, with numbers as numbers', () => {
+    const titles = ['Note 10', 'Note 3', 'Note 1', 'Note 11', 'Note 2', 'Note 20']
+    const notes = titles.map((title, at) => note({ id: `n${at}`, title, folder: 'Inbox' }))
+
+    expect(foldersOf(notes, '', false)[0]!.notes.map(n => n.title)).toEqual(['Note 1', 'Note 2', 'Note 3', 'Note 10', 'Note 11', 'Note 20'])
+  })
+
+  it('a newer note still comes before an older one, whatever its title', () => {
+    const notes = [note({ id: 'a', title: 'Note 1', updated: '1' }), note({ id: 'b', title: 'Note 2', updated: '2' })]
+
+    expect(foldersOf(notes, '', false)[0]!.notes.map(n => n.title)).toEqual(['Note 2', 'Note 1'])
+  })
+
+  it('orders folders with numbers as numbers, after Inbox', () => {
+    const notes = ['Week 10', 'Week 2', 'Inbox', 'Week 1'].map(folder => note({ id: folder, folder }))
+
+    expect(foldersOf(notes, '', false).map(g => g.folder)).toEqual(['Inbox', 'Week 1', 'Week 2', 'Week 10'])
+  })
+
+  it('compares names as a person reads them', () => {
+    expect(['Step 10', 'Step 9', 'step 1', 'Alpha'].sort(byName)).toEqual(['Alpha', 'step 1', 'Step 9', 'Step 10'])
   })
 })
 

@@ -410,6 +410,16 @@ describe('Home\'s live lines', () => {
     await waitFor(() => expect(engine.switchBranch).toHaveBeenCalledWith(KEY))
   })
 
+  it('puts the drift and the branch mismatch in panels, never bare on the sky', async () => {
+    await open('/home', held, { readLive: live({ drift: ['The branch task/x is gone.'], mismatch: { on: 'main', branch: 'task/x', uncommitted: null } }) })
+
+    const mismatch = await screen.findByText(t.live.mismatch('main', 'task/x'))
+    const drift = screen.getByText('The branch task/x is gone.')
+
+    expect(mismatch.closest('.panel')?.contains(screen.getByRole('button', { name: t.live.switch }))).toBe(true)
+    expect(drift.closest('.panel')).not.toBeNull()
+  })
+
   it('w switches', async () => {
     const { engine } = await open('/home', held, { readLive: live({ mismatch: { on: 'main', branch: 'task/x', uncommitted: null } }) })
     await screen.findByText(t.live.mismatch('main', 'task/x'))

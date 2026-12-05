@@ -25,7 +25,7 @@ const newBadges = (was: GameState, now: GameState): BadgeId[] =>
 
 // What one win earned: the game now, against the same records without it.
 // Nothing is kept, and the records aren't touched.
-export const victoryOf = (records: ProjectRecord[], path: string, taskId: string, offsetMinutes: number, nowMs: number): Victory => {
+export const victoryOf = (records: ProjectRecord[], path: string, taskId: string, offsetMinutes: number, nowMs: number): Omit<Victory, 'unreadable'> => {
   const record = records.find(r => r.project.path === path)
   const task = record?.tasks.find(t => t.id === taskId)
   if (record === undefined || task === undefined) throw new Error(`the win ${taskId} is not in the records`)

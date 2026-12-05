@@ -125,7 +125,7 @@ test('pages and searches all 5,000 notes within the browser budgets, including t
   await expect(list.getByText('Page 1 of 50')).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('notes-paging-wide.png') })
   await page.setViewportSize({ width: 760, height: 900 })
-  await page.getByRole('button', { name: 'Notes', exact: true }).click()
+  await page.getByRole('button', { name: 'Back to Notes', exact: true }).click()
   await list.getByRole('button', { name: 'Next notes' }).click()
   await expect(list.getByText('Page 2 of 50')).toBeVisible()
   await expect(list.getByRole('button', { name: 'Next notes' })).toBeInViewport()

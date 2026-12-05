@@ -224,7 +224,7 @@ test('the plus inside a newly filed quest saves its first child under that quest
   const parent = (await titled('Filed from the app'))!
   const row = page.locator('.qrow').filter({ has: page.getByText(parent.title, { exact: true }) })
   const add = row.getByRole('button', { name: `Add a child task to ${parent.title}`, exact: true })
-  await expect(add).toHaveText('+')
+  await expect(add).toHaveText('+ Child')
   await add.click()
   await expect(dialog().getByRole('checkbox', { name: parent.title, exact: true })).toBeChecked()
   await dialog().getByLabel('Title *').fill('First child from the card')

@@ -7,6 +7,8 @@ import type { ElectronApplication, Page } from '@playwright/test'
 
 import type { ProjectRecord, Task } from '../../types'
 
+import { drawnFaces } from './rendered_fonts'
+
 const APP = join(__dirname, '..')
 const SHOTS = process.env.QUEUE_TEA_SHOTS
 const DAY_MS = 86_400_000
@@ -76,7 +78,7 @@ test.beforeAll(async () => {
           won('a1', 'Won this week', TODAY),
           won('a2', 'Won last week', iso(Date.parse(TODAY) - 7 * DAY_MS), { priority: 'urgent', difficulty: { expected: 'hard', actual: 'hard' } }),
           task({ id: 'a3', title: 'The boss', state: 'current', priority: 'urgent', minutesByDay: { [TODAY]: 20 } }),
-          task({ id: 'a4', title: 'Fix the documentation that explains how a realm reads its quests' }),
+          task({ id: 'a4', title: 'Fix the documentation that explains how a realm reads its quests', due: TODAY }),
         ],
         { [TODAY]: 30 },
       ),
@@ -120,7 +122,11 @@ test('Chronicle shows the week, and goes back to the last', async () => {
 test('All realms is remembered, and says what it left out', async () => {
   await page.getByRole('button', { name: 'All realms' }).click()
 
-  await expect(page.getByText("1 realm can't be read, so it's left out.")).toBeVisible()
+  const leftOut = page.getByText("broken's record couldn't be read, so it's left out of these figures.")
+  await expect(leftOut).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open broken' })).toBeVisible()
+  // The note sits in the panel whose figures it explains, never bare on the sky.
+  expect(await leftOut.evaluate(el => el.closest('.panel')?.getAttribute('aria-labelledby') ?? null)).toBe('week-h')
   await expect.poll(async () => JSON.parse(await readFile(join(home, 'user-data/settings.json'), 'utf8')).chronicleScope).toBe('all')
 })
 
@@ -134,13 +140,78 @@ test('Chronicle shows mana, today and the boss right now, and the week by quest'
   await page.getByRole('button', { name: 'This realm', exact: true }).click()
   await page.getByRole('button', { name: 'Later week' }).click()
 
-  await expect(page.getByRole('heading', { name: 'Mana · all realms' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Mana', exact: true })).toBeVisible()
   await expect(page.getByRole('img', { name: '38% of the 5-hour allowance left' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'The boss quest so far' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'By quest' }).getByText('Elsewhere, not on a quest')).toBeVisible()
   await expect(page.locator('.summary')).toContainText('· last week')
   await page.waitForTimeout(200)
   await shot('chronicle-now')
+})
+
+test("narrow, the orb still says its figure is what's left", async () => {
+  // Beside "62% used", a bare "38%" reads as a second figure for the same thing.
+  await sizeTo(1100, 900)
+  try {
+    const orb = page.locator('.chron-mana .mana-orb')
+    const word = orb.locator('.read span')
+    await expect(word).toBeVisible()
+    await expect(word).toHaveText('left')
+    const [inner, outer] = [await word.boundingBox(), await orb.boundingBox()]
+    expect(inner!.y + inner!.height).toBeLessThanOrEqual(outer!.y + outer!.height)
+    await expect(page.locator('.chron-mana .mana-used')).toHaveText('62% used')
+  } finally {
+    await sizeTo(1440, 900)
+  }
+})
+
+test("the Mana card's figure stays on one line in its narrowest card, beside the orb", async () => {
+  // At 900 the card is about 220 px wide: "62% used" broke into "62%" over "used".
+  await page.evaluate(() => void (window.location.hash = '#/chronicle'))
+  try {
+    for (const width of [1100, 900, 760]) {
+      await sizeTo(width, 900)
+      const figure = page.locator('.chron-mana .mana-used')
+      await expect(figure).toHaveText('62% used')
+      const { lines, right, cardRight } = await figure.evaluate(el => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        const card = el.closest('.chron-mana')!.getBoundingClientRect()
+
+        return { lines: new Set([...range.getClientRects()].map(r => Math.round(r.top))).size, right: range.getBoundingClientRect().right, cardRight: card.right }
+      })
+      expect(lines, `lines at ${width}`).toBe(1)
+      expect(right, `inside the card at ${width}`).toBeLessThanOrEqual(cardRight)
+    }
+  } finally {
+    await sizeTo(1440, 900)
+  }
+})
+
+test('every Chronicle card wears the one panel title, at every width', async () => {
+  // The Mana cards came over with small uppercase labels; every card now
+  // titles itself as the app's other panels do.
+  const heads = () =>
+    page.locator('main.chron .panel:not(.page-h)').evaluateAll(cards =>
+      cards.map(card => {
+        const title = card.querySelector(':scope > .sec-row > h2')
+        const style = title === null ? null : getComputedStyle(title)
+
+        return { card: card.className, text: title?.textContent ?? null, upper: style?.textTransform ?? null, size: style?.fontSize ?? null, h3: card.querySelector(':scope > h3, :scope > .sec-row > h3') !== null }
+      }),
+    )
+  for (const width of [1440, 900]) {
+    await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 900), width)
+    await page.waitForFunction(w => window.innerWidth === w, width)
+    const found = await heads()
+    expect(found.map(h => h.text)).toEqual(['Mana', 'Today', 'The boss quest so far', 'This week', 'Victories this week'])
+    for (const head of found) {
+      expect(head.h3, head.card).toBe(false)
+      expect(head.upper, head.card).toBe('none')
+      expect(head.size, head.card).toBe(found[0]!.size)
+    }
+  }
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 800))
 })
 
 test('#/mana opens the Chronicle and leaves no step in the history', async () => {
@@ -161,16 +232,23 @@ test("titles in Marcellus are never smeared into a bold it doesn't have", async 
   const headings = await page.locator('h1, h2').evaluateAll(els =>
     els.map(el => ({ font: getComputedStyle(el).fontFamily, synth: getComputedStyle(el).fontSynthesisWeight })),
   )
-  const titles = headings.filter(h => h.font.startsWith('Marcellus'))
+  const titles = headings.filter(h => h.font.includes('Marcellus'))
   expect(titles.length).toBeGreaterThan(0)
   for (const h of titles) expect(h.synth).toBe('none')
 })
 
 test('figures read as figures, and native parts follow the night sky', async () => {
-  // Chronicle is open from the tests above. Marcellus draws 1 as I and 0 as O.
-  const face = (selector: string) => page.locator(selector).first().evaluate(el => getComputedStyle(el).fontFamily)
-  expect(await face('.big')).toMatch(/^"?Nunito Sans/)
-  expect(await face('.lvl-badge')).toMatch(/^"?Nunito Sans/)
+  // Marcellus draws 1 as I and 0 as O, so every figure on the Chronicle, in a
+  // title or not, must be drawn from Nunito Sans. The HUD's level badge is
+  // checked in shell.e2e, where every record reads: here broken's record
+  // doesn't, and the badge may have no figures to draw.
+  await page.evaluate(() => void (window.location.hash = '#/chronicle'))
+  await expect(page.locator('p.big').first()).toBeVisible()
+  for (const selector of ['p.big', '.mana-orb .read b']) {
+    const faces = await drawnFaces(page, selector)
+    expect(faces.figures, selector).toBeGreaterThan(0)
+    expect(faces.body, selector).toBeGreaterThanOrEqual(faces.figures)
+  }
 
   await page.getByRole('button', { name: 'Night sky' }).click()
   await expect(page.locator('.rm.t-night')).toHaveCount(1)
@@ -188,9 +266,39 @@ test('the Hoard counts every realm that reads', async () => {
   await expect(page.getByText('alpha · 2 victories')).toBeVisible()
   await expect(page.getByText('beta · 0 victories')).toBeVisible()
   await expect(page.getByText('0 gold', { exact: true })).toBeVisible()
-  await expect(page.getByText("1 realm can't be read, so it's left out.")).toBeVisible()
+  // With broken's record unreadable the total is unknown, not alpha and beta's sum.
+  const leftOut = page.getByText("broken's record couldn't be read, so your level, gold and badges can't be counted until it reads.")
+  await expect(leftOut).toBeVisible()
+  // In "Your hoard", under the rows it explains, never bare on the sky.
+  expect(await leftOut.evaluate(el => el.closest('.panel')?.getAttribute('aria-labelledby') ?? null)).toBe('gold-h')
+  await expect(page.locator('.gold-big')).toHaveText('Unknown total gold')
+  await expect(page.getByText("broken · couldn't be read")).toBeVisible()
+  // The dragon's stages: nothing reads as reached. Every stage past the egg
+  // wears the locked look, and there is no "you are here".
+  await expect(page.locator('.stage-i.locked')).toHaveCount(4)
+  await expect(page.locator('.stage-i.now, .stage-i.done')).toHaveCount(0)
+  await expect(page.locator('.stages').getByText(/you are here/)).toHaveCount(0)
+  for (const tile of await page.locator('.stage-i.locked').all()) {
+    expect(Number(await tile.locator('.art').evaluate(el => getComputedStyle(el).opacity))).toBeLessThan(1)
+  }
+  await expect(page.locator('.hud').getByText('Lv —')).toBeVisible()
   await page.waitForTimeout(200)
   await shot('hoard')
+})
+
+test("Plan names the realm it left out, and its link opens that realm's record", async () => {
+  await page.evaluate(() => { window.location.hash = '#/plan' })
+
+  const leftOut = page.getByText("broken's record couldn't be read, so it's left out of these figures.")
+  await expect(leftOut).toBeVisible()
+  await expect(page.getByText(/realms? couldn't be read, so (its|their) quests/)).toHaveCount(0)
+  // In its own strip on a panel, never bare on the sky.
+  expect(await leftOut.evaluate(el => el.closest('.panel') !== null)).toBe(true)
+  await page.getByRole('button', { name: 'Open broken' }).click()
+
+  await expect(page.getByRole('heading', { name: "Couldn't read your task record" })).toBeVisible()
+  await page.getByRole('button', { name: /^alpha/ }).click()
+  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Plan' })).toBeVisible()
 })
 
 test('the Guild Hall shows the six helpers with their logos', async () => {
@@ -310,6 +418,12 @@ test("the old Calendar link opens Plan's Calendar view in its place, and New eve
   await expect(header.getByRole('button', { name: 'New event…' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Calendar' })).toHaveCount(0)
 
+  // The month title is Marcellus, with its year drawn from Nunito Sans.
+  await expect(page.locator('.cal-title')).toHaveText(/\d{4}$/)
+  const month = await drawnFaces(page, '.cal-title')
+  expect(month.body).toBe(month.figures)
+  expect(month.title).toBeGreaterThan(0)
+
   await header.getByRole('group', { name: 'Plan views' }).getByRole('button', { name: 'Backlog' }).click()
   await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/plan')
   await expect(page.locator('header.page-h').getByRole('group', { name: 'Plan views' })).toBeVisible()
@@ -317,6 +431,9 @@ test("the old Calendar link opens Plan's Calendar view in its place, and New eve
 })
 
 test('no page scrolls sideways in a narrow window, the XP pearl included', async () => {
+  // The pearl only shows while every record reads: put the broken one right.
+  await writeFile(join(home, '.queue-tea/projects/broken-fed321.json'), JSON.stringify(record('broken', [])))
+  await expect(page.locator('.hud-chip.lvl .pearl')).toBeAttached()
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(760, 900))
   await page.waitForFunction(() => window.innerWidth === 760)
   for (const hash of ['#/home', '#/mana', '#/settings', '#/hoard']) {
@@ -346,4 +463,34 @@ test('on the Plan board every move menu stays inside its card, even narrow', asy
     expect(spill.length).toBeGreaterThan(0)
     expect(Math.max(...spill), `at ${width} px`).toBeLessThanOrEqual(0.5)
   }
+})
+
+test('titles are drawn at the regular weight, so their figures are no heavier than their letters', async () => {
+  // Marcellus has one weight, but a title's figures may come from a face with
+  // real bold ones: a title left at the browser's bold, or at the mockup's 700,
+  // would draw "6" heavier than the words beside it.
+  const titles = () =>
+    page.locator('h1, h2, .q-title, .plaque-name, .win-title').evaluateAll(els =>
+      els
+        .filter(el => getComputedStyle(el).fontFamily.includes('Marcellus'))
+        .map(el => `${(el.textContent ?? '').trim().slice(0, 40)} ${getComputedStyle(el).fontWeight}`),
+    )
+  const heavy = async () => (await titles()).filter(line => !line.endsWith(' 400'))
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 800))
+  await page.waitForFunction(() => window.innerWidth === 1440)
+
+  await page.evaluate(() => { window.location.hash = '#/home' })
+  await expect(page.locator('.q-title').first()).toBeVisible()
+  expect((await titles()).length).toBeGreaterThan(0)
+  expect(await heavy()).toEqual([])
+
+  await page.evaluate(() => { window.location.hash = '#/plan/board' })
+  await expect(page.locator('.pl-col-head h2').first()).toBeVisible()
+  expect(await heavy()).toEqual([])
+
+  await page.evaluate(() => { window.location.hash = '#/plan' })
+  await page.getByRole('button', { name: 'Plan Fix the documentation that explains how a realm reads its quests' }).click()
+  await expect(page.locator('.pl-pane-head h2')).toBeVisible()
+  expect(await heavy()).toEqual([])
+  await page.keyboard.press('Escape')
 })

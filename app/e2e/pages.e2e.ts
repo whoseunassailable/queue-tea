@@ -169,11 +169,13 @@ test("titles in Marcellus are never smeared into a bold it doesn't have", async 
 })
 
 test('figures read as figures, and native parts follow the night sky', async () => {
-  // Marcellus draws 1 as I and 0 as O, so every figure on the Chronicle and
-  // in the HUD, in a title or not, must be drawn from Nunito Sans.
+  // Marcellus draws 1 as I and 0 as O, so every figure on the Chronicle, in a
+  // title or not, must be drawn from Nunito Sans. The HUD's level badge is
+  // checked in shell.e2e, where every record reads: here broken's record
+  // doesn't, and the badge may have no figures to draw.
   await page.evaluate(() => void (window.location.hash = '#/chronicle'))
   await expect(page.locator('p.big').first()).toBeVisible()
-  for (const selector of ['p.big', '.lvl-badge', '.mana-orb .read b']) {
+  for (const selector of ['p.big', '.mana-orb .read b']) {
     const faces = await drawnFaces(page, selector)
     expect(faces.figures, selector).toBeGreaterThan(0)
     expect(faces.body, selector).toBeGreaterThanOrEqual(faces.figures)

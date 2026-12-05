@@ -260,7 +260,7 @@ Section 6 of the design lists every field: what each screen reads, the new field
 
 | Case | What happens |
 | --- | --- |
-| A record doesn't read | Section 4.15 of the design: the reason from `whyUnreadable`, Use the last good copy only when the `.bak` reads, and nothing in that project changes until it reads. Other projects keep working |
+| A record doesn't read | Section 4.15 of the design: the reason from `whyUnreadable`, Use the last good copy only when the `.bak` reads, and nothing in that project changes until it reads. Other projects keep working. The game's totals (the HUD's level, streak and gold, the Hoard's total, dragon and badges, Home's dragon and badges, and the victory panel's level and hoard) show as unknown, with a dash and a line naming the record, never as the sum of the records that read; each realm that reads keeps its own gold, and the Chronicle names the record it left out. The line opens that realm |
 | A write fails | The change reverts and says so |
 | The app and a session write at once | The lock takes them one at a time; each reads the other's write first |
 | A session crashed and left its file | Its heartbeat goes stale after 90 s, and the app treats it as no session |

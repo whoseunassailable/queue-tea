@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks'
 
 import type { ChronicleScope, ChronicleView, EngineApi } from '../../../../../shared/engine_api'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
+import { LeftOut } from '../../../../core/widgets/left_out'
 import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
 import { Empty } from '../../../../core/widgets/states'
@@ -34,11 +35,11 @@ const Blank = ({ view, scope, onScope }: { view: ChronicleView; scope: Chronicle
   )
 }
 
-type PageProps = { engine: EngineApi; realm: string; name: string; path: string; scope: ChronicleScope; onScope: (scope: ChronicleScope) => void; onFollowUp: (title: string) => void }
+type PageProps = { engine: EngineApi; realm: string; name: string; path: string; scope: ChronicleScope; onScope: (scope: ChronicleScope) => void; onFollowUp: (title: string) => void; onOpenRealm: (key: string) => void }
 
 // What happened and what's happening: right now (mana, today, the quest in
 // hand), then a week at a time with its victories.
-export const ChroniclePage = ({ engine, realm, name, path, scope, onScope, onFollowUp }: PageProps) => {
+export const ChroniclePage = ({ engine, realm, name, path, scope, onScope, onFollowUp, onOpenRealm }: PageProps) => {
   const [week, setWeek] = useState<string | null>(null)
   const [picked, setPicked] = useState<string | null>(null)
   const now = useEngineRead(engine, () => engine.readMana(realm, scope), [realm, scope])
@@ -73,7 +74,9 @@ export const ChroniclePage = ({ engine, realm, name, path, scope, onScope, onFol
       <ReadView read={read} line={t.loading.chronicle}>
         {view => (
           <>
-            {view.unreadable > 0 && <p class="hint">{t.chronicle.leftOut(view.unreadable)}</p>}
+            {view.unreadable[0] !== undefined && (
+              <LeftOut line={t.unreadable.leftOut(t.unreadable.line(view.unreadable.map(r => r.name)), view.unreadable.length)} open={view.unreadable[0]} onOpen={onOpenRealm} />
+            )}
             {isBlank(view) ? (
               <Blank view={view} scope={scope} onScope={onScope} />
             ) : (

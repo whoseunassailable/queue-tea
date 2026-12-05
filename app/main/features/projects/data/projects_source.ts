@@ -1,4 +1,5 @@
 import type { ProjectRecord } from '../../../../../types'
+import type { RealmRef } from '../../../../shared/engine_api'
 import type { Host } from '../../../../../hooks/core/host/host'
 import { backupPath, parseRecord, whyUnreadable } from '../../../../../hooks/shared/records/data/datasources/record_source'
 import { projectsFolder } from '../../../core/constants'
@@ -61,3 +62,11 @@ export const scanRecords = async (host: Host, home: string, log: Logger): Promis
 
   return scanned.sort((a, b) => b.modifiedAt - a.modifiedAt)
 }
+
+// The records that read, and the realms of those that don't, for anything that
+// adds records up: a total over only the ones that read would look like lost
+// progress, so the screens say the totals are unknown while any are missing.
+export const splitScanned = (scanned: Scanned[]): { readable: Extract<Scanned, { kind: 'readable' }>[]; unreadable: RealmRef[] } => ({
+  readable: scanned.flatMap(s => (s.kind === 'readable' ? [s] : [])),
+  unreadable: scanned.flatMap(s => (s.kind === 'unreadable' ? [{ key: s.key, name: s.name }] : [])),
+})

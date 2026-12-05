@@ -1564,6 +1564,11 @@ body,
     display: none;
   }
 
+  /* An unknown level keeps its second line: it's the one that says why. */
+  .rm .hud-chip.lvl.unknown .road-hook {
+    display: block;
+  }
+
   .rm .hud-chip.lvl {
     flex: 1 1 180px;
   }

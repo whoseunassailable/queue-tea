@@ -120,7 +120,8 @@ test('Chronicle shows the week, and goes back to the last', async () => {
 test('All realms is remembered, and says what it left out', async () => {
   await page.getByRole('button', { name: 'All realms' }).click()
 
-  await expect(page.getByText("1 realm can't be read, so it's left out.")).toBeVisible()
+  await expect(page.getByText("broken's record couldn't be read, so it's left out of these figures.")).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open broken' })).toBeVisible()
   await expect.poll(async () => JSON.parse(await readFile(join(home, 'user-data/settings.json'), 'utf8')).chronicleScope).toBe('all')
 })
 
@@ -188,7 +189,11 @@ test('the Hoard counts every realm that reads', async () => {
   await expect(page.getByText('alpha · 2 victories')).toBeVisible()
   await expect(page.getByText('beta · 0 victories')).toBeVisible()
   await expect(page.getByText('0 gold', { exact: true })).toBeVisible()
-  await expect(page.getByText("1 realm can't be read, so it's left out.")).toBeVisible()
+  // With broken's record unreadable the total is unknown, not alpha and beta's sum.
+  await expect(page.getByText("broken's record couldn't be read, so your level, gold and badges can't be counted until it reads.")).toBeVisible()
+  await expect(page.locator('.gold-big')).toHaveText('— gold, total unknown')
+  await expect(page.getByText("broken · couldn't be read")).toBeVisible()
+  await expect(page.locator('.hud').getByText('Lv —')).toBeVisible()
   await page.waitForTimeout(200)
   await shot('hoard')
 })
@@ -317,6 +322,9 @@ test("the old Calendar link opens Plan's Calendar view in its place, and New eve
 })
 
 test('no page scrolls sideways in a narrow window, the XP pearl included', async () => {
+  // The pearl only shows while every record reads: put the broken one right.
+  await writeFile(join(home, '.queue-tea/projects/broken-fed321.json'), JSON.stringify(record('broken', [])))
+  await expect(page.locator('.hud-chip.lvl .pearl')).toBeAttached()
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(760, 900))
   await page.waitForFunction(() => window.innerWidth === 760)
   for (const hash of ['#/home', '#/mana', '#/settings', '#/hoard']) {

@@ -2,8 +2,9 @@ import type { Allowance } from '../../../../types'
 import { formatSpan } from '../../../../hooks/shared/backlog/domain/services/ranking'
 import { formatAge, formatMinutes } from '../../../../hooks/shared/time/domain/services/time'
 import { t } from '../../l10n/en'
+import { clockTime } from './clock'
 
-export { formatAge, formatMinutes, formatSpan }
+export { clockTime, formatAge, formatMinutes, formatSpan }
 
 // A record's times keep the local time they were written in, so they read
 // straight from the text: "2026-10-20T22:17:00+02:00" is 20 Oct 22:17.
@@ -23,7 +24,7 @@ export const refillTime = (allowance: Allowance): string | null => {
   const at = new Date(allowance.resetsAt)
   if (Number.isNaN(at.getTime())) return null
 
-  return `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
+  return clockTime(at.getTime())
 }
 
 // Claude's allowance is used up until it resets; unknown counts as not.
@@ -36,10 +37,3 @@ const weekdayIndex = (day: string): number => (new Date(`${day}T00:00:00Z`).getU
 export const weekdayOf = (day: string): string => t.weekdays[weekdayIndex(day)] ?? ''
 
 export const dayName = (day: string): string => `${weekdayOf(day)} ${dayOf(day)}`
-
-// A moment on this computer's clock.
-export const clockTime = (ms: number): string => {
-  const at = new Date(ms)
-
-  return `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
-}

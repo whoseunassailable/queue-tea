@@ -89,16 +89,19 @@ const Glory = ({ view, game }: { view: ReadableView; game: Load<GameView> }) => 
   )
 }
 
+// What git shows that the record doesn't: drift, and the quest's branch not
+// checked out. Each sits in a warning strip, like the commit warning above it,
+// so it never floats bare on the sky.
 const LiveLines = ({ live, onSwitch }: { live: LiveFacts | null; onSwitch: () => void }) => (
   <>
     {live?.drift.map(line => (
-      <p key={line} class="live-line">
-        ! {line}
+      <p key={line} class="warning-strip panel" role="status">
+        <span class="grow">{line}</span>
       </p>
     ))}
     {live?.mismatch != null && (
-      <p class="live-line">
-        {live.mismatch.uncommitted === null ? t.live.mismatch(live.mismatch.on, live.mismatch.branch) : t.live.mismatchHeld(live.mismatch.on, live.mismatch.branch)}
+      <p class="warning-strip panel" role="status">
+        <span class="grow">{live.mismatch.uncommitted === null ? t.live.mismatch(live.mismatch.on, live.mismatch.branch) : t.live.mismatchHeld(live.mismatch.on, live.mismatch.branch)}</span>
         {live.mismatch.uncommitted === null && (
           <button type="button" class="chip-btn" onClick={onSwitch}>
             {t.live.switch}

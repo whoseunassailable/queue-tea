@@ -1185,6 +1185,7 @@ body,
 }
 
 .rm .warning-strip {
+  margin: 0;
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -1192,16 +1193,6 @@ body,
   font-weight: var(--weight-bold);
   color: var(--hi-t);
   background: var(--hi-b);
-}
-
-.rm .live-line {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2h);
-  font-size: var(--text-small);
-  font-weight: var(--weight-heavy);
-  color: var(--hi-t);
 }
 
 /* The command palette. */

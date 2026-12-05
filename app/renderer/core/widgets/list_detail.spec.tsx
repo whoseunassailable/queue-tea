@@ -51,6 +51,15 @@ const Page = ({ isInitiallyOpen = false, withTitle = false }: { isInitiallyOpen?
             </h2>
           )}
           Details of First
+          {withTitle && (
+            <>
+              <select aria-label="Difficulty">
+                <option>Medium</option>
+              </select>
+              <input type="checkbox" aria-label="Done" />
+              <textarea aria-label="Description" />
+            </>
+          )}
         </aside>
       }
     />
@@ -158,6 +167,45 @@ describe('the list-and-details layout', () => {
 
     fireEvent.keyDown(title()!, { key: 'Escape' })
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'First' }))
+  })
+
+  it('wide, Esc on a select or a box in the details gives focus back to the picked item', () => {
+    render(<Page withTitle />)
+    byKeys('First')
+
+    for (const name of ['Difficulty', 'Done']) {
+      const control = screen.getByRole(name === 'Done' ? 'checkbox' : 'combobox', { name })
+      control.focus()
+      fireEvent.keyDown(control, { key: 'Escape' })
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'First' }))
+    }
+  })
+
+  it('Esc in a text field takes focus to the details\' title, and a second Esc leaves them', () => {
+    setWidth(1100)
+    render(<Page withTitle />)
+    byKeys('Second')
+    const field = screen.getByRole('textbox', { name: 'Description' })
+    field.focus()
+
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(document.activeElement).toBe(title())
+    expect(detail()).not.toBeNull()
+
+    fireEvent.keyDown(title()!, { key: 'Escape' })
+    expect(detail()).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'First' }))
+  })
+
+  it('floating, Esc on a select in the details closes them', () => {
+    setWidth(1100)
+    render(<Page withTitle />)
+    byKeys('Second')
+    const select = screen.getByRole('combobox', { name: 'Difficulty' })
+    select.focus()
+
+    fireEvent.keyDown(select, { key: 'Escape' })
+    expect(detail()).toBeNull()
   })
 
   it('wide, opened with the mouse, leaves focus where the press put it', () => {

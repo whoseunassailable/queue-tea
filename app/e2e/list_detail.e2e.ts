@@ -6,6 +6,7 @@ import { _electron as electron, expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from '@playwright/test'
 
 import type { Task } from '../../types'
+import { DETAIL_FLOATS_BELOW } from '../renderer/core/constants/constants'
 
 // Every page on the shared list-and-details layout keeps the picked item's
 // details in view while the list scrolls under them: wide, where they sit
@@ -200,6 +201,46 @@ for (const width of [1440, 1100]) {
 
       await page.keyboard.press('Escape')
 
+      await expect(row).toBeFocused()
+    })
+  }
+}
+
+// Presses Tab until focus is on what matches the selector inside the details.
+const tabTo = async (selector: string) => {
+  for (let i = 0; i < 40; i++) {
+    if (await page.evaluate(s => document.activeElement?.closest('.ld-detail') != null && document.activeElement.matches(s), selector)) return
+    await page.keyboard.press('Tab')
+  }
+  throw new Error(`Tab never reached ${selector} in the details`)
+}
+
+for (const width of [1440, 1100]) {
+  for (const { name, hash, item, title } of PAGES) {
+    test(`at ${width} px on ${name}, Esc on a select in the details leaves them, as it does from anywhere but a text field`, async () => {
+      await sizeTo(width)
+      const { row } = await openByKeys(hash, item, title)
+      await tabTo('select')
+
+      await page.keyboard.press('Escape')
+
+      // Beside the list the details stay and focus goes back to the row; over it they close.
+      if (width < DETAIL_FLOATS_BELOW) await expect(page.locator('.ld-detail')).toHaveCount(0)
+      await expect(row).toBeFocused()
+    })
+
+    test(`at ${width} px on ${name}, Esc in a text field in the details goes to their title, and a second Esc leaves them`, async () => {
+      await sizeTo(width)
+      const { row } = await openByKeys(hash, item, title)
+      await tabTo('textarea')
+
+      await page.keyboard.press('Escape')
+
+      await expect(page.locator('.ld-detail .d-title')).toBeFocused()
+
+      await page.keyboard.press('Escape')
+
+      if (width < DETAIL_FLOATS_BELOW) await expect(page.locator('.ld-detail')).toHaveCount(0)
       await expect(row).toBeFocused()
     })
   }

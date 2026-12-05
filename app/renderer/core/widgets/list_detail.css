@@ -108,3 +108,22 @@
 .rm .ld.paged .ld-detail > .detail-back + * > :first-child {
   margin-top: calc(var(--control-tab) + var(--space-2h));
 }
+
+/* The details' title takes focus when they open from the keyboard. Its mark
+   is a gold bar at its left, as a picked row has, in the panel's padding:
+   a ring round it read like a text box to type in. */
+.rm .ld-detail :is(h1, h2, h3)[tabindex="-1"]:focus-visible {
+  position: relative;
+  outline: none;
+}
+
+.rm .ld-detail :is(h1, h2, h3)[tabindex="-1"]:focus-visible::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: calc(0px - var(--space-2h));
+  width: 3px;
+  border-radius: 2px;
+  background: var(--line);
+}

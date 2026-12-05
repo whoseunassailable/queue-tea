@@ -108,14 +108,25 @@ const focusTitle = (details: HTMLElement | null) => {
   if (title.getBoundingClientRect().top < details.getBoundingClientRect().top) details.scrollTop = 0
 }
 
-// A press of a key inside a text field is typing, and Escape on an open menu
-// closes that menu, so neither leaves the details.
-const isEscapeForDetails = (event: KeyboardEvent, detail: HTMLElement) => {
-  const target = event.target as HTMLElement | null
-  if (event.key !== 'Escape' || event.defaultPrevented || target === null) return false
-  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable) return false
+// Inputs that take no typing: a box, a button, a slider. Esc on one of them,
+// as on a select, leaves the details.
+const UNTYPED_INPUTS = ['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file', 'image']
 
-  return detail.querySelector('[aria-expanded="true"]') === null
+const isTextField = (element: HTMLElement) =>
+  element.tagName === 'TEXTAREA' || element.isContentEditable || (element.tagName === 'INPUT' && !UNTYPED_INPUTS.includes((element as HTMLInputElement).type))
+
+// What Esc does inside the details. In a text field it ends the typing and
+// takes focus to the details' title, so a second Esc leaves them. Anywhere
+// else, a select included (a closed one does nothing with Esc), it leaves
+// them. On an open menu, or in a sheet over them, Esc is theirs.
+export type DetailEscape = 'toTitle' | 'leave' | null
+
+export const escapeInDetails = (event: Pick<KeyboardEvent, 'key' | 'defaultPrevented' | 'target'>, detail: HTMLElement): DetailEscape => {
+  const target = event.target as HTMLElement | null
+  if (event.key !== 'Escape' || event.defaultPrevented || target === null) return null
+  if (target.closest('[role="dialog"]') !== null || detail.querySelector('[aria-expanded="true"]') !== null) return null
+
+  return isTextField(target) ? 'toTitle' : 'leave'
 }
 
 export const ListDetail = ({ layout, page, listClass, detailClass, header, list, detail, backLabel, closeLabel, pickedSelector }: Props) => {
@@ -177,9 +188,23 @@ export const ListDetail = ({ layout, page, listClass, detailClass, header, list,
           class={detailClass === undefined ? 'ld-detail' : `ld-detail ${detailClass}`}
           ref={details}
           onKeyDown={event => {
-            // Beside the list the details stay, and Esc takes focus back to
-            // the picked item. Over the list, or as a page, the page closes them.
-            if (mode === 'side' && details.current !== null && isEscapeForDetails(event, details.current)) focusPicked()
+            if (details.current === null) return
+            const escape = escapeInDetails(event, details.current)
+            if (escape === null) return
+            event.preventDefault()
+            if (escape === 'toTitle') {
+              // The page's own Esc never hears it, so one press does one thing.
+              event.stopPropagation()
+              focusTitle(details.current)
+            } else if (mode === 'side') {
+              // Beside the list the details stay, and focus goes back to the picked item.
+              focusPicked()
+            } else {
+              // Over the list, or as a page, they close, and focus goes back
+              // to the picked item. The page hears it too, for what else its
+              // own Esc does (Plan forgets the open plan).
+              layout.close()
+            }
           }}
         >
           {/* As a page, the way back is a chip in the details' own head, never bare on the sky. */}

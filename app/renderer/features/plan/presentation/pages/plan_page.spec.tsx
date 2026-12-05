@@ -42,6 +42,7 @@ const rowOf = (title: string) => screen.getByRole('button', { name: p.row.open(t
 afterEach(() => {
   cleanup()
   window.location.hash = ''
+  window.innerWidth = 1024
 })
 
 describe('the backlog', () => {
@@ -57,7 +58,7 @@ describe('the backlog', () => {
     await act(() => void fireEvent.keyDown(document.body, { key: '2', metaKey: true }))
     await waitFor(() => expect(window.location.hash).toBe('#/plan'))
     // The header draws its name before the plan is read, so wait for the summary.
-    expect(await screen.findByText(p.summary(5, 7, 2))).toBeTruthy()
+    expect(await screen.findByText(p.summary(4, 1, 7, 2))).toBeTruthy()
     expect(screen.getByRole('heading', { level: 1, name: p.title })).toBeTruthy()
     expect(screen.getByRole('link', { name: t.nav.plan }).getAttribute('aria-current')).toBe('page')
 
@@ -65,7 +66,7 @@ describe('the backlog', () => {
     expect(rowOf('Send invoices').className).toContain('d1')
     expect(rowOf('Invoice PDF').className).toContain('d2')
     expect(screen.queryByRole('button', { name: p.row.open('Write docs') })).toBeNull()
-    expect(screen.getByText(p.summary(5, 7, 2))).toBeTruthy()
+    expect(screen.getByText(p.summary(4, 1, 7, 2))).toBeTruthy()
     expect(within(rowOf('Payment reminders')).getByText(p.row.waitsFor('Send invoices'))).toBeTruthy()
   })
 
@@ -88,7 +89,7 @@ describe('the backlog', () => {
     await open('#/plan')
 
     const header = document.querySelector('header.page-h') as HTMLElement
-    expect(header.querySelector('.page-h-meta')!.textContent).toBe(`${p.allRealms} · ${p.summary(5, 7, 2)}`)
+    expect(header.querySelector('.page-h-meta')!.textContent).toBe(`${p.allRealms} · ${p.summary(4, 1, 7, 2)}`)
     const views = within(header).getByRole('group', { name: p.modes })
     expect(header.querySelector('.page-h-actions')!.lastElementChild).toBe(views)
     expect(within(views).getAllByRole('button').map(b => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([
@@ -104,7 +105,7 @@ describe('the backlog', () => {
     const two = { realms: [...planView().realms, planRealm('b-000002', [planQuest({ id: 'other', points: 1 })])], unreadable: [] }
     await open('#/plan', { readPlan: vi.fn(async () => ok(two)) })
 
-    expect(document.querySelector('header.page-h .page-h-meta')!.textContent).toBe(`a · ${p.summary(5, 7, 2)}`)
+    expect(document.querySelector('header.page-h .page-h-meta')!.textContent).toBe(`a · ${p.summary(4, 1, 7, 2)}`)
   })
 
   it('keeps the view switch when the plan could not be read, so the calendar is a press away', async () => {
@@ -225,6 +226,50 @@ describe('the backlog', () => {
     expect(within(screen.getByRole('complementary', { name: p.pane.label })).getByRole('heading', { name: 'Send invoices' })).toBeTruthy()
   })
 
+  it('closes the plan with Close or Esc, and gives the focus back to the quest’s row', async () => {
+    window.innerWidth = 1440
+    await open('#/plan')
+    const opener = () => screen.getByRole('button', { name: p.row.open('Payment reminders') })
+
+    await act(() => void fireEvent.click(opener()))
+    await act(() => void fireEvent.click(within(screen.getByRole('complementary', { name: p.pane.label })).getByRole('button', { name: p.pane.close })))
+    expect(screen.queryByRole('complementary', { name: p.pane.label })).toBeNull()
+    expect(document.activeElement).toBe(opener())
+
+    await act(() => void fireEvent.click(opener()))
+    expect(screen.getByRole('complementary', { name: p.pane.label })).toBeTruthy()
+    await act(() => void fireEvent.keyDown(document.body, { key: 'Escape' }))
+    expect(screen.queryByRole('complementary', { name: p.pane.label })).toBeNull()
+    expect(document.activeElement).toBe(opener())
+  })
+
+  it('narrowest, opens the plan as a page of its own, and Back returns to the backlog', async () => {
+    window.innerWidth = 800
+    await open('#/plan')
+
+    await act(() => void fireEvent.click(screen.getByRole('button', { name: p.row.open('Payment reminders') })))
+    expect(screen.getByRole('complementary', { name: p.pane.label })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: p.row.open('Send invoices') })).toBeNull()
+    // The page's Back closes it, so the plan has no Close of its own.
+    expect(screen.queryByRole('button', { name: p.pane.close })).toBeNull()
+
+    await act(() => void fireEvent.click(screen.getByRole('button', { name: p.pane.back })))
+    expect(screen.queryByRole('complementary', { name: p.pane.label })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: p.row.open('Payment reminders') }))
+  })
+
+  it('leaves a plan opened in the backlog behind when the board opens', async () => {
+    window.innerWidth = 1440
+    await open('#/plan')
+
+    await act(() => void fireEvent.click(screen.getByRole('button', { name: p.row.open('Payment reminders') })))
+    expect(screen.getByRole('complementary', { name: p.pane.label })).toBeTruthy()
+    await act(() => void fireEvent.click(screen.getByRole('button', { name: p.switch.board })))
+
+    await screen.findByRole('group', { name: p.lanes.label })
+    expect(screen.queryByRole('complementary', { name: p.pane.label })).toBeNull()
+  })
+
   it('says why the record refused a change, in the words it came with', async () => {
     const changePlan = vi.fn(async () => ({ ok: false as const, error: { message: 'Payment reminders can’t be filed under itself.' } }))
     await open('#/plan', { changePlan })
@@ -232,6 +277,20 @@ describe('the backlog', () => {
     await act(() => void fireEvent.keyDown(screen.getByRole('button', { name: p.row.drag('Payment reminders') }), { key: 'ArrowDown', altKey: true }))
 
     expect(await screen.findByText('Payment reminders can’t be filed under itself.')).toBeTruthy()
+  })
+})
+
+describe('the quest count', () => {
+  it('is the same on the backlog and the board, with the saga counted apart', async () => {
+    await open('#/plan')
+    const meta = () => document.querySelector('header.page-h .page-h-meta [role=status]')!.textContent!
+    const backlog = meta()
+    expect(backlog).toBe(p.summary(4, 1, 7, 2))
+    expect(backlog.endsWith(' · 1 saga')).toBe(true)
+
+    await act(() => void fireEvent.click(within(screen.getByRole('group', { name: p.modes })).getByRole('button', { name: p.switch.board })))
+    await waitFor(() => expect(meta()).toBe(p.boardSummary(4, 1)))
+    expect(backlog.split(' · ')[0]).toBe(meta().split(' · ')[0])
   })
 })
 

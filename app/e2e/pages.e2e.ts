@@ -7,6 +7,8 @@ import type { ElectronApplication, Page } from '@playwright/test'
 
 import type { ProjectRecord, Task } from '../../types'
 
+import { drawnFaces } from './rendered_fonts'
+
 const APP = join(__dirname, '..')
 const SHOTS = process.env.QUEUE_TEA_SHOTS
 const DAY_MS = 86_400_000
@@ -76,7 +78,7 @@ test.beforeAll(async () => {
           won('a1', 'Won this week', TODAY),
           won('a2', 'Won last week', iso(Date.parse(TODAY) - 7 * DAY_MS), { priority: 'urgent', difficulty: { expected: 'hard', actual: 'hard' } }),
           task({ id: 'a3', title: 'The boss', state: 'current', priority: 'urgent', minutesByDay: { [TODAY]: 20 } }),
-          task({ id: 'a4', title: 'Fix the documentation that explains how a realm reads its quests' }),
+          task({ id: 'a4', title: 'Fix the documentation that explains how a realm reads its quests', due: TODAY }),
         ],
         { [TODAY]: 30 },
       ),
@@ -165,16 +167,23 @@ test("titles in Marcellus are never smeared into a bold it doesn't have", async 
   const headings = await page.locator('h1, h2').evaluateAll(els =>
     els.map(el => ({ font: getComputedStyle(el).fontFamily, synth: getComputedStyle(el).fontSynthesisWeight })),
   )
-  const titles = headings.filter(h => h.font.startsWith('Marcellus'))
+  const titles = headings.filter(h => h.font.includes('Marcellus'))
   expect(titles.length).toBeGreaterThan(0)
   for (const h of titles) expect(h.synth).toBe('none')
 })
 
 test('figures read as figures, and native parts follow the night sky', async () => {
-  // Chronicle is open from the tests above. Marcellus draws 1 as I and 0 as O.
-  const face = (selector: string) => page.locator(selector).first().evaluate(el => getComputedStyle(el).fontFamily)
-  expect(await face('.big')).toMatch(/^"?Nunito Sans/)
-  expect(await face('.lvl-badge')).toMatch(/^"?Nunito Sans/)
+  // Marcellus draws 1 as I and 0 as O, so every figure on the Chronicle, in a
+  // title or not, must be drawn from Nunito Sans. The HUD's level badge is
+  // checked in shell.e2e, where every record reads: here broken's record
+  // doesn't, and the badge may have no figures to draw.
+  await page.evaluate(() => void (window.location.hash = '#/chronicle'))
+  await expect(page.locator('p.big').first()).toBeVisible()
+  for (const selector of ['p.big', '.mana-orb .read b']) {
+    const faces = await drawnFaces(page, selector)
+    expect(faces.figures, selector).toBeGreaterThan(0)
+    expect(faces.body, selector).toBeGreaterThanOrEqual(faces.figures)
+  }
 
   await page.getByRole('button', { name: 'Night sky' }).click()
   await expect(page.locator('.rm.t-night')).toHaveCount(1)
@@ -344,6 +353,12 @@ test("the old Calendar link opens Plan's Calendar view in its place, and New eve
   await expect(header.getByRole('button', { name: 'New event…' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Calendar' })).toHaveCount(0)
 
+  // The month title is Marcellus, with its year drawn from Nunito Sans.
+  await expect(page.locator('.cal-title')).toHaveText(/\d{4}$/)
+  const month = await drawnFaces(page, '.cal-title')
+  expect(month.body).toBe(month.figures)
+  expect(month.title).toBeGreaterThan(0)
+
   await header.getByRole('group', { name: 'Plan views' }).getByRole('button', { name: 'Backlog' }).click()
   await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/plan')
   await expect(page.locator('header.page-h').getByRole('group', { name: 'Plan views' })).toBeVisible()
@@ -383,4 +398,34 @@ test('on the Plan board every move menu stays inside its card, even narrow', asy
     expect(spill.length).toBeGreaterThan(0)
     expect(Math.max(...spill), `at ${width} px`).toBeLessThanOrEqual(0.5)
   }
+})
+
+test('titles are drawn at the regular weight, so their figures are no heavier than their letters', async () => {
+  // Marcellus has one weight, but a title's figures may come from a face with
+  // real bold ones: a title left at the browser's bold, or at the mockup's 700,
+  // would draw "6" heavier than the words beside it.
+  const titles = () =>
+    page.locator('h1, h2, .q-title, .plaque-name, .win-title').evaluateAll(els =>
+      els
+        .filter(el => getComputedStyle(el).fontFamily.includes('Marcellus'))
+        .map(el => `${(el.textContent ?? '').trim().slice(0, 40)} ${getComputedStyle(el).fontWeight}`),
+    )
+  const heavy = async () => (await titles()).filter(line => !line.endsWith(' 400'))
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 800))
+  await page.waitForFunction(() => window.innerWidth === 1440)
+
+  await page.evaluate(() => { window.location.hash = '#/home' })
+  await expect(page.locator('.q-title').first()).toBeVisible()
+  expect((await titles()).length).toBeGreaterThan(0)
+  expect(await heavy()).toEqual([])
+
+  await page.evaluate(() => { window.location.hash = '#/plan/board' })
+  await expect(page.locator('.pl-col-head h2').first()).toBeVisible()
+  expect(await heavy()).toEqual([])
+
+  await page.evaluate(() => { window.location.hash = '#/plan' })
+  await page.getByRole('button', { name: 'Plan Fix the documentation that explains how a realm reads its quests' }).click()
+  await expect(page.locator('.pl-pane-head h2')).toBeVisible()
+  expect(await heavy()).toEqual([])
+  await page.keyboard.press('Escape')
 })

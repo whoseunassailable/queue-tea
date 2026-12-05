@@ -75,7 +75,7 @@ At every time, mist drifts between the three layers of peaks and the distant ló
 
 Okay and Low aren't drawn yet.
 
-**Type.** Marcellus for titles, tabs and big numbers; Nunito Sans, weights 400 to 800, for everything else; SF Mono for branches, paths and commands. Tabular numbers for every time and count.
+**Type.** Marcellus for titles and tabs, with their figures drawn from Nunito Sans, because Marcellus draws 1 as I and 0 as O; Nunito Sans, weights 400 to 800, for everything else, big numbers in ExtraBold; SF Mono for branches, paths and commands. Tabular numbers for every time and count (Nunito Sans's figures are tabular already).
 
 **Shapes.** Panels have a 1 px gold rule, a hairline inside it, and gold lattice brackets at their top corners; radius 10. Buttons, chips and the HUD are pills.
 

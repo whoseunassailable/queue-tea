@@ -17,8 +17,15 @@ export const detailOf = (account: GithubAccount): string | null => {
   return account.isActive ? t.github.active : null
 }
 
+// How the way to sign in is drawn: the sheet's main action while there's no
+// account to pick, a link under the accounts once there are, or a small
+// button where the sheet has another main action.
+type SignInLook = 'main' | 'link' | 'chip'
+
+const SIGN_IN_CLASS: Record<SignInLook, string> = { main: 'btn primary gh-add', link: 'link-btn gh-add', chip: 'chip-btn gh-add' }
+
 // The code to give GitHub, and the wait while you do.
-const SignInPanel = ({ github, canCancel }: { github: Github; canCancel: boolean }) => {
+const SignInPanel = ({ github, look, label }: { github: Github; look: SignInLook; label: string }) => {
   const { signIn } = github
   if (signIn.status === 'starting') {
     return (
@@ -45,11 +52,6 @@ const SignInPanel = ({ github, canCancel }: { github: Github; canCancel: boolean
           <Spinner />
           {t.github.waiting}
         </p>
-        {canCancel && (
-          <button type="button" class="link-btn" onClick={github.cancel}>
-            {t.actions.cancel}
-          </button>
-        )}
       </div>
     )
   }
@@ -62,8 +64,8 @@ const SignInPanel = ({ github, canCancel }: { github: Github; canCancel: boolean
         </p>
       )}
       {signIn.status === 'same' && <p class="form-line">{t.github.sameAccount}</p>}
-      <button type="button" class="chip-btn gh-add" onClick={github.add}>
-        {t.github.add}
+      <button type="button" class={SIGN_IN_CLASS[look]} onClick={github.add}>
+        {label}
       </button>
     </>
   )
@@ -106,10 +108,12 @@ export const GithubState = ({ github, onCopy, children }: { github: Github; onCo
   return <>{children(accounts.data.accounts)}</>
 }
 
-type PickerProps = { github: Github; picked: string | null; error: string | undefined; onPick: (login: string) => void; onCopy: (text: string) => void }
+// isSignInMain: signing in is the sheet's main action while there are no
+// accounts, as in Connect GitHub; elsewhere the sheet has its own.
+type PickerProps = { github: Github; picked: string | null; error: string | undefined; isSignInMain?: boolean; onPick: (login: string) => void; onCopy: (text: string) => void }
 
-// Pick an account, or none, or add one. The same in every place that asks.
-export const GithubPicker = ({ github, picked, error, onPick, onCopy }: PickerProps) => (
+// Pick an account, or none, or sign one in. The same in every place that asks.
+export const GithubPicker = ({ github, picked, error, isSignInMain = false, onPick, onCopy }: PickerProps) => (
   <GithubState github={github} onCopy={onCopy}>
     {accounts => (
       <>
@@ -123,10 +127,8 @@ export const GithubPicker = ({ github, picked, error, onPick, onCopy }: PickerPr
             <Pick name={RADIOS} label={t.github.none} isPicked={picked === NO_ACCOUNT} onPick={() => onPick(NO_ACCOUNT)} />
           </Group>
         )}
-        <SignInPanel github={github} canCancel={false} />
+        <SignInPanel github={github} look={accounts.length > 0 ? 'link' : isSignInMain ? 'main' : 'chip'} label={accounts.length > 0 ? t.github.signInAnother : t.github.signIn} />
       </>
     )}
   </GithubState>
 )
-
-export { SignInPanel }

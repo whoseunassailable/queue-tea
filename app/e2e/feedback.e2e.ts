@@ -149,10 +149,10 @@ test('an empty board says how to fill it', async () => {
 
 test('adding an account runs gh, and the terminal keeps its own', async () => {
   await page.getByRole('button', { name: 'Connect GitHub' }).click()
-  const dialog = page.getByRole('dialog')
+  const dialog = page.getByRole('dialog', { name: 'Connect GitHub · mine' })
   await expect(dialog.getByRole('radio', { name: new RegExp(FIRST) })).toBeChecked()
 
-  await dialog.getByRole('button', { name: 'Add account…' }).click()
+  await dialog.getByRole('button', { name: 'Sign in another account…' }).click()
 
   await expect(dialog.getByText('100F-29B8')).toBeVisible()
   await shot('github-code')
@@ -168,7 +168,7 @@ test('adding an account runs gh, and the terminal keeps its own', async () => {
 })
 
 test('a realm remembers its account in the settings, and in no record', async () => {
-  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Connect' }).click()
 
   await expect(page.locator('.hud').getByRole('button', { name: /GitHub account: second-account/ })).toContainText(`@${SECOND}`)
   await expect.poll(async () => (await saved()).realmAccounts).toEqual({ [projectKey(mine)]: SECOND })
@@ -183,7 +183,7 @@ test('a realm remembers its account in the settings, and in no record', async ()
 test('cancelling a sign-in stops gh', async () => {
   await page.locator('.hud').getByRole('button', { name: /GitHub account/ }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByRole('button', { name: 'Add account…' }).click()
+  await dialog.getByRole('button', { name: 'Sign in another account…' }).click()
   await expect(dialog.getByText('100F-29B8')).toBeVisible()
   const pid = Number((await readFile(gh.place('pid'), 'utf8')).trim())
   const isRunning = () => {
@@ -229,14 +229,20 @@ test('a new realm asks which account it belongs to', async () => {
   await expect(page.locator('.hud')).toContainText(`@${FIRST}`)
 })
 
-test('Settings lists the accounts and this realm\'s own', async () => {
+test('Settings has one GitHub row, listing the accounts and opening the same sheet', async () => {
   await page.getByRole('link', { name: 'Settings' }).click()
 
-  const accounts = page.getByRole('region', { name: 'GitHub accounts' })
-  await expect(accounts.getByText(FIRST, { exact: true })).toBeVisible()
-  await expect(accounts.getByText(SECOND, { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: "Change fresh realm's GitHub account" })).toBeVisible()
+  await expect(page.getByText(`On this Mac: ${FIRST}, ${SECOND}.`)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'GitHub accounts' })).toHaveCount(0)
+  await expect(page.locator('main').getByText(`@${FIRST}`)).toBeVisible()
   await shot('settings-github')
+  await page.getByRole('button', { name: "Change fresh realm's GitHub account" }).click()
+
+  const sheet = page.getByRole('dialog', { name: 'Connect GitHub · fresh realm' })
+  await expect(sheet.getByRole('radio', { name: new RegExp(FIRST) })).toBeChecked()
+  await expect(sheet.getByRole('button', { name: 'Sign in another account…' })).toBeVisible()
+  await sheet.getByRole('button', { name: 'Cancel' }).click()
+  await expect(sheet).toBeHidden()
 })
 
 test('the Library keeps your place, apart from every realm', async () => {

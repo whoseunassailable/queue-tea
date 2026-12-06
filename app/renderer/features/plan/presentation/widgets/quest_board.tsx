@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'preact/hooks'
+import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks'
 
 import { PLAN_LIMITS, PLAN_STATUSES } from '../../../../../shared/plan'
 import type { PlanStatus } from '../../../../../shared/plan'
@@ -198,7 +198,7 @@ export const QuestBoard = ({ lanes, ctx, isBusy, foldOrder, onFoldOrder, onMove,
 
   // After a fold or an unfold, the focus follows the column: to its first
   // card once it opens, to its rail once it folds.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const next = refocus.current
     if (next === null) return
     refocus.current = null

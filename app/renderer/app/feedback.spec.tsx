@@ -193,7 +193,7 @@ describe('connecting a realm to GitHub', () => {
     await press(t.github.connect)
 
     await pick(/second-account/)
-    await press(t.actions.save)
+    await press(t.github.save)
 
     await waitFor(() => expect(engine.saveSettings).toHaveBeenCalledWith({ realmAccounts: { [KEY]: 'second-account' } }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -203,7 +203,7 @@ describe('connecting a realm to GitHub', () => {
     const { engine } = await open('/home', { readSettings: async () => settings({ realmAccounts: { 'b-000002': 'first-account' } }) })
     await press(t.github.connect)
     await pick(/second-account/)
-    await press(t.actions.save)
+    await press(t.github.save)
 
     await waitFor(() => expect(engine.saveSettings).toHaveBeenCalledWith({ realmAccounts: { 'b-000002': 'first-account', [KEY]: 'second-account' } }))
   })
@@ -213,7 +213,7 @@ describe('connecting a realm to GitHub', () => {
     await press(t.github.connected('first-account'))
 
     await pick(t.github.none)
-    await press(t.actions.save)
+    await press(t.github.save)
 
     await waitFor(() => expect(engine.saveSettings).toHaveBeenCalledWith({ realmAccounts: {} }))
   })
@@ -245,13 +245,32 @@ describe('connecting a realm to GitHub', () => {
     expect(screen.getByText('brew install gh')).toBeTruthy()
   })
 
-  it('offers adding the first account when there are none', async () => {
+  it('titles the sheet Connect GitHub, with the realm\'s name', async () => {
+    await open('/home')
+
+    await press(t.github.connect)
+
+    expect(await screen.findByRole('dialog', { name: t.github.title('a') })).toBeTruthy()
+    expect(screen.getByText(t.github.line('a'))).toBeTruthy()
+    expect(await screen.findByRole('button', { name: t.github.save })).toBeTruthy()
+  })
+
+  it('makes signing in the main action when there are no accounts', async () => {
     await open('/home', { readGithub: async () => ({ ok: true, data: { kind: 'ready', accounts: [] } }) })
 
     await press(t.github.connect)
 
-    expect(await screen.findByRole('button', { name: t.github.add })).toBeTruthy()
+    expect((await screen.findByRole('button', { name: t.github.signIn })).className).toMatch(/\bprimary\b/)
     expect(screen.getByText(t.github.noAccounts)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: t.github.save })).toBeNull()
+  })
+
+  it('offers signing in another account under the accounts', async () => {
+    await open('/home')
+
+    await press(t.github.connect)
+
+    expect((await screen.findByRole('button', { name: t.github.signInAnother })).className).toMatch(/\blink-btn\b/)
   })
 
   it('says when the accounts can\'t be read, with a way to try again', async () => {
@@ -274,7 +293,7 @@ describe('adding a GitHub account', () => {
   const startIt = async () => {
     await press(t.github.connect)
     await screen.findByRole('dialog')
-    await press(t.github.add)
+    await press(t.github.signInAnother)
   }
 
   it('shows the code, and says to sign in as the account you want', async () => {
@@ -336,21 +355,37 @@ describe('adding a GitHub account', () => {
 })
 
 describe('GitHub in Settings', () => {
-  it('lists the accounts, with a button to add one', async () => {
+  it('has one row, Connect GitHub, opening the same sheet as the HUD', async () => {
+    await open('/settings')
+    await screen.findByRole('button', { name: t.github.connectFor('a') })
+
+    await press(t.github.connectFor('a'))
+
+    expect(await screen.findByRole('dialog', { name: t.github.title('a') })).toBeTruthy()
+  })
+
+  it('lists the accounts gh keeps under the row, and no card of its own', async () => {
     await open('/settings')
 
-    expect(await screen.findByText('first-account')).toBeTruthy()
-    expect(screen.getByText('second-account')).toBeTruthy()
-    expect(screen.getByRole('button', { name: t.github.add })).toBeTruthy()
+    expect(await screen.findByText(t.github.rowSome(['first-account', 'second-account']))).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'GitHub accounts' })).toBeNull()
+    expect(screen.queryByRole('button', { name: t.github.signIn })).toBeNull()
+  })
+
+  it('says when gh holds none', async () => {
+    await open('/settings', { readGithub: async () => ({ ok: true, data: { kind: 'ready', accounts: [] } }) })
+
+    expect(await screen.findByText(t.github.rowNone)).toBeTruthy()
   })
 
   it('shows and changes this realm\'s account', async () => {
     await open('/settings', { readSettings: async () => settings({ realmAccounts: { [KEY]: 'first-account' } }) })
 
     await screen.findByRole('button', { name: t.github.changeFor('a') })
+    expect(within(screen.getByRole('main')).getByText(t.github.chip('first-account'))).toBeTruthy()
     await press(t.github.changeFor('a'))
 
-    expect(await screen.findByRole('dialog')).toBeTruthy()
+    expect(await screen.findByRole('dialog', { name: t.github.title('a') })).toBeTruthy()
   })
 })
 

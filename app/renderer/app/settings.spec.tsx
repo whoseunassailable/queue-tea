@@ -115,7 +115,7 @@ describe('Settings', () => {
   it('draws every secondary action in its cards at one size', async () => {
     await open('/settings')
     await screen.findByText('a-000001.json')
-    await screen.findByRole('button', { name: t.github.add })
+    await screen.findByRole('button', { name: t.github.connectFor('a') })
 
     const cards = Array.from(document.querySelectorAll('main .set-grid > section'))
     // Switches and segmented choices are controls, not actions.

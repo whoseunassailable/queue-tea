@@ -833,6 +833,53 @@ body,
   background: var(--hov);
 }
 
+/* A MenuButton's menu (the quest in hand's More, the calendar's file tools)
+   opens in the window's top layer, as a popover, so no card, pane or scroll
+   box clips it. It hangs from the button's right edge, so it never runs past
+   the window's right side or makes the page scroll sideways, and it flips
+   above the button when there's no room below. */
+.rm .menu-list[popover] {
+  position: fixed;
+  inset: auto;
+  top: anchor(bottom);
+  right: anchor(right);
+  width: max-content;
+  min-width: 180px;
+  max-width: calc(100vw - 2 * var(--space-4));
+  margin: var(--space-1h) 0;
+  overflow: visible;
+  border: none;
+  color: var(--ink);
+  position-try-fallbacks: flip-block;
+}
+
+/* Its items are full-size targets, with a shortcut at the end where one does
+   the same, and a line between groups. */
+.rm .menu-list .prio-item {
+  height: auto;
+  min-height: var(--control-button);
+  justify-content: space-between;
+  gap: var(--space-4h);
+  text-align: left;
+  font-size: var(--text-button);
+}
+
+.rm .menu-list .prio-item:focus-visible {
+  outline-offset: -2px;
+  background: var(--hov);
+}
+
+.rm .menu-sep {
+  height: 1px;
+  margin: var(--space-1) var(--space-1h);
+  background: var(--line-soft);
+}
+
+.rm .menu-caret {
+  margin-left: var(--space-1h);
+  font-size: var(--text-caption);
+}
+
 /* A sheet sits in the middle of the room below the toolbar, and a tall one
    starts at its top and scrolls (safe), so it never covers the tabs. */
 .rm .scrim {

@@ -108,6 +108,49 @@ describe('a menu button', () => {
     expect(document.activeElement).toBe(elsewhere)
   })
 
+  it('as a full button, says it opens a menu, shows an item\'s key, and sets a group apart', () => {
+    render(
+      <MenuButton
+        look="button"
+        label="More"
+        choices={[
+          { key: 'back', label: 'Back to the board', keys: 'b', onPick: () => {} },
+          { key: 'seal', label: 'Seal…', isAfterBreak: true, onPick: () => {} },
+        ]}
+      />,
+    )
+    const button = screen.getByRole('button', { name: 'More' })
+    expect(button.className).toMatch(/\bbtn\b/)
+    expect(button.className).not.toMatch(/chip-btn/)
+
+    fireEvent.click(button)
+
+    const back = screen.getByRole('menuitem', { name: 'Back to the board' })
+    expect(back.getAttribute('aria-keyshortcuts')).toBe('b')
+    expect(back.querySelector('kbd')?.textContent).toBe('b')
+    const menu = screen.getByRole('menu')
+    expect(Array.from(menu.children).map(child => child.getAttribute('role'))).toEqual(['menuitem', 'separator', 'menuitem'])
+    // Separators aren't stops: the arrows go from one item to the next.
+    fireEvent.keyDown(back, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Seal…' }))
+  })
+
+  it('keeps its keys from the page, and closes on Tab with focus back on the button', () => {
+    const { button } = open()
+    const heard = vi.fn()
+    window.addEventListener('keydown', heard)
+    fireEvent.click(button)
+
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
+    fireEvent.keyDown(document.activeElement!, { key: 'b' })
+    expect(heard).not.toHaveBeenCalled()
+    fireEvent.keyDown(document.activeElement!, { key: 'Tab' })
+    window.removeEventListener('keydown', heard)
+
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(document.activeElement).toBe(button)
+  })
+
   it("can't open while it's disabled", () => {
     const { button } = open(true)
 

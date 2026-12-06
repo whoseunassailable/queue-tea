@@ -99,8 +99,10 @@ Notes keeps its own failed panel, which adds a ✕ and **Show in Finder** under 
 
 ## Buttons and card grids
 
-- **One size for a secondary action in a card.** A row's action, a card's tools and a card's own small action (Show in Finder, Add account…, Fit width, + Child) are `.chip-btn`, 28 px. `.btn`, 36 px, is for a page header's actions, a sheet or dialog's actions, and a card's closing actions beside its primary (Review work, Open terminal). `.chip-btn` is also the chip that filters or toggles.
+- **One size for a secondary action in a card.** A row's action, a card's tools and a card's own small action (Show in Finder, Connect GitHub, Fit width, + Child) are `.chip-btn`, 28 px. `.btn`, 36 px, is for a page header's actions, a sheet or dialog's actions, and a card's closing actions beside its primary (Review work, Open terminal). `.chip-btn` is also the chip that filters or toggles.
 - **No holes in a card grid.** Two cards side by side on the Hoard stretch to one height, with each card's bar at its foot. Badges fill every row, the last one too, and start at the top so their titles line up. Settings stacks its cards in columns, so a short card never leaves a hole beside a tall one.
+- **A menu that opens from a button** (`MenuButton`: the quest in hand's More, the calendar's narrow file tools) opens in the window's top layer as a popover, hanging from the button's right edge, so no card or scroll box clips it and it never pushes the page sideways. Its items are 36 px. Keys pressed in it stay in it, so an arrow never picks another row behind it.
+- **Connect GitHub is one sheet.** The HUD's chip and Settings' realm row open it; signing a new account in to `gh` is inside it, and Settings has no accounts card.
 - **A locked dragon stage** is a grey dragon in a dashed tile on every sky, rather than the gold dragon faded, which vanished into the day sky's cream cards.
 - **The sky dial's marks are drawn,** at one size and line weight, not typed glyphs that depend on a font.
 

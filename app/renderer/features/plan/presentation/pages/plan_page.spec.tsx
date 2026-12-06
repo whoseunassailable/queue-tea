@@ -340,6 +340,30 @@ describe('the quest board', () => {
     expect(select.options[0]?.textContent).toBe(p.moveShort)
   })
 
+  it('keeps each head to its name and count, with the WIP limit in the tools row beside Swimlanes', async () => {
+    await open('#/plan/board')
+
+    const wip = screen.getByLabelText(p.wip)
+    expect(wip.closest('.pl-col-head')).toBeNull()
+    expect(wip.closest('.pl-tools-row')).not.toBeNull()
+    expect(screen.getByRole('group', { name: p.lanes.label }).nextElementSibling).toBe(wip.closest('.pl-wip'))
+  })
+
+  it('gives each foldable column a named rail that opens it and folds the least recently opened one instead', async () => {
+    await open('#/plan/board')
+    const foldOf = (status: string) => [...document.querySelector(`.pl-col.${status}`)!.classList].find(c => c.startsWith('fold-'))
+
+    // Done folds first, then Sealed, then Review; Ready and Active never.
+    expect([foldOf('done'), foldOf('blocked'), foldOf('review'), foldOf('ready'), foldOf('active')]).toEqual(['fold-1', 'fold-2', 'fold-3', undefined, undefined])
+    // A Sealed rail that holds a quest keeps the sealed red edge.
+    const sealed = screen.getByRole('button', { name: p.rail.label(p.status.blocked, 1) })
+    expect(sealed.classList.contains('alert')).toBe(true)
+    expect(screen.getByRole('button', { name: p.rail.label(p.status.review, 0) }).classList.contains('alert')).toBe(false)
+
+    await act(() => void fireEvent.click(screen.getByRole('button', { name: p.rail.label(p.status.done, 1) })))
+    expect([foldOf('blocked'), foldOf('review'), foldOf('done')]).toEqual(['fold-1', 'fold-2', 'fold-3'])
+  })
+
   it('seals a quest through the same dialog the Quests page uses', async () => {
     await open('#/plan/board')
 

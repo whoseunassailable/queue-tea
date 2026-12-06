@@ -6,20 +6,21 @@ import { ask } from '../../../../core/api/engine_client'
 import { AttachmentInput } from '../../../../core/widgets/attachment_input'
 import { Dialog } from '../../../../core/widgets/dialog'
 import { titlesText } from '../../../../../../hooks/shared/backlog/domain/services/families'
-import { Field, Group, Pick, Tick } from '../../../../core/widgets/field'
+import { Field, Group, Pick } from '../../../../core/widgets/field'
 import { Failed, Loading } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 import type { Load, ReadableView } from '../../../workspace/state_management/workspace_store'
-import { asksCriteriaMode, emptyQuestForm, questOf, sagasOf, tickPart, validateQuest, withCriteriaMode } from '../../domain/quest_form'
+import { asksCriteriaMode, emptyQuestForm, partChoicesOf, questOf, sagasOf, validateQuest, withCriteriaMode } from '../../domain/quest_form'
 import type { QuestErrors, QuestField, QuestForm } from '../../domain/quest_form'
 import type { QuestEdits } from '../state_management/quest_edits'
 import { DescriptionFiles, withFileLink } from './description_files'
 import { HelperToggles } from './helper_toggles'
+import { PartOfPicker } from './part_of_picker'
 
 const PRIORITIES: readonly Priority[] = ['urgent', 'high', 'mid', 'okay', 'low']
 const DIFFICULTIES: readonly Difficulty[] = ['light', 'medium', 'hard']
 
-const titleOfPart = (choices: Choices['features'], part: string, sagaTitle: string): string => {
+const titleOfPart = (choices: readonly { id: string; title: string }[], part: string, sagaTitle: string): string => {
   if (part === 'new') return sagaTitle.trim() === '' ? t.form.newSagaName : sagaTitle.trim()
 
   return choices.find(c => c.id === part)?.title ?? part
@@ -49,12 +50,11 @@ export const NewQuestSheet = ({ engine, view, edits, parentId, title, onClose }:
   }, [])
 
   const errors = validateQuest(form)
-  const parent = [...view.ready, ...view.sealed].find(entry => entry.quest.id === parentId)?.quest
-  const parentChoices = choices.status === 'ready' ? [...choices.data.features, ...choices.data.lone] : []
   // The board can pick a quest outside the limited list of suggested parents.
-  if (parent !== undefined && !parentChoices.some(choice => choice.id === parent.id)) {
-    parentChoices.unshift({ id: parent.id, title: parent.title, detail: null })
-  }
+  const parent = [...view.ready, ...view.sealed].find(entry => entry.quest.id === parentId)
+  const extra = parent === undefined ? undefined : { id: parent.quest.id, title: parent.quest.title, detail: null, ...(parent.kind === 'saga' ? { progress: { done: parent.progress.done, total: parent.progress.total } } : {}) }
+  const offered = choices.status === 'ready' ? partChoicesOf(choices.data, view.activeSagaId, extra) : { sagas: [], quests: [] }
+  const parentChoices = [...offered.sagas, ...offered.quests]
   const shown: QuestErrors = Object.fromEntries(Object.entries(errors).filter(([field]) => touched.includes(field as QuestField)))
   const set = (patch: Partial<QuestForm>) => setForm({ ...form, ...patch })
   const touch = (field: QuestField) => setTouched(touched.includes(field) ? touched : [...touched, field])
@@ -97,27 +97,20 @@ export const NewQuestSheet = ({ engine, view, edits, parentId, title, onClose }:
       <Group label={t.helpers.label}>
         <HelperToggles on={form.helpers} onChange={helpers => set({ helpers })} />
       </Group>
-      <Group label={`${t.form.partOf}${view.activeSagaId === null ? '' : ' *'}`} error={shown.part}>
-        {choices.status === 'loading' && <Loading line={t.form.loading} />}
-        {choices.status === 'failed' && <Failed message={choices.message} onRetry={() => void load()} />}
-        {choices.status === 'ready' && (
-          <div class="picks">
-            <Tick label={t.form.alone} isTicked={form.parts.includes('none')} onTick={() => set({ parts: tickPart(form.parts, 'none') })} />
-            {parentChoices.map(choice => (
-              <Tick
-                key={choice.id}
-                label={choice.title}
-                detail={choice.id === view.activeSagaId ? t.form.active : choice.detail}
-                isTicked={form.parts.includes(choice.id)}
-                onTick={() => set({ parts: tickPart(form.parts, choice.id) })}
-              />
-            ))}
-            <Tick label={t.form.newSaga} isTicked={form.parts.includes('new')} onTick={() => set({ parts: tickPart(form.parts, 'new') })} />
-          </div>
-        )}
-      </Group>
-      {form.parts.includes('new') && (
-        <Field label={t.form.sagaTitle} isRequired value={form.sagaTitle} error={shown.sagaTitle} onInput={sagaTitle => set({ sagaTitle })} onBlur={() => touch('sagaTitle')} />
+      {choices.status !== 'ready' && (
+        <Group label={t.form.partOf}>
+          {choices.status === 'loading' ? <Loading line={t.form.loading} /> : <Failed message={choices.message} onRetry={() => void load()} />}
+        </Group>
+      )}
+      {choices.status === 'ready' && (
+        <PartOfPicker
+          choices={offered}
+          parts={form.parts}
+          isRequired={view.activeSagaId !== null}
+          error={shown.part}
+          onChange={parts => set({ parts })}
+          newSagaField={<Field label={t.form.sagaTitle} isRequired value={form.sagaTitle} error={shown.sagaTitle} onInput={sagaTitle => set({ sagaTitle })} onBlur={() => touch('sagaTitle')} />}
+        />
       )}
       {asksCriteriaMode(form) && (
         <Group label={t.form.criteriaSets}>

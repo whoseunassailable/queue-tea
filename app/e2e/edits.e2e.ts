@@ -226,7 +226,8 @@ test('the plus inside a newly filed quest saves its first child under that quest
   const add = row.getByRole('button', { name: `Add a child task to ${parent.title}`, exact: true })
   await expect(add).toHaveText('+ Child')
   await add.click()
-  await expect(dialog().getByRole('checkbox', { name: parent.title, exact: true })).toBeChecked()
+  // A quest without chapters yet is picked in the select, and becomes a saga.
+  await expect(dialog().getByRole('combobox', { name: 'Or under a quest, which becomes a saga' })).toHaveValue(parent.id)
   await dialog().getByLabel('Title *').fill('First child from the card')
   await dialog().getByRole('button', { name: 'Add to the board' }).click()
   await expect(dialog()).toBeHidden()
@@ -247,7 +248,8 @@ test('a quest ticked under two sagas keeps a set of criteria for each, and both 
   const other = (await titled('Filed from the app'))!
   await page.getByRole('button', { name: 'New quest', exact: true }).first().click()
   await dialog().getByLabel('Title *').fill('Check the password')
-  // A saga's tick also reads its progress, "The saga 0/3 done".
+  // A saga's tick also reads its progress, "The saga 0 of 3 chapters done".
+  await dialog().getByRole('radio', { name: 'In a saga' }).check()
   await dialog().getByRole('checkbox', { name: /^The saga / }).check()
   await dialog().getByRole('checkbox', { name: new RegExp(`^${other.title} `) }).check()
   await dialog().getByRole('radio', { name: 'A set for each saga' }).check()

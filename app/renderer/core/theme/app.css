@@ -833,12 +833,14 @@ body,
   background: var(--hov);
 }
 
+/* A sheet sits in the middle of the room below the toolbar, and a tall one
+   starts at its top and scrolls (safe), so it never covers the tabs. */
 .rm .scrim {
   position: fixed;
   z-index: var(--layer-scrim);
   inset: 0;
   display: flex;
-  align-items: flex-start;
+  align-items: safe center;
   justify-content: center;
   padding: 72px var(--space-4) var(--space-4);
   overflow-y: auto;
@@ -900,6 +902,9 @@ body,
 
 .rm .form-field,
 .rm .form-group {
+  /* A fieldset is as wide as its widest content by default; a long option
+     in a select would push it past the fields around it. */
+  min-inline-size: 0;
   margin: 0;
   padding: 0;
   border: none;

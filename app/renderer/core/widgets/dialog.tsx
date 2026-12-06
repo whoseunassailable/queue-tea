@@ -30,6 +30,40 @@ export const Dialog = ({ title, isSheet, closeLabel, returnFocus, onCancel, onSu
   // The first field, or button, that Tab would stop on: one disabled or
   // hidden here can't take focus, and the dialog itself takes it instead.
   useLayoutEffect(() => focusFirstIn(box.current, 'input, textarea, button'), [])
+  // It opens in the middle of the window, then stays where it opened: a sheet
+  // that grows as it's filled in (Part of's sagas, an error, a choice that
+  // appears) grows downwards instead of moving under the pointer, and moves
+  // up only as far as it must to stay in the window. A resize centres it again.
+  const scrim = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const outer = scrim.current
+    if (outer === null || box.current === null) return
+    // The scrim's own padding keeps the tabs clear; `held` is where it opened.
+    let clear = 0
+    let held = 0
+    const place = () => {
+      if (box.current === null) return
+      const fits = outer.clientHeight - parseFloat(getComputedStyle(outer).paddingBottom) - box.current.offsetHeight
+      outer.style.paddingTop = `${Math.max(clear, Math.min(held, fits))}px`
+    }
+    const centre = () => {
+      outer.style.removeProperty('padding-top')
+      outer.style.removeProperty('align-items')
+      clear = parseFloat(getComputedStyle(outer).paddingTop) || 0
+      held = box.current === null ? 0 : box.current.getBoundingClientRect().top - outer.getBoundingClientRect().top + outer.scrollTop
+      outer.style.alignItems = 'flex-start'
+      place()
+    }
+    centre()
+    window.addEventListener('resize', centre)
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place)
+    watch?.observe(box.current)
+
+    return () => {
+      window.removeEventListener('resize', centre)
+      watch?.disconnect()
+    }
+  }, [])
   useModalKeys(box, event => {
     if (event.key === 'Escape') {
       event.stopPropagation()
@@ -41,7 +75,7 @@ export const Dialog = ({ title, isSheet, closeLabel, returnFocus, onCancel, onSu
   })
 
   return (
-    <div class="scrim">
+    <div ref={scrim} class="scrim">
       <form
         ref={box}
         class={isSheet === true ? 'sheet panel' : 'confirm panel'}

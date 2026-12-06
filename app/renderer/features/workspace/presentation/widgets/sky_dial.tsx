@@ -1,4 +1,8 @@
+import { useEffect, useRef, useState } from 'preact/hooks'
+
 import type { SkyChoice } from '../../../../../shared/engine_api'
+import { SKY_POPOVER_ID } from '../../../../core/constants/constants'
+import { useDismiss } from '../../../../core/widgets/dismiss'
 import { t } from '../../../../l10n/en'
 
 // The marks are drawn, not typed: a glyph comes from whichever font has it,
@@ -51,3 +55,57 @@ export const SkyDial = ({ sky, onPick }: { sky: SkyChoice; onPick: (sky: SkyChoi
     <span class="dial-note">{sky === 'auto' ? t.sky.follows : t.sky.fixed(sky)}</span>
   </div>
 )
+
+type Props = { sky: SkyChoice; onPick: (sky: SkyChoice) => void }
+
+// Below 1,180 px the dial folds into one button showing the sky's mark, so the
+// tabs, the sky and + share a row. It opens the same dial under it, with the
+// picked sky in focus. A pick keeps it open, so the skies can be tried in
+// turn; Esc, a press outside it or Tab out of it closes it, and Esc puts focus
+// back on the button. The page never hears that Esc, so it can't also close
+// the details.
+export const SkyButton = ({ sky, onPick }: Props) => {
+  const [isOpen, setOpen] = useState(false)
+  const box = useRef<HTMLSpanElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const close = () => setOpen(false)
+  useDismiss(isOpen, box, close, () => button.current?.focus())
+  useEffect(() => {
+    if (isOpen) box.current?.querySelector<HTMLButtonElement>('.dial-btn.on')?.focus()
+  }, [isOpen])
+
+  return (
+    <span
+      class="sky-pick"
+      ref={box}
+      onKeyDown={event => {
+        if (event.key !== 'Escape' || !isOpen) return
+        event.preventDefault()
+        event.stopPropagation()
+        close()
+        button.current?.focus()
+      }}
+      onFocusOut={event => {
+        const next = event.relatedTarget as Node | null
+        if (next !== null && box.current?.contains(next) !== true) close()
+      }}
+    >
+      <button
+        type="button"
+        class="icon-btn big panel sky-btn"
+        ref={button}
+        aria-label={t.sky.button(sky)}
+        aria-expanded={isOpen ? 'true' : 'false'}
+        aria-controls={SKY_POPOVER_ID}
+        onClick={() => setOpen(!isOpen)}
+      >
+        <Mark choice={sky} />
+      </button>
+      {isOpen && (
+        <div class="sky-pop" id={SKY_POPOVER_ID}>
+          <SkyDial sky={sky} onPick={onPick} />
+        </div>
+      )}
+    </span>
+  )
+}

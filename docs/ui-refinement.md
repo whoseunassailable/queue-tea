@@ -84,6 +84,7 @@ The window opens at 1280 × 800 and can't go below 720 × 560.
 - **1180 px and wider:** sidebar, list and detail side by side.
 - **900 to 1179 px:** the detail floats over the list's right edge. The tabs wrap if they run out of room.
 - **Below 900 px:** the sidebar folds away behind ☰, the tabs become a **Go to a section** menu, and the detail opens as its own page.
+- **Below 1180 px** the top bar is two short rows: the tabs (or ☰ and the menu), one sky button and +, then the HUD in one row of 44 px chips with their words ("25 XP to Lv 3", "38% mana", "Connect GitHub"). The sky button opens the dial in a popover; Esc closes it and focus returns to the button. When the HUD's row is under 700 px the XP and mana bars drop and the words stay.
 - **Below 1180 px**, a page header's meta line wraps instead of ending in "…". Beside the header's buttons it takes its own line under the title, so its length never moves them.
 
 ## States

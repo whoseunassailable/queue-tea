@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { Fragment } from 'preact'
 import type { Ref } from 'preact'
 
+import { useDismiss } from './dismiss'
+
 export type MenuChoice = { key: string; label: string; isDisabled?: boolean; onPick: () => void }
 
 // keys: the shortcut that does the same, shown at the item's end. isAfterBreak:
@@ -46,25 +48,7 @@ export const MenuButton = ({ label, ariaLabel, choices, isDisabled = false, look
   useEffect(() => {
     if (isOpen) itemsOf()[0]?.focus()
   }, [isOpen])
-  useEffect(() => {
-    if (!isOpen) return undefined
-    const away = (event: MouseEvent) => {
-      if (!box.current?.contains(event.target as Node)) setOpen(false)
-    }
-    const heard = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      const wasInside = box.current?.contains(document.activeElement) === true
-      setOpen(false)
-      if (wasInside) buttonOf()?.focus()
-    }
-    window.addEventListener('mousedown', away)
-    window.addEventListener('keydown', heard)
-
-    return () => {
-      window.removeEventListener('mousedown', away)
-      window.removeEventListener('keydown', heard)
-    }
-  }, [isOpen])
+  useDismiss(isOpen, box, () => setOpen(false), () => buttonOf()?.focus())
 
   return (
     <span class="prio" ref={box}>

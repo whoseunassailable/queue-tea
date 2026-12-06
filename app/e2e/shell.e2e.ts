@@ -297,13 +297,87 @@ test('below 1180 px the detail floats over the list, and closes', async () => {
   await expect(page.locator('.detail')).toBeHidden()
 })
 
-test('between 900 and 1179 px the HUD keeps to one row', async () => {
-  await resize(1000, 700)
-  const tops = await page.locator('.top > .hud > .hud-chip').evaluateAll(chips => chips.map(chip => Math.round(chip.getBoundingClientRect().top)))
+// The top bar below 1,180 px: how tall it is, whether its chips share one row,
+// any chip whose words are cut short, and the GitHub chip's words.
+const topBar = () =>
+  page.evaluate(() => {
+    const top = document.querySelector<HTMLElement>('.top')!.getBoundingClientRect()
+    const chips = [...document.querySelectorAll<HTMLElement>('.top > .hud > .hud-chip')]
+    const words = [...document.querySelectorAll<HTMLElement>('.top > .hud > .hud-chip :is(b, .hud-sub)')].filter(word => word.offsetWidth > 0)
 
-  expect(tops.length).toBeGreaterThan(2)
-  expect(new Set(tops).size).toBe(1)
+    return {
+      height: Math.round(top.height),
+      rows: new Set(chips.map(chip => Math.round(chip.getBoundingClientRect().top))).size,
+      chips: chips.length,
+      clipped: words.filter(word => word.scrollWidth > word.clientWidth + 1).map(word => word.textContent),
+      github: document.querySelector<HTMLElement>('.top .gh-chip')?.innerText.trim() ?? null,
+      isDialShown: document.querySelector('.top > .dial') !== null,
+    }
+  })
+
+for (const width of [1100, 900, 760]) {
+  test(`at ${width} px the top bar is two short rows: the HUD keeps to one, cuts no words short and GitHub says what it does`, async () => {
+    await resize(width, 700)
+    const bar = await topBar()
+
+    expect(bar.chips).toBeGreaterThan(2)
+    expect(bar).toEqual({ ...bar, rows: 1, clipped: [], github: 'Connect GitHub', isDialShown: false })
+    expect(bar.height).toBeLessThanOrEqual(140)
+    await expect(page.getByRole('button', { name: 'Sky: follows your clock. Change it' })).toBeVisible()
+  })
+}
+
+test('below 1180 px the sky is one button: its popover holds the five skies, Esc closes it and gives focus back', async () => {
+  await resize(1000, 700)
+  const button = page.getByRole('button', { name: 'Sky: follows your clock. Change it' })
+  await button.focus()
+  await page.keyboard.press('Enter')
+
+  await expect(button).toHaveAttribute('aria-expanded', 'true')
+  const dial = page.getByRole('group', { name: 'Sky' })
+  await expect(dial.getByRole('button')).toHaveCount(5)
+  await expect(dial.getByRole('button', { name: 'Follow my clock' })).toBeFocused()
+  await expect(dial).toContainText('Sky follows your clock')
+
+  await page.keyboard.press('Escape')
+  await expect(dial).toBeHidden()
+  await expect(button).toBeFocused()
+
+  await button.click()
+  await dial.getByRole('button', { name: 'Night sky' }).click()
+  await expect(page.getByRole('button', { name: 'Sky: fixed to night. Change it' })).toBeVisible()
+  await expect(dial).toContainText('Sky fixed to night')
+  await page.locator('.page-h h1').click()
+  await expect(dial).toBeHidden()
+
+  await page.getByRole('button', { name: 'Sky: fixed to night. Change it' }).click()
+  await page.getByRole('group', { name: 'Sky' }).getByRole('button', { name: 'Follow my clock' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('group', { name: 'Sky' })).toBeHidden()
 })
+
+test('at 1180 px and wider the dial stays whole in the top bar, with no sky button', async () => {
+  await resize(1200, 700)
+
+  await expect(page.getByRole('group', { name: 'Sky' })).toBeVisible()
+  await expect(page.locator('.sky-btn')).toHaveCount(0)
+})
+
+// Floating, the details start under the top bar, never over the HUD's row.
+for (const width of [1100, 900]) {
+  test(`at ${width} px the floating details start below the HUD`, async () => {
+    await resize(width, 700)
+    await page.locator('.qrow-open').first().click()
+    await expect(page.locator('.ld.floating .ld-detail')).toBeVisible()
+
+    const hud = await page.locator('.top > .hud').boundingBox()
+    const details = await page.locator('.ld.floating .ld-detail').boundingBox()
+    expect(details!.y).toBeGreaterThanOrEqual(hud!.y + hud!.height)
+
+    await page.getByRole('button', { name: 'Close the quest details' }).click()
+    await expect(page.locator('.detail')).toBeHidden()
+  })
+}
 
 test('below 900 px the sidebar goes, the tabs are a menu and the detail is a page', async () => {
   await resize(760, 600)

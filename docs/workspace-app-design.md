@@ -1357,7 +1357,7 @@ COMPONENT STATES · priority control, progress, toasts
 | Command palette | 600 px; 44 px input; 36 px rows with shortcuts; sections | empty (Suggested), typing, no match (+ New task "…"), running (◌), an entry that can't run (dim, with its reason) |
 | Also | Now card, hold card, checkpoint card, sticky section header, segmented control, copyable command (Mono, ⧉ → "Copied" 1.2 s), week chart (stacked, hover tip), allowance meter | as drawn above |
 | HUD chip | 42 px pill: the level badge with its XP bar; the streak; gold; the mana bar | default; the XP bar fills over 1.2 s after a victory; mana turns `--attention` at 90% used |
-| Sky dial | five 32 px round buttons (Follow my clock, Morning, Day, Evening, Night) and a note | on, hover, focus; it and the Sky setting are one value |
+| Sky dial | five 32 px round buttons (Follow my clock, Morning, Day, Evening, Night) and a note; below 1180 px one 42 px button with the sky's mark ("Sky: fixed to day. Change it") opens it in a popover | on, hover, focus, popover open; it and the Sky setting are one value |
 | Dragon | 270 px on Home, 86 px in the Hoard | asleep, awake, working, needs you, cheering, petted; still under Reduce Motion or Calm mode |
 | Reward chip | 22 px pill: +XP in jade, +gold in gold, a badge in lacquer | static |
 | Badge | a 46 px medal, its name, one line, a progress bar | earned (gold, with the date), locked (outlined, with progress) |

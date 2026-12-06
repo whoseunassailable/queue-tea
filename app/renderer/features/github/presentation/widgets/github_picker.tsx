@@ -132,4 +132,3 @@ export const GithubPicker = ({ github, picked, error, isSignInMain = false, onPi
     )}
   </GithubState>
 )
-

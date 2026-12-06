@@ -268,10 +268,15 @@ export const focusFirstIn = (box: HTMLElement | null, preferred = 'input, textar
 // After a submit that the form's own checks stopped, the first field in error
 // takes focus, so its message (the field's description) is read out. A form
 // that saved, is saving or failed in the engine shows no field error, and
-// keeps its focus.
+// keeps its focus. An error that describes one part of its group (Part of's
+// saga list, not its On its own) sends focus to that part.
+const FIELD = 'input:not(:disabled), textarea:not(:disabled), select:not(:disabled)'
+
 export const focusFirstError = (form: HTMLElement | null) => {
   const error = form?.querySelector('.field-error')
-  const field = error?.closest('.form-field, .form-group')?.querySelector<HTMLElement>('input:not(:disabled), textarea:not(:disabled), select:not(:disabled)')
+  const described = error?.id ? [...(form?.querySelectorAll<HTMLElement>('[aria-describedby]') ?? [])].find(element => element.getAttribute('aria-describedby')!.split(' ').includes(error.id)) : undefined
+  const owner = described ?? error?.closest('.form-field, .form-group')
+  const field = owner?.matches(FIELD) === true ? owner : owner?.querySelector<HTMLElement>(FIELD)
   if (field == null || field === document.activeElement) return
   // An error inside a folded "Optional" section opens it, so the field shows.
   const folded = field.closest('details:not([open])')

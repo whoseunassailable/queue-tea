@@ -283,8 +283,9 @@ export type FolderPick = { path: string; name: string; key: string; isKnown: boo
 export type Opened = { kind: 'folder'; pick: FolderPick } | { kind: 'judgement'; key: string } | { kind: 'failed'; message: string }
 
 // What a form offers: the sagas to file under, the lone quests that can become
-// one, and for one quest what it can move under or wait for.
-export type QuestChoice = { id: string; title: string; detail: string | null }
+// one, and for one quest what it can move under or wait for. A quest with
+// chapters carries how many are done, for a saga's bar.
+export type QuestChoice = { id: string; title: string; detail: string | null; progress?: { done: number; total: number } }
 export type Choices = { features: QuestChoice[]; lone: QuestChoice[]; parents: QuestChoice[]; waitFor: QuestChoice[] }
 
 // criteriaByParent keys each saga's set by its id, and a new saga's by 'new';

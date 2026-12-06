@@ -344,6 +344,7 @@ export const t = {
     choices: { auto: 'Follow my clock', morning: 'Morning sky', day: 'Day sky', evening: 'Evening sky', night: 'Night sky' } satisfies Record<SkyChoice, string>,
     follows: 'Sky follows your clock',
     fixed: (time: string) => `Sky fixed to ${time}`,
+    button: (sky: SkyChoice) => (sky === 'auto' ? 'Sky: follows your clock. Change it' : `Sky: fixed to ${sky}. Change it`),
   },
   hud: {
     level: (level: number) => `Lv ${level}`,
@@ -351,7 +352,8 @@ export const t = {
     streak: (days: number) => (days === 1 ? '1 day' : `${days} days`),
     best: (days: number) => `best ${days}`,
     gold: 'gold',
-    mana: (left: number, refills: string | null) => (refills === null ? `${left}% mana` : `${left}% mana · refills ${refills}`),
+    mana: (left: number) => `${left}% mana`,
+    refills: (time: string) => ` · refills ${time}`,
     manaLabel: (left: number) => `Mana ${left}% left`,
     toGo: (xp: number, level: number) => `${xp} XP to Lv ${level}`,
     levelsUp: (title: string, level: number) => `${title} takes you to level ${level}`,

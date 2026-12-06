@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { t } from '../../../../l10n/en'
-import { SkyDial } from './sky_dial'
+import { SkyButton, SkyDial } from './sky_dial'
 
 afterEach(cleanup)
 
@@ -26,5 +26,63 @@ describe('the sky dial', () => {
     expect(screen.getByRole('button', { name: t.sky.choices.night }).getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(screen.getByRole('button', { name: t.sky.choices.evening }))
     expect(onPick).toHaveBeenCalledWith('evening')
+  })
+})
+
+describe('the sky button, below 1,180 px', () => {
+  it("shows the sky's mark and names it, with the dial closed", () => {
+    render(<SkyButton sky="day" onPick={() => undefined} />)
+
+    const button = screen.getByRole('button', { name: t.sky.button('day') })
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(button.querySelectorAll('svg.dial-mark')).toHaveLength(1)
+    expect(screen.queryByRole('group', { name: t.sky.label })).toBeNull()
+  })
+
+  it('opens the same five skies with the picked one in focus, and a pick keeps it open', () => {
+    const onPick = vi.fn()
+    render(<SkyButton sky="day" onPick={onPick} />)
+    fireEvent.click(screen.getByRole('button', { name: t.sky.button('day') }))
+
+    const dial = screen.getByRole('group', { name: t.sky.label })
+    expect(dial.querySelectorAll('button')).toHaveLength(5)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: t.sky.choices.day }))
+    expect(dial.textContent).toContain(t.sky.fixed('day'))
+    fireEvent.click(screen.getByRole('button', { name: t.sky.choices.night }))
+    expect(onPick).toHaveBeenCalledWith('night')
+    expect(screen.getByRole('group', { name: t.sky.label })).toBeTruthy()
+  })
+
+  it('closes on Esc with focus back on the button, and the page never hears that Esc', () => {
+    const page = vi.fn()
+    window.addEventListener('keydown', page)
+    render(<SkyButton sky="auto" onPick={() => undefined} />)
+    const button = screen.getByRole('button', { name: t.sky.button('auto') })
+    fireEvent.click(button)
+
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    window.removeEventListener('keydown', page)
+
+    expect(screen.queryByRole('group', { name: t.sky.label })).toBeNull()
+    expect(document.activeElement).toBe(button)
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(page).not.toHaveBeenCalled()
+  })
+
+  it('closes on a press outside it, and when Tab leaves it', () => {
+    render(
+      <>
+        <SkyButton sky="auto" onPick={() => undefined} />
+        <button type="button">Elsewhere</button>
+      </>,
+    )
+    const button = screen.getByRole('button', { name: t.sky.button('auto') })
+    fireEvent.click(button)
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Elsewhere' }))
+    expect(screen.queryByRole('group', { name: t.sky.label })).toBeNull()
+
+    fireEvent.click(button)
+    fireEvent.focusOut(screen.getByRole('button', { name: t.sky.choices.night }), { relatedTarget: screen.getByRole('button', { name: 'Elsewhere' }) })
+    expect(screen.queryByRole('group', { name: t.sky.label })).toBeNull()
   })
 })

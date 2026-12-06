@@ -50,7 +50,7 @@ describe('the HUD', () => {
   it('shows mana once it is', async () => {
     await open('/home', { readGame: async () => ({ ok: true, data: { ...GAME, allowance: { percent: 62, resetsAt: null } } }) })
 
-    expect(within(hud()).getByText(t.hud.mana(38, null))).toBeTruthy()
+    expect(within(hud()).getByText(t.hud.mana(38))).toBeTruthy()
   })
 
   it('makes the chips that go somewhere real links', async () => {

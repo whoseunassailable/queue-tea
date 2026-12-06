@@ -946,6 +946,8 @@ export const t = {
     rangeTitle: (first: string, last: string) => `${weekRange(first, last)} ${last.slice(0, 4)}`,
     weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
     dayName: (day: string) => `${weekdayNameOf(day)} ${dayText(day)}`,
+    // A narrow week's day head: "Mon 30".
+    dayShort: (day: string) => `${weekdayNameOf(day).slice(0, 3)} ${Number(day.slice(8, 10))}`,
     addOn: (day: string) => `Add an event on ${weekdayNameOf(day)} ${dayText(day)}`,
     more: (n: number) => `+${n} more`,
     // A narrow month's day: a dot for each item, and how many.
@@ -1275,6 +1277,12 @@ export const t = {
     lanes: { label: 'Swimlanes', none: 'None', saga: 'Saga', realm: 'Realm', priority: 'Priority' } satisfies Record<PlanLanes | 'label', string>,
     noSaga: 'No saga',
     column: (status: string, n: number) => `${status}, ${plural(n, 'quest', 'quests')}`,
+    // A folded column's rail: its name and count, and what pressing it does.
+    rail: {
+      label: (status: string, n: number) => `${status}, ${plural(n, 'quest', 'quests')}. Show the column`,
+      name: (status: string, n: number) => `${status} · ${n}`,
+      title: (status: string) => `Show ${status}`,
+    },
     moveTo: (title: string) => `Move ${title} to`,
     moveShort: 'Move to…',
     moveHere: 'Choose a column…',

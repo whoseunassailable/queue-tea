@@ -1,11 +1,11 @@
-import { useId, useState } from 'preact/hooks'
+import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks'
 
 import { PLAN_LIMITS, PLAN_STATUSES } from '../../../../../shared/plan'
 import type { PlanStatus } from '../../../../../shared/plan'
 import { PriorityTag } from '../../../../core/widgets/tags'
 import { t } from '../../../../l10n/en'
-import { countIn, DONE_SHOWN, openWaits, targetsOf, transitionOf } from '../../domain/plan_board'
-import type { BoardCard, BoardLane, MoveContext, MoveRefusal } from '../../domain/plan_board'
+import { countIn, DONE_SHOWN, folded, isFoldable, openWaits, targetsOf, transitionOf, unfolded } from '../../domain/plan_board'
+import type { BoardCard, BoardLane, FoldStatus, MoveContext, MoveRefusal } from '../../domain/plan_board'
 
 // Why a card can't go where it was dragged, in words that say what to do.
 export const moveRefusalText = (refusal: MoveRefusal, title: string): string => {
@@ -30,9 +30,11 @@ export const moveRefusalText = (refusal: MoveRefusal, title: string): string => 
 type Props = {
   lanes: readonly BoardLane[]
   ctx: MoveContext
-  worktrees: number
   isBusy: boolean
-  onWip: (limit: number | null) => void
+  // Which columns fold first when the board is narrow; the board's own width
+  // decides how many do.
+  foldOrder: readonly FoldStatus[]
+  onFoldOrder: (order: FoldStatus[]) => void
   onMove: (card: BoardCard, to: PlanStatus) => void
   onRefused: (text: string) => void
   onInspect: (realm: string, id: string) => void
@@ -127,10 +129,12 @@ const Card = ({ card, ctx, isBusy, isOpen, onDrag, onTry, onInspect, onOpenRealm
   )
 }
 
-const WipControl = ({ ctx, onWip }: Pick<Props, 'ctx' | 'onWip'>) => {
+type WipProps = { limit: number | null; active: number; worktrees: number; onWip: (limit: number | null) => void }
+
+// The WIP limit, in the board's toolbar beside Swimlanes.
+export const WipControl = ({ limit, active, worktrees, onWip }: WipProps) => {
   const id = useId()
-  const limit = ctx.wipLimit
-  const isOver = limit !== null && ctx.active > limit
+  const isOver = limit !== null && active > limit
 
   return (
     <div class="pl-wip">
@@ -148,18 +152,28 @@ const WipControl = ({ ctx, onWip }: Pick<Props, 'ctx' | 'onWip'>) => {
       </select>
       {limit !== null && (
         <span class={isOver ? 'pl-wip-count over' : 'pl-wip-count'} role={isOver ? 'alert' : undefined}>
-          {isOver ? t.plan.wipOver(ctx.active, limit) : t.plan.wipOf(ctx.active, limit)}
+          {isOver ? t.plan.wipOver(active, limit) : t.plan.wipOf(active, limit)}
         </span>
       )}
+      {worktrees > 0 && <span class="hint">{t.plan.worktrees(worktrees)}</span>}
     </div>
   )
 }
 
+const foldClass = (order: readonly FoldStatus[], status: PlanStatus) => (isFoldable(status) ? ` fold-${order.indexOf(status) + 1}` : '')
+const isShown = (el: Element | null): el is HTMLElement => el instanceof HTMLElement && el.offsetParent !== null
+// Where the focus goes once a column has folded or opened.
+type Refocus = { lane: string; status: FoldStatus; to: 'column' | 'rail' }
+
 // Status columns, with lanes across them. Moves go through the same flows the
-// Quests page uses; a move that can't happen says why.
-export const QuestBoard = ({ lanes, ctx, worktrees, isBusy, onWip, onMove, onRefused, onInspect, onOpenRealm, opened }: Props) => {
+// Quests page uses; a move that can't happen says why. When the board is
+// narrow, columns fold to a rail by its own width (plan.css), Done first, then
+// Sealed, then Review; a rail opens its column and is still a drop target.
+export const QuestBoard = ({ lanes, ctx, isBusy, foldOrder, onFoldOrder, onMove, onRefused, onInspect, onOpenRealm, opened }: Props) => {
   const [dragging, setDragging] = useState<BoardCard | null>(null)
   const [over, setOver] = useState<string | null>(null)
+  const board = useRef<HTMLDivElement>(null)
+  const refocus = useRef<Refocus | null>(null)
   const isLaned = lanes.length > 1 || lanes[0]?.label !== null
   const tryMove = (card: BoardCard, to: PlanStatus) => {
     const transition = transitionOf(card, to, ctx)
@@ -172,37 +186,96 @@ export const QuestBoard = ({ lanes, ctx, worktrees, isBusy, onWip, onMove, onRef
     setOver(null)
     if (card !== null) tryMove(card, to)
   }
+  const columnOf = (lane: string, status: PlanStatus) => {
+    const section = [...(board.current?.querySelectorAll<HTMLElement>('.pl-lane') ?? [])].find(l => l.dataset.lane === lane)
+
+    return section?.querySelector(`.pl-col[data-status="${status}"]`) ?? null
+  }
+  const unfold = (lane: string, status: FoldStatus) => {
+    refocus.current = { lane, status, to: 'column' }
+    onFoldOrder(unfolded(foldOrder, status))
+  }
+
+  // After a fold or an unfold, the focus follows the column: to its first
+  // card once it opens, to its rail once it folds.
+  useLayoutEffect(() => {
+    const next = refocus.current
+    if (next === null) return
+    refocus.current = null
+    const col = columnOf(next.lane, next.status)
+    if (col === null) return
+    const rail = col.querySelector('.pl-rail')
+    if (next.to === 'rail') {
+      if (isShown(rail)) rail.focus()
+
+      return
+    }
+    const card = col.querySelector('.pl-card-title')
+    if (isShown(card)) card.focus()
+    else if (col instanceof HTMLElement) col.focus()
+  }, [foldOrder])
+
+  // ← and → move between the open columns of a lane and skip rails; [ folds
+  // the focused column and ] opens it. A field or a select keeps its keys.
+  const onKeyDown = (event: KeyboardEvent) => {
+    const target = event.target as HTMLElement
+    if (event.metaKey || event.ctrlKey || event.altKey || !(target instanceof HTMLButtonElement)) return
+    const col = target.closest<HTMLElement>('.pl-col')
+    const lane = target.closest<HTMLElement>('.pl-lane')?.dataset.lane
+    const status = col?.dataset.status as PlanStatus | undefined
+    if (col === null || lane === undefined || status === undefined) return
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      const cols = [...(col.parentElement?.children ?? [])]
+      const step = event.key === 'ArrowLeft' ? -1 : 1
+      for (let i = cols.indexOf(col) + step; i >= 0 && i < cols.length; i += step) {
+        const card = cols[i]!.querySelector('.pl-card-title')
+        if (isShown(card)) {
+          event.preventDefault()
+          card.focus()
+
+          return
+        }
+      }
+    } else if (event.key === '[' && isFoldable(status)) {
+      event.preventDefault()
+      refocus.current = { lane, status, to: 'rail' }
+      onFoldOrder(folded(foldOrder, status))
+    } else if (event.key === ']' && isFoldable(status) && target.classList.contains('pl-rail')) {
+      event.preventDefault()
+      unfold(lane, status)
+    }
+  }
 
   return (
-    <div class="pl-board">
+    <div class="pl-board" ref={board} data-fold-1={foldOrder[0]} data-fold-2={foldOrder[1]} data-fold-3={foldOrder[2]} onKeyDown={onKeyDown}>
       <div class="pl-board-heads" role="presentation">
         {PLAN_STATUSES.map(status => (
-          <div key={status} class={`pl-col-head ${status}`}>
+          <div key={status} class={`pl-col-head ${status}${foldClass(foldOrder, status)}`}>
             <h2>
               {t.plan.status[status]} <span class="pl-count">{countIn(lanes, status)}</span>
             </h2>
-            {status === 'active' && (
-              <>
-                <WipControl ctx={ctx} onWip={onWip} />
-                {worktrees > 0 && <p class="hint">{t.plan.worktrees(worktrees)}</p>}
-              </>
-            )}
           </div>
         ))}
       </div>
       {lanes.map(lane => (
-        <section key={lane.key} class="pl-lane" aria-label={lane.label ?? t.plan.board}>
+        <section key={lane.key} class="pl-lane" data-lane={lane.key} aria-label={lane.label ?? t.plan.board}>
           {isLaned && <h3 class="pl-lane-title">{lane.label}</h3>}
           <div class="pl-columns">
             {PLAN_STATUSES.map(status => {
               const cards = lane.columns[status]
               const shown = status === 'done' ? cards.slice(0, DONE_SHOWN) : cards
               const dropKey = `${lane.key}:${status}`
+              // A Sealed rail with quests keeps the sealed card's red edge, so
+              // a blocked quest never folds out of sight.
+              const isAlert = status === 'blocked' && cards.length > 0
 
               return (
                 <div
                   key={status}
-                  class={['pl-col', status, over === dropKey ? 'over' : ''].filter(c => c !== '').join(' ')}
+                  class={['pl-col', status, foldClass(foldOrder, status).trim(), over === dropKey ? 'over' : ''].filter(c => c !== '').join(' ')}
+                  data-status={status}
+                  // An empty column takes the focus when it opens.
+                  tabIndex={cards.length === 0 ? -1 : undefined}
                   aria-label={t.plan.column(t.plan.status[status], cards.length)}
                   role="group"
                   onDragOver={event => {
@@ -222,6 +295,13 @@ export const QuestBoard = ({ lanes, ctx, worktrees, isBusy, onWip, onMove, onRef
                     ))}
                   </ul>
                   {cards.length > shown.length && <p class="hint">{t.plan.doneMore(cards.length - shown.length)}</p>}
+                  {isFoldable(status) && (
+                    <button type="button" class={isAlert ? 'pl-rail alert' : 'pl-rail'} aria-label={t.plan.rail.label(t.plan.status[status], cards.length)} title={t.plan.rail.title(t.plan.status[status])} onClick={() => unfold(lane.key, status)}>
+                      <span class="pl-rail-name" aria-hidden="true">
+                        {t.plan.rail.name(t.plan.status[status], cards.length)}
+                      </span>
+                    </button>
+                  )}
                 </div>
               )
             })}

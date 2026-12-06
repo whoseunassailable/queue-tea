@@ -124,6 +124,12 @@ export const CANVAS_CARD_SIZE = { note: { width: 280, height: 160 }, quest: { wi
 // often the now line and today move.
 export const CALENDAR_HOUR_PX = 44
 export const CALENDAR_OPEN_HOUR = 8
+// How far above that hour's line the week opens, so its label (centred on the
+// line) shows whole.
+export const CALENDAR_OPEN_LEAD_PX = 12
+// The week's grid fills the window to its bottom edge, but never shows fewer
+// hours than this.
+export const CALENDAR_WEEK_MIN_HOURS = 6
 export const CALENDAR_MONTH_ITEMS = 3
 // The most dots a narrow month's day draws; the count beside them says the rest.
 export const CALENDAR_MONTH_DOTS = 3

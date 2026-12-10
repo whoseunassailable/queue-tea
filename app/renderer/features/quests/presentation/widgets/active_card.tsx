@@ -35,7 +35,7 @@ export const ActiveCard = ({ active, session, actions, kind, onDetail, notice }:
   const isWithCodex = active.codexSince !== null
 
   return (
-    <section class={kind === 'full' ? 'quest panel' : 'active-q panel'} aria-labelledby={`active-title-${active.id}`}>
+    <section class={kind === 'full' ? 'quest panel' : 'active-q panel'} aria-labelledby={`active-title-${active.id}`} data-item={active.id}>
       {kind === 'compact' && (
         <div class="sec-row">
           <h2>{t.quest.active}</h2>
@@ -46,12 +46,12 @@ export const ActiveCard = ({ active, session, actions, kind, onDetail, notice }:
         <span class="q-meta">{t.quest.inProgress(formatMinutes(active.minutes), started)}</span>
       </div>
       {kind === 'full' ? (
-        <h1 class="q-title" id={`active-title-${active.id}`} tabIndex={-1}>
+        <h1 class="q-title" id={`active-title-${active.id}`} tabIndex={-1} data-item-title>
           {active.title}
         </h1>
       ) : (
         <p class="aq-title" id={`active-title-${active.id}`}>
-          <button type="button" class="title-btn" aria-label={t.detail.openActive(active.title)} onClick={onDetail}>
+          <button type="button" class="title-btn" data-item-title aria-label={t.detail.openActive(active.title)} onClick={onDetail}>
             {active.title}
           </button>
         </p>

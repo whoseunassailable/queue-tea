@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { NO_FILTERS } from '../../../../shared/plan'
 import { planQuest, planRealm, planView } from '../test_fixtures'
 import { openCountOf } from './plan_board'
-import { backlogOf, dropBefore, foldKey, pointsOf, stepBefore } from './plan_tree'
+import { backlogOf, dropBefore, pointsOf, questKey, stepBefore } from './plan_tree'
 
 const realm = planView().realms[0]!
 const rows = (folded = new Set<string>(), filters = NO_FILTERS, search = '') =>
@@ -19,8 +19,8 @@ describe('the backlog tree', () => {
   })
 
   it('folds a quest, hiding what is under it', () => {
-    expect(rows(new Set([foldKey(realm.key, 'invoice')]))).toEqual(['saga', '  invoice', 'remind', 'login'])
-    const folded = backlogOf([realm], NO_FILTERS, '', new Set([foldKey(realm.key, 'saga')])).groups[0]!.rows[0]!
+    expect(rows(new Set([questKey(realm.key, 'invoice')]))).toEqual(['saga', '  invoice', 'remind', 'login'])
+    const folded = backlogOf([realm], NO_FILTERS, '', new Set([questKey(realm.key, 'saga')])).groups[0]!.rows[0]!
     expect(folded).toMatchObject({ isFolded: true, hasChildren: true })
   })
 

@@ -50,8 +50,8 @@ const Body = ({ title, isStar, status, progress }: { title: string; isStar: bool
 // A quest in hand, compact: picking it shows its details; Pause puts it back
 // on the board, keeping its branch.
 export const ActiveHomeCard = ({ quest, session, actions, isPicked, onPick }: { quest: ActiveQuest; session: SessionInfo; actions: QuestActions } & Pick) => (
-  <li class={isPicked ? 'hcard on' : 'hcard'}>
-    <button type="button" class="hc-pick" aria-current={isPicked ? 'true' : undefined} aria-label={t.home.pick(quest.title)} onClick={() => onPick(quest.id)}>
+  <li class={isPicked ? 'hcard on' : 'hcard'} data-item={quest.id}>
+    <button type="button" class="hc-pick" data-item-title aria-current={isPicked ? 'true' : undefined} aria-label={t.home.pick(quest.title)} onClick={() => onPick(quest.id)}>
       <Body title={quest.title} isStar={false} status={activeStatus(quest, session)} progress={t.home.so(formatMinutes(quest.minutes))} />
     </button>
     <PriorityTag priority={quest.priority} />
@@ -73,13 +73,13 @@ export const RowHomeCard = ({ row, isBusy, onStart, onFold, isPicked, onPick }: 
   const resumes = quest.branch !== null
 
   return (
-    <li class={classes}>
+    <li class={classes} data-item={quest.id}>
       {row.sagaOf !== null && (
         <button type="button" class="icon-btn hc-fold" aria-expanded={!row.isFolded} aria-label={row.isFolded ? t.actions.unfold(quest.title) : t.actions.fold(quest.title)} onClick={() => onFold(quest.id)}>
           <span aria-hidden="true">{row.isFolded ? '▸' : '▾'}</span>
         </button>
       )}
-      <button type="button" class="hc-pick" aria-current={isPicked ? 'true' : undefined} aria-label={t.home.pick(quest.title)} onClick={() => onPick(quest.id)}>
+      <button type="button" class="hc-pick" data-item-title aria-current={isPicked ? 'true' : undefined} aria-label={t.home.pick(quest.title)} onClick={() => onPick(quest.id)}>
         <Body title={quest.title} isStar={quest.isStar && row.sagaOf === null} status={rowStatus(row)} progress={rowProgress(row)} />
       </button>
       <PriorityTag priority={quest.priority} />

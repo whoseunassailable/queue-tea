@@ -5,7 +5,7 @@ import type { PlanQuest, PlanRealm } from '../../../../../shared/plan'
 import { Field } from '../../../../core/widgets/field'
 import { PriorityTag } from '../../../../core/widgets/tags'
 import { t } from '../../../../l10n/en'
-import { dropBefore, stepBefore } from '../../domain/plan_tree'
+import { dropBefore, questKey, stepBefore } from '../../domain/plan_tree'
 import type { TreeGroup, TreeRow } from '../../domain/plan_tree'
 
 export type TreeActions = {
@@ -45,8 +45,7 @@ const Row = ({ row, picked, opened, dragging, setDragging, actions, onAdding }: 
 
   return (
     <li
-      data-realm={realm.key}
-      data-quest={quest.id}
+      data-item={questKey(realm.key, quest.id)}
       class={['pl-row', `d${depth}`, isPicked ? 'picked' : '', row.isContext ? 'context' : '', opened === quest.id ? 'open' : '', isOver ? 'over' : '', quest.status].filter(c => c !== '').join(' ')}
       aria-current={opened === quest.id ? 'true' : undefined}
       onDragOver={event => {
@@ -100,7 +99,7 @@ const Row = ({ row, picked, opened, dragging, setDragging, actions, onAdding }: 
       ) : (
         <span class="pl-fold" aria-hidden="true" />
       )}
-      <button type="button" class="pl-title" aria-label={t.plan.row.open(quest.title)} onClick={() => actions.onOpen(realm.key, quest.id)}>
+      <button type="button" class="pl-title" data-item-title aria-label={t.plan.row.open(quest.title)} onClick={() => actions.onOpen(realm.key, quest.id)}>
         {quest.isStar && <span class="pl-star" title={t.plan.row.star}>★ </span>}
         {quest.title}
       </button>

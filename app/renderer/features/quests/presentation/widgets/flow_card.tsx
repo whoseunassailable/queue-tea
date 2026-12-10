@@ -43,11 +43,11 @@ const Held = ({ flow, actions }: { flow: Extract<QuestFlow, { kind: 'held' }>; a
   const { hold } = flow
 
   return (
-    <section class="mcard panel" aria-label={t.flow.gate(flow.title)}>
+    <section class="mcard panel" aria-label={t.flow.gate(flow.title)} data-item={flow.questId}>
       <div class="m-h">
         <Talisman />
         <div>
-          <p>{t.flow.gate(flow.title)}</p>
+          <p data-item-title>{t.flow.gate(flow.title)}</p>
           <p class="card-note">{hold.branch === null ? hold.reason : t.flow.holdOn(hold.reason, hold.branch, hold.head)}</p>
         </div>
       </div>
@@ -72,8 +72,8 @@ export const FlowCard = ({ flow, actions }: { flow: QuestFlow; actions: QuestAct
   if (flow.kind === 'held') return <Held flow={flow} actions={actions} />
   if (flow.kind === 'working') {
     return (
-      <section class="mcard panel" role="status" aria-label={t.flow.working}>
-        <p class="m-title">{flow.title}</p>
+      <section class="mcard panel" role="status" aria-label={t.flow.working} data-item={flow.questId}>
+        <p class="m-title" data-item-title>{flow.title}</p>
         <ul class="steps">
           <li>
             <span class="st wait">
@@ -87,8 +87,8 @@ export const FlowCard = ({ flow, actions }: { flow: QuestFlow; actions: QuestAct
   }
   if (flow.kind === 'refused') {
     return (
-      <section class="mcard panel" role="alert">
-        <p class="m-title">{flow.title}</p>
+      <section class="mcard panel" role="alert" data-item={flow.questId}>
+        <p class="m-title" data-item-title>{flow.title}</p>
         <p class="card-note">{flow.message}</p>
         <div class="row-end">
           <button type="button" class="btn" onClick={actions.onCancel}>
@@ -103,8 +103,8 @@ export const FlowCard = ({ flow, actions }: { flow: QuestFlow; actions: QuestAct
   }
 
   return (
-    <section class="mcard panel" aria-label={t.flow.couldntOpen(t.terminal[flow.terminal])}>
-      <p class="m-title">{t.flow.couldntOpen(t.terminal[flow.terminal])}</p>
+    <section class="mcard panel" aria-label={t.flow.couldntOpen(t.terminal[flow.terminal])} data-item={flow.questId}>
+      <p class="m-title" data-item-title>{t.flow.couldntOpen(t.terminal[flow.terminal])}</p>
       <p class="card-note">{t.flow.pasteLine}</p>
       <CopyLine text={flow.command} onCopy={actions.onCopy} />
       <div class="row-end">

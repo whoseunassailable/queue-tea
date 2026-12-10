@@ -2,7 +2,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { MenuButton } from './menu_button'
+import { MENU_EDGE_PX, MENU_GAP_PX } from '../constants/constants'
+import { MenuButton, placeMenu } from './menu_button'
 
 afterEach(cleanup)
 
@@ -166,5 +167,52 @@ describe('a menu button', () => {
     const { button } = open(true)
 
     expect((button as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+// The calendar's More… sits at the window's left at 760 px and near its
+// bottom on a short window; the quest in hand's More, at its right.
+describe("where a menu button's menu goes", () => {
+  const menu = { width: 188, height: 80 }
+  const view = { width: 1100, height: 900 }
+  const button = (left: number, top: number, width = 64, height = 28) => ({ left, top, right: left + width, bottom: top + height })
+  const inside = ({ left, top }: { left: number; top: number }, size = view) => {
+    expect(left).toBeGreaterThanOrEqual(MENU_EDGE_PX)
+    expect(top).toBeGreaterThanOrEqual(MENU_EDGE_PX)
+    expect(left + menu.width).toBeLessThanOrEqual(size.width - MENU_EDGE_PX)
+    expect(top + menu.height).toBeLessThanOrEqual(size.height - MENU_EDGE_PX)
+  }
+
+  it('hangs under the button from its right edge when there is room', () => {
+    const at = placeMenu(button(948, 213), menu, view)
+
+    expect(at).toEqual({ left: 1012 - menu.width, top: 241 + MENU_GAP_PX })
+    inside(at)
+  })
+
+  it("lines up with the button's left edge when hanging from its right would cross the window's left", () => {
+    const at = placeMenu(button(27, 251), menu, { width: 760, height: 900 })
+
+    expect(at).toEqual({ left: 27, top: 279 + MENU_GAP_PX })
+    inside(at, { width: 760, height: 900 })
+  })
+
+  it('opens over the button when there is no room below', () => {
+    const at = placeMenu(button(948, 840), menu, view)
+
+    expect(at.top).toBe(840 - MENU_GAP_PX - menu.height)
+    inside(at)
+  })
+
+  it('stays whole inside the window when neither side has room, or the button is off the screen', () => {
+    const short = { width: 300, height: 120 }
+    for (const [box, size] of [
+      [button(20, 40), short],
+      [button(-200, 400), view],
+      [button(1200, -100), view],
+      [button(500, 2000), view],
+    ] as const) {
+      inside(placeMenu(box, menu, size), size)
+    }
   })
 })

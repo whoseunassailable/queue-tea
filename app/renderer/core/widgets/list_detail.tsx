@@ -233,6 +233,14 @@ export const ListDetail = ({ layout, page, listClass, detailClass, header, list,
     const isInList = now !== null && layout.list.current?.contains(now) === true
     if ((wasFocusInList && isFocusLost()) || isInList) focusTitle(details.current, true)
   }, [isFloatShown])
+  // Any other draw that takes away the control in the details that had focus,
+  // as Back to the board does to More when the quest in hand goes back, puts
+  // focus on the details' title, so it never drops to the page. It runs after
+  // every draw, last, so the cases above have had their say.
+  useEffect(() => {
+    if (!wasFocusInDetails || !isFocusLost() || !layout.isDetailShown || isHeld(layout.heldBy)) return
+    focusTitle(details.current)
+  })
 
   return (
     <main

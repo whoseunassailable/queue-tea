@@ -6,11 +6,12 @@ import { _electron as electron, expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from '@playwright/test'
 
 import type { Task } from '../../types'
-import { CALENDAR_HOUR_PX, CALENDAR_OPEN_HOUR } from '../renderer/core/constants/constants'
+import { CALENDAR_HOUR_PX, CALENDAR_OPEN_HOUR, PLAN_CALENDAR_FOLDS_BELOW } from '../renderer/core/constants/constants'
 
 // Plan's board fits its box: its columns fold to rails by the board's own
 // width, Done first, then Sealed, then Review, so it never scrolls sideways,
-// with a quest's details open or not. And the calendar's week fits 900 px.
+// with a quest's details open or not. And the calendar's week fits 900 px,
+// and its More… menu opens inside the window at every width.
 
 const APP = join(__dirname, '..')
 const KEY = 'gait-abc123'
@@ -255,4 +256,60 @@ test('at 900 px, the week has one-line day heads, opens on 08:00 with its label 
   // The grid ends at the window's bottom edge, so the page itself doesn't scroll.
   const main = await page.locator('.main').evaluate(m => [m.scrollHeight, m.clientHeight])
   expect(main[0]).toBeLessThanOrEqual(main[1]! + 1)
+})
+
+// Below 1,280 px Import and Export fold into More…, which sits at the header's
+// right at 1100 px and at its left at 900 and 760. Its menu opened off the
+// window there, with focus on an Import… nobody could see.
+test('at 1440, 1100, 900 and 760 px, the calendar\'s More… menu opens whole inside the window, on top, with its focused item showing', async () => {
+  const onTop = (name: string) =>
+    page.getByRole('menuitem', { name }).evaluate(item => {
+      const box = item.getBoundingClientRect()
+
+      return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.closest('[role="menuitem"]') === item
+    })
+  for (const width of [1440, 1100, 900, 760]) {
+    await sizeTo(width)
+    await page.evaluate(() => {
+      window.location.hash = '#/home'
+    })
+    await page.evaluate(() => {
+      window.location.hash = '#/plan/calendar'
+    })
+    await expect(page.getByRole('button', { name: 'Today', exact: true })).toBeVisible()
+    const more = page.getByRole('button', { name: 'More calendar actions: import or export' })
+    if (width >= PLAN_CALENDAR_FOLDS_BELOW) {
+      // Wide, there's no menu: Import and Export are buttons of their own.
+      await expect(more).toHaveCount(0)
+      for (const name of ['Import…', 'Export…']) await expect(page.getByRole('button', { name, exact: true }), `${width}`).toBeInViewport({ ratio: 1 })
+      continue
+    }
+
+    await more.focus()
+    await page.keyboard.press('Enter')
+    const menu = page.getByRole('menu')
+    await expect(menu).toBeVisible()
+    const box = (await menu.boundingBox())!
+    const view = await page.evaluate(() => [window.innerWidth, window.innerHeight])
+    expect(box.x, `${width}`).toBeGreaterThanOrEqual(0)
+    expect(box.y, `${width}`).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width, `${width}`).toBeLessThanOrEqual(view[0]!)
+    expect(box.y + box.height, `${width}`).toBeLessThanOrEqual(view[1]!)
+    // It opens next to More, under it, not somewhere else in the window.
+    const button = (await more.boundingBox())!
+    expect(box.y, `${width}`).toBeGreaterThanOrEqual(button.y + button.height)
+    expect(box.y - (button.y + button.height), `${width}`).toBeLessThanOrEqual(12)
+
+    // Focus is on an item a person can see, and stays on one as ↓ moves it.
+    for (const name of ['Import…', 'Export…']) {
+      await expect(page.getByRole('menuitem', { name }), `${width}`).toBeFocused()
+      await expect(page.getByRole('menuitem', { name }), `${width}`).toBeInViewport({ ratio: 1 })
+      expect(await onTop(name), `${width} ${name}`).toBe(true)
+      await page.keyboard.press('ArrowDown')
+    }
+    expect(await page.evaluate(() => document.scrollingElement!.scrollWidth <= document.scrollingElement!.clientWidth), `${width}`).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    await expect(more).toBeFocused()
+  }
 })

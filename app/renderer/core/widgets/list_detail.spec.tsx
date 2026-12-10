@@ -133,6 +133,96 @@ const PausePage = () => {
   )
 }
 
+// The quest in hand in the list, as on Quests: its card has More, whose Pause
+// sends the quest back to the board. The card goes, and the quest's row on
+// the board comes in its place, at once or only once the move has saved.
+type Stage = 'inHand' | 'going' | 'back'
+let stageTo: (stage: Stage) => void = () => undefined
+
+const MovePage = ({ going }: { going: Stage }) => {
+  const layout = useListDetail()
+  const [stage, setStage] = useState<Stage>('inHand')
+  stageTo = setStage
+
+  return (
+    <div class="main">
+      <ListDetail
+        layout={layout}
+        page="demo"
+        backLabel="‹ Demo"
+        closeLabel="Close the details"
+        header={
+          <header class="page-h">
+            <h1>Quests</h1>
+          </header>
+        }
+        list={
+          <>
+            {stage === 'inHand' && (
+              <section data-item="mana">
+                <button type="button" data-item-title>
+                  Mana tracking
+                </button>
+                <MenuButton look="button" label="More" choices={[{ key: 'pause', label: 'Pause', onPick: () => setStage(going) }]} />
+              </section>
+            )}
+            <ul>
+              <li data-item="docs">
+                <button type="button" data-item-title>
+                  Fix the docs
+                </button>
+              </li>
+              {stage === 'back' && (
+                <li data-item="mana">
+                  <button type="button">Fold</button>
+                  <button type="button" data-item-title>
+                    Mana tracking, on the board
+                  </button>
+                </li>
+              )}
+            </ul>
+          </>
+        }
+        detail={null}
+      />
+    </div>
+  )
+}
+
+// The Plan board: a card moves to another column from its Move to… select,
+// so the select it was moved with goes with the old card.
+const BoardPage = ({ isBusyAfter = false }: { isBusyAfter?: boolean }) => {
+  const layout = useListDetail()
+  const [column, setColumn] = useState<'active' | 'ready'>('active')
+  const card = (
+    <li data-item="gait/mana">
+      <button type="button" data-item-title>
+        Mana tracking
+      </button>
+      <select aria-label="Move Mana tracking to" value="" disabled={isBusyAfter && column === 'ready'} onChange={event => setColumn((event.target as HTMLSelectElement).value as 'ready')}>
+        <option value="">Move to…</option>
+        <option value="ready">Ready</option>
+      </select>
+    </li>
+  )
+
+  return (
+    <ListDetail
+      layout={layout}
+      page="demo"
+      backLabel="‹ Demo"
+      closeLabel="Close the details"
+      list={
+        <>
+          <ul aria-label="Ready">{column === 'ready' && card}</ul>
+          <ul aria-label="Active">{column === 'active' && card}</ul>
+        </>
+      }
+      detail={null}
+    />
+  )
+}
+
 const root = () => document.querySelector('main')!
 const list = () => document.querySelector('.ld-list')
 const detail = () => document.querySelector('.ld-detail')
@@ -493,5 +583,58 @@ describe('the list-and-details layout', () => {
 
     expect(screen.queryByRole('button', { name: 'More' })).toBeNull()
     expect(document.activeElement).toBe(title())
+  })
+
+  it('when a pick in the list takes its card away, as Pause does to the quest in hand on Quests, gives focus to the same quest\'s row, not the page', () => {
+    render(<MovePage going="back" />)
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Pause' }))
+
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Mana tracking, on the board' }))
+  })
+
+  it('while the quest is on its way back, focus waits on the page\'s heading, then moves to its row once it shows', () => {
+    render(<MovePage going="going" />)
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Pause' }))
+
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Quests' }))
+
+    act(() => stageTo('back'))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Mana tracking, on the board' }))
+  })
+
+  it('a press elsewhere while the quest is on its way back keeps its row from taking focus when it shows', () => {
+    render(<MovePage going="going" />)
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Pause' }))
+    fireEvent.pointerDown(document.body)
+
+    act(() => stageTo('back'))
+    expect(document.activeElement).not.toBe(screen.getByRole('button', { name: 'Mana tracking, on the board' }))
+  })
+
+  it('when a card moves to another column from its Move to…, gives focus to the same Move to… on the card there', () => {
+    render(<BoardPage />)
+    const move = screen.getByRole('combobox', { name: 'Move Mana tracking to' })
+    move.focus()
+
+    fireEvent.change(move, { target: { value: 'ready' } })
+
+    const moved = screen.getByRole('combobox', { name: 'Move Mana tracking to' })
+    expect(moved).not.toBe(move)
+    expect(moved.closest('ul')?.getAttribute('aria-label')).toBe('Ready')
+    expect(document.activeElement).toBe(moved)
+  })
+
+  it('when the card in its new column can\'t take focus there (its Move to… is off while the move saves), gives focus to its title', () => {
+    render(<BoardPage isBusyAfter />)
+    const move = screen.getByRole('combobox', { name: 'Move Mana tracking to' })
+    move.focus()
+
+    fireEvent.change(move, { target: { value: 'ready' } })
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Mana tracking' }))
   })
 })

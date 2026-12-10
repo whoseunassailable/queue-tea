@@ -369,6 +369,54 @@ test("the quest in hand has one primary, Finish, and More, a menu over everythin
   await page.getByRole('link', { name: 'Quests', exact: true }).click()
 })
 
+// Whether the button named holds focus with a ring, as one reached by keys does.
+const isRinged = (name: RegExp) => page.getByRole('button', { name }).first().evaluate(el => el === document.activeElement && el.matches(':focus-visible'))
+
+test('when the quest in hand goes back from its card on Quests, or moves on the Plan board, focus follows it to where it lands', async () => {
+  // Quests: the card's More, Back to the board, all by keys.
+  await page.getByRole('button', { name: /^Second quest/ }).click()
+  await expect(page.locator('.detail')).toContainText('Second quest')
+  await page.getByRole('button', { name: 'Start ★', exact: true }).click()
+  await expect(page.locator('.qlist .aq-title')).toHaveText('Second quest')
+  await noRequests()
+  const more = page.locator('.qlist .active-q').getByRole('button', { name: 'More' })
+  await more.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menuitem', { name: 'Back to the board' })).toBeFocused()
+  await page.keyboard.press('Enter')
+
+  await expect.poll(async () => (await stored('two')).state).toBe('queued')
+  await expect(page.locator('.qlist .active-q')).toHaveCount(0)
+  // Its row on the board takes focus, ringed as More was, never the page.
+  const row = page.locator('.qlist .qrow-open').filter({ hasText: 'Second quest' })
+  await expect(row).toBeFocused()
+  expect(await isRinged(/^Second quest/)).toBe(true)
+  await shot('focus-after-back-quests')
+
+  // The Plan board: Active, then Ready, from the card's Move to…. Each time
+  // focus stays on the Move to… of the card, now in its new column.
+  await page.evaluate(() => {
+    window.location.hash = '#/plan/board'
+  })
+  const cardIn = (status: string) => page.locator(`.pl-col[data-status="${status}"] .pl-card-title`).filter({ hasText: 'Second quest' })
+  const moveIn = (status: string) => page.locator(`.pl-col[data-status="${status}"]`).getByLabel('Move Second quest to')
+  await expect(cardIn('ready')).toBeVisible()
+  const move = page.getByLabel('Move Second quest to')
+  await move.focus()
+  await move.selectOption('active')
+  await expect(cardIn('active')).toBeVisible()
+  await expect(moveIn('active')).toBeFocused()
+  await noRequests()
+
+  await page.getByLabel('Move Second quest to').focus()
+  await page.getByLabel('Move Second quest to').selectOption('ready')
+  await expect.poll(async () => (await stored('two')).state).toBe('queued')
+  await expect(cardIn('ready')).toBeVisible()
+  await expect(moveIn('ready')).toBeFocused()
+  await shot('focus-after-move-plan')
+  await page.getByRole('link', { name: 'Quests', exact: true }).click()
+})
+
 test('sealing the active quest puts it back sealed', async () => {
   await page.getByRole('button', { name: /^Second quest/ }).click()
   await expect(page.locator('.detail')).toContainText('Second quest')

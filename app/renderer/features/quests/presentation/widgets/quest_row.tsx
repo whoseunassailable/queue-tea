@@ -31,7 +31,7 @@ export const QuestRowView = ({ row, isOpen, isSaved, onOpen, onFold, onAddChild,
   const parts = ['qrow', isChapter ? 'child' : '', isOpen ? 'sel' : '', quest.sealedBecause === null ? '' : 'sealed', isDropTarget ? 'drop' : ''].filter(part => part !== '')
 
   return (
-    <li>
+    <li data-item={quest.id}>
       <div
         class={parts.join(' ')}
         draggable
@@ -51,7 +51,7 @@ export const QuestRowView = ({ row, isOpen, isSaved, onOpen, onFold, onAddChild,
             {isFolded ? '▸' : '▾'}
           </button>
         )}
-        <button type="button" class="qrow-open" aria-pressed={isOpen ? 'true' : 'false'} onClick={() => onOpen(quest.id)}>
+        <button type="button" class="qrow-open" data-item-title aria-pressed={isOpen ? 'true' : 'false'} onClick={() => onOpen(quest.id)}>
           <span class="qc-body">
             <Title title={quest.title} search={search} />
             <span class="qc-sub">{metaOf(row)}</span>

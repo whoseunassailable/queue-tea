@@ -6,6 +6,7 @@ import { PriorityTag } from '../../../../core/widgets/tags'
 import { t } from '../../../../l10n/en'
 import { countIn, DONE_SHOWN, folded, isFoldable, openWaits, targetsOf, transitionOf, unfolded } from '../../domain/plan_board'
 import type { BoardCard, BoardLane, FoldStatus, MoveContext, MoveRefusal } from '../../domain/plan_board'
+import { questKey } from '../../domain/plan_tree'
 
 // Why a card can't go where it was dragged, in words that say what to do.
 export const moveRefusalText = (refusal: MoveRefusal, title: string): string => {
@@ -43,7 +44,7 @@ type Props = {
   opened: { realm: string; id: string } | null
 }
 
-const cardKey = (card: BoardCard) => `${card.realm.key}/${card.quest.id}`
+const cardKey = (card: BoardCard) => questKey(card.realm.key, card.quest.id)
 
 const Card = ({ card, ctx, isBusy, isOpen, onDrag, onTry, onInspect, onOpenRealm }: { card: BoardCard; ctx: MoveContext; isBusy: boolean; isOpen: boolean; onDrag: (card: BoardCard | null) => void; onTry: (card: BoardCard, to: PlanStatus) => void } & Pick<Props, 'onInspect' | 'onOpenRealm'>) => {
   const { quest, realm } = card
@@ -57,8 +58,7 @@ const Card = ({ card, ctx, isBusy, isOpen, onDrag, onTry, onInspect, onOpenRealm
 
   return (
     <li
-      data-realm={realm.key}
-      data-quest={quest.id}
+      data-item={cardKey(card)}
       class={['pl-card', quest.status, isHere ? '' : 'elsewhere', isBlocked ? 'blocked' : '', isOpen ? 'open' : ''].filter(c => c !== '').join(' ')}
       aria-current={isOpen ? 'true' : undefined}
       draggable={targets.length > 0 && !isBusy}
@@ -68,7 +68,7 @@ const Card = ({ card, ctx, isBusy, isOpen, onDrag, onTry, onInspect, onOpenRealm
       }}
       onDragEnd={() => onDrag(null)}
     >
-      <button type="button" class="pl-card-title" aria-label={t.plan.row.open(quest.title)} onClick={() => onInspect(realm.key, quest.id)}>
+      <button type="button" class="pl-card-title" data-item-title aria-label={t.plan.row.open(quest.title)} onClick={() => onInspect(realm.key, quest.id)}>
         {quest.isStar && <span class="pl-star" title={t.plan.row.star}>★ </span>}
         {quest.title}
       </button>

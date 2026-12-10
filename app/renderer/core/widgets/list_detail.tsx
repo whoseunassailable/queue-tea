@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 
 import { t } from '../../l10n/en'
 import { DETAIL_FLOATS_BELOW, DETAIL_IS_PAGE_BELOW } from '../constants/constants'
+import { isOnPageLanding, landOnPage } from './modal_focus'
 import { useWindowWidth } from './window_width'
 import './list_detail.css'
 
@@ -129,6 +130,82 @@ const focusTitle = (details: HTMLElement | null, isQuiet = false) => {
   if (title.getBoundingClientRect().top < details.getBoundingClientRect().top) details.scrollTop = 0
 }
 
+// An item of the list, a row or a card, is marked with data-item, whose value
+// names what it shows (a quest), and its title control with data-item-title.
+// The same name can stand on another element once the item moves: the quest
+// in hand's card on Quests, the card that says it's going back, then its row
+// on the board; a card on the Plan board, then the same card in another
+// column. Focus follows the name, so a move never drops it to the page.
+const ITEM = 'data-item'
+const ITEM_TITLE = 'data-item-title'
+
+// The control in the list that had focus, the item it belongs to, its name,
+// and whether it showed a ring, which the place focus moves on to shows too,
+// or not.
+type Followed = { key: string; control: HTMLElement; name: string; isRinged: boolean }
+
+const isRinged = (element: Element) => {
+  try {
+    return element.matches(':focus-visible')
+  } catch {
+    // A window that doesn't know the selector (the specs'): no ring, which
+    // only changes how focus looks.
+    return false
+  }
+}
+
+// A control's name, near enough to find the same control drawn again: its
+// label, or its words.
+const nameOf = (element: HTMLElement) => (element.getAttribute('aria-label') ?? (element as HTMLSelectElement).labels?.[0]?.textContent ?? element.textContent ?? '').trim()
+
+const itemOf = (element: Element) => element.closest(`[${ITEM}]`)
+
+const followedOf = (element: Element | null, list: HTMLElement | null): Followed | null => {
+  if (!(element instanceof HTMLElement) || list?.contains(element) !== true) return null
+  const key = itemOf(element)?.getAttribute(ITEM)
+
+  return key == null ? null : { key, control: element, name: nameOf(element), isRinged: isRinged(element) }
+}
+
+// Laid out, not hidden, not behind a sheet and not disabled. A window that
+// lays nothing out (the specs') counts everything as shown.
+const canTakeFocus = (element: HTMLElement) =>
+  element.isConnected && element.closest('[inert]') === null && (element as HTMLButtonElement).disabled !== true && (typeof element.checkVisibility === 'function' ? element.checkVisibility() : true)
+
+// Where focus can go for an item the list now draws, best first: the very
+// control, when the draw only moved it (a row ranked down the list); the same
+// control drawn again in the item (Move to… on the card in its new column);
+// the item's title (its row on the board, once the card with More has gone);
+// the item itself.
+const landingsFor = (list: HTMLElement | null, followed: Followed): HTMLElement[] => {
+  if (list === null) return []
+  const { control, key, name } = followed
+  const isStill = list.contains(control) && itemOf(control)?.getAttribute(ITEM) === key
+  const item = [...list.querySelectorAll<HTMLElement>(`[${ITEM}]`)].find(element => element.getAttribute(ITEM) === key)
+  const own = (selector: string) => (item === undefined ? [] : [...item.querySelectorAll<HTMLElement>(selector)].filter(element => itemOf(element) === item))
+  const same = own(control.tagName).filter(element => nameOf(element) === name)
+
+  return [...(isStill ? [control] : []), ...same, ...own(`[${ITEM_TITLE}]`), ...(item === undefined ? [] : [item])].filter(canTakeFocus)
+}
+
+// Focus on the item, with a ring only if the control it follows had one. A
+// title that isn't a control takes focus from code only: the tab stop added
+// for it goes again once focus leaves. Says whether it took it.
+const focusItem = (target: HTMLElement, hasRing: boolean) => {
+  const isAdded = target.tabIndex < 0 && !target.hasAttribute('tabindex')
+  if (isAdded) target.tabIndex = -1
+  const options = { preventScroll: true, focusVisible: hasRing }
+  target.focus(options)
+  const isTaken = document.activeElement === target
+  if (isAdded && !isTaken) target.removeAttribute('tabindex')
+  if (!isTaken) return false
+  if (isAdded) target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true })
+  // jsdom has no scrollIntoView; the app's Chromium always does.
+  target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+
+  return true
+}
+
 // Inputs that take no typing: a box, a button, a slider. Esc on one of them,
 // as on a select, leaves the details.
 const UNTYPED_INPUTS = ['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file', 'image']
@@ -169,6 +246,10 @@ export const ListDetail = ({ layout, page, listClass, detailClass, header, list,
   const active = document.activeElement
   const wasFocusInDetails = active !== null && details.current?.contains(active) === true
   const wasFocusInList = active !== null && layout.list.current?.contains(active) === true
+  // The item of the list whose control had focus, followed until it shows
+  // again when a draw takes the control away.
+  const followed = useRef<Followed | null>(null)
+  const nowFollowed = followedOf(active, layout.list.current)
   const isFocusLost = () => document.activeElement === null || document.activeElement === document.body
 
   // Floating, the details start where the list does, so the page's header
@@ -241,6 +322,36 @@ export const ListDetail = ({ layout, page, listClass, detailClass, header, list,
     if (!wasFocusInDetails || !isFocusLost() || !layout.isDetailShown || isHeld(layout.heldBy)) return
     focusTitle(details.current)
   })
+  // A draw that takes away the control in the list that had focus, as going
+  // back does to the quest in hand's card on Quests, or a move does to a card
+  // on the Plan board, gives focus to the same item wherever the list now
+  // draws it: its row on the board, its card in the new column. While the
+  // item isn't drawn yet (the quest is on its way back), focus waits on the
+  // page's heading, where a dialog that has just closed may already have put
+  // it, and moves on to the item once it shows, unless it has gone somewhere
+  // else meanwhile. Last, so the cases above have had their say.
+  useEffect(() => {
+    const isWaiting = isFocusLost() || isOnPageLanding()
+    if (nowFollowed !== null && isWaiting) followed.current = nowFollowed
+    const was = followed.current
+    if (was === null) return
+    if (!isWaiting) {
+      followed.current = null
+
+      return
+    }
+    if (landingsFor(layout.list.current, was).some(target => focusItem(target, was.isRinged))) followed.current = null
+    else if (isFocusLost()) landOnPage()
+  })
+  // A press anywhere says where focus goes next, so nothing followed takes it.
+  useEffect(() => {
+    const forget = () => {
+      followed.current = null
+    }
+    document.addEventListener('pointerdown', forget, true)
+
+    return () => document.removeEventListener('pointerdown', forget, true)
+  }, [])
 
   return (
     <main

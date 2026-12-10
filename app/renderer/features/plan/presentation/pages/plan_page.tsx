@@ -21,7 +21,7 @@ import { isTyping } from '../../../quests/presentation/state_management/quest_ke
 import type { ReadableView, Workspace } from '../../../workspace/state_management/workspace_store'
 import { boardOf, FOLD_ORDER, openCountOf, transitionOf } from '../../domain/plan_board'
 import type { BoardCard, FoldStatus, Move, MoveContext } from '../../domain/plan_board'
-import { backlogOf, foldKey, isFiltered, pointsOf } from '../../domain/plan_tree'
+import { backlogOf, isFiltered, pointsOf, questKey } from '../../domain/plan_tree'
 import type { ViewState } from '../../domain/saved_views'
 import { planEdits } from '../state_management/plan_edits'
 import { BacklogTree } from '../widgets/backlog_tree'
@@ -74,7 +74,7 @@ type Picked = { realm: string; ids: string[] }
 // focus back when its plan closes. Quotes and backslashes are escaped, so any
 // key or id makes a valid selector.
 const quoted = (text: string) => `"${text.replace(/["\\]/g, '\\$&')}"`
-const openerOf = ({ realm, id }: Opened) => `[data-realm=${quoted(realm)}][data-quest=${quoted(id)}] :is(.pl-title, .pl-card-title)`
+const openerOf = ({ realm, id }: Opened) => `[data-item=${quoted(questKey(realm, id))}] [data-item-title]`
 
 const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props; onChange: (key: string, change: PlanChange, said: string) => Promise<boolean>; isBusy: boolean }) => {
   const { view, route, settings, workspace } = props
@@ -224,7 +224,7 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
               onOpen: openPlan,
               onPick: pick,
               onFold: (realm, id) => {
-                const key = foldKey(realm, id)
+                const key = questKey(realm, id)
                 const next = new Set(folded)
                 if (next.has(key)) next.delete(key)
                 else next.add(key)
@@ -234,9 +234,9 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
               onRefused: text => say(text),
               onAddChild: async (realm, parent, title) => {
                 const isAdded = await onChange(realm.key, { kind: 'childQuest', parentId: parent.id, title }, t.plan.child.added(title))
-                if (isAdded && folded.has(foldKey(realm.key, parent.id))) {
+                if (isAdded && folded.has(questKey(realm.key, parent.id))) {
                   const next = new Set(folded)
-                  next.delete(foldKey(realm.key, parent.id))
+                  next.delete(questKey(realm.key, parent.id))
                   setFolded(next)
                 }
 

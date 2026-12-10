@@ -12,12 +12,12 @@ export const JudgementCard = ({ active, session, actions, kind }: { active: Acti
   const checked = active.review?.checked ?? null
 
   return (
-    <section class={kind === 'full' ? 'quest panel' : 'active-q panel'} aria-label={t.judgement.label}>
+    <section class={kind === 'full' ? 'quest panel' : 'active-q panel'} aria-label={t.judgement.label} data-item={active.id}>
       <div class="q-top">
         <PriorityTag priority={active.priority} />
         <span class="q-meta">{t.judgement.meta(formatMinutes(active.minutes), active.branch, t.difficulty[active.difficulty])}</span>
       </div>
-      <h1 class="q-title" tabIndex={-1}>{t.judgement.ask(active.title)}</h1>
+      <h1 class="q-title" tabIndex={-1} data-item-title>{t.judgement.ask(active.title)}</h1>
       {checked !== null && (
         <p class="card-note">
           <b>{t.judgement.checked}</b> {checked}

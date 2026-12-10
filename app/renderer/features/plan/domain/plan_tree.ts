@@ -19,8 +19,9 @@ export type Backlog = { groups: TreeGroup[]; matches: PlanQuest[] }
 
 const isSaga = (q: PlanQuest) => q.isSaga
 
-// Folded ids are per realm: `<realm>/<quest>`.
-export const foldKey = (realm: string, id: string): string => `${realm}/${id}`
+// A quest's name across realms, `<realm>/<quest>`: what a fold keeps, and
+// what its row and its card carry, so focus can follow it when it moves.
+export const questKey = (realm: string, id: string): string => `${realm}/${id}`
 
 const rowsOf = (realm: PlanRealm, matched: ReadonlySet<string>, folded: ReadonlySet<string>): TreeRow[] => {
   const { quests } = realm
@@ -40,7 +41,7 @@ const rowsOf = (realm: PlanRealm, matched: ReadonlySet<string>, folded: Readonly
     for (const quest of list) {
       if (!shows(quest)) continue
       const children = childrenIn(quest.id, quests).filter(shows)
-      const isFolded = folded.has(foldKey(realm.key, quest.id))
+      const isFolded = folded.has(questKey(realm.key, quest.id))
       rows.push({ quest, realm, depth, isContext: !matched.has(quest.id), hasChildren: children.length > 0, isFolded })
       if (!isFolded && depth < 2) walk(children, depth + 1)
     }

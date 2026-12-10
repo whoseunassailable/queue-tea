@@ -62,10 +62,15 @@ const land = (target: HTMLElement) => {
   target.focus({ preventScroll: true })
 }
 
-const focusFallback = () => {
+// Focus on the page's heading, when what had it is gone and nothing nearer
+// is left to take it.
+export const landOnPage = () => {
   const landing = pageLanding()
   if (landing !== null) land(landing)
 }
+
+// Whether focus is on that landing, where it waits for nothing in particular.
+export const isOnPageLanding = () => document.activeElement !== null && document.activeElement === pageLanding()
 
 // An action that closes the dialog and then goes to another page (a toast's
 // Open) draws that page only after focus has gone back, so the opener it went
@@ -92,7 +97,7 @@ const settleOnPage = () => {
 export const landOnNextPage = () => {
   const now = document.activeElement
   const isGoing = now === null || now === document.body || now.closest(OVER_DIALOGS) !== null
-  if (isGoing && opened.length === 0) focusFallback()
+  if (isGoing && opened.length === 0) landOnPage()
   settleOnPage()
 }
 
@@ -190,7 +195,7 @@ export const useModalFocus = (dialog: RefObject<HTMLElement>, onClose: () => voi
       const named = target.current?.() ?? null
       const back = canTakeFocus(named) ? named : opener
       if (canTakeFocus(back)) back.focus()
-      if (document.activeElement !== back) focusFallback()
+      if (document.activeElement !== back) landOnPage()
       settleOnPage()
     }
   }, [])

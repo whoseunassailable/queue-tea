@@ -835,22 +835,22 @@ body,
 
 /* A MenuButton's menu (the quest in hand's More, the calendar's file tools)
    opens in the window's top layer, as a popover, so no card, pane or scroll
-   box clips it. It hangs from the button's right edge, so it never runs past
-   the window's right side or makes the page scroll sideways, and it flips
-   above the button when there's no room below. */
+   box clips it. MenuButton sets its left and top from the button's measured
+   place: under the button's right edge, over it when there's no room below,
+   and moved in so the whole menu stays inside the window at any width. */
 .rm .menu-list[popover] {
   position: fixed;
   inset: auto;
-  top: anchor(bottom);
-  right: anchor(right);
+  top: 0;
+  left: 0;
   width: max-content;
   min-width: 180px;
-  max-width: calc(100vw - 2 * var(--space-4));
-  margin: var(--space-1h) 0;
-  overflow: visible;
+  max-width: calc(100vw - 2 * var(--space-2));
+  max-height: calc(100vh - 2 * var(--space-2));
+  margin: 0;
+  overflow-y: auto;
   border: none;
   color: var(--ink);
-  position-try-fallbacks: flip-block;
 }
 
 /* Its items are full-size targets, with a shortcut at the end where one does

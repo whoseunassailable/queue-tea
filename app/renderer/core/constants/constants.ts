@@ -145,3 +145,7 @@ export const PLAN_CALENDAR_FOLDS_BELOW = 1_280
 export const CALENDAR_CLOCK_MS = 60_000
 // Events an import's preview lists by name; the rest are counted.
 export const CALENDAR_IMPORT_ROWS = 100
+// A MenuButton's menu: the gap between it and its button, and the least room
+// it keeps from the window's edges (the sheet's max-width and max-height match).
+export const MENU_GAP_PX = 6
+export const MENU_EDGE_PX = 8

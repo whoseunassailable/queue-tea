@@ -162,6 +162,13 @@ export const WipControl = ({ limit, active, worktrees, onWip }: WipProps) => {
 
 const foldClass = (order: readonly FoldStatus[], status: PlanStatus) => (isFoldable(status) ? ` fold-${order.indexOf(status) + 1}` : '')
 const isShown = (el: Element | null): el is HTMLElement => el instanceof HTMLElement && el.offsetParent !== null
+// Moves the focus without the browser's own scroll, which would bring a tall
+// element's whole box into view and jump the page, then, once the board has
+// laid out, scrolls only as far as the element is really out of view.
+const focusInPlace = (el: HTMLElement) => {
+  el.focus({ preventScroll: true })
+  requestAnimationFrame(() => el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }))
+}
 // Where the focus goes once a column has folded or opened.
 type Refocus = { lane: string; status: FoldStatus; to: 'column' | 'rail' }
 
@@ -206,13 +213,13 @@ export const QuestBoard = ({ lanes, ctx, isBusy, foldOrder, onFoldOrder, onMove,
     if (col === null) return
     const rail = col.querySelector('.pl-rail')
     if (next.to === 'rail') {
-      if (isShown(rail)) rail.focus()
+      if (isShown(rail)) focusInPlace(rail)
 
       return
     }
     const card = col.querySelector('.pl-card-title')
-    if (isShown(card)) card.focus()
-    else if (col instanceof HTMLElement) col.focus()
+    if (isShown(card)) focusInPlace(card)
+    else if (col instanceof HTMLElement) focusInPlace(col)
   }, [foldOrder])
 
   // ← and → move between the open columns of a lane and skip rails; [ folds
@@ -231,7 +238,7 @@ export const QuestBoard = ({ lanes, ctx, isBusy, foldOrder, onFoldOrder, onMove,
         const card = cols[i]!.querySelector('.pl-card-title')
         if (isShown(card)) {
           event.preventDefault()
-          card.focus()
+          focusInPlace(card)
 
           return
         }

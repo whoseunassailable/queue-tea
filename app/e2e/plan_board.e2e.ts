@@ -142,7 +142,8 @@ test('at 900 px, a folded Sealed column that holds a sealed quest keeps the red 
     probe.remove()
     const done = document.querySelector('.pl-col.done .pl-rail')!
 
-    return { red, color: getComputedStyle(el).color, shadow: getComputedStyle(el).boxShadow, done: getComputedStyle(done).boxShadow }
+    // The strip is the rail's ::before; the button's own box is only its top.
+    return { red, color: getComputedStyle(el).color, shadow: getComputedStyle(el, '::before').boxShadow, done: getComputedStyle(done, '::before').boxShadow }
   })
   expect(looks.color).toBe(looks.red)
   expect(looks.shadow).toContain(looks.red)
@@ -192,6 +193,49 @@ test('at 1100 px, [ folds the focused column to its rail, and the rail it replac
   await expect(page.locator('.pl-col.review .pl-card-title').first()).toBeFocused()
   expect(await shownRails()).toEqual(['done'])
 })
+
+// A rail is as tall as its row. Reaching it by Tab or by a click, and opening
+// it, must not scroll the page to bring the whole strip into view: the top bar,
+// the board's tools and the heads would go off screen.
+for (const width of [1100, 900]) {
+  for (const how of ['mouse', 'keyboard'] as const) {
+    test(`at ${width} px, opening a rail by ${how} leaves the page where it was, with the opened column's head in view`, async () => {
+      await sizeTo(width)
+      await openBoard()
+      await page.locator('.main').evaluate(m => {
+        m.scrollTop = 0
+      })
+      const target = rail('Done')
+      await expect(target).toBeVisible()
+
+      if (how === 'mouse') await target.click()
+      else {
+        // Tab onto the rail from what comes before it, as a person would, then Enter.
+        await target.evaluate(el => {
+          const shown = [...document.querySelectorAll<HTMLElement>('.pl-board button, .pl-board select')].filter(e => e.offsetParent !== null)
+          shown[shown.indexOf(el as HTMLElement) - 1]!.focus({ preventScroll: true })
+        })
+        await page.keyboard.press('Tab')
+        await expect(target).toBeFocused()
+        expect(await page.locator('.main').evaluate(m => m.scrollTop)).toBe(0)
+        await page.keyboard.press('Enter')
+      }
+
+      await expect(page.locator('.pl-col.done .pl-card-title').first()).toBeFocused()
+      // A frame for the focus's own scroll, which must not come.
+      await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+      expect(await page.locator('.main').evaluate(m => m.scrollTop)).toBe(0)
+      const seen = await page.locator('.main').evaluate(m => {
+        const box = m.getBoundingClientRect()
+        const head = m.querySelector('.pl-col-head.done')!.getBoundingClientRect()
+
+        return { isIn: head.top >= box.top && head.bottom <= box.bottom, text: (m.querySelector('.pl-col-head.done') as HTMLElement).innerText }
+      })
+      expect(seen.isIn).toBe(true)
+      expect(seen.text).toContain('Done')
+    })
+  }
+}
 
 test('at 1440 px, every head is one row of the same height, and the WIP limit sits beside Swimlanes', async () => {
   await sizeTo(1440)

@@ -364,6 +364,17 @@ describe('the quest board', () => {
     expect([foldOf('blocked'), foldOf('review'), foldOf('done')]).toEqual(['fold-1', 'fold-2', 'fold-3'])
   })
 
+  it('moves the focus into an opened column without the browser’s own scroll, so the page does not jump', async () => {
+    await open('#/plan/board')
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+
+    await act(() => void fireEvent.click(screen.getByRole('button', { name: p.rail.label(p.status.done, 1) })))
+
+    expect(focus).toHaveBeenCalled()
+    for (const call of focus.mock.calls) expect(call[0]).toMatchObject({ preventScroll: true })
+    focus.mockRestore()
+  })
+
   it('seals a quest through the same dialog the Quests page uses', async () => {
     await open('#/plan/board')
 

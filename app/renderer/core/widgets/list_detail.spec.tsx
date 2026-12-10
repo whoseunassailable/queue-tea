@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { DETAIL_FLOATS_BELOW, DETAIL_IS_PAGE_BELOW } from '../constants/constants'
 import { ListDetail, listDetailModeOf, useListDetail } from './list_detail'
+import { MenuButton } from './menu_button'
 import { Portal } from './portal'
 
 afterEach(cleanup)
@@ -101,6 +102,31 @@ const Page = ({ isInitiallyOpen = false, withTitle = false, withSheet = false }:
               <textarea aria-label="Description" />
             </>
           )}
+        </aside>
+      }
+    />
+  )
+}
+
+// The quest in hand's details: More holds Pause, which sends the quest back to
+// the board, so the details draw again without More.
+const PausePage = () => {
+  const layout = useListDetail(true)
+  const [isPaused, setPaused] = useState(false)
+
+  return (
+    <ListDetail
+      layout={layout}
+      page="demo"
+      backLabel="‹ Demo"
+      closeLabel="Close the details"
+      list={<button type="button">First</button>}
+      detail={
+        <aside class="detail">
+          <h2 tabIndex={-1} class="d-title">
+            First
+          </h2>
+          {!isPaused && <MenuButton look="button" label="More" choices={[{ key: 'pause', label: 'Pause', onPick: () => setPaused(true) }]} />}
         </aside>
       }
     />
@@ -455,6 +481,17 @@ describe('the list-and-details layout', () => {
 
     byMouse('Second')
     expect(list()?.hasAttribute('inert')).toBe(true)
+    expect(document.activeElement).toBe(title())
+  })
+
+  it('when a pick from a menu in the details takes the menu away, as Pause does to More, gives focus to the details\' title, not the page', () => {
+    render(<PausePage />)
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Pause' }))
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Pause' }))
+
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull()
     expect(document.activeElement).toBe(title())
   })
 })

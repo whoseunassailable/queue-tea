@@ -49,6 +49,15 @@ const shot = async (name: string) => {
   if (SHOTS !== undefined) await page.screenshot({ path: join(SHOTS, `${name}.png`) })
 }
 const stored = async (id: string) => (JSON.parse(await readFile(file, 'utf8')) as ProjectRecord).tasks.find(t => t.id === id)!
+// The record with Mend the gate in hand, and enough quests behind it that the
+// page scrolls, so a key that scrolls it shows.
+const withQuestInHand = (record: ProjectRecord): ProjectRecord => ({
+  ...record,
+  tasks: [
+    ...record.tasks.map(t => (t.id === 'one' ? { ...t, state: 'current' as const, started: '2026-10-20T10:00:00+02:00' } : t)),
+    ...Array.from({ length: 40 }, (_, at) => task({ id: `extra-${at}`, title: `Sweep the hall ${at + 1}`, priority: 'low' })),
+  ],
+})
 const palette = () => page.getByRole('dialog', { name: 'Command palette' })
 const resize = async (width: number, height: number) => {
   await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height), { width, height })
@@ -363,13 +372,16 @@ test('below 1180 px keys pressed in the open sky popover stay in it: ↓, b and 
   await resize(1000, 700)
   const seed = await readFile(file, 'utf8')
   const record = JSON.parse(seed) as ProjectRecord
-  await writeFile(file, JSON.stringify({ ...record, tasks: record.tasks.map(t => (t.id === 'one' ? { ...t, state: 'current', started: '2026-10-20T10:00:00+02:00' } : t)) }, null, 2))
+  await writeFile(file, JSON.stringify(withQuestInHand(record), null, 2))
   await page.evaluate(() => {
     window.location.hash = '#/quests'
   })
   await expect(page.locator('.aq-title').first()).toHaveText('Mend the gate')
   await page.getByRole('button', { name: /^Feed the dragon/ }).first().click()
   await expect(page.locator('.detail')).toContainText('Feed the dragon')
+  const main = page.locator('.main')
+  expect(await main.evaluate(m => m.scrollHeight > m.clientHeight)).toBe(true)
+  const scrolled = await main.evaluate(m => m.scrollTop)
 
   const button = page.getByRole('button', { name: /^Sky: / })
   await button.click()
@@ -387,6 +399,25 @@ test('below 1180 px keys pressed in the open sky popover stay in it: ↓, b and 
   await page.keyboard.press('ArrowUp')
   await expect(sky('Night sky')).toBeFocused()
   await page.keyboard.press('Home')
+  await expect(sky('Follow my clock')).toBeFocused()
+
+  // PageDown and PageUp don't scroll the page behind, which closed the popover
+  // and dropped focus to the page (Y2 of pass 12), on a sky or on the sky
+  // button itself.
+  await page.keyboard.press('PageDown')
+  await page.keyboard.press('PageDown')
+  await page.waitForTimeout(300)
+  await expect(sky('Follow my clock')).toBeFocused()
+  expect(await main.evaluate(m => m.scrollTop)).toBe(scrolled)
+  await page.keyboard.press('Shift+Tab')
+  await expect(button).toBeFocused()
+  await page.keyboard.press('PageDown')
+  await page.keyboard.press('PageUp')
+  await page.waitForTimeout(300)
+  await expect(button).toBeFocused()
+  await expect(dial).toBeVisible()
+  expect(await main.evaluate(m => m.scrollTop)).toBe(scrolled)
+  await page.keyboard.press('Tab')
   await expect(sky('Follow my clock')).toBeFocused()
 
   await page.keyboard.press('ArrowDown')
@@ -408,6 +439,38 @@ test('below 1180 px keys pressed in the open sky popover stay in it: ↓, b and 
   await expect(page.locator('.detail')).toContainText('Feed the dragon')
 
   await page.getByRole('button', { name: 'Close the quest details' }).click()
+  await writeFile(file, seed)
+  await expect(page.locator('.aq-title')).toHaveCount(0)
+})
+
+// The menu has the same rule as the sky popover: PageDown and PageUp pressed
+// in it don't scroll the page behind (Y2 of pass 12).
+test("PageDown and PageUp pressed in the quest in hand's More menu don't scroll the page behind", async () => {
+  await resize(1000, 700)
+  const seed = await readFile(file, 'utf8')
+  await writeFile(file, JSON.stringify(withQuestInHand(JSON.parse(seed) as ProjectRecord), null, 2))
+  await page.evaluate(() => {
+    window.location.hash = '#/quests'
+  })
+  await expect(page.locator('.aq-title').first()).toHaveText('Mend the gate')
+  const main = page.locator('.main')
+  expect(await main.evaluate(m => m.scrollHeight > m.clientHeight)).toBe(true)
+  const scrolled = await main.evaluate(m => m.scrollTop)
+
+  const more = page.getByRole('button', { name: 'More', exact: true })
+  await more.click()
+  const first = page.getByRole('menu').getByRole('menuitem').first()
+  await expect(first).toBeFocused()
+  await page.keyboard.press('PageDown')
+  await page.keyboard.press('PageDown')
+  await page.keyboard.press('PageUp')
+  await page.waitForTimeout(300)
+  await expect(first).toBeFocused()
+  await expect(more).toHaveAttribute('aria-expanded', 'true')
+  expect(await main.evaluate(m => m.scrollTop)).toBe(scrolled)
+
+  await page.keyboard.press('Escape')
+  await expect(more).toBeFocused()
   await writeFile(file, seed)
   await expect(page.locator('.aq-title')).toHaveCount(0)
 })

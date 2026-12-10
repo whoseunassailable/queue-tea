@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { SkyChoice } from '../../../../../shared/engine_api'
 import { SKY_POPOVER_ID } from '../../../../core/constants/constants'
 import { useDismiss } from '../../../../core/widgets/dismiss'
+import { scrollsPage } from '../../../../core/widgets/scroll_keys'
 import { t } from '../../../../l10n/en'
 
 // The marks are drawn, not typed: a glyph comes from whichever font has it,
@@ -78,8 +79,8 @@ const STEPS: Record<string, (at: number, count: number) => number> = {
 // turn; Esc, a press outside it or Tab out of it closes it, and Esc puts focus
 // back on the button. While it's open every key pressed in it is its own: the
 // page never hears one (an arrow picking another row behind it, b putting the
-// quest in hand back, p opening Part of, Esc closing the details), as in
-// MenuButton.
+// quest in hand back, p opening Part of, Esc closing the details), and none
+// that scrolls (PageUp, PageDown) scrolls the page behind, as in MenuButton.
 export const SkyButton = ({ sky, onPick }: Props) => {
   const [isOpen, setOpen] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
@@ -101,6 +102,11 @@ export const SkyButton = ({ sky, onPick }: Props) => {
           event.preventDefault()
           close()
           button.current?.focus()
+
+          return
+        }
+        if (scrollsPage(event)) {
+          event.preventDefault()
 
           return
         }

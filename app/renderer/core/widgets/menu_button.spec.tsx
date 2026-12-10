@@ -151,6 +151,17 @@ describe('a menu button', () => {
     expect(document.activeElement).toBe(button)
   })
 
+  it('keeps PageUp and PageDown from scrolling the page behind, and stays open', () => {
+    const { button } = open()
+    fireEvent.click(button)
+    const first = document.activeElement
+
+    expect(fireEvent.keyDown(document.activeElement!, { key: 'PageDown' })).toBe(false)
+    expect(fireEvent.keyDown(document.activeElement!, { key: 'PageUp' })).toBe(false)
+    expect(document.activeElement).toBe(first)
+    expect(screen.getByRole('menu')).toBeTruthy()
+  })
+
   it("can't open while it's disabled", () => {
     const { button } = open(true)
 

@@ -109,6 +109,18 @@ describe('the sky button, below 1,180 px', () => {
     expect(button.getAttribute('aria-expanded')).toBe('true')
   })
 
+  it("keeps PageUp and PageDown from scrolling the page behind while it's open, on a sky or on the button", () => {
+    render(<SkyButton sky="day" onPick={() => undefined} />)
+    const button = screen.getByRole('button', { name: t.sky.button('day') })
+    fireEvent.click(button)
+
+    expect(fireEvent.keyDown(document.activeElement!, { key: 'PageDown' })).toBe(false)
+    expect(fireEvent.keyDown(document.activeElement!, { key: 'PageUp' })).toBe(false)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: t.sky.choices.day }))
+    expect(fireEvent.keyDown(button, { key: 'PageDown' })).toBe(false)
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+  })
+
   it("lets the page hear keys pressed on the button while it's closed", () => {
     const page = vi.fn()
     window.addEventListener('keydown', page)

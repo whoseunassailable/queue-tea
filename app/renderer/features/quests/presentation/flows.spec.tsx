@@ -273,10 +273,11 @@ describe('the active quest', () => {
     const more = actions.getByRole('button', { name: t.actions.more })
     expect(more.getAttribute('aria-haspopup')).toBe('menu')
     fireEvent.click(more)
-    // Back to the board shows its key, b, at its end.
+    // Pause shows its key, b, at its end, and has the name Home's row gives it.
     expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual([`${t.actions.back}b`, t.actions.continueCodex, t.actions.seal])
     expect(screen.getByRole('menuitem', { name: new RegExp(t.actions.back) }).getAttribute('aria-keyshortcuts')).toBe('b')
     expect(within(screen.getByRole('menu')).getByRole('separator')).toBeTruthy()
+    expect(t.actions.back).toBe(t.home.pause)
   })
 
   it('with no session open, its first button starts Claude Code; with one, it opens that terminal', async () => {
@@ -348,7 +349,7 @@ describe('the active quest', () => {
     await waitFor(() => expect(screen.queryByText(t.flow.bringingForward)).toBeNull())
   })
 
-  it('Back to the board, under More, and b both put it back', async () => {
+  it('Pause, under More, and b both put it back', async () => {
     const putBackQuest = vi.fn<EngineApi['putBackQuest']>(async () => ({ ok: true, data: { view: withActive(), went: 'asked', missedCheckpoint: null, isCodexTimeLost: false } }))
     const { engine } = await open(withActive(), { putBackQuest })
 

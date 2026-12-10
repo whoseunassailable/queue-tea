@@ -109,7 +109,7 @@ Every game number is worked out from the records by pure functions. No game fiel
 | Review | Judgement |
 | Blocked, Blocked… | Sealed, Seal… |
 | Done | Victory |
-| Back to queue | Back to the board |
+| Back to queue | Pause (back on the board) |
 | History | Chronicle |
 | Usage & time; the 5-hour allowance | mana, on the Chronicle |
 | Tea Room | Guild Hall |
@@ -1275,7 +1275,7 @@ ACTIVE QUEST WITH CODEX (Home's Now card; the Active quest card in Quests)
 │ the quest here when it's done.                                               │
 │ [[ Show Codex ]] [ Finish quest… ] [ More ▾ ]                                │
 │                                    ┌─────────────────────────────┐           │
-│                                    │ Back to the board        b  │           │
+│                                    │ Pause                    b  │           │
 │                                    │ Continue in Claude Code     │           │
 │                                    │ Open Codex again            │           │
 │                                    │ ─────────────────────────── │           │
@@ -1287,10 +1287,10 @@ ACTIVE QUEST WITH CLAUDE CODE: the same card, its last lines
 │ Claude Code is working on it · a turn is running                             │
 │ ! Claude's 5-hour allowance is used up until 16:40°. Codex can carry on.     │
 │ [[ Open in Claude Code ]] [ Finish quest… ] [ More ▾ ]                       │
-│   More: Back to the board (b) · Continue in Codex · ── · Seal…               │
+│   More: Pause (b) · Continue in Codex · ── · Seal…                           │
 ```
 
-- **One primary on the quest in hand.** Open terminal (or Open in Claude Code, or Show Codex) is the primary, Finish quest… an outlined button beside it, and **More ▾** holds the rest: Back to the board with its key, b; Continue in Codex (or Continue in Claude Code and Open Codex again); then, set apart by a line, Seal…. The menu opens in the window's top layer, hanging from More's right edge, so no card or pane clips it and the page never scrolls sideways. It opens on its first item; ↑ ↓ Home End move, Enter or Space picks, and Esc or Tab closes it with focus back on More. The keys are unchanged: c opens, ⌘↩ or d finishes, b goes back to the board.
+- **One primary on the quest in hand.** Open terminal (or Open in Claude Code, or Show Codex) is the primary, Finish quest… an outlined button beside it, and **More ▾** holds the rest: Pause with its key, b, named as Home's row names it (it puts the quest back on the board); Continue in Codex (or Continue in Claude Code and Open Codex again); then, set apart by a line, Seal…. The menu opens in the window's top layer, hanging from More's right edge, so no card or pane clips it and the page never scrolls sideways. It opens on its first item; ↑ ↓ Home End move, Enter or Space picks, and Esc or Tab closes it with focus back on More. The keys are unchanged: c opens, ⌘↩ or d finishes, b pauses (back to the board). The palette finds Pause by its old name too.
 
 - **Start in Codex** sits beside Start on Home's card when no quest is active, and in a quest's detail pane. It is disabled whenever Start is, and absent on a sealed quest. It runs the Start flow of 4.6 (the same git hold and ◌ lines), then toasts "Set out with Codex: <title> · <branch>". It has no letter key: s starts on Claude Code.
 - **The hint** shows while Claude's allowance is at 100% and its reset is still ahead; with no reset time it reads "Claude's 5-hour allowance is used up. Codex can carry on." It sits above Start on Home, in the detail pane while no quest is active, and on the active quest's card while Claude Code has it. It never moves Codex to the first button or starts anything.

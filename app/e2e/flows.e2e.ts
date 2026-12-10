@@ -331,7 +331,7 @@ test("the quest in hand has one primary, Finish, and More, a menu over everythin
     await expect(more).toBeVisible()
     await more.click()
     await expect(menu).toBeVisible()
-    await expect(menu.getByRole('menuitem')).toHaveText(['Back to the boardb', 'Continue in Codex', 'Seal…'])
+    await expect(menu.getByRole('menuitem')).toHaveText(['Pauseb', 'Continue in Codex', 'Seal…'])
     // Every item is on screen and on top: no card or pane clips or covers it.
     for (const item of await menu.getByRole('menuitem').all()) {
       const box = (await item.boundingBox())!
@@ -353,7 +353,7 @@ test("the quest in hand has one primary, Finish, and More, a menu over everythin
   // By keys: Enter opens it on its first item, the arrows move, Enter picks,
   // and Esc from what it opened gives focus back to More.
   await page.keyboard.press('Enter')
-  await expect(menu.getByRole('menuitem', { name: 'Back to the board' })).toBeFocused()
+  await expect(menu.getByRole('menuitem', { name: 'Pause' })).toBeFocused()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
   await expect(menu.getByRole('menuitem', { name: 'Seal…' })).toBeFocused()
@@ -362,10 +362,73 @@ test("the quest in hand has one primary, Finish, and More, a menu over everythin
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect(more).toBeFocused()
-  // b, the menu's key for Back to the board, still works from the page.
+  // b, the menu's key for Pause, still works from the page.
   await page.keyboard.press('b')
   await expect.poll(async () => (await stored('two')).state).toBe('queued')
   await resize(was)
+  await page.getByRole('link', { name: 'Quests', exact: true }).click()
+})
+
+test('More closes when the box around it scrolls, so Enter never runs an item out of sight', async () => {
+  await page.getByRole('button', { name: /^Second quest/ }).click()
+  await expect(page.locator('.detail')).toContainText('Second quest')
+  await page.getByRole('button', { name: 'Start ★', exact: true }).click()
+  await expect(page.locator('.qlist .aq-title')).toHaveText('Second quest')
+  await noRequests()
+  await page.getByRole('link', { name: 'Home' }).click()
+  const card = page.locator('section.quest').filter({ has: questHeading('Second quest') })
+  const more = card.getByRole('button', { name: 'More' })
+  const menu = page.getByRole('menu')
+  const was = await page.evaluate(() => [window.innerWidth, window.innerHeight])
+  // Short enough that the box holding More scrolls: Home's own at 1440, the
+  // floating details at 900.
+  for (const width of [1440, 900]) {
+    await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 560), width)
+    await page.waitForFunction(w => window.innerWidth === w && window.innerHeight === 560, width)
+    await page.waitForTimeout(300)
+    if (!(await more.isVisible())) await page.getByRole('button', { name: 'Show Second quest' }).press('Enter')
+    await more.scrollIntoViewIfNeeded()
+    // The nearest box around More that can scroll.
+    const scrollBy = (dy: number) =>
+      more.evaluate((button, by) => {
+        for (let at = button.parentElement; at !== null; at = at.parentElement) {
+          const { overflowY } = getComputedStyle(at)
+          if ((overflowY === 'auto' || overflowY === 'scroll') && at.scrollHeight > at.clientHeight) {
+            at.scrollBy(0, by)
+            return at.className
+          }
+        }
+        document.scrollingElement!.scrollBy(0, by)
+        return 'document'
+      }, dy)
+
+    // A small scroll that leaves More in sight: closed, focus back on More.
+    await more.focus()
+    await page.keyboard.press('Enter')
+    await expect(menu.getByRole('menuitem', { name: 'Pause' })).toBeFocused()
+    expect(await scrollBy(4), `${width}`).not.toBe('document')
+    await expect(menu).toBeHidden()
+    await expect(more).toHaveAttribute('aria-expanded', 'false')
+    await expect(more).toBeFocused()
+    await scrollBy(-4)
+
+    // A scroll that takes More out of sight: closed, and Enter runs nothing.
+    await page.keyboard.press('Enter')
+    await expect(menu.getByRole('menuitem', { name: 'Pause' })).toBeFocused()
+    await scrollBy(2000)
+    await expect(menu).toBeHidden()
+    await expect(more).toHaveAttribute('aria-expanded', 'false')
+    expect(await page.evaluate(() => document.activeElement?.closest('[role="menu"], .menu-btn') ?? null), `${width}`).toBeNull()
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(300)
+    expect((await stored('two')).state, `${width}`).toBe('current')
+    await scrollBy(-2000)
+  }
+  await app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0]!.setContentSize(w!, h!), was)
+  await page.waitForFunction(([w, h]) => window.innerWidth === w && window.innerHeight === h, was)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('b')
+  await expect.poll(async () => (await stored('two')).state).toBe('queued')
   await page.getByRole('link', { name: 'Quests', exact: true }).click()
 })
 

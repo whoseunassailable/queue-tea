@@ -122,7 +122,7 @@ const actions = (view: Readable, input: PaletteInput): PaletteEntry[] => {
     }),
     entry({ id: 'action:open', section: 'actions', label: openName(view), keys: '⌘↩', reason: noActive, run: input.onOpenClaude }),
     entry({ id: 'action:finish', section: 'actions', label: t.actions.finish, keys: 'd', reason: noActive, run: input.onFinish }),
-    entry({ id: 'action:back', section: 'actions', label: t.actions.back, keys: 'b', reason: noActive, run: input.onBack }),
+    entry({ id: 'action:back', section: 'actions', label: t.actions.back, also: t.actions.backAlso, keys: 'b', reason: noActive, run: input.onBack }),
     entry({ id: 'action:new-note', section: 'actions', label: t.notebook.newNote, keys: t.notebook.newNoteKeys, run: input.onNewNote }),
   ]
 }

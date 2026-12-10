@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 
 import type { EngineApi } from '../../../../../shared/engine_api'
 import { Dialog } from '../../../../core/widgets/dialog'
@@ -17,6 +17,20 @@ export const ConnectDialog = ({ engine, realm, connected, onSave, onCopy, onClos
   const [isTouched, setTouched] = useState(false)
   const github = useGithub(engine, setChoice)
   const picked = pickedOf(github.accounts, choice)
+  // gh's accounts arrive after the sheet opens, when Cancel is all there is
+  // to focus. Once they're in, focus moves on to the choice (the ticked
+  // account, else the first, or Sign in to GitHub… with none), unless the
+  // person has moved it since.
+  const cancel = useRef<HTMLButtonElement>(null)
+  const hasLeftCancel = useRef(false)
+  useEffect(() => {
+    const button = cancel.current
+    if (github.accounts.status !== 'ready' || hasLeftCancel.current || button === null || document.activeElement !== button) return
+    const form = button.form
+    const choiceIn = form?.querySelector<HTMLElement>('input[type="radio"]:checked') ?? form?.querySelector<HTMLElement>('input[type="radio"]') ?? form?.querySelector<HTMLElement>('.gh-add')
+    hasLeftCancel.current = true
+    choiceIn?.focus()
+  }, [github.accounts.status])
 
   const submit = () => {
     setTouched(true)
@@ -32,7 +46,7 @@ export const ConnectDialog = ({ engine, realm, connected, onSave, onCopy, onClos
       <GithubPicker github={github} picked={picked} error={isTouched && needsAnswer(github.accounts, picked) ? t.github.pickOne : undefined} isSignInMain onPick={setChoice} onCopy={onCopy} />
       <p class="card-note">{t.github.note}</p>
       <div class="sheet-actions">
-        <button type="button" class="btn" onClick={onClose}>
+        <button type="button" class="btn" ref={cancel} onBlur={() => (hasLeftCancel.current = true)} onClick={onClose}>
           {t.actions.cancel}
         </button>
         {hasAccounts(github.accounts) && (

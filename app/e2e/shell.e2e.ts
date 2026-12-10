@@ -49,6 +49,15 @@ const shot = async (name: string) => {
   if (SHOTS !== undefined) await page.screenshot({ path: join(SHOTS, `${name}.png`) })
 }
 const stored = async (id: string) => (JSON.parse(await readFile(file, 'utf8')) as ProjectRecord).tasks.find(t => t.id === id)!
+// The record with Mend the gate in hand, and enough quests behind it that the
+// page scrolls, so a key that scrolls it shows.
+const withQuestInHand = (record: ProjectRecord): ProjectRecord => ({
+  ...record,
+  tasks: [
+    ...record.tasks.map(t => (t.id === 'one' ? { ...t, state: 'current' as const, started: '2026-10-20T10:00:00+02:00' } : t)),
+    ...Array.from({ length: 40 }, (_, at) => task({ id: `extra-${at}`, title: `Sweep the hall ${at + 1}`, priority: 'low' })),
+  ],
+})
 const palette = () => page.getByRole('dialog', { name: 'Command palette' })
 const resize = async (width: number, height: number) => {
   await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height), { width, height })
@@ -354,6 +363,163 @@ test('below 1180 px the sky is one button: its popover holds the five skies, Esc
   await page.getByRole('group', { name: 'Sky' }).getByRole('button', { name: 'Follow my clock' }).click()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('group', { name: 'Sky' })).toBeHidden()
+})
+
+// Keys pressed in the open popover are its own (#59, X1 of pass 11): before,
+// ↓ picked the next row behind it, b put the quest in hand back and p opened
+// Part of.
+test('below 1180 px keys pressed in the open sky popover stay in it: ↓, b and p do nothing to the page', async () => {
+  await resize(1000, 700)
+  const seed = await readFile(file, 'utf8')
+  const record = JSON.parse(seed) as ProjectRecord
+  await writeFile(file, JSON.stringify(withQuestInHand(record), null, 2))
+  await page.evaluate(() => {
+    window.location.hash = '#/quests'
+  })
+  await expect(page.locator('.aq-title').first()).toHaveText('Mend the gate')
+  await page.getByRole('button', { name: /^Feed the dragon/ }).first().click()
+  await expect(page.locator('.detail')).toContainText('Feed the dragon')
+  const main = page.locator('.main')
+  expect(await main.evaluate(m => m.scrollHeight > m.clientHeight)).toBe(true)
+  const scrolled = await main.evaluate(m => m.scrollTop)
+
+  const button = page.getByRole('button', { name: /^Sky: / })
+  await button.click()
+  const dial = page.getByRole('group', { name: 'Sky' })
+  const sky = (name: string) => dial.getByRole('button', { name })
+  await expect(sky('Follow my clock')).toBeFocused()
+  // The arrows move between the skies, and wrap.
+  await page.keyboard.press('ArrowRight')
+  await expect(sky('Morning sky')).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(sky('Day sky')).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowUp')
+  await expect(sky('Follow my clock')).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect(sky('Night sky')).toBeFocused()
+  await page.keyboard.press('Home')
+  await expect(sky('Follow my clock')).toBeFocused()
+
+  // PageDown and PageUp don't scroll the page behind, which closed the popover
+  // and dropped focus to the page (Y2 of pass 12), on a sky or on the sky
+  // button itself.
+  await page.keyboard.press('PageDown')
+  await page.keyboard.press('PageDown')
+  await page.waitForTimeout(300)
+  await expect(sky('Follow my clock')).toBeFocused()
+  expect(await main.evaluate(m => m.scrollTop)).toBe(scrolled)
+  await page.keyboard.press('Shift+Tab')
+  await expect(button).toBeFocused()
+  await page.keyboard.press('PageDown')
+  await page.keyboard.press('PageUp')
+  await page.waitForTimeout(300)
+  await expect(button).toBeFocused()
+  await expect(dial).toBeVisible()
+  expect(await main.evaluate(m => m.scrollTop)).toBe(scrolled)
+  await page.keyboard.press('Tab')
+  await expect(sky('Follow my clock')).toBeFocused()
+
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('b')
+  await page.keyboard.press('p')
+  await page.waitForTimeout(500)
+
+  await expect(dial).toBeVisible()
+  await expect(button).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('.detail')).toContainText('Feed the dragon')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect((await stored('one')).state).toBe('current')
+  await expect(page.locator('.aq-title').first()).toHaveText('Mend the gate')
+
+  // Esc closes it onto its button; the details behind stay open.
+  await page.keyboard.press('Escape')
+  await expect(dial).toBeHidden()
+  await expect(button).toBeFocused()
+  await expect(page.locator('.detail')).toContainText('Feed the dragon')
+
+  await page.getByRole('button', { name: 'Close the quest details' }).click()
+  await writeFile(file, seed)
+  await expect(page.locator('.aq-title')).toHaveCount(0)
+})
+
+// The menu has the same rule as the sky popover: PageDown and PageUp pressed
+// in it don't scroll the page behind (Y2 of pass 12).
+test("PageDown and PageUp pressed in the quest in hand's More menu don't scroll the page behind", async () => {
+  await resize(1000, 700)
+  const seed = await readFile(file, 'utf8')
+  await writeFile(file, JSON.stringify(withQuestInHand(JSON.parse(seed) as ProjectRecord), null, 2))
+  await page.evaluate(() => {
+    window.location.hash = '#/quests'
+  })
+  await expect(page.locator('.aq-title').first()).toHaveText('Mend the gate')
+  const main = page.locator('.main')
+  expect(await main.evaluate(m => m.scrollHeight > m.clientHeight)).toBe(true)
+  const scrolled = await main.evaluate(m => m.scrollTop)
+
+  const more = page.getByRole('button', { name: 'More', exact: true })
+  await more.click()
+  const first = page.getByRole('menu').getByRole('menuitem').first()
+  await expect(first).toBeFocused()
+  await page.keyboard.press('PageDown')
+  await page.keyboard.press('PageDown')
+  await page.keyboard.press('PageUp')
+  await page.waitForTimeout(300)
+  await expect(first).toBeFocused()
+  await expect(more).toHaveAttribute('aria-expanded', 'true')
+  expect(await main.evaluate(m => m.scrollTop)).toBe(scrolled)
+
+  await page.keyboard.press('Escape')
+  await expect(more).toBeFocused()
+  await writeFile(file, seed)
+  await expect(page.locator('.aq-title')).toHaveCount(0)
+})
+
+// Below 1180 px a sheet starts under the whole top bar, the HUD's row too
+// (design.md M5, criterion 5; X6 of pass 11). Wider, the scrim keeps its top.
+for (const [width, height] of [
+  [1100, 600],
+  [900, 600],
+  [760, 600],
+] as const) {
+  test(`at ${width} × ${height} a sheet starts below the compact top bar`, async () => {
+    await resize(width, height)
+    await page.locator('.top').getByRole('button', { name: 'New quest' }).click()
+    const sheet = page.getByRole('dialog', { name: 'New quest' })
+    await expect(sheet).toBeVisible()
+
+    const bar = await page.locator('.top').boundingBox()
+    const hud = await page.locator('.top > .hud').boundingBox()
+    const box = await sheet.boundingBox()
+    expect(box!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height)
+    expect(box!.y).toBeGreaterThanOrEqual(hud!.y + hud!.height)
+
+    await page.keyboard.press('Escape')
+    await expect(sheet).toBeHidden()
+  })
+}
+
+// The scrim's own top, before a sheet in it places itself: 72 px for the tabs
+// at 1,440, and under the whole top bar below 1,180.
+const scrimTop = () =>
+  page.evaluate(() => {
+    const probe = document.createElement('div')
+    probe.className = 'scrim'
+    probe.style.visibility = 'hidden'
+    document.querySelector('[data-testid="root"]')!.append(probe)
+    const top = getComputedStyle(probe).paddingTop
+    probe.remove()
+
+    return { top, bar: Math.round(document.querySelector('.top')!.getBoundingClientRect().bottom) }
+  })
+
+test('at 1440 px the scrim keeps its 72 px top; below 1180 px it starts under the top bar', async () => {
+  await resize(1440, 900)
+  expect((await scrimTop()).top).toBe('72px')
+
+  await resize(1000, 700)
+  const compact = await scrimTop()
+  expect(parseFloat(compact.top)).toBe(compact.bar + 12)
 })
 
 test('at 1180 px and wider the dial stays whole in the top bar, with no sky button', async () => {

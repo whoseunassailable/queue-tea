@@ -83,7 +83,7 @@ for (const [width, height] of [
   [1440, 900],
   [900, 600],
 ] as const) {
-  test(`at ${width} × ${height} every saga shows its count and bar, the list stays inside the fields, and the sheet clears the tabs`, async () => {
+  test(`at ${width} × ${height} every saga shows its count and bar, the list stays inside the fields, and the sheet clears the tabs, and below 1180 px the whole top bar`, async () => {
     await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height), { width, height })
     await page.waitForFunction(size => window.innerWidth === size.width && window.innerHeight === size.height, { width, height })
     await page.locator('.top').getByRole('button', { name: 'New quest' }).click()
@@ -100,10 +100,11 @@ for (const [width, height] of [
       const contentRight = box.left + list.clientLeft + list.clientWidth - parseFloat(style.paddingRight)
       const metas = [...list.querySelectorAll('.saga-meta')].map(meta => meta.getBoundingClientRect().right)
       const tabs = document.querySelector('.tabs, .tab-menu')!.getBoundingClientRect()
+      const bar = document.querySelector('.top')!.getBoundingClientRect()
       const title = document.querySelector<HTMLElement>('[role="dialog"] input.input')!.getBoundingClientRect()
       const sheet = document.querySelector('[role="dialog"]')!.getBoundingClientRect()
 
-      return { contentRight, metas, listRight: box.right, titleRight: title.right, sheetTop: sheet.top, tabsBottom: tabs.bottom, scrolls: list.scrollHeight > list.clientHeight }
+      return { contentRight, metas, listRight: box.right, titleRight: title.right, sheetTop: sheet.top, tabsBottom: tabs.bottom, barBottom: bar.bottom, scrolls: list.scrollHeight > list.clientHeight }
     })
 
     expect(layout.scrolls).toBe(true)
@@ -111,6 +112,8 @@ for (const [width, height] of [
     for (const right of layout.metas) expect(right).toBeLessThanOrEqual(layout.contentRight + 0.5)
     expect(layout.listRight).toBeLessThanOrEqual(layout.titleRight + 0.5)
     expect(layout.sheetTop).toBeGreaterThanOrEqual(layout.tabsBottom)
+    // Below 1180 px the compact top bar's HUD row is cleared too (criterion 5).
+    if (width < 1180) expect(layout.sheetTop).toBeGreaterThanOrEqual(layout.barBottom)
     await page.keyboard.press('Escape')
     await expect(dialog()).toBeHidden()
   })

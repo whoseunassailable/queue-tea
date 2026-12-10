@@ -4,6 +4,7 @@ import type { Ref } from 'preact'
 
 import { MENU_EDGE_PX, MENU_GAP_PX } from '../constants/constants'
 import { useDismiss } from './dismiss'
+import { scrollsPage } from './scroll_keys'
 
 export type MenuChoice = { key: string; label: string; isDisabled?: boolean; onPick: () => void }
 
@@ -111,12 +112,18 @@ export const MenuButton = ({ label, ariaLabel, choices, isDisabled = false, look
           onKeyDown={event => {
             // Keys pressed in the menu are the menu's: none reaches the
             // page's own (an arrow picking another row, b, Esc closing the
-            // details). Escape and Tab close it and give focus back.
+            // details), and none that scrolls (PageUp, PageDown) scrolls
+            // the page behind. Escape and Tab close it and give focus back.
             event.stopPropagation()
             if (event.key === 'Escape' || event.key === 'Tab') {
               event.preventDefault()
               setOpen(false)
               buttonOf()?.focus()
+
+              return
+            }
+            if (scrollsPage(event)) {
+              event.preventDefault()
 
               return
             }

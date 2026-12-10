@@ -8,6 +8,7 @@ import type { Route } from '../config/routing/routes'
 import { DETAIL_IS_PAGE_BELOW, PET_MS, SKY_CHECK_MS, TOP_BAR_COMPACT_BELOW } from '../core/constants/constants'
 import { skyOf } from '../core/domain/sky_time'
 import { Sky } from '../core/widgets/art'
+import { useBottomEdge } from '../core/widgets/bottom_edge'
 import { Empty, Failed, Loading } from '../core/widgets/states'
 import { Toasts } from '../core/widgets/toasts'
 import { useWindowKeys } from '../core/widgets/window_keys'
@@ -291,6 +292,10 @@ export const App = ({ workspace, engine }: { workspace: Workspace; engine: Engin
   const width = useWindowWidth()
   const useNarrowTabs = width < DETAIL_IS_PAGE_BELOW
   const isTopCompact = width < TOP_BAR_COMPACT_BELOW
+  // Where the top bar ends, for what has to start below it: a sheet's scrim,
+  // below 1,180 px (app.css).
+  const topBar = useRef<HTMLElement>(null)
+  const topBarBottom = useBottomEdge(topBar)
   const go = (to: Route) => {
     window.location.hash = hrefOf(to)
   }
@@ -471,11 +476,11 @@ export const App = ({ workspace, engine }: { workspace: Workspace; engine: Engin
   const classes = ['rm', `t-${skyOf(state.settings.sky, hour)}`, state.won === null ? moodOf(session) : 'm-cheer', isPetted ? 'pet' : '', state.settings.isCalm ? 'calm' : '', isSideOpen ? 'side-open' : ''].filter(c => c !== '')
 
   return (
-    <div class={classes.join(' ')} style={{ '--title-bar': `${TITLE_BAR_PX}px` }} data-testid="root">
+    <div class={classes.join(' ')} style={{ '--title-bar': `${TITLE_BAR_PX}px`, ...(topBarBottom !== null && { '--top-bar-h': `${topBarBottom}px` }) }} data-testid="root">
       <Sky />
       <Sidebar engine={engine} projects={state.projects} selected={state.selected} detected={state.detected} route={route} onPick={pickRealm} onOpenFolder={() => void openFolder()} />
       <div class="main">
-        <header class="top">
+        <header class="top" ref={topBar}>
           <button type="button" class="icon-btn big panel side-toggle" aria-label={t.narrow.showRealms} aria-expanded={isSideOpen} onClick={() => setSideOpen(!isSideOpen)}>
             ☰
           </button>

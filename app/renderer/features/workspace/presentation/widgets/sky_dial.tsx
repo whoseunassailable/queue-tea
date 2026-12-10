@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { SkyChoice } from '../../../../../shared/engine_api'
 import { SKY_POPOVER_ID } from '../../../../core/constants/constants'
 import { useDismiss } from '../../../../core/widgets/dismiss'
+import { scrollsPage } from '../../../../core/widgets/scroll_keys'
 import { t } from '../../../../l10n/en'
 
 // The marks are drawn, not typed: a glyph comes from whichever font has it,
@@ -58,12 +59,28 @@ export const SkyDial = ({ sky, onPick }: { sky: SkyChoice; onPick: (sky: SkyChoi
 
 type Props = { sky: SkyChoice; onPick: (sky: SkyChoice) => void }
 
+// The keys that move between the five skies, and where each one goes. The
+// dial is a row, but its popover hangs under the button, so ↑ and ↓ move too.
+const NEXT = (at: number, count: number) => (at + 1) % count
+const BACK = (at: number, count: number) => (at < 0 ? count - 1 : (at - 1 + count) % count)
+const STEPS: Record<string, (at: number, count: number) => number> = {
+  ArrowRight: NEXT,
+  ArrowDown: NEXT,
+  ArrowLeft: BACK,
+  ArrowUp: BACK,
+  Home: () => 0,
+  End: (_at, count) => count - 1,
+}
+
 // Below 1,180 px the dial folds into one button showing the sky's mark, so the
 // tabs, the sky and + share a row. It opens the same dial under it, with the
-// picked sky in focus. A pick keeps it open, so the skies can be tried in
+// picked sky in focus; the arrows, Home and End move between the skies, and
+// Enter or Space picks one. A pick keeps it open, so the skies can be tried in
 // turn; Esc, a press outside it or Tab out of it closes it, and Esc puts focus
-// back on the button. The page never hears that Esc, so it can't also close
-// the details.
+// back on the button. While it's open every key pressed in it is its own: the
+// page never hears one (an arrow picking another row behind it, b putting the
+// quest in hand back, p opening Part of, Esc closing the details), and none
+// that scrolls (PageUp, PageDown) scrolls the page behind, as in MenuButton.
 export const SkyButton = ({ sky, onPick }: Props) => {
   const [isOpen, setOpen] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
@@ -79,11 +96,25 @@ export const SkyButton = ({ sky, onPick }: Props) => {
       class="sky-pick"
       ref={box}
       onKeyDown={event => {
-        if (event.key !== 'Escape' || !isOpen) return
-        event.preventDefault()
+        if (!isOpen) return
         event.stopPropagation()
-        close()
-        button.current?.focus()
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          close()
+          button.current?.focus()
+
+          return
+        }
+        if (scrollsPage(event)) {
+          event.preventDefault()
+
+          return
+        }
+        const step = STEPS[event.key]
+        const skies = [...(box.current?.querySelectorAll<HTMLButtonElement>('.sky-pop .dial-btn') ?? [])]
+        if (step === undefined || skies.length === 0) return
+        event.preventDefault()
+        skies[step(skies.indexOf(document.activeElement as HTMLButtonElement), skies.length)]?.focus()
       }}
       onFocusOut={event => {
         const next = event.relatedTarget as Node | null

@@ -881,7 +881,8 @@ body,
 }
 
 /* A sheet sits in the middle of the room below the toolbar, and a tall one
-   starts at its top and scrolls (safe), so it never covers the tabs. */
+   starts at its top and scrolls (safe), so it never covers the tabs (or,
+   below 1180 px, the HUD's row: see under this rule). */
 .rm .scrim {
   position: fixed;
   z-index: var(--layer-scrim);
@@ -893,6 +894,17 @@ body,
   overflow-y: auto;
   box-sizing: border-box;
   background: var(--scrim);
+}
+
+/* Below 1180 px the top bar is two short rows, and a sheet starts under both,
+   the HUD's row included. --top-bar-h is how far the top bar's bottom edge
+   sits from the window's top (App measures it); unmeasured, the top stays
+   72 px. The palette keeps its own top, which already clears the bar, and a
+   sheet that sets its own padding keeps it. */
+@media (max-width: 1179px) {
+  .rm .scrim:where(:not(.palette-scrim)) {
+    padding-top: calc(var(--top-bar-h, 60px) + var(--space-3));
+  }
 }
 
 .rm .sheet,

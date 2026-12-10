@@ -69,6 +69,57 @@ describe('the sky button, below 1,180 px', () => {
     expect(page).not.toHaveBeenCalled()
   })
 
+  it('moves between the five skies with the arrows, Home and End, and wraps at the ends', () => {
+    render(<SkyButton sky="auto" onPick={() => undefined} />)
+    fireEvent.click(screen.getByRole('button', { name: t.sky.button('auto') }))
+    const sky = (choice: keyof typeof t.sky.choices) => screen.getByRole('button', { name: t.sky.choices[choice] })
+    const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key })
+
+    press('ArrowRight')
+    expect(document.activeElement).toBe(sky('morning'))
+    press('ArrowDown')
+    expect(document.activeElement).toBe(sky('day'))
+    press('ArrowLeft')
+    expect(document.activeElement).toBe(sky('morning'))
+    press('End')
+    expect(document.activeElement).toBe(sky('night'))
+    press('ArrowRight')
+    expect(document.activeElement).toBe(sky('auto'))
+    press('ArrowUp')
+    expect(document.activeElement).toBe(sky('night'))
+    press('Home')
+    expect(document.activeElement).toBe(sky('auto'))
+  })
+
+  it("keeps every key pressed while it's open: ↓, b and p never reach the page, and it stays open", () => {
+    const page = vi.fn()
+    window.addEventListener('keydown', page)
+    const onPick = vi.fn()
+    render(<SkyButton sky="day" onPick={onPick} />)
+    const button = screen.getByRole('button', { name: t.sky.button('day') })
+    fireEvent.click(button)
+
+    for (const key of ['ArrowDown', 'ArrowRight', 'b', 'p', 'n', 'Enter', ' ']) fireEvent.keyDown(document.activeElement!, { key })
+    fireEvent.keyDown(button, { key: 'b' })
+    window.removeEventListener('keydown', page)
+
+    expect(page).not.toHaveBeenCalled()
+    expect(onPick).not.toHaveBeenCalled()
+    expect(screen.getByRole('group', { name: t.sky.label })).toBeTruthy()
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it("lets the page hear keys pressed on the button while it's closed", () => {
+    const page = vi.fn()
+    window.addEventListener('keydown', page)
+    render(<SkyButton sky="day" onPick={() => undefined} />)
+
+    fireEvent.keyDown(screen.getByRole('button', { name: t.sky.button('day') }), { key: 'b' })
+    window.removeEventListener('keydown', page)
+
+    expect(page).toHaveBeenCalledTimes(1)
+  })
+
   it('closes on a press outside it, and when Tab leaves it', () => {
     render(
       <>

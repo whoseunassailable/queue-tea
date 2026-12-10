@@ -273,6 +273,42 @@ describe('connecting a realm to GitHub', () => {
     expect((await screen.findByRole('button', { name: t.github.signInAnother })).className).toMatch(/\blink-btn\b/)
   })
 
+  it('moves focus from Cancel to the choice once the accounts are in', async () => {
+    await open('/home')
+    await press(t.github.connect)
+
+    await waitFor(() => expect(document.activeElement).toBe(within(screen.getByRole('dialog')).getByRole('radio', { name: /first-account/ })))
+  })
+
+  it('moves it to the ticked account when the realm has one', async () => {
+    await open('/home', { readSettings: async () => settings({ realmAccounts: { [KEY]: 'second-account' } }) })
+    await press(t.github.connected('second-account'))
+
+    await waitFor(() => expect(document.activeElement).toBe(within(screen.getByRole('dialog')).getByRole('radio', { name: /second-account/ })))
+  })
+
+  it('moves it to Sign in to GitHub… when gh has no accounts', async () => {
+    await open('/home', { readGithub: async () => ({ ok: true, data: { kind: 'ready', accounts: [] } }) })
+    await press(t.github.connect)
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: t.github.signIn })))
+  })
+
+  it('leaves focus where the person put it before the accounts came in', async () => {
+    let answer: (reply: Reply<GithubView>) => void = () => {}
+    await open('/home', { readGithub: () => new Promise(resolve => (answer = resolve)) })
+    await press(t.github.connect)
+    const cancel = within(screen.getByRole('dialog')).getByRole('button', { name: t.actions.cancel })
+    expect(document.activeElement).toBe(cancel)
+    // Away and back again: still the person's choice.
+    act(() => void fireEvent.blur(cancel))
+
+    await act(async () => answer({ ok: true, data: ACCOUNTS }))
+
+    expect(await within(screen.getByRole('dialog')).findByRole('radio', { name: /first-account/ })).toBeTruthy()
+    expect(document.activeElement).toBe(cancel)
+  })
+
   it('says when the accounts can\'t be read, with a way to try again', async () => {
     const readGithub = vi.fn(async (): Promise<Reply<GithubView>> => ({ ok: false, error: { message: "Couldn't read your GitHub accounts." } }))
     await open('/home', { readGithub })

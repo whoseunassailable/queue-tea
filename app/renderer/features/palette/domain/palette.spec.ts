@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { activeQuest, note, NOTES, projectRow, projectView, quest } from '../../../test_support'
+import { t } from '../../../l10n/en'
 import { canRun, filterPalette, matchScore, paletteEntries, snippetOf } from './palette'
 import type { PaletteInput } from './palette'
 
@@ -185,10 +186,17 @@ describe('what can\'t run', () => {
     expect(entry?.reason).toBeNull()
   })
 
-  it('dims Back to the board with no active quest', () => {
-    const entry = filterPalette(paletteEntries(input()), 'back').find(e => e.section === 'actions')
+  it('dims Pause with no active quest', () => {
+    const entry = filterPalette(paletteEntries(input()), 'pause').find(e => e.section === 'actions')
 
+    expect(entry?.label).toBe(t.actions.back)
     expect(entry?.reason).toBe('No quest is active.')
+  })
+
+  it('still finds Pause by its old name, back to the board', () => {
+    const entry = filterPalette(paletteEntries(input()), 'back to the board').find(e => e.section === 'actions')
+
+    expect(entry?.id).toBe('action:back')
   })
 })
 

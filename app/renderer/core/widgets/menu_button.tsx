@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Fragment } from 'preact'
 import type { Ref } from 'preact'
 
+import { MENU_EDGE_PX, MENU_GAP_PX } from '../constants/constants'
 import { useDismiss } from './dismiss'
 
 export type MenuChoice = { key: string; label: string; isDisabled?: boolean; onPick: () => void }
@@ -15,9 +16,27 @@ export type MenuItem = MenuChoice & { keys?: string; isAfterBreak?: boolean }
 type Props = { label: string; ariaLabel?: string; choices: readonly MenuItem[]; isDisabled?: boolean; look?: 'chip' | 'button'; buttonRef?: Ref<HTMLButtonElement> }
 
 // The menu sits in the window's top layer, so no card, pane or scroll box
-// clips it, anchored under the button's right edge (over it when there's no
-// room below; the sheet has the rule). Each menu gets its own anchor name.
-let anchors = 0
+// clips it, and places itself from where its button is measured to be.
+type Box = { left: number; top: number; right: number; bottom: number }
+type Size = { width: number; height: number }
+
+// Where the menu goes: under the button, its right edge on the button's
+// (its left edge on the button's when that would cross the window's left),
+// or over the button when there's no room below; and always whole inside
+// the window, at least MENU_EDGE_PX from its edges, wherever the button is.
+export const placeMenu = (button: Box, menu: Size, view: Size): { left: number; top: number } => {
+  const fitsAcross = (left: number) => left >= MENU_EDGE_PX && left + menu.width <= view.width - MENU_EDGE_PX
+  const fitsDown = (top: number) => top >= MENU_EDGE_PX && top + menu.height <= view.height - MENU_EDGE_PX
+  const clamp = (at: number, length: number, room: number) => Math.max(MENU_EDGE_PX, Math.min(at, room - MENU_EDGE_PX - length))
+  const hung = button.right - menu.width
+  const left = fitsAcross(hung) || !fitsAcross(button.left) ? hung : button.left
+  const below = button.bottom + MENU_GAP_PX
+  const above = button.top - MENU_GAP_PX - menu.height
+  // With room on neither side, the side with more room, moved in to fit.
+  const top = fitsDown(below) ? below : fitsDown(above) ? above : view.height - button.bottom >= button.top ? below : above
+
+  return { left: Math.round(clamp(left, menu.width, view.width)), top: Math.round(clamp(top, menu.height, view.height)) }
+}
 
 // Where the browser can lift it (jsdom can't), the menu is a popover, shown as
 // it's drawn; elsewhere it's drawn in place.
@@ -40,7 +59,6 @@ const STEPS: Record<string, (at: number, count: number) => number> = {
 // closes it; a pick, or Escape from inside it, puts focus back on the button.
 // A scroll of a box around it closes it too (useDismiss has the rule).
 export const MenuButton = ({ label, ariaLabel, choices, isDisabled = false, look = 'chip', buttonRef }: Props) => {
-  const [anchor] = useState(() => `--menu-${(anchors += 1)}`)
   const [isOpen, setOpen] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
   const menu = useRef<HTMLSpanElement>(null)
@@ -52,10 +70,31 @@ export const MenuButton = ({ label, ariaLabel, choices, isDisabled = false, look
     if (isOpen) itemsOf()[0]?.focus({ preventScroll: true })
   }, [isOpen])
   useDismiss(isOpen, box, () => setOpen(false), buttonOf)
+  // Placed before it's painted, and again whenever the window or anything
+  // around the button scrolls or resizes, so it never opens off the screen.
+  useLayoutEffect(() => {
+    if (!isOpen || !canLift) return undefined
+    const place = () => {
+      const button = buttonOf()
+      const list = menu.current
+      if (button == null || list === null) return
+      const at = placeMenu(button.getBoundingClientRect(), list.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight })
+      list.style.left = `${at.left}px`
+      list.style.top = `${at.top}px`
+    }
+    place()
+    document.addEventListener('scroll', place, { capture: true, passive: true })
+    window.addEventListener('resize', place)
+
+    return () => {
+      document.removeEventListener('scroll', place, { capture: true })
+      window.removeEventListener('resize', place)
+    }
+  }, [isOpen])
 
   return (
     <span class="prio" ref={box}>
-      <button type="button" class={look === 'chip' ? 'chip-btn menu-btn' : 'btn menu-btn'} style={{ anchorName: anchor }} ref={buttonRef} aria-label={ariaLabel} aria-haspopup="menu" aria-expanded={isOpen ? 'true' : 'false'} disabled={isDisabled} onClick={() => setOpen(!isOpen)}>
+      <button type="button" class={look === 'chip' ? 'chip-btn menu-btn' : 'btn menu-btn'} ref={buttonRef} aria-label={ariaLabel} aria-haspopup="menu" aria-expanded={isOpen ? 'true' : 'false'} disabled={isDisabled} onClick={() => setOpen(!isOpen)}>
         {label}
         {look === 'button' && (
           <span class="menu-caret" aria-hidden="true">
@@ -68,7 +107,6 @@ export const MenuButton = ({ label, ariaLabel, choices, isDisabled = false, look
           class="prio-menu menu-list"
           role="menu"
           popover={canLift ? 'manual' : undefined}
-          style={{ positionAnchor: anchor }}
           ref={element => {
             menu.current = element
             lift(element)

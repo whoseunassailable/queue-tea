@@ -123,7 +123,11 @@ export const checkLayers = root => {
         if (!CLAUDE_MAY(place)) problems.push(`hooks/${path} imports claude-code`)
         continue
       }
-      if (!source.startsWith('.')) continue
+      if (!source.startsWith('.')) {
+        // A domain stays plain code: no node built-ins or packages.
+        if (place.layer === 'domain') problems.push(`hooks/${path}: domain imports ${source}`)
+        continue
+      }
       const target = resolve(path, source, hooks)
       if (target === null) continue
       const problem = edgeProblem(place, placeOf(target), target)

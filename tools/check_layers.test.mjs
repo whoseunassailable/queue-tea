@@ -37,6 +37,11 @@ test('a domain file importing claude-code is reported', () => {
   reports({ 'features/a/domain/services/x.ts': "import type { On } from 'claude-code'\n" }, 'claude-code')
 })
 
+test('a domain file importing a node built-in or a package is reported', () => {
+  reports({ 'features/a/domain/services/x.ts': "import { createHash } from 'node:crypto'\n" }, 'domain imports node:crypto')
+  reports({ 'shared/a/domain/services/x.ts': "import type { Z } from 'zod'\n" }, 'domain imports zod')
+})
+
 test('a domain file importing core/host is reported', () => {
   reports(
     { 'features/a/domain/services/x.ts': "import type { Host } from '../../../../core/host/host'\n", 'core/host/host.ts': 'export type Host = 1\n' },

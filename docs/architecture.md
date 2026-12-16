@@ -159,6 +159,8 @@ If git isn't clear, "Starting a task" comes back with the reason, nothing is cla
 
 The workspace app (`app/`, specified in `workspace-app.md`) takes the same shape on both sides, and uses the mod's `domain` folders and its git and record data as its engine.
 
+[Tea-ch architecture and first pilot](tea-ch-architecture.md) records the planned learning boundary, synthetic pilot and approval rules. Tea-ch is a design at this stage; its runtime and evaluator adapters are not implemented.
+
 ```mermaid
 flowchart LR
   subgraph front["Frontend: the window"]

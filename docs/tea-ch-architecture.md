@@ -1,9 +1,10 @@
 # Tea-ch architecture and first pilot
 
 Decision record for TCH-02 (`t-5efab375`), 2026-12-16. Prepared by codex.
-This records the design for TCH-03 onward. Tea-ch has no implementation in
-this checkout. This record authorizes no model calls, downloads, training,
-activation or production routing.
+This records the design for TCH-03 onward. Tea-ch's only code in this
+checkout is the TCH-03 domain; see [Records, hashes and ports
+(TCH-03)](#records-hashes-and-ports-tch-03). This record authorizes no
+model calls, downloads, training, activation or production routing.
 
 ## Ground and evidence
 
@@ -108,17 +109,19 @@ examples have a separate provenance and never become protected tests.
 Follow the [existing architecture](architecture.md): one feature with pure
 domain rules, data adapters and a presentation controller. Compose it in
 main through injected ports. Add a shared DTO only for an actual consumer.
-Domain code imports no shell, network or app framework. Data and
+Domain code imports only relative paths: no shell, network, app framework,
+node built-in or package, and `tools/check_layers.mjs` fails on one. Data and
 presentation depend inward; features never import each other directly.
-The following names are planned contracts for TCH-03, not existing APIs:
+TCH-03 defines these ports in `hooks/features/teach/domain/repositories/`.
+Nothing implements them yet:
 
-| Planned port | Responsibility |
+| Port | Responsibility |
 | --- | --- |
-| `EvidenceRepo` | Import, deduplicate and fetch explicitly selected scoped evidence. |
-| `LearningStore` | Save immutable, versioned lessons, profiles, experiments and audit history. |
-| `RuntimeGateway` | Probe capabilities and run/cancel bounded inference. |
-| `EvaluatorGateway` | Submit a pinned comparison or import a validated receipts-only result. |
-| `ProfileRegistry` | Resolve the scoped pointer, activate with approval and restore the exact prior hash. |
+| `EvidenceRepo` | Import, deduplicate and fetch explicitly selected scoped evidence. Adding evidence whose Realm and hash are already stored returns the stored record. |
+| `LearningStore` | Save and fetch immutable, versioned lessons, profiles, experiments and receipts. A save names the state it read (`null` for a new id); anything else comes back `stale`. Audit history is not in the port yet. |
+| `RuntimeGateway` | Probe installed models and run/cancel bounded inference. Cancel takes the run's id; `unconfirmed` means cleanup wasn't verified, which blocks further heavy work. |
+| `EvaluatorGateway` | Submit a pinned experiment and fetch its receipts. Replies are untrusted values the use case reads with `parseRecord`. |
+| `ProfileRegistry` | Resolve the scoped pointer, activate with approval and restore the exact prior hash. A move names the pointer it read; if the pointer has changed, the move comes back `stale` and changes nothing. |
 
 Existing seams checked in this checkout:
 
@@ -140,6 +143,116 @@ Existing seams checked in this checkout:
   allowlist and native cleanup verification before live use.
 - [The layer checker](../tools/check_layers.mjs) walks `hooks/`, not the
   desktop feature tree. Its success alone cannot prove app-layer isolation.
+
+## Records, hashes and ports (TCH-03)
+
+The domain is in `hooks/features/teach/domain/`: the records and errors in
+`entities/`, the limits in `constants/limits.ts`, the rules in `services/`
+and the five ports above in `repositories/`. It has no use cases, data
+adapters or screens. TCH-04 fakes the ports in memory for the synthetic
+loop; TCH-05 implements evidence and learning storage, TCH-07 the
+evaluator's receipts, TCH-11 the local runtime and TCH-14 approval and the
+pointer.
+
+Every record has the same envelope: `version` (1 for every kind), `kind`,
+`id` (lowercase letters, digits and dashes, at most 64 characters, not
+starting with a dash), `realm`, `provenance` (`synthetic`, `observed` or
+`user-reported`), `created` (a UTC time such as `2026-12-16T09:30:00Z`)
+and `hash` (`sha256:` and 64 hex digits).
+
+| Kind | Its own fields |
+| --- | --- |
+| Evidence | `source`, and `text` of at most 32 KiB. |
+| Lesson | `state`, `role`, `trigger`, `text` of at most 2 KiB, `counterexample`, `reviewWhen`, and `sources`: one to 64 ids. |
+| Profile | `role`; `model`, the pin: `name`, then `digest`, `runtime` and `quantization`, where `null` is an explicitly unknown value; `prompt` of at most 32 KiB; `lessons`, an ordered list of up to 64 lesson hashes, empty for a baseline; `tools` and `retrieval`, both `none`. |
+| Experiment | `state`, `role`, the `baseline` and `candidate` profile hashes, which must differ; `evaluator` (`origin`, `scorer`, `suite`, `split`, and a `policy` hash or `null`); `seed` or `null`; `order`, always `alternating`; and `budget`: `calls`, `inputBytes`, `outputBytes`, `outputTokens`, `contextTokens`, `callMs` and `totalMs`, each a whole number from 1 to the live pilot's cap in `BUDGET_CAPS`. |
+| Receipt | `experiment`, an experiment id; `manifest`, that experiment's hash; `outcome`, one of the six in the outcome table below; `reason` or `null`; `pairs` (`improved`, `regressed`, `tied` and `invalid`, each 0 to 1,000); and `critical`: `held`, `regressed` or `unknown`. |
+
+Sizes count UTF-8 bytes. Every other text field holds at most 512 bytes,
+except `reason` at 2 KiB, and none may be blank. A `qualified` receipt
+needs a provenance other than `synthetic` and `critical: held`. An
+`invalid`, `contaminated` or `inconclusive` receipt needs a reason.
+
+### The content hash
+
+A record's hash is SHA-256 over its canonical JSON: keys
+sorted, no whitespace, strings and numbers as `JSON.stringify` writes them.
+It covers every field except `hash`, `id`, `created` and `state`, because
+those change while the content stays the same. A transition changes only
+`state`, so a lesson keeps its hash from draft to eligible and the
+profiles that list it by hash still point at it; an experiment keeps the
+hash its receipts name as `manifest`. Evidence imported twice gets a new
+`id` and `created` but the same hash, so it deduplicates by Realm and hash.
+`realm` and `provenance` are inside the hash, so a relabeled record no
+longer matches it.
+
+The hash shows a record is intact, not who made it: anyone with the domain
+can seal one, so the evaluator boundary above still checks a receipt's
+origin and versions. Canonical JSON refuses what isn't plain JSON (a
+non-finite number, a lone surrogate, an object that isn't a plain one such
+as a `Date`, nesting deeper than 32) and names the path where it sits.
+
+### Reading a record
+
+`parseRecord(input, realm, kind)` reads an untrusted
+value as one kind of record for one Realm. It never throws: it returns the
+record, or the first error in this order.
+
+1. Not an object: `invalid_field` at `$`.
+2. `kind` isn't the kind asked for: `invalid_field` at `kind`.
+3. `version` isn't one this build reads for that kind: `unknown_version`.
+4. `realm` is missing, `null` or blank: `missing_realm`.
+5. `realm` isn't a Realm key: `invalid_field` at `realm`. It is another
+   Realm's key: `wrong_realm`.
+6. A field is missing, malformed or not in the schema: `invalid_field`
+   with the first one's dotted path, such as `model.digest`.
+7. A rule across fields fails: `invalid_field` at `candidate`, `outcome`,
+   `critical` or `reason`.
+8. Not plain JSON: `not_json` with its path. Otherwise, a hash that doesn't
+   match: `hash_mismatch`.
+
+The Realm key check is `isProjectKey` in
+`hooks/shared/records/domain/services/realm_key.ts`: a folder's name, a
+dash and six hex digits, never a path. Main's projects API re-exports the
+same function, so the app and Tea-ch accept the same keys. `seal(fields)`
+adds the hash to a new record and reads it back through `parseRecord`.
+Errors are codes with details, never sentences: the words a person reads
+belong in the presentation's text file.
+
+### Transitions
+
+`transition(record, action)` returns the record in its
+new state with the same hash. Only lessons and experiments have actions:
+
+| Kind | Action | From | To |
+| --- | --- | --- | --- |
+| Lesson | `review` | `draft` | `reviewed` |
+| Lesson | `admit` | `reviewed` | `eligible` |
+| Lesson | `reject` | `draft`, `reviewed`, `eligible` | `rejected` |
+| Lesson | `supersede` | `reviewed`, `eligible` | `superseded` |
+| Experiment | `start` | `pinned` | `running` |
+| Experiment | `finish` | `running` | `finished` |
+| Experiment | `cancel` | `pinned`, `running` | `cancelled` |
+| Experiment | `interrupt` | `running` | `interrupted` |
+
+Evidence, profiles and receipts have none: activation moves the registry's
+pointer, and an outcome comes from the evaluator. An action missing from
+the kind's table, which is every action on those three, fails as
+`unsupported_action`. An action in the table from a state it doesn't list,
+such as `admit` on a draft, fails as `illegal_transition`. No action leads
+out of `rejected`, `superseded`, `finished`, `cancelled` or `interrupted`.
+
+### Choices to know before changing the domain
+
+- SHA-256 and its UTF-8 encoding are plain TypeScript in
+  `services/sha256.ts`. The domain may not import `node:crypto`, and
+  `crypto.subtle` is async, which would make every parse async.
+- `ProfileRegistry.activate` takes a receipt's hash where the approval
+  belongs. TCH-14 replaces it with an approval record bound as the
+  boundary table above requires.
+- Field checks are strict: a key the schema doesn't name fails. A new
+  lesson field therefore needs lesson version 2, and this build refuses
+  version 2 as `unknown_version` rather than dropping the field.
 
 ## First pilot and reviewer rubric
 

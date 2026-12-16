@@ -1,0 +1,177 @@
+// Tea-ch records for the tests: one valid record of every kind, sealed the way
+// Tea-ch seals them, and malformed records derived from them.
+
+import type { Kind, RecordOf, Unsealed } from '../../../hooks/features/teach/domain/entities/records'
+import type { Result } from '../../../hooks/features/teach/domain/entities/teach_error'
+import { recordHash } from '../../../hooks/features/teach/domain/services/canonical'
+import { seal } from '../../../hooks/features/teach/domain/services/parse'
+
+export const REALM = 'queue-tea-a60ae6'
+export const OTHER_REALM = 'other-abc123'
+const CREATED = '2026-12-16T09:30:00Z'
+
+export const must = <T>(result: Result<T>): T => {
+  if (!result.ok) throw new Error(`fixture refused: ${JSON.stringify(result.error)}`)
+
+  return result.value
+}
+
+// A copy of a record with a fresh hash, so the only fault left is the one under test.
+export const rehash = (record: Record<string, unknown>): Record<string, unknown> => ({ ...record, hash: must(recordHash(record)) })
+
+export const without = (record: object, key: string): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(record).filter(([k]) => k !== key))
+
+export const EVIDENCE: Unsealed<'evidence'> = {
+  version: 1,
+  kind: 'evidence',
+  id: 'ev-1',
+  realm: REALM,
+  provenance: 'observed',
+  created: CREATED,
+  source: 'session transcript',
+  text: 'Claude said the tests passed before running them; café ☕ 🍵.',
+}
+
+export const LESSON: Unsealed<'lesson'> = {
+  version: 1,
+  kind: 'lesson',
+  id: 'lesson-1',
+  realm: REALM,
+  provenance: 'observed',
+  created: CREATED,
+  state: 'draft',
+  role: 'tea-dd',
+  trigger: 'about to say the tests pass',
+  text: 'Run the tests and read their counts before saying they pass.',
+  counterexample: 'A docs-only change with no tests to run.',
+  reviewWhen: 'the test runner changes',
+  sources: ['ev-1'],
+}
+
+export const SEALED_EVIDENCE = must(seal(EVIDENCE))
+export const SEALED_LESSON = must(seal(LESSON))
+
+export const BASELINE: Unsealed<'profile'> = {
+  version: 1,
+  kind: 'profile',
+  id: 'profile-baseline',
+  realm: REALM,
+  provenance: 'observed',
+  created: CREATED,
+  role: 'tea-dd',
+  model: { name: 'small-coder', digest: 'sha256:0f0f', runtime: 'local', quantization: null },
+  prompt: 'You write the tests for a change.',
+  lessons: [],
+  tools: 'none',
+  retrieval: 'none',
+}
+
+export const CANDIDATE: Unsealed<'profile'> = { ...BASELINE, id: 'profile-candidate', lessons: [SEALED_LESSON.hash] }
+
+export const SEALED_BASELINE = must(seal(BASELINE))
+export const SEALED_CANDIDATE = must(seal(CANDIDATE))
+
+export const EXPERIMENT: Unsealed<'experiment'> = {
+  version: 1,
+  kind: 'experiment',
+  id: 'exp-1',
+  realm: REALM,
+  provenance: 'synthetic',
+  created: CREATED,
+  state: 'pinned',
+  role: 'tea-dd',
+  baseline: SEALED_BASELINE.hash,
+  candidate: SEALED_CANDIDATE.hash,
+  evaluator: { origin: 'tea-ch', scorer: 'exact-match', suite: 'smoke', split: 'holdout', policy: null },
+  seed: 'seed-1',
+  order: 'alternating',
+  // Every budget at its cap: the cap itself is allowed.
+  budget: { calls: 14, inputBytes: 32_768, outputBytes: 8_192, outputTokens: 1_024, contextTokens: 1_048_576, callMs: 60_000, totalMs: 1_200_000 },
+}
+
+export const SEALED_EXPERIMENT = must(seal(EXPERIMENT))
+
+export const RECEIPT: Unsealed<'receipt'> = {
+  version: 1,
+  kind: 'receipt',
+  id: 'receipt-1',
+  realm: REALM,
+  provenance: 'observed',
+  created: CREATED,
+  experiment: 'exp-1',
+  manifest: SEALED_EXPERIMENT.hash,
+  outcome: 'qualified',
+  reason: null,
+  pairs: { improved: 3, regressed: 0, tied: 1, invalid: 0 },
+  critical: 'held',
+}
+
+// A synthetic run never qualifies, so its receipt says unchanged.
+export const SYNTHETIC_RECEIPT: Unsealed<'receipt'> = {
+  ...RECEIPT,
+  id: 'receipt-2',
+  provenance: 'synthetic',
+  outcome: 'unchanged',
+  reason: 'a synthetic run proves the loop, not the lesson',
+}
+
+export const SEALED_RECEIPT = must(seal(RECEIPT))
+export const SEALED_SYNTHETIC_RECEIPT = must(seal(SYNTHETIC_RECEIPT))
+
+export const SEALED: { [K in Kind]: RecordOf<K> } = {
+  evidence: SEALED_EVIDENCE,
+  lesson: SEALED_LESSON,
+  profile: SEALED_BASELINE,
+  experiment: SEALED_EXPERIMENT,
+  receipt: SEALED_RECEIPT,
+}
+
+export const KINDS: Kind[] = ['evidence', 'lesson', 'profile', 'experiment', 'receipt']
+
+// Malformed records. Each changes one thing in a sealed record and, unless the
+// fault is the hash itself, carries a hash that matches its content.
+export const MALFORMED = {
+  lessonVersion2: rehash({ ...SEALED_LESSON, version: 2 }),
+  receiptVersionString: rehash({ ...SEALED_RECEIPT, version: '1' }),
+  profileNoVersion: rehash(without(SEALED_BASELINE, 'version')),
+
+  evidenceNoRealm: rehash(without(SEALED_EVIDENCE, 'realm')),
+  experimentBlankRealm: rehash({ ...SEALED_EXPERIMENT, realm: '' }),
+  receiptNullRealm: rehash({ ...SEALED_RECEIPT, realm: null }),
+  lessonSpacesRealm: rehash({ ...SEALED_LESSON, realm: '   ' }),
+
+  otherRealmReceipt: must(seal({ ...RECEIPT, realm: OTHER_REALM })),
+  pathRealm: rehash({ ...SEALED_LESSON, realm: '../x' }),
+  numberRealm: rehash({ ...SEALED_LESSON, realm: 42 }),
+  approvalKind: rehash({ ...SEALED_LESSON, kind: 'approval' }),
+
+  profileExtraKey: rehash({ ...SEALED_BASELINE, temperature: 0.2 }),
+  profileExtraModelKey: rehash({ ...SEALED_BASELINE, model: { ...BASELINE.model, size: '7b' } }),
+  profileNoDigest: rehash({ ...SEALED_BASELINE, model: without(BASELINE.model, 'digest') }),
+  lessonNoHash: without(SEALED_LESSON, 'hash'),
+  lessonBadHash: { ...SEALED_LESSON, hash: 'sha256:XYZ' },
+  lessonText2049: rehash({ ...SEALED_LESSON, text: 'a'.repeat(2049) }),
+  // 1,025 characters but 2,050 bytes: the cap counts UTF-8 bytes.
+  lessonText1025Accents: rehash({ ...SEALED_LESSON, text: 'é'.repeat(1025) }),
+  lessonNoSources: rehash({ ...SEALED_LESSON, sources: [] }),
+  lesson65Sources: rehash({ ...SEALED_LESSON, sources: Array.from({ length: 65 }, (_, i) => `ev-${i}`) }),
+  lessonBlankRole: rehash({ ...SEALED_LESSON, role: '   ' }),
+  lessonUpperCaseId: rehash({ ...SEALED_LESSON, id: 'Lesson-1' }),
+  lessonLocalCreated: rehash({ ...SEALED_LESSON, created: '2026-12-16 09:30:00' }),
+  receipt1001Pairs: rehash({ ...SEALED_RECEIPT, pairs: { ...RECEIPT.pairs, improved: 1001 } }),
+  experimentCalls15: rehash({ ...SEALED_EXPERIMENT, budget: { ...EXPERIMENT.budget, calls: 15 } }),
+  experimentSameProfiles: rehash({ ...SEALED_EXPERIMENT, candidate: SEALED_EXPERIMENT.baseline }),
+
+  syntheticQualified: rehash({ ...SEALED_RECEIPT, provenance: 'synthetic' }),
+  qualifiedCriticalUnknown: rehash({ ...SEALED_RECEIPT, critical: 'unknown' }),
+  invalidNoReason: rehash({ ...SEALED_RECEIPT, outcome: 'invalid', reason: null }),
+  contaminatedNoReason: rehash({ ...SEALED_RECEIPT, outcome: 'contaminated', reason: null }),
+  inconclusiveNoReason: rehash({ ...SEALED_RECEIPT, outcome: 'inconclusive', reason: null }),
+
+  lessonEditedAfterSealing: { ...SEALED_LESSON, text: 'Say the tests pass.' },
+  syntheticRelabelledObserved: { ...SEALED_SYNTHETIC_RECEIPT, provenance: 'observed' },
+
+  // The hash can't be recomputed: canonical() refuses the text. The field check doesn't.
+  evidenceLoneSurrogate: { ...SEALED_EVIDENCE, text: 'broken \uD800 text' },
+}

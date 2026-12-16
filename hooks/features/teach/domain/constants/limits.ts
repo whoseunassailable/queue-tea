@@ -1,0 +1,35 @@
+import type { Kind } from '../entities/records'
+
+// The schema versions this build reads, per kind. Anything else is refused.
+export const SUPPORTED_VERSIONS: Record<Kind, readonly unknown[]> = {
+  evidence: [1],
+  lesson: [1],
+  profile: [1],
+  experiment: [1],
+  receipt: [1],
+}
+
+// Left out of a record's hash, so a transition, a re-import or a new id keeps it.
+export const UNHASHED_KEYS: readonly string[] = ['hash', 'id', 'created', 'state']
+
+export const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/
+export const HASH_PATTERN = /^sha256:[0-9a-f]{64}$/
+export const CREATED_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/
+export const LONE_SURROGATE = /[\uD800-\uDFFF]/u
+
+// Sizes in UTF-8 bytes.
+export const BYTES = { name: 512, lesson: 2048, reason: 2048, evidence: 32_768, prompt: 32_768 }
+export const MAX_DEPTH = 32
+export const MAX_LIST = 64
+export const MAX_PAIRS = 1_000
+
+// The later live pilot's caps (docs/tea-ch-architecture.md, "Experiment, bounds and decision").
+export const BUDGET_CAPS = {
+  calls: 14,
+  inputBytes: 32_768,
+  outputBytes: 8_192,
+  outputTokens: 1_024,
+  contextTokens: 1_048_576,
+  callMs: 60_000,
+  totalMs: 1_200_000,
+}

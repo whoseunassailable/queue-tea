@@ -406,7 +406,7 @@ Unsupported executable isolation uses receipts-only import. No benchmark
 agent or candidate code runs on the host by implication of this plan.
 
 The Academy stays within the selected Realm's Tea-ch helper card. TCH-15
-owns its screen design. Show evidence/source, diagnosis alternatives, lesson
+owns its screen design, recorded in [academy-design.md](academy-design.md). Show evidence/source, diagnosis alternatives, lesson
 diff, bounded progress and Stop, then the comparison and reasons an action
 is available. Empty, unavailable, stale, failed and inconclusive states need
 plain explanations. Wrong Realm or stale approval changes nothing. A clean

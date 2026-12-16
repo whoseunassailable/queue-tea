@@ -1,0 +1,189 @@
+import { expect, test } from 'claude-code/testing'
+
+import { HASH_PATTERN } from '../../../hooks/features/teach/domain/constants/limits'
+import type { Receipt } from '../../../hooks/features/teach/domain/entities/records'
+import type { TeachError } from '../../../hooks/features/teach/domain/entities/teach_error'
+import { recordHash } from '../../../hooks/features/teach/domain/services/canonical'
+import { seal } from '../../../hooks/features/teach/domain/services/parse'
+import { readReceipt } from '../../../hooks/features/teach/domain/services/receipt'
+import { cancelExperimentUseCase } from '../../../hooks/features/teach/domain/usecases/cancel_experiment'
+import { runExperimentUseCase } from '../../../hooks/features/teach/domain/usecases/run_experiment'
+import { EXPERIMENT, must, OTHER_REALM, RECEIPT, REALM } from './fixtures'
+import { fakeRuntime, memoryStore, runFixture, SCENARIOS } from './harness'
+
+const stored = async (run: Awaited<ReturnType<typeof runFixture>>, kind: 'experiment' | 'receipt', id: string) =>
+  run.store.get(REALM, kind, id)
+
+// The happy path
+
+test('one deterministic run produces both profile hashes and a paired report', async () => {
+  const first = await runFixture(SCENARIOS.improved)
+  const again = await runFixture(SCENARIOS.improved)
+  const { experiment, receipt } = must(first.result)
+
+  expect(first.baseline.hash).toMatch(HASH_PATTERN)
+  expect(first.candidate.hash).toMatch(HASH_PATTERN)
+  expect(first.candidate.hash).not.toBe(first.baseline.hash)
+  expect([experiment.baseline, experiment.candidate]).toEqual([first.baseline.hash, first.candidate.hash])
+  expect(receipt.manifest).toBe(experiment.hash)
+  expect(receipt.pairs).toEqual({ improved: 2, regressed: 0, tied: 1, invalid: 0 })
+  expect(experiment.state).toBe('finished')
+  expect(JSON.stringify(again.result)).toBe(JSON.stringify(first.result))
+  expect([again.baseline.hash, again.candidate.hash]).toEqual([first.baseline.hash, first.candidate.hash])
+})
+
+test('the candidate differs from the baseline only by the eligible lesson drawn from the evidence', async () => {
+  const run = await runFixture(SCENARIOS.improved)
+
+  expect(run.lesson.state).toBe('eligible')
+  expect(run.lesson.sources).toEqual([run.evidence.id])
+  expect(run.candidate.lessons).toEqual([run.lesson.hash])
+  expect({ ...run.candidate, id: '', hash: '', lessons: [] }).toEqual({ ...run.baseline, id: '', hash: '', lessons: [] })
+})
+
+test('every record and answer the harness makes is labelled synthetic', async () => {
+  const run = await runFixture(SCENARIOS.improved)
+  const { experiment, receipt } = must(run.result)
+
+  for (const record of [run.evidence, run.lesson, run.baseline, run.candidate, experiment, receipt]) {
+    expect(record.provenance).toBe('synthetic')
+  }
+  expect(receipt.reason ?? '').toMatch(/^synthetic: /)
+})
+
+test('a synthetic improvement stays inconclusive, never qualified', async () => {
+  const { receipt } = must((await runFixture(SCENARIOS.improved)).result)
+
+  expect(receipt.outcome).toBe('inconclusive')
+})
+
+test('the calls alternate which profile goes first', async () => {
+  const run = await runFixture(SCENARIOS.improved)
+  const [b, c] = [run.baseline.id, run.candidate.id]
+
+  expect(run.runtime.calls).toEqual([b, c, c, b, b, c])
+})
+
+test('the receipt and the finished experiment are kept in the store', async () => {
+  const run = await runFixture(SCENARIOS.improved)
+  const { experiment, receipt } = must(run.result)
+
+  expect(await stored(run, 'receipt', receipt.id)).toEqual({ ok: true, value: receipt })
+  expect(await stored(run, 'experiment', experiment.id)).toEqual({ ok: true, value: experiment })
+})
+
+// Losing, invalid and cancelled runs
+
+const OUTCOMES: [keyof typeof SCENARIOS, Receipt['outcome'], Receipt['pairs'], Receipt['critical']][] = [
+  ['regressed', 'regressed', { improved: 0, regressed: 2, tied: 1, invalid: 0 }, 'regressed'],
+  ['tied', 'unchanged', { improved: 0, regressed: 0, tied: 3, invalid: 0 }, 'held'],
+  ['invalid', 'invalid', { improved: 0, regressed: 0, tied: 0, invalid: 3 }, 'unknown'],
+  ['contaminated', 'contaminated', { improved: 2, regressed: 0, tied: 1, invalid: 0 }, 'held'],
+  ['cancelled', 'invalid', { improved: 1, regressed: 0, tied: 0, invalid: 2 }, 'unknown'],
+]
+
+test('regressed, tied, invalid, contaminated and cancelled fixtures each get their outcome and none qualifies', async () => {
+  for (const [scenario, outcome, pairs, critical] of OUTCOMES) {
+    const { receipt } = must((await runFixture(SCENARIOS[scenario])).result)
+
+    expect([scenario, receipt.outcome, receipt.pairs, receipt.critical]).toEqual([scenario, outcome, pairs, critical])
+    expect(receipt.reason).not.toBe(null)
+  }
+})
+
+test('a Stop during the run leaves the experiment cancelled and keeps its receipt', async () => {
+  const run = await runFixture(SCENARIOS.cancelled)
+  const { experiment, receipt } = must(run.result)
+
+  expect(experiment.state).toBe('cancelled')
+  expect(await stored(run, 'experiment', experiment.id)).toEqual({ ok: true, value: experiment })
+  expect(await stored(run, 'receipt', receipt.id)).toEqual({ ok: true, value: receipt })
+  expect(receipt.reason).toBe('synthetic: an inference call cancelled')
+})
+
+test('a Stop whose cleanup is unconfirmed leaves the experiment interrupted', async () => {
+  const { experiment, receipt } = must((await runFixture({ ...SCENARIOS.cancelled, cleanup: 'unconfirmed' })).result)
+
+  expect(experiment.state).toBe('interrupted')
+  expect(receipt.outcome).toBe('invalid')
+})
+
+test('Stop is refused on an experiment that already finished, and nothing changes', async () => {
+  const run = await runFixture(SCENARIOS.improved)
+  const { experiment } = must(run.result)
+  const runtime = fakeRuntime(SCENARIOS.improved, async () => null)
+
+  expect(await cancelExperimentUseCase({ store: run.store, runtime }, experiment)).toEqual({
+    ok: false,
+    error: { code: 'illegal_transition', kind: 'experiment', action: 'cancel', from: 'finished' },
+  })
+  expect(await stored(run, 'experiment', experiment.id)).toEqual({ ok: true, value: experiment })
+})
+
+test('an evaluator that throws leaves the experiment interrupted, not running', async () => {
+  const { pinned } = await runFixture(SCENARIOS.improved)
+  const store = memoryStore()
+  await store.put(pinned, null)
+  const offline = {
+    submit: async () => {
+      throw new Error('evaluator offline')
+    },
+    receipts: async () => [],
+  }
+  let thrown: unknown = null
+  try {
+    await runExperimentUseCase({ store, evaluator: offline }, pinned)
+  } catch (error) {
+    thrown = error
+  }
+  const held = await store.get(REALM, 'experiment', pinned.id)
+
+  expect(thrown instanceof Error ? thrown.message : thrown).toBe('evaluator offline')
+  expect(held !== null && held.ok ? held.value.state : held).toBe('interrupted')
+})
+
+test('the same pinned experiment can only be started once', async () => {
+  const run = await runFixture(SCENARIOS.improved)
+
+  expect(await runExperimentUseCase({ store: run.store, evaluator: { submit: async () => null, receipts: async () => [] } }, run.pinned)).toEqual({
+    ok: false,
+    error: { code: 'stale', kind: 'experiment', id: run.pinned.id },
+  })
+})
+
+// Receipts Tea-ch refuses
+
+const rehashed = (receipt: Receipt, change: Partial<Receipt>): unknown => {
+  const next = { ...receipt, ...change }
+
+  return { ...next, hash: must(recordHash(next)) }
+}
+
+test('a receipt that is tampered with, relabelled or for another run is refused and not kept', async () => {
+  const honest = must((await runFixture(SCENARIOS.regressed)).result).receipt
+  const cases: [string, (r: Receipt) => unknown, TeachError][] = [
+    ['claims qualified', r => rehashed(r, { outcome: 'qualified', reason: null, critical: 'held' }), { code: 'invalid_field', field: 'outcome' }],
+    ['relabels itself observed', r => ({ ...r, provenance: 'observed' }), { code: 'hash_mismatch', found: honest.hash }],
+    ['relabels itself observed and rehashes', r => rehashed(r, { provenance: 'observed' }), { code: 'invalid_field', field: 'provenance' }],
+    ['names another experiment', r => rehashed(r, { experiment: 'exp-other' }), { code: 'invalid_field', field: 'experiment' }],
+    ['carries another manifest', r => rehashed(r, { manifest: `sha256:${'0'.repeat(64)}` }), { code: 'invalid_field', field: 'manifest' }],
+    ['belongs to another Realm', r => rehashed(r, { realm: OTHER_REALM }), { code: 'wrong_realm', found: OTHER_REALM }],
+    ['is not a record', () => 'qualified', { code: 'invalid_field', field: '$' }],
+  ]
+  for (const [name, tamper, error] of cases) {
+    const run = await runFixture(SCENARIOS.regressed, tamper)
+
+    expect([name, run.result]).toEqual([name, { ok: false, error }])
+    expect(await stored(run, 'receipt', honest.id)).toBe(null)
+  }
+})
+
+test('a qualified receipt for an observed run counts only once the run has finished', () => {
+  const finished = must(seal<'experiment'>({ ...EXPERIMENT, provenance: 'observed', state: 'finished' }))
+  const receipt = must(seal<'receipt'>({ ...RECEIPT, manifest: finished.hash }))
+
+  expect(readReceipt(receipt, finished)).toEqual({ ok: true, value: receipt })
+  for (const state of ['cancelled', 'interrupted', 'running'] as const) {
+    expect(readReceipt(receipt, { ...finished, state })).toEqual({ ok: false, error: { code: 'invalid_field', field: 'outcome' } })
+  }
+})

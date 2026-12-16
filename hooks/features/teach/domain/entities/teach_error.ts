@@ -11,6 +11,8 @@ export type TeachError =
   | { code: 'hash_mismatch'; found: unknown }
   | { code: 'unsupported_action'; kind: Kind; action: string }
   | { code: 'illegal_transition'; kind: Kind; action: string; from: string }
+  // The stored record changed since it was read, or one with that id already exists.
+  | { code: 'stale'; kind: Kind; id: string }
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: TeachError }
 

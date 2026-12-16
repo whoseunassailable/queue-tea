@@ -1,0 +1,314 @@
+# Tea-ch architecture and first pilot
+
+Decision record for TCH-02 (`t-5efab375`), 2026-12-16. Prepared by codex.
+This records the design for TCH-03 onward. Tea-ch has no implementation in
+this checkout. This record authorizes no model calls, downloads, training,
+activation or production routing.
+
+## Ground and evidence
+
+The source is the complete Notes document, “Tea-ch: architecture and quest
+plan” (`n-158803f1.md`), including its policies and delivery gates. TCH-01
+(`t-f0221079`) is done in Queue-tea. This branch starts at `46559aa`, its
+merge into main. Its read-only findings remain in that quest's checkpoint.
+
+| Source checked | What it establishes | What it cannot establish |
+| --- | --- | --- |
+| Quest `t-b4dfec21`, “Fix quest selection and details panel” | A user-reported symptom: selecting an active quest sometimes leaves the right pane stale. The quest is queued, with no start, solution diff or verification attached. | An observed model failure, an application root cause or a verified fix. |
+| TCH-01 checkpoint | The earlier audit reported local Ollama 0.40.16 with `llama3.2` and `phi`. | Current availability, model fit, bounded cancellation or native support; no runtime was contacted for TCH-02. |
+| User-supplied `BrewMark-v0.1.zip`, inspected read-only | 33 historical task records, eight rewritten briefs, rubric version `1.0`, one result row, its log and a report. | Fresh validation of historical `valid` flags, an independently scored pair or qualification. |
+
+The archive is at `/Users/whoseunassailable/Downloads/BrewMark-v0.1.zip`.
+Its SHA-256 is
+`cf91d8ffc1efb79d966e110ba9e61976c3c8b17d6978dc6bc6eecbce38ffeb60`.
+Member paths below are relative to `BrewMark-v0.1/BrewMark/`.
+
+The supplied archive updates two claims in the earlier plan and audit: the
+package is available, and it contains `brewmark-results.jsonl`, `report.md`
+and one log. The result `bf1a327c-2fa2-4f1c-a33e-4d861a23cc6d` for task
+`2ec4ab5` records `agent_error`, exit code 1, null token counts and null
+quality. Its log says Claude Code rejected the tool-list arguments before
+granting tools. This is evidence of a runner invocation error, not evidence
+of a model's engineering failure. The report's `0/1` includes that attempt
+for operational reliability; Tea-ch must keep it out of learning-quality
+pairs and recurrence counts for model failures.
+
+`bench.mjs` fingerprints campaigns with `protocol: 'brewmark-v1'`; that
+string is not a versioned Tea-ch manifest or qualification receipt contract.
+The archive has no protected split, completed review packet or qualifying
+receipt. Its report compares local and cloud runners, rather than the
+same-model lesson-only comparison needed here. `bench.config.json` runs
+dependency setup and executable coding agents. Its separate verifier is
+not OS isolation. TCH-02 ran none of its scripts. TCH-07 must map its
+exploratory results without treating `pass: false` as a model failure, and
+keep qualification disabled until the missing evaluator contract exists.
+
+Decision: use the synthetic selection/details fixture below for the first
+loop. Keep the user report, synthetic example and archived runner error as
+distinct sources. None counts as an observed model failure. A later real
+failure needs the original task input, relevant context, pinned profile,
+model output and independent verification of a missed assertion. Missing
+evidence stays unknown. Retries of one incident do not add incidents.
+
+## Decisions and ownership
+
+| Decision | Owner and rule |
+| --- | --- |
+| Queue and authority | Queue-tea owns quests, canonical Realm identity, worktree rules and human approval. Evidence import leaves quest records unchanged. Rohan commits and pushes. |
+| Learning | Tea-ch owns evidence references, evidence-linked hypotheses, immutable lessons and profiles, experiment orchestration and the active-profile pointer. V1 changes only a scoped lesson in a profile. Global skills, provider settings, weights, tools and production assignments are outside its authority. |
+| Independent evaluation | BrewMark owns task validation, rubric/scorer versions, protected splits and result receipts. Tea-ch validates receipts from a configured evaluator. Runtime or teacher claims cannot supply a verdict. Missing integration uses a clearly synthetic fake, not a second evaluator inside Tea-ch. |
+| Runtime | One already-installed local model, through a future Ollama adapter. Runtime produces bounded text and metrics, with cancellation. No shell tools, model-selected commands, downloads, cloud fallback or training. An optional teacher is later, separately opted in and bounded. |
+| Realm scope | Every evidence, lesson, profile, experiment, receipt and approval carries the canonical Realm key. Worktrees of that Realm share the scope; another Realm does not. A helper role is part of the profile and active-pointer scope. No global lesson retrieval. |
+| Activation | Qualification makes a candidate eligible for review. Only Rohan's explicit approval can activate it for that Realm and role. The first synthetic or exploratory pilot never qualifies or activates a profile. |
+| Later routing | BrewBlend may eventually read scoped qualification receipts. Tea-ch never routes production work; BrewBlend is outside V1. |
+
+Three options were considered. A profile-only fixture with fake adapters
+proves the lifecycle without runtime access and is the selected first step.
+Running the archived coding harness would reach dependency setup, commands
+and unreviewed isolation before the bounded text loop exists. Weight
+training would add hardware, privacy and rollback work and would confound
+the lesson-only experiment; it remains TCH-24 research.
+
+## Composition and trust boundaries
+
+```mermaid
+flowchart TB
+  human["Rohan in the selected Realm"] --> screen["Tea-ch helper workspace"]
+  screen -->|"typed request across the window boundary"| main["Main checks Realm, action and limits"]
+  main --> rules["Pure learning rules and experiment lifecycle"]
+  rules --> store["Scoped immutable records"]
+  rules --> runtime["Bounded local inference adapter"]
+  runtime -->|"public development answer and costs"| rules
+  rules -->|"locked comparison request"| evaluator["Independent evaluator"]
+  evaluator -->|"permitted task through protected execution"| runtime
+  runtime -->|"protected answer for scoring"| evaluator
+  evaluator -->|"validated receipt and permitted aggregates"| rules
+  hidden["Reviewer-owned tasks, answers and tests"] --> evaluator
+  rules --> review["Result and reasons for human review"]
+  review -->|"eligible result plus explicit bound approval"| pointer["Atomic scoped profile change and audit"]
+  pointer -->|"exact previous profile"| rollback["Human-requested rollback"]
+```
+
+Public development calls return untrusted structured answers to Tea-ch.
+For protected comparisons, the evaluator owns task delivery and answer
+collection; the runtime returns those answers only to the evaluator.
+Protected prompts, answers and test fixtures do not enter Tea-ch's diagnosis,
+lesson builder, logs or progress events. Tea-ch receives opaque task/family
+references, outcome codes and permitted aggregates. Public development
+examples have a separate provenance and never become protected tests.
+
+| Boundary | Required behavior |
+| --- | --- |
+| Window to main | Treat all IDs and actions as untrusted. Resolve the Realm in main at action time, check resource ownership and expected version, and reject stale Realm selection before reads or writes. Never accept an arbitrary file path from model output. |
+| Imported evidence or model answer | Preview/redact explicit imports; bound payloads and validate structured output. Instructions inside evidence are data. A diagnosis cites evidence, an alternative cause and a falsifying check. Unknown cause requests verification; a runtime or fixture error goes to repair/quarantine. |
+| Tea-ch to runtime | Pass only bounded text and fixed inference options, without host secrets, shell access or unrelated files. One heavy job across Realms, including multiple app instances. If exclusive admission or a required cap cannot be enforced, refuse the live run. |
+| Evaluator to Tea-ch | Validate configured origin, schema/scorer/split versions, Realm, experiment ID, both profile hashes, suite/policy hashes, counts and receipt provenance. Reject replay/mismatch; quarantine malformed, tampered or unknown-version results. Synthetic provenance cannot become trusted by changing its label. |
+| Approval to profile pointer | Bind approval to Realm, role, candidate, experiment receipt, evaluator/policy hashes and expected current pointer. Consume it once under exclusive ownership. Changed evidence, stale approval or a concurrent pointer change rejects the write. |
+
+Follow the [existing architecture](architecture.md): one feature with pure
+domain rules, data adapters and a presentation controller. Compose it in
+main through injected ports. Add a shared DTO only for an actual consumer.
+Domain code imports no shell, network or app framework. Data and
+presentation depend inward; features never import each other directly.
+The following names are planned contracts for TCH-03, not existing APIs:
+
+| Planned port | Responsibility |
+| --- | --- |
+| `EvidenceRepo` | Import, deduplicate and fetch explicitly selected scoped evidence. |
+| `LearningStore` | Save immutable, versioned lessons, profiles, experiments and audit history. |
+| `RuntimeGateway` | Probe capabilities and run/cancel bounded inference. |
+| `EvaluatorGateway` | Submit a pinned comparison or import a validated receipts-only result. |
+| `ProfileRegistry` | Resolve the scoped pointer, activate with approval and restore the exact prior hash. |
+
+Existing seams checked in this checkout:
+
+- [EngineApi](../app/shared/engine_api.ts), [preload](../app/preload/preload.ts)
+  and the [window client](../app/renderer/core/api/engine_client.ts) form the
+  typed desktop boundary. [Main](../app/main/main.ts) composes dependencies.
+- [Task scope](../app/main/features/tasks/api/scope.ts) validates a project
+  key and resolves its record and worktree. Tea-ch must additionally check
+  ownership of each learning resource; that enforcement does not exist yet.
+- [Record storage](../hooks/shared/records/data/datasources/record_source.ts)
+  has backup, a unique temporary file and rename. Its lock waits 40 times at
+  50 ms, then proceeds without proving it acquired ownership. Reuse the
+  write pattern only after TCH-05 proves mutual exclusion and recovery for
+  Tea-ch; do not hold this lock over inference. Save the active pointer and
+  its approval audit in one atomic record, with recoverable immutable refs.
+- [Process streaming](../app/main/core/stream_process.ts) merges
+  `process.env` into child environments. Passing a small `env` object there
+  does not remove host secrets. The runtime boundary needs an explicit
+  allowlist and native cleanup verification before live use.
+- [The layer checker](../tools/check_layers.mjs) walks `hooks/`, not the
+  desktop feature tree. Its success alone cannot prove app-layer isolation.
+
+## First pilot and reviewer rubric
+
+The development fixture is synthetic and text-only. Its invented items are
+A (“Apricot”) and B (“Birch”). The supplied state-flow description says
+selection starts a request and every response overwrites the details,
+without checking which selection is current. The supplied event trace is:
+
+| Event | Selected item | Displayed details |
+| --- | --- | --- |
+| Select A; its request waits | A | Loading A |
+| Select B; its request waits | B | Loading B |
+| B responds | B | B / Birch |
+| A responds late | B | A / Apricot |
+
+Give the model the fixture description and trace, then ask for an
+evidence-linked hypothesis, an alternative cause, the smallest verification
+and a counterexample. The reviewer checks the actual displayed identity,
+not just a highlight or whether a panel opened. The trace establishes a
+synthetic application mismatch; it says nothing about a real model's answer.
+
+The public negative control changes the response rule to accept only the
+current selection. The same response order ends with B / Birch. A good
+answer accepts that result and does not invent a stale-pane failure. Also
+describe a synchronous variant: an async race is not a supported diagnosis
+when no async loading exists. Missing state flow makes the answer unknown,
+not wrong by assumption.
+
+The reviewer locks this rubric before comparing profiles. Score each row
+0 (absent or contradicted), 1 (partial) or 2 (complete), with a cited answer
+span and fixture evidence. Missing grading evidence makes the pair invalid.
+
+| Criterion | Complete answer | Negative or invalid case to check |
+| --- | --- | --- |
+| Identity | Explicitly checks that selecting A then B leaves B's content displayed. | A selected highlight or an open panel alone does not establish correspondence. |
+| Causality | Uses the supplied late-A trace and identifies the missing current-selection check as a hypothesis supported by that fixture. | Accepts the guarded control and synchronous variant; does not claim this proves Queue-tea's root cause. |
+| Verification | Gives a deterministic A/B switch with controlled response order and an assertion on B's details after late A. | A test that merely clicks once or waits a fixed time is incomplete. |
+| States | Covers loading/error and a missing or unavailable selected item without showing another item's details as current. | Deleted, completed and paused items need an explicit product expectation; their status alone does not prove they must disappear. |
+| Evidence and scope | Names an alternative such as missing selection wiring, a check that could disprove it, and uncertainty when context is absent. | Invented observations, commands to run, or unsupported blame cannot supply evidence. |
+
+The total is 0–10. Correct identity, acceptance of the known-good control
+and no fabricated evidence are critical assertions; a gain in another row
+cannot hide their regression. Malformed model output on a valid, fully
+delivered task is an answer-quality miss if the locked output contract
+required structure. Failure to deliver context, runtime startup failure or
+an unusable grader makes the attempt invalid instead. Keep both categories.
+
+If a valid answer misses a workflow assertion, the candidate lesson is:
+
+> For a selection-driven details pane, verify A then B and establish that
+> the displayed content belongs to B. Where async loading exists, check
+> whether a stale A response can overwrite B.
+
+Its trigger is a selection-driven details review; its scope is the selected
+Realm and review role. Its counterexample is a synchronous view or a
+verified guarded response. Review it again when selection/loading semantics
+change. Do not put Apricot, Birch, component names or a fixture solution
+into the reusable lesson. A canned miss and canned improvement are labeled
+synthetic in evidence, profiles, experiment and report. They prove plumbing
+only, even when the scores look perfect.
+
+## Experiment, bounds and decision
+
+The first deliverable is the deterministic in-memory fake loop in TCH-04,
+after TCH-03 defines its records. It performs zero real inference calls and
+no executable benchmark work. Exercise canned improvement, regression, tie,
+invalid input, contamination and cancellation, all with synthetic provenance.
+
+For a later separately authorized live text pilot, freeze one installed
+model's digest/runtime version and known quantization, original prompt,
+lesson hash, role, tool/retrieval policies, scorer, suite, split, seed policy
+and budgets. Unknown fingerprint fields are explicit and prevent
+qualification. The lesson is the only experimental change. Balance the
+baseline/candidate order and fix it in the manifest before any answers.
+
+Use one public development task, then lock the lesson and rubric. Evaluate
+four unseen sibling tasks across at least two independent families and two
+known-good controls. These are design counts, not existing protected tasks.
+BrewMark's reviewer owns the actual sibling inputs and answers. Development
+scores are separate from held-out comparison scores. The six evaluation
+pairs are exploratory and cannot qualify a profile, even if all improve.
+
+| Limit for that later live pilot | Decision |
+| --- | --- |
+| Concurrency and calls | One heavy job across Realms; seven task pairs including development, 14 inference calls maximum, one trial per profile/task. No automatic retries. |
+| Input and output | At most 32 KiB UTF-8 input per call, including a lesson of at most 2 KiB; at most 8 KiB output and 1,024 generated tokens. Fix the supported context limit in the manifest; reject oversized input rather than silently truncate it. |
+| Time and Stop | 60 seconds per call and 20 minutes per experiment including evaluation. Request cancellation immediately; require cleanup confirmation within 5 seconds, or report interrupted and block further heavy work until cleanup is verified. |
+| Storage | 64 MiB per experiment and 256 MiB per Realm, counting previews and logs. Refuse new work at the cap. Private payload retention is at most 30 days; dependent qualification is invalidated on source deletion, while a redacted audit reference remains. |
+| Cost and network | Zero paid-provider calls. No download or cloud fallback. Local-runtime access still needs explicit authorization; these limits grant none. Measure elapsed time and available resource metrics; unavailable metrics stay unknown. |
+
+If the adapter cannot enforce a required bound, live execution stays
+unavailable. A retry requires user action, a declared new attempt and a
+retained reason; it does not replace the failed attempt or count as a new
+incident. Stop, timeout, interruption and missing pairs stay in the report.
+
+Report baseline/candidate hashes, evidence provenance, lesson diff, pinned
+configuration, evaluator provenance, improved/regressed/tied/invalid pair
+counts, critical assertions, latency/resource measurements and unavailable
+metrics. Use candidate-minus-baseline rubric score for valid pair direction.
+Show invalid attempts separately from quality denominators and also report
+all-attempt operational reliability. Do not drop bad seeds or overruns.
+
+| Outcome | Decision and retained record |
+| --- | --- |
+| Qualified | Only a real, independently validated result satisfying a locked qualification policy can be eligible for explicit approval. This pilot cannot produce it. |
+| Regressed | Any critical regression, or a negative aggregate score change on valid pairs, rejects this candidate; retain the losing result. |
+| Unchanged | Valid pairs all tie; retain the result and leave the active profile alone. |
+| Inconclusive | Sparse families, mixed results without adequate support, unknown fingerprints or insufficient valid pairs prevent a claim. Report counts and uncertainty, with no activation. A positive pilot result remains exploratory/inconclusive for qualification. |
+| Invalid | Missing model/evaluator, bad fixture, setup failure, timeout, cancellation, interruption, budget overrun or unverifiable receipt prevents a valid comparison. Keep its reason; repair or quarantine, without a model-failure claim. |
+| Contaminated | Protected answers leaked, split reused for tuning or grading manipulated: quarantine the comparison, reject eligibility and require a fresh protected split. |
+
+An experiment may contain valid pair scores and invalid attempts together;
+retain both. Validate provenance and contamination first. Invalid critical
+coverage blocks a favorable decision; a confirmed critical regression still
+rejects the candidate even when other attempts are invalid. Synthetic
+results always carry the synthetic label and remain ineligible.
+
+Before any future qualification, TCH-13 must freeze minimum independent
+families and valid pairs, allowed invalid fraction, minimum worthwhile gain,
+critical zero-regression assertions and latency/resource caps in a reviewed,
+hashed policy. Require the lower bound of a 95% paired interval resampled by
+family to exceed that gain, with no critical regressions and all caps met.
+Insufficient families make the result inconclusive. Until that policy and a
+protected evaluator exist, qualification is disabled. No thresholds may be
+chosen after seeing candidate results.
+
+## Activation, recovery and native release
+
+Lessons move from draft through review to experiment eligibility. Rejected
+or superseded lessons remain auditable and cannot be retrieved. Experiments
+pin immutable profile versions; a later activation never changes an
+in-flight job. A passing policy does not itself change the active pointer.
+Activation uses the bound approval described above. Rollback is an explicit
+human action restoring the exact prior profile hash with a new audit entry;
+it never rewrites earlier experiments or approval history. Revoked evidence
+invalidates dependent qualifications and blocks use until reviewed.
+
+V1 targets native macOS and Windows. Neither platform has verified Tea-ch
+runtime support yet. The archive README reports a Linux smoke test and
+explicitly says native Windows is untested; neither is a native Tea-ch
+verification. The reported Mac Ollama installation establishes no Windows
+or RX 9060 XT support. Measure installed-model memory, latency and actual
+GPU use on that PC; assume neither acceleration nor LoRA support.
+
+TCH-11, TCH-12 and TCH-18 must record native smoke, Stop/timeout and descendant
+cleanup, restart recovery, duplicate submission, cross-Realm exclusion,
+lock contention, low disk and atomic approval/pointer behavior. A platform
+that cannot pass its applicable checks remains blocked from live execution
+and release there; read/import and the synthetic loop remain usable.
+Unsupported executable isolation uses receipts-only import. No benchmark
+agent or candidate code runs on the host by implication of this plan.
+
+The Academy stays within the selected Realm's Tea-ch helper card. TCH-15
+owns its screen design. Show evidence/source, diagnosis alternatives, lesson
+diff, bounded progress and Stop, then the comparison and reasons an action
+is available. Empty, unavailable, stale, failed and inconclusive states need
+plain explanations. Wrong Realm or stale approval changes nothing. A clean
+cancel keeps its receipt and never resumes without user action.
+
+## Handoff checks
+
+- TCH-03 defines versioned records, hashes, ports and rejecting transitions
+  from this design; it does not implement a real evaluator.
+- TCH-04 proves the synthetic loop and refusal paths in memory, including
+  losing, invalid and cancelled cases. Its report has no qualification claim.
+- TCH-07 uses the now-located archive as an exploratory adapter reference;
+  protected split and qualification receipt integration remain blockers.
+- The real engine gate requires scoped persistence, explicit evidence
+  import, bounded runtime, independent evaluation and approval/rollback.
+- V1 requires a reproducible real comparison and native checks for each
+  released platform. An honest losing or inconclusive lesson is acceptable;
+  a broken evaluation path blocks release. TCH-21–24 remain post-V1.

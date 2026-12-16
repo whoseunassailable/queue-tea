@@ -1,4 +1,5 @@
 import type { Host } from '../../../../../hooks/core/host/host'
+import { isProjectKey } from '../../../../../hooks/shared/records/domain/services/realm_key'
 import { sessionsRepositoryImpl } from '../../../../../hooks/shared/sessions/data/repositories/sessions_repository_impl'
 import type { ProjectRow, ProjectView, Reply } from '../../../../shared/engine_api'
 import { projectsFolder } from '../../../core/constants'
@@ -11,9 +12,7 @@ import { rowOf, viewOf } from '../domain/project_views'
 
 export type ProjectsDeps = { host: Host; home: string; now: () => number; log: Logger }
 
-const KEY = /^[^./\\][^/\\]*-[0-9a-f]{6}$/
-
-export const isProjectKey = (key: unknown): key is string => typeof key === 'string' && KEY.test(key)
+export { isProjectKey }
 
 export const listProjects = (d: ProjectsDeps): Promise<Reply<ProjectRow[]>> =>
   reply(d.log, MESSAGES.listProjects, async () => {

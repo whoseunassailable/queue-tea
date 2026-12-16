@@ -41,7 +41,7 @@ hooks/
 
 ## 2. Rules
 
-1. **Dependencies point inwards.** `presentation` and `data` depend on `domain`; `domain` depends on nothing. No Claude Code, files or processes in `domain`.
+1. **Dependencies point inwards.** `presentation` and `data` depend on `domain`; `domain` depends on nothing. No Claude Code, files or processes in `domain`, and no node built-ins or packages: a `domain` file imports only relative paths, even for a type, and `tools/check_layers.mjs` fails on any other import.
 2. **Views, controllers and `app/` never touch `data/`.** No Claude Code file or process call, no `*Impl`, outside `data/`, `core/` and the providers files. `app/` and `register.tsx` reach data through a providers file too.
 3. **A feature never imports another feature.** What two features need moves to `shared/<resource>/`. Only `app/` and `register.tsx` put features together. `shared/` may use other `shared/` resources and `core/`, never a feature. `core/` imports nothing from `features/` or `app/`, and from `shared/` only entity types.
 4. **Use cases don't touch view state.** They return what happened; the controller turns it into what the user sees.
@@ -122,6 +122,7 @@ If git isn't clear, "Starting a task" comes back with the reason, nothing is cla
 | `commit_guard` | refusing Claude's commits and pushes, and the warning when one appears anyway | `guard.ts`; `flow.ts`: `commitWarning` |
 | `tea_cup` | the cup and its mood, the status line | `ui/cup.ts`, `ui/teacup.tsx`, `statusText` from `ui/status.ts`, `readCup` and `refreshStatus` from `ports.ts` |
 | `settings` | the Settings view | the Settings view in `ui/menu.tsx` |
+| `teach` | Tea-ch's versioned records, their content hashes and allowed transitions, and its ports; only `domain/` so far ([tea-ch-architecture.md](tea-ch-architecture.md)) | new with Tea-ch (TCH-03) |
 
 `queue` and `task_cycle` are one feature because they can't be two: the Backlog and Current views share Blocked…, Part of… and the active feature, and filing a task can start it.
 
@@ -129,7 +130,7 @@ If git isn't clear, "Starting a task" comes back with the reason, nothing is cla
 
 | Resource | What it holds | Came from |
 |---|---|---|
-| `shared/records/` | the JSON records, our database: the queue's basic rules, the records repository, the file data source (lock, `.bak`, carry-over), finding the project a session is in, and the controller that loads, changes and restores the record | `record.ts`, `queue.ts`; `flow.ts`: `change`, `markUnreadable`; `actions.ts`: `loadRecord`; `session.ts`: the reads in `loadContext` |
+| `shared/records/` | the JSON records, our database: the queue's basic rules, the records repository, the file data source (lock, `.bak`, carry-over), finding the project a session is in, the Realm key's format (`isProjectKey`, which the app's projects API re-exports and Tea-ch checks records with), and the controller that loads, changes and restores the record | `record.ts`, `queue.ts`; `isProjectKey` from the app's `projects_api.ts`; `flow.ts`: `change`, `markUnreadable`; `actions.ts`: `loadRecord`; `session.ts`: the reads in `loadContext` |
 | `shared/backlog/` | ranking, the ★, blocking rules, families of tasks | `plan.ts`, `family.ts` |
 | `shared/git/` | git facts, branches, diffs, the hold reason, branch names | `git.ts` |
 | `shared/assistant/` | Claude Code as a helper: the repository for forking, clearing and submitting; the fresh conversation; writing a handoff note | `flow.ts`: `checkNow`, `freshConversation`, `isStartingFresh`, `writeHandoff` |
@@ -159,7 +160,7 @@ If git isn't clear, "Starting a task" comes back with the reason, nothing is cla
 
 The workspace app (`app/`, specified in `workspace-app.md`) takes the same shape on both sides, and uses the mod's `domain` folders and its git and record data as its engine.
 
-[Tea-ch architecture and first pilot](tea-ch-architecture.md) records the planned learning boundary, synthetic pilot and approval rules. Tea-ch is a design at this stage; its runtime and evaluator adapters are not implemented.
+[Tea-ch architecture and first pilot](tea-ch-architecture.md) records the planned learning boundary, synthetic pilot and approval rules. Tea-ch's only code is its domain in `hooks/features/teach/domain/`: records, hashes, transitions and ports. Its runtime and evaluator adapters are not implemented.
 
 ```mermaid
 flowchart LR

@@ -1,0 +1,17 @@
+import type { Kind } from './records'
+
+// Why Tea-ch refused a record or an action. Codes only: the words a person
+// reads come from the presentation's text file.
+export type TeachError =
+  | { code: 'unknown_version'; kind: Kind; found: unknown }
+  | { code: 'missing_realm' }
+  | { code: 'wrong_realm'; found: string }
+  | { code: 'invalid_field'; field: string }
+  | { code: 'not_json'; path: string }
+  | { code: 'hash_mismatch'; found: unknown }
+  | { code: 'unsupported_action'; kind: Kind; action: string }
+  | { code: 'illegal_transition'; kind: Kind; action: string; from: string }
+
+export type Result<T> = { ok: true; value: T } | { ok: false; error: TeachError }
+
+export const fail = (error: TeachError): { ok: false; error: TeachError } => ({ ok: false, error })

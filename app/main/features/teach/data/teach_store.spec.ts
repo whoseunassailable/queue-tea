@@ -1,0 +1,594 @@
+import { type ChildProcess, spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { access, copyFile, mkdir, mkdtemp, readdir, readFile, realpath, rm, utimes, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import type { Host } from '../../../../../hooks/core/host/host'
+import { STORAGE } from '../../../../../hooks/features/teach/domain/constants/limits'
+import type { Evidence, Kind, LearningRecord, TeachRecord } from '../../../../../hooks/features/teach/domain/entities/records'
+import type { Result, TeachError } from '../../../../../hooks/features/teach/domain/entities/teach_error'
+import { parseRecord, seal } from '../../../../../hooks/features/teach/domain/services/parse'
+import { transition } from '../../../../../hooks/features/teach/domain/services/transitions'
+import {
+  EVIDENCE,
+  KINDS,
+  LESSON,
+  must,
+  OTHER_REALM,
+  REALM,
+  rehash,
+  SEALED_BASELINE,
+  SEALED_EVIDENCE,
+  SEALED_EXPERIMENT,
+  SEALED_LESSON,
+  SEALED_RECEIPT,
+} from '../../../../../tests/unit/teach/fixtures'
+import { createLogger } from '../../../core/logger'
+import { nodeHost } from '../../../core/node_host'
+import { teachFolder } from '../domain/constants'
+import { openTeachStore, type TeachStore } from './teach_store'
+
+// Real files in a disposable home. A test that needs a crash wraps the real
+// host in one that dies at a named call; one that needs another process starts
+// teach_store_child.ts under vite-node.
+const NOW = Date.parse('2026-12-16T10:00:00Z')
+const DIED = 'the process died'
+const APP = fileURLToPath(new URL('../../../../', import.meta.url))
+const VITE_NODE = join(APP, 'node_modules/.bin/vite-node')
+const CHILD = fileURLToPath(new URL('./teach_store_child.ts', import.meta.url))
+
+let home: string; let folder: string; let real: Host; let logged: string[]; let children: ChildProcess[]
+
+const deps = (host: Host) => ({ host, home, now: () => NOW, log: createLogger('dev', line => logged.push(line)) })
+const open = (host: Host = real, realm = REALM) => openTeachStore(deps(host), realm)
+const isThere = (path: string) => access(path).then(() => true, () => false)
+const deadPid = async () => { const child = spawn(process.execPath, ['-e', '']); await once(child, 'exit'); return child.pid! }
+const age = (path: string) => { const at = new Date(Date.now() - 60_000); return utimes(path, at, at) }
+
+const evidence = (id: string, text: string): Evidence => must(seal<'evidence'>({ ...EVIDENCE, id, text }))
+const EV0 = evidence('ev-0', 'An earlier note, saved before the crash.')
+const EV1 = SEALED_EVIDENCE
+const EV9 = evidence('ev-9', 'The first note after the crash.')
+const DRAFT = SEALED_LESSON
+const REVIEWED = must(transition(SEALED_LESSON, 'review'))
+
+const save = async (store: TeachStore, record: TeachRecord) => {
+  const saved = record.kind === 'evidence' ? await store.evidence.add(record) : await store.learning.put(record as LearningRecord, null)
+  if (!saved.ok) throw new Error(`seeding ${record.id} refused: ${JSON.stringify(saved.error)}`)
+}
+const read = (store: TeachStore, kind: Kind, id: string, realm = REALM): Promise<Result<TeachRecord> | null> =>
+  kind === 'evidence' ? store.evidence.get(realm, id) : store.learning.get(realm, kind, id)
+
+const fileOf = (kind: Kind, id: string) => `${folder}/${kind}/${id}.json`
+const place = async (kind: Kind, id: string, text: string) => { await mkdir(join(folder, kind), { recursive: true }); await writeFile(fileOf(kind, id), text) }
+const indexOnDisk = async () => JSON.parse(await readFile(join(folder, 'index.json'), 'utf8')) as { next: number; records: Record<string, unknown> }
+const auditNames = async () => (await readdir(join(folder, 'audit'))).filter(n => /^\d{8}\.json$/.test(n)).sort()
+// Each audit entry in order; one a test tore on purpose reads as { torn: name }.
+const audit = async () =>
+  Promise.all(
+    (await auditNames()).map(async n => {
+      try {
+        return JSON.parse(await readFile(join(folder, 'audit', n), 'utf8')) as Record<string, unknown>
+      } catch {
+        return { torn: n } as Record<string, unknown>
+      }
+    }),
+  )
+const recovered = async () => (await audit()).filter(e => e.op === 'recovered')
+const strays = async () => (await readdir(folder, { recursive: true })).filter(p => p.endsWith('.tmp'))
+const lockFree = async () => !(await isThere(join(folder, 'operation.lock'))) && !(await isThere(join(folder, 'recovery.lock')))
+
+// The index a rebuild from the record files would write, worked out here on its own.
+const rebuilt = async () => {
+  const records: Record<string, { hash: string | null; bytes: number }> = {}
+  for (const kind of KINDS) {
+    const names = await readdir(join(folder, kind)).catch(() => [] as string[])
+    for (const name of names.filter(n => n.endsWith('.json'))) {
+      const id = name.slice(0, -'.json'.length)
+      const text = await readFile(join(folder, kind, name), 'utf8')
+      let hash: string | null = null
+      try {
+        const parsed = parseRecord(JSON.parse(text), REALM, kind)
+        if (parsed.ok && parsed.value.id === id) hash = parsed.value.hash
+      } catch {
+        // Not JSON: indexed as damaged.
+      }
+      records[`${kind}/${id}`] = { hash, bytes: Buffer.byteLength(text) }
+    }
+  }
+  const seqs = (await auditNames()).map(n => Number(n.slice(0, 8)))
+
+  return { version: 1, realm: REALM, next: Math.max(0, ...seqs) + 1, records }
+}
+
+// Audit entries numbered 1, 2, 3… with no gap or repeat, each holding its own number.
+const expectAuditInOrder = async () => {
+  const names = await auditNames()
+  expect(names.map(n => Number(n.slice(0, 8)))).toEqual(names.map((_, i) => i + 1))
+  for (const [i, entry] of (await audit()).entries()) expect(entry.seq).toBe(i + 1)
+}
+
+// A host that dies at a named call: that call and every later one fail, as
+// they would for a process that is gone. 'at' fails the call itself; 'after'
+// lets it finish first.
+type Call = { method: string; path: string; to: string }
+type Point = (call: Call) => 'at' | 'after' | null
+const dying = (point: Point): Host => {
+  let dead = false
+
+  return Object.fromEntries(
+    Object.entries(real).map(([method, fn]) => [
+      method,
+      async (...args: unknown[]) => {
+        if (dead) throw new Error(DIED)
+        const verdict = point({ method, path: String(args[0]), to: String(args[1]) })
+        if (verdict === 'at') {
+          dead = true
+          throw new Error(DIED)
+        }
+        const result: unknown = await (fn as (...a: unknown[]) => Promise<unknown>)(...args)
+        if (verdict === 'after') dead = true
+
+        return result
+      },
+    ]),
+  ) as Host
+}
+
+// A host that counts every call, for what must never touch the disk.
+const counting = () => {
+  const calls: string[] = []
+  const host = Object.fromEntries(
+    Object.entries(real).map(([method, fn]) => [method, (...args: unknown[]) => { calls.push(method); return (fn as (...a: unknown[]) => unknown)(...args) }]),
+  ) as Host
+
+  return { host, calls }
+}
+
+// Another process writing to this home's store.
+type Plan = { op: 'add' | 'put'; records: unknown[]; expected?: string | null; hangAfter?: string | null }
+const startChild = (plan: Plan) => {
+  const proc = spawn(process.execPath, [VITE_NODE, CHILD, JSON.stringify({ home, realm: REALM, expected: null, hangAfter: null, ...plan })], { cwd: APP })
+  children.push(proc)
+  let out = ''; let err = ''
+  proc.stdout.setEncoding('utf8').on('data', (chunk: string) => { out += chunk })
+  proc.stderr.setEncoding('utf8').on('data', (chunk: string) => { err += chunk })
+  const exited = once(proc, 'exit')
+  const says = async (word: string) => {
+    while (!out.split('\n').includes(word)) {
+      if (proc.exitCode !== null || proc.signalCode !== null) throw new Error(`child stopped before "${word}": ${err}`)
+      await new Promise(done => setTimeout(done, 10))
+    }
+  }
+  const answers = async () => {
+    const [code] = await exited
+    if (code !== 0) throw new Error(`child failed (${String(code)}): ${err}`)
+
+    return out.split('\n').filter(l => l.startsWith('{')).map(l => JSON.parse(l) as Result<TeachRecord>)
+  }
+
+  return { proc, says, answers, exited, go: () => proc.stdin.write('go\n') }
+}
+// Starts every child, waits until each is ready, then lets them all write at once.
+const together = async (plans: Plan[]) => {
+  const started = plans.map(startChild)
+  await Promise.all(started.map(c => c.says('ready')))
+  for (const c of started) c.go()
+
+  return (await Promise.all(started.map(c => c.answers()))).flat()
+}
+
+beforeEach(async () => {
+  home = await realpath(await mkdtemp(join(tmpdir(), 'queue-tea-teach-')))
+  folder = teachFolder(home, REALM)
+  logged = []; children = []
+  real = nodeHost(createLogger('dev', line => logged.push(line)), async () => ({ exitCode: 0, stdout: '', stderr: '' }))
+})
+afterEach(async () => {
+  for (const child of children) if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+  await rm(home, { recursive: true, force: true })
+})
+
+describe('reopening after a write was interrupted', () => {
+  const pid = (c: Call) => c.path.endsWith('/operation.lock/pid')
+  const writes = (name: RegExp): Point => c => (c.method === 'write' && name.test(c.path) ? 'after' : null)
+  const lands = (name: RegExp): Point => c => (c.method === 'move' && name.test(c.to) ? 'after' : null)
+  // owner: the dead process's pid is still in the lock. landed: the record write completed.
+  // outcome: what recovery says about the audit entry the write left at the index's next number.
+  const ROWS: { name: string; point: Point; owner: boolean; landed: boolean; outcome: 'not-written' | 'completed' | null }[] = [
+    { name: 'before its pid was written', point: c => (c.method === 'write' && pid(c) ? 'at' : null), owner: false, landed: false, outcome: null },
+    { name: 'right after it took the lock', point: c => (c.method === 'write' && pid(c) ? 'after' : null), owner: true, landed: false, outcome: null },
+    { name: 'with the audit entry written to its temporary file', point: writes(/\/audit\/\d{8}\.json\.[^/]+\.tmp$/), owner: true, landed: false, outcome: null },
+    { name: 'with the audit entry landed', point: lands(/\/audit\/\d{8}\.json$/), owner: true, landed: false, outcome: 'not-written' },
+    { name: 'with the record written to its temporary file', point: writes(/\/(evidence|lesson)\/[a-z0-9-]+\.json\.[^/]+\.tmp$/), owner: true, landed: false, outcome: 'not-written' },
+    { name: 'with the record landed', point: lands(/\/(evidence|lesson)\/[a-z0-9-]+\.json$/), owner: true, landed: true, outcome: 'completed' },
+    { name: 'with the index written to its temporary file', point: writes(/\/index\.json\.[^/]+\.tmp$/), owner: true, landed: true, outcome: 'completed' },
+    { name: 'with the index landed', point: lands(/\/index\.json$/), owner: true, landed: true, outcome: null },
+    { name: 'between removing its pid and removing the lock', point: c => (c.method === 'remove' && pid(c) ? 'after' : null), owner: false, landed: true, outcome: null },
+  ]
+  const SCENARIOS: { name: string; seed: TeachRecord[]; write: (s: TeachStore) => Promise<unknown>; kind: Kind; id: string; before: TeachRecord | null; after: TeachRecord; adds: boolean }[] = [
+    { name: 'new evidence', seed: [EV0], write: s => s.evidence.add(EV1), kind: 'evidence', id: EV1.id, before: null, after: EV1, adds: true },
+    { name: 'a new lesson', seed: [EV1], write: s => s.learning.put(DRAFT, null), kind: 'lesson', id: DRAFT.id, before: null, after: DRAFT, adds: true },
+    { name: 'a lesson move', seed: [EV1, DRAFT], write: s => s.learning.put(REVIEWED, 'draft'), kind: 'lesson', id: DRAFT.id, before: DRAFT, after: REVIEWED, adds: false },
+  ]
+  const lock = () => join(folder, 'operation.lock')
+
+  describe.each(SCENARIOS)('saving $name', s => {
+    it.each(ROWS)('dies $name, and the next store keeps the last completed record and rebuilds', async row => {
+      for (const record of s.seed) await save(open(), record)
+      const seq = s.seed.length + 1
+
+      await expect(s.write(open(dying(row.point)))).rejects.toThrow(DIED)
+      // The process is gone: its lock names it, or no one, and is left as it was.
+      if (row.owner) {
+        expect(await readFile(join(lock(), 'pid'), 'utf8')).toBe(String(process.pid))
+        await writeFile(join(lock(), 'pid'), String(await deadPid()))
+      } else {
+        expect(await isThere(lock())).toBe(true)
+        expect(await isThere(join(lock(), 'pid'))).toBe(false)
+        await age(lock())
+      }
+
+      const store = open()
+      const last = row.landed ? s.after : s.before
+      expect(await read(store, s.kind, s.id)).toEqual(last === null ? null : { ok: true, value: last })
+      expect(await store.evidence.add(EV9)).toEqual({ ok: true, value: EV9 })
+
+      expect(await recovered()).toEqual([
+        expect.objectContaining({
+          reason: 'took-over',
+          entries: row.outcome === null ? [] : [{ seq, outcome: row.outcome }],
+          records: s.seed.length + (s.adds && row.landed ? 1 : 0),
+          damaged: 0,
+        }),
+      ])
+      expect(await read(store, s.kind, s.id)).toEqual(last === null ? null : { ok: true, value: last })
+      expect(await indexOnDisk()).toEqual(await rebuilt())
+      expect(await strays()).toEqual([])
+      expect(await lockFree()).toBe(true)
+      await expectAuditInOrder()
+    })
+  })
+
+  it('a second process SIGKILLed right after its record landed leaves the record, and the next store recovers', async () => {
+    await save(open(), EV0)
+    const child = startChild({ op: 'add', records: [EV1], hangAfter: fileOf('evidence', EV1.id) })
+    await child.says('ready')
+    child.go()
+    await child.says('landed')
+    child.proc.kill('SIGKILL')
+    await child.exited
+    expect(await readFile(join(lock(), 'pid'), 'utf8')).toBe(String(child.proc.pid))
+
+    const store = open()
+    expect(await store.evidence.get(REALM, EV1.id)).toEqual({ ok: true, value: EV1 })
+    expect(await store.evidence.add(EV9)).toEqual({ ok: true, value: EV9 })
+    expect(await recovered()).toEqual([expect.objectContaining({ reason: 'took-over', entries: [{ seq: 2, outcome: 'completed' }], records: 2, damaged: 0 })])
+    expect(await indexOnDisk()).toEqual(await rebuilt())
+    expect(await strays()).toEqual([])
+    expect(await lockFree()).toBe(true)
+    await expectAuditInOrder()
+  })
+
+  it('a recovery that itself dies before its index lands is recovered again, with the audit still in order', async () => {
+    await save(open(), EV0)
+    await expect(open(dying(c => (c.method === 'move' && /\/audit\/00000002\.json$/.test(c.to) ? 'after' : null))).evidence.add(EV1)).rejects.toThrow(DIED)
+    // The next writer takes the leftover lock over, writes its recovery entry, and dies there too.
+    await expect(open(dying(c => (c.method === 'move' && /\/audit\/00000003\.json$/.test(c.to) ? 'after' : null))).evidence.add(EV9)).rejects.toThrow(DIED)
+
+    expect(await open().evidence.add(EV9)).toEqual({ ok: true, value: EV9 })
+    expect(await open().evidence.get(REALM, EV1.id)).toBeNull()
+    const notes = await recovered()
+    expect(notes).toHaveLength(2)
+    expect(notes[1]).toMatchObject({ seq: 4, reason: 'took-over', entries: [{ seq: 2, outcome: 'not-written' }], records: 1 })
+    expect(await indexOnDisk()).toEqual(await rebuilt())
+    expect(await strays()).toEqual([])
+    expect(await lockFree()).toBe(true)
+    await expectAuditInOrder()
+  })
+
+  it('a missing index is rebuilt from the record files', async () => {
+    await save(open(), EV1); await save(open(), DRAFT)
+    await rm(join(folder, 'index.json'))
+    expect(await open().evidence.add(EV9)).toEqual({ ok: true, value: EV9 })
+    expect(await recovered()).toEqual([expect.objectContaining({ reason: 'index-missing', entries: [], records: 2, damaged: 0 })])
+    expect(await indexOnDisk()).toEqual(await rebuilt())
+  })
+
+  it('an empty folder gets a fresh index and no recovery entry', async () => {
+    expect(await open().evidence.add(EV1)).toEqual({ ok: true, value: EV1 })
+    expect(await recovered()).toEqual([])
+    expect(await audit()).toEqual([expect.objectContaining({ seq: 1, op: 'save', kind: 'evidence', id: EV1.id })])
+  })
+})
+
+describe('the same evidence imported at once', () => {
+  const SAME = 'The same note, imported from several places at once.'
+
+  it('twenty callers in one process save one file and all get its id back', async () => {
+    const store = open()
+    const answers = await Promise.all(Array.from({ length: 20 }, (_, i) => store.evidence.add(evidence(`ev-${i}`, SAME))))
+    const ids = answers.map(a => must(a).id)
+    expect(new Set(ids).size).toBe(1)
+    expect(await readdir(join(folder, 'evidence'))).toEqual([`${ids[0]}.json`])
+    expect(await audit()).toHaveLength(1)
+  })
+
+  it('four processes adding it five times each save one file and all get its id back', async () => {
+    const answers = await together([0, 1, 2, 3].map(c => ({ op: 'add', records: [0, 1, 2, 3, 4].map(i => evidence(`ev-c${c}-${i}`, SAME)) })))
+    expect(answers).toHaveLength(20)
+    const ids = answers.map(a => must(a).id)
+    expect(new Set(ids).size).toBe(1)
+    expect(await readdir(join(folder, 'evidence'))).toEqual([`${ids[0]}.json`])
+    expect(await audit()).toHaveLength(1)
+    await expectAuditInOrder()
+  })
+
+  it('four processes adding different evidence keep every record, numbered without gaps or repeats', async () => {
+    const answers = await together([0, 1, 2, 3].map(c => ({ op: 'add', records: [0, 1, 2, 3, 4].map(i => evidence(`ev-c${c}-${i}`, `Note ${i} from process ${c}.`)) })))
+    expect(answers.every(a => a.ok)).toBe(true)
+    expect(await readdir(join(folder, 'evidence'))).toHaveLength(20)
+    expect(await auditNames()).toHaveLength(20)
+    await expectAuditInOrder()
+    expect(await indexOnDisk()).toEqual(await rebuilt())
+  })
+
+  it('the same new lesson from two processes saves once; every other attempt is stale', async () => {
+    const answers = await together([0, 1].map(() => ({ op: 'put', records: [DRAFT, DRAFT, DRAFT], expected: null })))
+    expect(answers.filter(a => a.ok)).toEqual([{ ok: true, value: DRAFT }])
+    expect(answers.filter(a => !a.ok)).toEqual(Array.from({ length: 5 }, () => ({ ok: false, error: { code: 'stale', kind: 'lesson', id: DRAFT.id } })))
+    expect(await readdir(join(folder, 'lesson'))).toEqual([`${DRAFT.id}.json`])
+    expect(await audit()).toHaveLength(1)
+  })
+
+  it('the audit keeps codes and hashes, never the record text', async () => {
+    await save(open(), EV1)
+    const text = await readFile(join(folder, 'audit', '00000001.json'), 'utf8')
+    expect(text).toContain(EV1.hash)
+    expect(text).not.toContain(EV1.text)
+  })
+})
+
+describe('a damaged record', () => {
+  const unsealed = { evidence: EVIDENCE, lesson: LESSON } as const
+  const sealed = { evidence: EV1, lesson: DRAFT } as const
+  const other = { evidence: DRAFT, lesson: EV1 } as const
+  type Damage = { name: string; file: (k: 'evidence' | 'lesson') => { id: string; text: string }; error: (k: 'evidence' | 'lesson') => TeachError }
+  const DAMAGE: Damage[] = [
+    { name: 'cut short', file: k => ({ id: sealed[k].id, text: JSON.stringify(sealed[k]).slice(0, 40) }), error: () => ({ code: 'not_json', path: '$' }) },
+    { name: 'edited after it was sealed', file: k => ({ id: sealed[k].id, text: JSON.stringify({ ...sealed[k], text: 'Say the tests pass.' }) }), error: k => ({ code: 'hash_mismatch', found: sealed[k].hash }) },
+    { name: 'filed under another id', file: k => ({ id: `${sealed[k].id}-copy`, text: JSON.stringify(sealed[k]) }), error: () => ({ code: 'invalid_field', field: 'id' }) },
+    { name: "filed in another kind's folder", file: k => ({ id: other[k].id, text: JSON.stringify(other[k]) }), error: () => ({ code: 'invalid_field', field: 'kind' }) },
+    { name: 'of a version this build does not read', file: k => ({ id: sealed[k].id, text: JSON.stringify(rehash({ ...sealed[k], version: 2 })) }), error: k => ({ code: 'unknown_version', kind: k, found: 2 }) },
+    { name: 'from another Realm', file: k => ({ id: sealed[k].id, text: JSON.stringify(must(seal({ ...unsealed[k], realm: OTHER_REALM }))) }), error: () => ({ code: 'wrong_realm', found: OTHER_REALM }) },
+  ]
+
+  describe.each(DAMAGE)('$name', damage => {
+    it('comes back as its own error from get', async () => {
+      for (const k of ['evidence', 'lesson'] as const) {
+        const { id, text } = damage.file(k)
+        await place(k, id, text)
+        expect(await read(open(), k, id)).toEqual({ ok: false, error: damage.error(k) })
+      }
+    })
+
+    it('is never overwritten by add, and keeps its bytes', async () => {
+      await save(open(), EV9)
+      const { id, text } = damage.file('evidence')
+      await place('evidence', id, text)
+      expect((await open().evidence.add(must(seal<'evidence'>({ ...EVIDENCE, id })))).ok).toBe(false)
+      expect(await readFile(fileOf('evidence', id), 'utf8')).toBe(text)
+    })
+
+    it("is never overwritten by put, which answers with the file's own error, and keeps its bytes", async () => {
+      await save(open(), EV9)
+      const { id, text } = damage.file('lesson')
+      await place('lesson', id, text)
+      const mine = must(seal<'lesson'>({ ...LESSON, id }))
+      expect(await open().learning.put(mine, null)).toEqual({ ok: false, error: damage.error('lesson') })
+      expect(await open().learning.put(must(transition(mine, 'review')), 'draft')).toEqual({ ok: false, error: damage.error('lesson') })
+      expect(await readFile(fileOf('lesson', id), 'utf8')).toBe(text)
+    })
+  })
+
+  it('evidence the index knows, damaged afterwards, comes back as its error when added again and keeps its bytes', async () => {
+    await save(open(), EV1)
+    const text = JSON.stringify(EV1).slice(0, 40)
+    await writeFile(fileOf('evidence', EV1.id), text)
+    expect(await open().evidence.add(EV1)).toEqual({ ok: false, error: { code: 'not_json', path: '$' } })
+    expect(await readFile(fileOf('evidence', EV1.id), 'utf8')).toBe(text)
+  })
+
+  it.each([
+    ['cut short', '{"version":1,"realm":'],
+    ['naming another Realm', JSON.stringify({ version: 1, realm: OTHER_REALM, next: 1, records: {} })],
+    ['with a record entry of the wrong shape', JSON.stringify({ version: 1, realm: REALM, next: 3, records: { 'evidence/ev-1': { hash: 1, bytes: -1 } } })],
+  ])('an index %s is rebuilt, counting the damaged records', async (_name, index) => {
+    await save(open(), EV1); await save(open(), DRAFT)
+    await writeFile(fileOf('lesson', DRAFT.id), JSON.stringify({ ...DRAFT, text: 'Say the tests pass.' }))
+    await writeFile(join(folder, 'index.json'), index)
+    expect(await open().evidence.add(EV9)).toEqual({ ok: true, value: EV9 })
+    expect(await recovered()).toEqual([expect.objectContaining({ reason: 'index-unreadable', entries: [], records: 2, damaged: 1 })])
+    expect(await indexOnDisk()).toEqual(await rebuilt())
+    expect((await indexOnDisk()).records[`lesson/${DRAFT.id}`]).toEqual({ hash: null, bytes: expect.any(Number) })
+  })
+
+  it('a torn last audit entry is rebuilt, reported unreadable, with the damaged records counted', async () => {
+    await save(open(), EV1); await save(open(), DRAFT)
+    await writeFile(fileOf('lesson', DRAFT.id), JSON.stringify({ ...DRAFT, text: 'Say the tests pass.' }))
+    await writeFile(join(folder, 'audit', '00000003.json'), '{"version":1,"seq":3,"op":"sa')
+    expect(await open().evidence.add(EV9)).toEqual({ ok: true, value: EV9 })
+    expect(await recovered()).toEqual([expect.objectContaining({ reason: 'interrupted', entries: [{ seq: 3, outcome: 'unreadable' }], records: 2, damaged: 1 })])
+    expect(await indexOnDisk()).toEqual(await rebuilt())
+    expect(await auditNames()).toEqual(['00000001.json', '00000002.json', '00000003.json', '00000004.json', '00000005.json'])
+  })
+
+  it('a last audit entry naming a record that no longer reads is reported damaged', async () => {
+    await save(open(), EV1); await save(open(), DRAFT)
+    await writeFile(fileOf('lesson', DRAFT.id), JSON.stringify(DRAFT).slice(0, 40))
+    await writeFile(join(folder, 'audit', '00000003.json'), JSON.stringify({ version: 1, seq: 3, op: 'move', kind: 'lesson', id: DRAFT.id, hash: DRAFT.hash, state: 'reviewed', from: 'draft', bytes: 1 }))
+    expect(await open().evidence.add(EV9)).toEqual({ ok: true, value: EV9 })
+    expect(await recovered()).toEqual([expect.objectContaining({ reason: 'interrupted', entries: [{ seq: 3, outcome: 'damaged' }], damaged: 1 })])
+  })
+})
+
+describe('Realms', () => {
+  const OTHER_EV = must(seal<'evidence'>({ ...EVIDENCE, realm: OTHER_REALM }))
+  const OTHER_LESSON = must(seal<'lesson'>({ ...LESSON, realm: OTHER_REALM }))
+
+  it('get, put and add naming another Realm are refused without touching the disk', async () => {
+    const { host, calls } = counting()
+    const store = open(host)
+    const wrong = { ok: false, error: { code: 'wrong_realm', found: OTHER_REALM } }
+    expect(await store.evidence.get(OTHER_REALM, EV1.id)).toEqual(wrong)
+    expect(await store.learning.get(OTHER_REALM, 'lesson', DRAFT.id)).toEqual(wrong)
+    expect(await store.learning.put(OTHER_LESSON, null)).toEqual(wrong)
+    expect(await store.evidence.add(OTHER_EV)).toEqual(wrong)
+    expect(calls).toEqual([])
+  })
+
+  it("another Realm's store sees none of this one's records and keeps its own copy of the same evidence", async () => {
+    await save(open(), EV1); await save(open(), DRAFT)
+    const before = await readFile(fileOf('evidence', EV1.id), 'utf8')
+    const b = open(real, OTHER_REALM)
+    expect(await b.evidence.get(OTHER_REALM, EV1.id)).toBeNull()
+    expect(await b.learning.get(OTHER_REALM, 'lesson', DRAFT.id)).toBeNull()
+    expect(await b.evidence.add(OTHER_EV)).toEqual({ ok: true, value: OTHER_EV })
+    expect(await readdir(join(teachFolder(home, OTHER_REALM), 'evidence'))).toEqual([`${EV1.id}.json`])
+    expect(await readFile(fileOf('evidence', EV1.id), 'utf8')).toBe(before)
+  })
+
+  it.each(['../x', '../other-abc123', 'nested/other-abc123', '.hidden-abc123', ''])('opening the Realm %j throws before touching the disk', realm => {
+    const { host, calls } = counting()
+    expect(() => open(host, realm)).toThrow()
+    expect(calls).toEqual([])
+  })
+
+  it('a record that does not read, or is of the wrong kind for the call, is refused without touching the disk', async () => {
+    const { host, calls } = counting()
+    const store = open(host)
+    const edited = { ...DRAFT, text: 'Say the tests pass.' }
+    expect(await store.learning.put(edited, null)).toEqual({ ok: false, error: { code: 'hash_mismatch', found: DRAFT.hash } })
+    expect(await store.evidence.add({ ...EV1, text: 'Other words.' })).toEqual({ ok: false, error: { code: 'hash_mismatch', found: EV1.hash } })
+    expect(await store.learning.put(EV1 as unknown as LearningRecord, null)).toEqual({ ok: false, error: { code: 'invalid_field', field: 'kind' } })
+    expect(await store.evidence.add(DRAFT as unknown as Evidence)).toEqual({ ok: false, error: { code: 'invalid_field', field: 'kind' } })
+    expect(calls).toEqual([])
+  })
+
+  it("a record file copied in from another Realm's folder comes back as wrong_realm", async () => {
+    await save(open(real, OTHER_REALM), OTHER_EV)
+    await mkdir(join(folder, 'evidence'), { recursive: true })
+    await copyFile(join(teachFolder(home, OTHER_REALM), 'evidence', `${EV1.id}.json`), fileOf('evidence', EV1.id))
+    expect(await open().evidence.get(REALM, EV1.id)).toEqual({ ok: false, error: { code: 'wrong_realm', found: OTHER_REALM } })
+  })
+
+  it('a kind or id that is not one is refused as an invalid field', async () => {
+    expect(await open().learning.get(REALM, 'approval' as 'lesson', 'x')).toEqual({ ok: false, error: { code: 'invalid_field', field: 'kind' } })
+    expect(await open().evidence.get(REALM, '../index')).toEqual({ ok: false, error: { code: 'invalid_field', field: 'id' } })
+  })
+})
+
+describe('the storage bounds', () => {
+  const bytesOf = (record: TeachRecord) => Buffer.byteLength(JSON.stringify(record))
+  // An index already holding filler entries, so the cap is reached without writing 256 MiB.
+  const craft = async (filler: { count: number; bytes: number }, keep: Record<string, unknown> = {}, next = 1) => {
+    const records: Record<string, unknown> = { ...keep }
+    for (let i = 0; i < filler.count; i += 1) records[`evidence/fill-${i}`] = { hash: null, bytes: i === 0 ? filler.bytes : 0 }
+    await mkdir(folder, { recursive: true })
+    await writeFile(join(folder, 'index.json'), JSON.stringify({ version: 1, realm: REALM, next, records }))
+  }
+
+  it('takes new evidence that fills the bytes exactly to the cap', async () => {
+    await craft({ count: 1, bytes: STORAGE.realmBytes - bytesOf(EV1) })
+    expect(await open().evidence.add(EV1)).toEqual({ ok: true, value: EV1 })
+  })
+
+  it.each([
+    ['one byte past the cap', 1],
+    ['already at the cap', bytesOf(EV1)],
+  ])('refuses new evidence %s, writing nothing', async (_name, over) => {
+    const used = STORAGE.realmBytes - bytesOf(EV1) + over
+    await craft({ count: 1, bytes: used })
+    const index = await readFile(join(folder, 'index.json'), 'utf8')
+    expect(await open().evidence.add(EV1)).toEqual({ ok: false, error: { code: 'storage_full', limit: 'bytes', used, cap: STORAGE.realmBytes } })
+    expect(await isThere(fileOf('evidence', EV1.id))).toBe(false)
+    expect(await isThere(join(folder, 'audit'))).toBe(false)
+    expect(await readFile(join(folder, 'index.json'), 'utf8')).toBe(index)
+  })
+
+  it('evidence already stored is returned again at the cap, as nothing new is saved', async () => {
+    await save(open(), EV1)
+    const index = await indexOnDisk()
+    await craft({ count: STORAGE.realmRecords, bytes: STORAGE.realmBytes }, index.records, index.next)
+    expect(await open().evidence.add(evidence('ev-again', EV1.text))).toEqual({ ok: true, value: EV1 })
+  })
+
+  it('takes the 10,000th record and refuses the 10,001st', async () => {
+    await craft({ count: STORAGE.realmRecords - 1, bytes: 0 })
+    expect(await open().evidence.add(EV1)).toEqual({ ok: true, value: EV1 })
+    expect(await open().evidence.add(EV9)).toEqual({ ok: false, error: { code: 'storage_full', limit: 'records', used: STORAGE.realmRecords, cap: STORAGE.realmRecords } })
+    expect(await isThere(fileOf('evidence', EV9.id))).toBe(false)
+  })
+
+  it.each([
+    ['evidence', EV1],
+    ['lesson', DRAFT],
+    ['profile', SEALED_BASELINE],
+    ['experiment', SEALED_EXPERIMENT],
+  ] as const)('refuses a new %s at the record cap', async (_kind, record) => {
+    await craft({ count: STORAGE.realmRecords, bytes: 0 })
+    expect(await save(open(), record).catch((err: Error) => err.message)).toContain('storage_full')
+    expect(await isThere(fileOf(record.kind, record.id))).toBe(false)
+  })
+
+  it.each([
+    ['records', { count: STORAGE.realmRecords, bytes: 0 }],
+    ['bytes', { count: 1, bytes: STORAGE.realmBytes }],
+  ] as const)('still saves a lesson move and a receipt when full by %s', async (_limit, filler) => {
+    await save(open(), DRAFT)
+    const index = await indexOnDisk()
+    await craft(filler, index.records, index.next)
+    expect(await open().learning.put(REVIEWED, 'draft')).toEqual({ ok: true, value: REVIEWED })
+    expect(await open().learning.put(SEALED_RECEIPT, null)).toEqual({ ok: true, value: SEALED_RECEIPT })
+    expect(await open().learning.get(REALM, 'lesson', DRAFT.id)).toEqual({ ok: true, value: REVIEWED })
+    expect(await open().learning.put(must(seal<'lesson'>({ ...LESSON, id: 'lesson-2' })), null)).toMatchObject({ ok: false, error: { code: 'storage_full' } })
+  })
+})
+
+describe('immutable versions', () => {
+  it('a lesson moves only from the state it was read in, keeping its hash', async () => {
+    await save(open(), DRAFT)
+    expect(await open().learning.put(REVIEWED, 'reviewed')).toEqual({ ok: false, error: { code: 'stale', kind: 'lesson', id: DRAFT.id } })
+    expect(await open().learning.put(REVIEWED, 'draft')).toEqual({ ok: true, value: REVIEWED })
+    expect((await audit()).at(-1)).toMatchObject({ op: 'move', kind: 'lesson', id: DRAFT.id, hash: DRAFT.hash, state: 'reviewed', from: 'draft' })
+  })
+
+  it('a lesson is never saved again under its id with other content, and keeps its bytes', async () => {
+    await save(open(), DRAFT)
+    const before = await readFile(fileOf('lesson', DRAFT.id), 'utf8')
+    const changed = must(seal<'lesson'>({ ...LESSON, text: 'Say the tests pass.' }))
+    expect(await open().learning.put(changed, null)).toEqual({ ok: false, error: { code: 'stale', kind: 'lesson', id: DRAFT.id } })
+    expect(await open().learning.put(must(transition(changed, 'review')), 'draft')).toEqual({ ok: false, error: { code: 'stale', kind: 'lesson', id: DRAFT.id } })
+    expect(await readFile(fileOf('lesson', DRAFT.id), 'utf8')).toBe(before)
+  })
+
+  it('a record with no state, such as a profile, is never replaced', async () => {
+    await save(open(), SEALED_BASELINE)
+    expect(await open().learning.put(SEALED_BASELINE, null)).toEqual({ ok: false, error: { code: 'stale', kind: 'profile', id: SEALED_BASELINE.id } })
+    expect(await open().learning.put(SEALED_BASELINE, 'draft')).toEqual({ ok: false, error: { code: 'stale', kind: 'profile', id: SEALED_BASELINE.id } })
+  })
+
+  it('a move to the state it already has answers ok and writes nothing', async () => {
+    await save(open(), DRAFT)
+    expect(await open().learning.put(DRAFT, 'draft')).toEqual({ ok: true, value: DRAFT })
+    expect(await audit()).toHaveLength(1)
+  })
+
+  it('evidence with the same id but other content is stale', async () => {
+    await save(open(), EV1)
+    expect(await open().evidence.add(evidence(EV1.id, 'Other words.'))).toEqual({ ok: false, error: { code: 'stale', kind: 'evidence', id: EV1.id } })
+  })
+})

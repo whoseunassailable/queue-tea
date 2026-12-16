@@ -33,3 +33,7 @@ export const BUDGET_CAPS = {
   callMs: 60_000,
   totalMs: 1_200_000,
 }
+
+// What one Realm's store holds before it refuses new work. The record cap
+// bounds the index, which is rewritten whole on each write, and a rebuild.
+export const STORAGE = { realmBytes: 268_435_456, realmRecords: 10_000 }

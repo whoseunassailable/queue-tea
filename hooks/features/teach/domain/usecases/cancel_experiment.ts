@@ -1,5 +1,5 @@
 import type { Experiment } from '../entities/records'
-import { fail, type Result } from '../entities/teach_error'
+import type { Result } from '../entities/teach_error'
 import type { LearningStore } from '../repositories/learning_store'
 import type { RuntimeGateway } from '../repositories/runtime_gateway'
 import { transition } from '../services/transitions'
@@ -14,7 +14,6 @@ export const cancelExperimentUseCase = async (d: CancelDeps, experiment: Experim
   if (!cancelled.ok) return cancelled
   const next = (await d.runtime.cancel(experiment.id)) === 'stopped' ? cancelled : transition(experiment, 'interrupt')
   if (!next.ok) return next
-  if ((await d.store.put(next.value, experiment.state)) === 'stale') return fail({ code: 'stale', kind: 'experiment', id: experiment.id })
 
-  return next
+  return d.store.put(next.value, experiment.state)
 }

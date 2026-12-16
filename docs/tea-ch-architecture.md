@@ -1,9 +1,10 @@
 # Tea-ch architecture and first pilot
 
 Decision record for TCH-02 (`t-5efab375`), 2026-12-16. Prepared by codex.
-This records the design for TCH-03 onward. Tea-ch's only code in this
-checkout is the TCH-03 domain; see [Records, hashes and ports
-(TCH-03)](#records-hashes-and-ports-tch-03). This record authorizes no
+This records the design for TCH-03 onward. Tea-ch's code in this checkout
+is the domain from TCH-03 and TCH-04 and the on-disk store from TCH-05; see
+[Records, hashes and ports (TCH-03)](#records-hashes-and-ports-tch-03) and
+the sections after it. This record authorizes no
 model calls, downloads, training, activation or production routing.
 
 ## Ground and evidence
@@ -113,12 +114,14 @@ Domain code imports only relative paths: no shell, network, app framework,
 node built-in or package, and `tools/check_layers.mjs` fails on one. Data and
 presentation depend inward; features never import each other directly.
 TCH-03 defines these ports in `hooks/features/teach/domain/repositories/`.
-Nothing implements them yet:
+TCH-05 implements `EvidenceRepo` and `LearningStore` on disk, in
+[the Tea-ch store](../app/main/features/teach/data/teach_store.ts); nothing
+implements the other three yet:
 
 | Port | Responsibility |
 | --- | --- |
-| `EvidenceRepo` | Import, deduplicate and fetch explicitly selected scoped evidence. Adding evidence whose Realm and hash are already stored returns the stored record. |
-| `LearningStore` | Save and fetch immutable, versioned lessons, profiles, experiments and receipts. A save names the state it read (`null` for a new id); anything else comes back `stale`. Audit history is not in the port yet. |
+| `EvidenceRepo` | Import, deduplicate and fetch explicitly selected scoped evidence. Adding evidence whose Realm and hash are already stored returns the stored record. `add` returns a Result; its errors are the store's own, such as `stale` for an id another record holds and `storage_full`. |
+| `LearningStore` | Save and fetch immutable, versioned lessons, profiles, experiments and receipts. A save names the state it read (`null` for a new id) and returns a Result: the record, the store's `stale` error when the stored state differs, or `storage_full` when the Realm is at its cap. The store writes an audit entry for every change, but the port has no call that reads them. |
 | `RuntimeGateway` | Probe installed models and run/cancel bounded inference. Cancel takes the run's id; `unconfirmed` means cleanup wasn't verified, which blocks further heavy work. |
 | `EvaluatorGateway` | Submit a pinned experiment and fetch its receipts. Replies are untrusted values the use case reads with `parseRecord`. |
 | `ProfileRegistry` | Resolve the scoped pointer, activate with approval and restore the exact prior hash. A move names the pointer it read; if the pointer has changed, the move comes back `stale` and changes nothing. |
@@ -130,13 +133,20 @@ Existing seams checked in this checkout:
   typed desktop boundary. [Main](../app/main/main.ts) composes dependencies.
 - [Task scope](../app/main/features/tasks/api/scope.ts) validates a project
   key and resolves its record and worktree. Tea-ch must additionally check
-  ownership of each learning resource; that enforcement does not exist yet.
+  ownership of each learning resource. The TCH-05 store refuses another
+  Realm's records, but nothing in main resolves the Realm for a Tea-ch
+  request yet.
 - [Record storage](../hooks/shared/records/data/datasources/record_source.ts)
   has backup, a unique temporary file and rename. Its lock waits 40 times at
-  50 ms, then proceeds without proving it acquired ownership. Reuse the
-  write pattern only after TCH-05 proves mutual exclusion and recovery for
-  Tea-ch; do not hold this lock over inference. Save the active pointer and
-  its approval audit in one atomic record, with recoverable immutable refs.
+  50 ms, then proceeds without proving it acquired ownership. Tea-ch does
+  not use that lock, and it is unchanged. Tea-ch uses the branch lock, which
+  TCH-05 moved into [the folder lock](../app/main/core/folder_lock.ts) with
+  three fixes: a lock with no readable owner 10 s after its last change
+  counts as dead, a lock naming this process's pid that this process doesn't
+  hold is a leftover and is taken over, and a recovery lock left for 10 s is
+  cleared. Branches still refuse at once; Tea-ch waits up to 2 s. Do not
+  hold the lock over inference. Save the active pointer and its approval
+  audit in one atomic record, with recoverable immutable refs.
 - [Process streaming](../app/main/core/stream_process.ts) merges
   `process.env` into child environments. Passing a small `env` object there
   does not remove host secrets. The runtime boundary needs an explicit
@@ -148,8 +158,8 @@ Existing seams checked in this checkout:
 
 The domain is in `hooks/features/teach/domain/`: the records and errors in
 `entities/`, the limits in `constants/limits.ts`, the rules in `services/`
-and the five ports above in `repositories/`. It has no use cases, data
-adapters or screens. TCH-04 fakes the ports in memory for the synthetic
+and the five ports above in `repositories/`. Its use cases are in
+`usecases/` (TCH-04); it has no data adapters or screens. TCH-04 fakes the ports in memory for the synthetic
 loop; TCH-05 implements evidence and learning storage, TCH-07 the
 evaluator's receipts, TCH-11 the local runtime and TCH-14 approval and the
 pointer.
@@ -306,6 +316,141 @@ observed with or without a new hash, naming another experiment or manifest,
 from another Realm, or not a record) is refused. The candidate builder,
 evidence import and diagnosis are still canned here; TCH-06, TCH-08 and
 TCH-10 replace them.
+
+## Scoped storage (TCH-05)
+
+`openTeachStore(deps, realm)` in
+[`teach_store.ts`](../app/main/features/teach/data/teach_store.ts) returns
+one Realm's `EvidenceRepo` and `LearningStore`, and throws for anything that
+isn't a Realm key. Nothing in main composes it yet. A failure of the disk
+or the lock throws; a refusal or a damaged record comes back as an error.
+
+Each Realm has its own folder, `~/.queue-tea/teach/<realm>/`:
+
+| Path | What it holds |
+| --- | --- |
+| `index.json` | The Realm key; `next`, the number the next audit entry takes; and for each record, keyed `<kind>/<id>`, its hash and its size in bytes. The hash is `null` for a file that doesn't read. |
+| `evidence/`, `lesson/`, `profile/`, `experiment/`, `receipt/` | One `<id>.json` per record. A move replaces the file; nothing removes one. |
+| `audit/` | One numbered file per change, from `00000001.json`: `save` or `move`, kind, id, hash, state, `from` for a move, size and time. Never the record's text. |
+| `operation.lock/` | The folder lock while a write holds it, with the owner's pid inside. `recovery.lock/` appears briefly while a dead lock is cleared. |
+
+Every `put` and `add` holds the lock for that one write. A write tries for
+it every 50 ms for up to 2 s, against writers in this process or another,
+then throws `LockBusy`.
+
+### Write order
+
+A save or a move writes three files in this order, each first to a
+temporary file beside it (`<file>.<random id>.tmp`) that is then renamed
+into place:
+
+1. the audit entry, numbered with the index's `next`;
+2. the record;
+3. the index, with the record's entry and `next` one higher.
+
+The audit entry goes first so the next write can tell with one check
+whether the last one finished: an audit entry at the index's `next` number
+means a write started and never reached the index. A stop before the first
+rename leaves only a temporary file, which nothing reads and the next
+recovery deletes.
+
+```mermaid
+flowchart TB
+  write["A write, holding the Realm's lock"] --> audit["Note the change in a new audit entry"]
+  audit --> record["Save the record"]
+  record --> index["Update the index"]
+  stop["The app stops after the audit entry, before the index"] -.-> check["The next write finds an audit entry the index hasn't counted"]
+  check --> rebuild["Rebuild the index from the saved records"]
+  rebuild --> report["Add a recovery entry saying what became of each unfinished change"]
+```
+
+### Recovery
+
+A write recovers before anything else, under the lock, when:
+
+| Reason | When |
+| --- | --- |
+| `index-missing` | There is no index: a new Realm, or the file was lost. |
+| `index-unreadable` | The index isn't JSON, has the wrong shape or names another Realm. |
+| `took-over` | The write took over a lock left by a dead writer, or by a failed release in this process. |
+| `interrupted` | An audit entry exists at the index's `next` number. |
+
+Recovery deletes every temporary file in the Realm folder, `audit/` and the
+record folders; it holds the lock, so none belongs to a live write. It reads
+every record file into a new index, keeping a file that doesn't read with no
+hash. For each audit entry from the old index's `next` to the last, it says
+what became of the change:
+
+| Outcome | Meaning |
+| --- | --- |
+| `completed` | The record file holds the entry's hash and state, so the change was saved. |
+| `not-written` | The record file is missing or holds something else, so the change was not saved. |
+| `damaged` | The record file doesn't read. |
+| `unreadable` | The audit entry itself doesn't read. |
+
+When the index was missing or unreadable there is no old `next`, so no
+outcomes are listed. Recovery then adds a `recovered` audit entry with its
+reason, the outcomes and the counts of records and damaged ones, logs a
+warning and writes the index. A Realm with no records and no audit entries,
+such as a new one, gets an empty index and no entry. Running recovery twice
+is harmless.
+
+Reads take no lock and skip the index: `get` reads the record file, so a
+record saved before a stop reads back before any rebuild.
+
+### Immutable records
+
+Both ports check a record with `parseRecord` for the store's Realm before
+they take the lock. `put` takes lessons, profiles, experiments and receipts;
+evidence goes through `add`.
+
+| Call | Result |
+| --- | --- |
+| `put` of a new id | Saved when `expected` is `null`, otherwise `stale`. A lesson, profile or experiment is checked against the bounds first; a receipt is not. |
+| `put` of an id on disk | The file's own error (`not_json`, `invalid_field` and the like) when it doesn't read. `stale` when `expected` is `null`, the stored state isn't `expected`, or the record differs from the stored one in anything but `state`. So a damaged file is never overwritten, and a profile or receipt never changes once saved. Otherwise a new state is saved as a move, outside the bounds, and the same state writes nothing and returns the record. |
+| `add` of a hash the Realm holds | Writes nothing and returns the stored record, or that file's error if it no longer reads. The lookup and the save share the lock, so two imports of the same evidence at once keep one record. |
+| `add` of an id another record holds | `stale`. |
+| Any other `add` | Checked against the bounds, then saved. |
+
+### Damage and other Realms
+
+A record file that doesn't read comes back from `get` as its error, never
+as `null`: `not_json` at `$` when it isn't JSON, `invalid_field` at `id` when
+its id isn't the file's name, or what `parseRecord` finds, such as
+`hash_mismatch` or `wrong_realm`. A rebuild keeps the file in the index and
+counts it in its recovery entry.
+
+A `get` for another Realm returns `wrong_realm`, and one for an unknown kind
+or a malformed id returns `invalid_field`, both before touching the disk. A `put` or `add`
+of another Realm's record gets `wrong_realm` from `parseRecord`, also before
+the disk.
+
+### Bounds
+
+`STORAGE` in `constants/limits.ts` caps a Realm at 256 MiB of record files
+or 10,000 records. At either cap, a new evidence, lesson, profile or
+experiment gets `storage_full` with `limit` (`bytes` or `records`), `used`
+and `cap`, and a warning goes to the log. Moves and receipts always save,
+even past a cap, so work already admitted can finish. The count comes from
+the index and includes damaged files; audit entries and the index itself
+are not counted. The record cap also bounds the index, which every write
+rewrites whole, and the time a rebuild takes. The live pilot's storage limit
+below also counts previews and logs; Tea-ch keeps neither in its folder yet.
+
+### Left to later quests
+
+- TCH-06: import preview and redaction, and listing a Realm's records; the
+  store only reads by id.
+- TCH-12: the 64 MiB cap per experiment, and experiments left `running` by a
+  stop. Recovery rebuilds the index but moves no record. If a save throws
+  while `runExperimentUseCase` marks a failed run interrupted, the
+  experiment stays `running` and that error replaces the evaluator's.
+- TCH-14: the active-profile pointer and its approval.
+- TCH-16: composing the store in main, and the words a person reads for
+  `stale`, `storage_full`, a busy lock and a damaged record.
+- TCH-18: deleting records and retention; power loss, since nothing calls
+  `fsync`, so the renames protect only against the app stopping; and checks
+  of the lock on native Windows.
 
 ## First pilot and reviewer rubric
 
@@ -471,6 +616,11 @@ cancel keeps its receipt and never resumes without user action.
   from this design; it does not implement a real evaluator.
 - TCH-04 proves the synthetic loop and refusal paths in memory, including
   losing, invalid and cancelled cases. Its report has no qualification claim.
+- TCH-05 keeps evidence and learning records on disk, one folder per Realm,
+  with an audit entry per change and recovery from an unfinished write. It
+  must show that a reopened store recovers after a simulated stop,
+  concurrent imports keep one record, damage is reported, and another Realm
+  can neither read nor write them.
 - TCH-07 uses the now-located archive as an exploratory adapter reference;
   protected split and qualification receipt integration remain blockers.
 - The real engine gate requires scoped persistence, explicit evidence

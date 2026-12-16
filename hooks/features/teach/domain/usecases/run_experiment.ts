@@ -1,5 +1,5 @@
 import type { Experiment, Receipt } from '../entities/records'
-import { fail, type Result } from '../entities/teach_error'
+import type { Result } from '../entities/teach_error'
 import type { EvaluatorGateway } from '../repositories/evaluator_gateway'
 import type { LearningStore } from '../repositories/learning_store'
 import { readReceipt } from '../services/receipt'
@@ -11,11 +11,10 @@ export type Run = { experiment: Experiment; receipt: Receipt }
 // Moves a running experiment on, unless a Stop moved it first; either way,
 // returns the experiment as the store holds it.
 const settle = async (d: RunDeps, running: Experiment, state: 'finished' | 'interrupted'): Promise<Result<Experiment>> => {
-  const next: Experiment = { ...running, state }
-  if ((await d.store.put(next, 'running')) === 'saved') return { ok: true, value: next }
-  const held = await d.store.get(running.realm, 'experiment', running.id)
+  const saved = await d.store.put({ ...running, state }, 'running')
+  if (saved.ok || saved.error.code !== 'stale') return saved
 
-  return held ?? fail({ code: 'stale', kind: 'experiment', id: running.id })
+  return (await d.store.get(running.realm, 'experiment', running.id)) ?? saved
 }
 
 // Starts a pinned experiment, hands it to the evaluator and keeps the receipt
@@ -25,7 +24,8 @@ export const runExperimentUseCase = async (d: RunDeps, pinned: Experiment): Prom
   const started = transition(pinned, 'start')
   if (!started.ok) return started
   const running = started.value
-  if ((await d.store.put(running, 'pinned')) === 'stale') return fail({ code: 'stale', kind: 'experiment', id: running.id })
+  const saved = await d.store.put(running, 'pinned')
+  if (!saved.ok) return saved
   let reply: unknown
   try {
     reply = await d.evaluator.submit(running)
@@ -38,7 +38,8 @@ export const runExperimentUseCase = async (d: RunDeps, pinned: Experiment): Prom
   if (!settled.ok) return settled
   const receipt = readReceipt(reply, settled.value)
   if (!receipt.ok) return receipt
-  if ((await d.store.put(receipt.value, null)) === 'stale') return fail({ code: 'stale', kind: 'receipt', id: receipt.value.id })
+  const kept = await d.store.put(receipt.value, null)
+  if (!kept.ok) return kept
 
   return { ok: true, value: { experiment: settled.value, receipt: receipt.value } }
 }

@@ -15,6 +15,7 @@ import type {
   Receipt,
   Unsealed,
 } from '../../../hooks/features/teach/domain/entities/records'
+import { fail } from '../../../hooks/features/teach/domain/entities/teach_error'
 import type { EvaluatorGateway } from '../../../hooks/features/teach/domain/repositories/evaluator_gateway'
 import type { EvidenceRepo } from '../../../hooks/features/teach/domain/repositories/evidence_repo'
 import type { LearningStore } from '../../../hooks/features/teach/domain/repositories/learning_store'
@@ -98,10 +99,10 @@ export const memoryStore = (): LearningStore => {
       const now = held === undefined ? null : (JSON.parse(held) as { state?: string; hash: string })
       // Immutable: only a record with a state moves, from the state it was read in, keeping its hash.
       const fresh = now === null ? expected === null : now.state === expected && now.hash === record.hash
-      if (!fresh) return 'stale'
+      if (!fresh) return fail({ code: 'stale', kind: record.kind, id: record.id })
       saved.set(k, JSON.stringify(record))
 
-      return 'saved'
+      return { ok: true, value: record }
     },
     get: async (realm, kind, id) => {
       const held = saved.get(key(realm, kind, id))
@@ -117,10 +118,9 @@ export const memoryEvidence = (): EvidenceRepo => {
   return {
     add: async evidence => {
       const same = saved.find(e => e.realm === evidence.realm && e.hash === evidence.hash)
-      if (same !== undefined) return same
-      saved.push(evidence)
+      if (same === undefined) saved.push(evidence)
 
-      return evidence
+      return { ok: true, value: same ?? evidence }
     },
     get: async (realm, id) => {
       const found = saved.find(e => e.realm === realm && e.id === id)
@@ -222,13 +222,13 @@ export const fakeEvaluator = (
 })
 
 const saveTo = async (store: LearningStore, record: Parameters<LearningStore['put']>[0], expected: string | null) => {
-  if ((await store.put(record, expected)) !== 'saved') throw new Error(`harness could not save ${record.kind} ${record.id}`)
+  if (!(await store.put(record, expected)).ok) throw new Error(`harness could not save ${record.kind} ${record.id}`)
 }
 
 // The test entry point: evidence → reviewed, eligible lesson → candidate profile → pinned experiment → receipt.
 export const runFixture = async (scenario: Scenario, tamper?: (receipt: Receipt) => unknown) => {
   const store = memoryStore()
-  const evidence = await memoryEvidence().add(must(seal(PILOT_EVIDENCE)))
+  const evidence = must(await memoryEvidence().add(must(seal(PILOT_EVIDENCE))))
   const draft = must(seal(pilotLesson(evidence.id)))
   await saveTo(store, draft, null)
   const reviewed = must(transition(draft, 'review'))

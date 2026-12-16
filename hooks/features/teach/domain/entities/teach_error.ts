@@ -13,6 +13,8 @@ export type TeachError =
   | { code: 'illegal_transition'; kind: Kind; action: string; from: string }
   // The stored record changed since it was read, or one with that id already exists.
   | { code: 'stale'; kind: Kind; id: string }
+  // The Realm's store is at its cap; only new work is refused.
+  | { code: 'storage_full'; limit: 'bytes' | 'records'; used: number; cap: number }
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: TeachError }
 

@@ -4,6 +4,10 @@ export const projectsFolder = (home: string): string => `${home}/.queue-tea/proj
 export const SETTINGS_FILE = 'settings.json'
 export const LOG_FILE = 'queue-tea.log'
 
+// A folder lock with no readable owner this long after its last change was left by a crash.
+export const LOCK_STALE_MS = 10_000
+export const LOCK_RETRY_MS = 50
+
 // Events arrive in bursts around an atomic replace; this gathers one burst.
 export const WATCH_SETTLE_MS = 120
 

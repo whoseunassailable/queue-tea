@@ -122,7 +122,7 @@ If git isn't clear, "Starting a task" comes back with the reason, nothing is cla
 | `commit_guard` | refusing Claude's commits and pushes, and the warning when one appears anyway | `guard.ts`; `flow.ts`: `commitWarning` |
 | `tea_cup` | the cup and its mood, the status line | `ui/cup.ts`, `ui/teacup.tsx`, `statusText` from `ui/status.ts`, `readCup` and `refreshStatus` from `ports.ts` |
 | `settings` | the Settings view | the Settings view in `ui/menu.tsx` |
-| `teach` | Tea-ch's versioned records, their content hashes and allowed transitions, and its ports; only `domain/` so far ([tea-ch-architecture.md](tea-ch-architecture.md)) | new with Tea-ch (TCH-03) |
+| `teach` | Tea-ch's versioned records, their content hashes and allowed transitions, its ports, and the use cases that run and stop an experiment; only `domain/` so far ([tea-ch-architecture.md](tea-ch-architecture.md)) | new with Tea-ch (TCH-03, TCH-04) |
 
 `queue` and `task_cycle` are one feature because they can't be two: the Backlog and Current views share Blocked…, Part of… and the active feature, and filing a task can start it.
 
@@ -160,7 +160,7 @@ If git isn't clear, "Starting a task" comes back with the reason, nothing is cla
 
 The workspace app (`app/`, specified in `workspace-app.md`) takes the same shape on both sides, and uses the mod's `domain` folders and its git and record data as its engine.
 
-[Tea-ch architecture and first pilot](tea-ch-architecture.md) records the planned learning boundary, synthetic pilot and approval rules. Tea-ch's only code is its domain in `hooks/features/teach/domain/`: records, hashes, transitions and ports. Its runtime and evaluator adapters are not implemented.
+[Tea-ch architecture and first pilot](tea-ch-architecture.md) records the planned learning boundary, synthetic pilot and approval rules. Tea-ch's only code is its domain in `hooks/features/teach/domain/`: records, hashes, transitions, ports, and the use cases that run and stop an experiment. Its runtime and evaluator adapters are not implemented; `tests/unit/teach/harness.ts` fakes them in memory.
 
 ```mermaid
 flowchart LR

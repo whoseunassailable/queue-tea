@@ -254,6 +254,59 @@ out of `rejected`, `superseded`, `finished`, `cancelled` or `interrupted`.
   lesson field therefore needs lesson version 2, and this build refuses
   version 2 as `unknown_version` rather than dropping the field.
 
+## The synthetic loop (TCH-04)
+
+Two use cases in `hooks/features/teach/domain/usecases/` take an experiment
+through its states. Neither knows a fake from a real adapter.
+
+| Use case | What it does |
+| --- | --- |
+| `runExperimentUseCase` | Starts a pinned experiment, hands it to the evaluator, then finishes it and keeps the receipt it reads back. If a Stop moved the experiment first, it stays cancelled or interrupted. If the evaluator throws, the experiment is saved as interrupted before the error goes on, so it never stays running. |
+| `cancelExperimentUseCase` | Stop. Asks the runtime to cancel every call made under the experiment's id. If the runtime confirms, the experiment is cancelled; if not, it is interrupted. A finished or already stopped experiment refuses Stop and stays as it is. |
+
+`readReceipt` in `services/receipt.ts` reads the evaluator's reply. It
+applies `parseRecord`, then refuses the receipt if it names another
+experiment or another manifest hash, if a synthetic experiment's receipt
+claims any other provenance, or if it is `qualified` while the experiment
+is not `finished`. A refused receipt is not saved. A save that finds the
+record changed, or a second start of the same experiment, comes back as the
+new `stale` error.
+
+`tests/unit/teach/harness.ts` is the no-network harness. Later Tea-ch tests
+should reuse it:
+
+- An in-memory `LearningStore` holds records as JSON and reads them back
+  through `parseRecord`. Its records are immutable: only a record with a state
+  moves, from the state it was read in, and it keeps its hash. The harness
+  also has an in-memory `EvidenceRepo` that deduplicates by Realm and hash.
+- A fake runtime returns canned answers labelled synthetic and stops every
+  call after a cancel. A fake evaluator runs each task as a pair in
+  alternating order, scores the canned rubric totals and seals a synthetic
+  receipt. It never returns `qualified`.
+- `runFixture(scenario)` is the test entry point. It saves the pilot's
+  evidence, reviews and admits the lesson drawn from it, builds the candidate
+  profile (the baseline plus that one lesson hash), pins the experiment and
+  runs it. Its scenarios are improved, regressed, tied, invalid (the runtime
+  fails), contaminated and cancelled (Stop before the third call). An
+  optional `tamper` changes the evaluator's reply before Tea-ch reads it.
+
+| Scenario | Pairs (improved / regressed / tied / invalid) | Outcome |
+| --- | --- | --- |
+| Improved | 2 / 0 / 1 / 0 | `inconclusive`: a synthetic run proves the loop, not the lesson |
+| Regressed | 0 / 2 / 1 / 0 | `regressed` |
+| Tied | 0 / 0 / 3 / 0 | `unchanged` |
+| Invalid | 0 / 0 / 0 / 3 | `invalid` |
+| Contaminated | 2 / 0 / 1 / 0 | `contaminated` |
+| Cancelled | 1 / 0 / 0 / 2 | `invalid`; the experiment is cancelled and its receipt kept |
+
+The same scenario always gives the same baseline and candidate hashes and
+the same receipt. Every record and answer the harness makes is synthetic, so
+no run can qualify. A tampered receipt (claiming qualified, relabelled as
+observed with or without a new hash, naming another experiment or manifest,
+from another Realm, or not a record) is refused. The candidate builder,
+evidence import and diagnosis are still canned here; TCH-06, TCH-08 and
+TCH-10 replace them.
+
 ## First pilot and reviewer rubric
 
 The development fixture is synthetic and text-only. Its invented items are

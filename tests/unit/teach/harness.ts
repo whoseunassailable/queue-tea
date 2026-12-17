@@ -20,9 +20,11 @@ import type { EvaluatorGateway } from '../../../hooks/features/teach/domain/repo
 import type { EvidenceRepo } from '../../../hooks/features/teach/domain/repositories/evidence_repo'
 import type { LearningStore } from '../../../hooks/features/teach/domain/repositories/learning_store'
 import type { RunResult, RuntimeGateway } from '../../../hooks/features/teach/domain/repositories/runtime_gateway'
+import type { Selection } from '../../../hooks/features/teach/domain/services/evidence_import'
 import { parseRecord, seal } from '../../../hooks/features/teach/domain/services/parse'
 import { transition } from '../../../hooks/features/teach/domain/services/transitions'
 import { cancelExperimentUseCase } from '../../../hooks/features/teach/domain/usecases/cancel_experiment'
+import { importEvidenceUseCase } from '../../../hooks/features/teach/domain/usecases/import_evidence'
 import { runExperimentUseCase } from '../../../hooks/features/teach/domain/usecases/run_experiment'
 import { must, REALM } from './fixtures'
 
@@ -31,12 +33,12 @@ const CREATED = '2026-12-16T12:00:00Z'
 export const FAKE_EVALUATOR = 'synthetic-fake-evaluator'
 const SYNTHETIC = { version: 1, realm: REALM, provenance: 'synthetic', created: CREATED } as const
 
-// The pilot in docs/tea-ch-architecture.md, "First pilot and reviewer rubric".
-export const PILOT_EVIDENCE: Unsealed<'evidence'> = {
-  ...SYNTHETIC,
-  kind: 'evidence',
-  id: 'ev-selection-details',
+// The pilot in docs/tea-ch-architecture.md, "First pilot and reviewer rubric",
+// imported the way a person's curated note is.
+export const PILOT_OBSERVATION: Selection = {
+  kind: 'observation',
   source: 'synthetic selection/details fixture',
+  provenance: 'synthetic',
   text: 'Synthetic trace. Select A, its request waits. Select B, its request waits. B responds: B / Birch. A responds late: the pane shows A / Apricot while B is selected.',
 }
 
@@ -114,10 +116,12 @@ export const memoryStore = (): LearningStore => {
   }
 }
 
-export const memoryEvidence = (): EvidenceRepo => {
+// saved is every record it holds, for tests that count what an import stored.
+export const memoryEvidence = (): EvidenceRepo & { saved: readonly Evidence[] } => {
   const saved: Evidence[] = []
 
   return {
+    saved,
     add: async evidence => {
       const same = saved.find(e => e.realm === evidence.realm && e.hash === evidence.hash)
       if (same === undefined) saved.push(evidence)
@@ -231,7 +235,7 @@ const saveTo = async (store: LearningStore, record: Parameters<LearningStore['pu
 // The test entry point: evidence → reviewed, eligible lesson → candidate profile → pinned experiment → receipt.
 export const runFixture = async (scenario: Scenario, tamper?: (receipt: Receipt) => unknown) => {
   const store = memoryStore()
-  const evidence = must(await memoryEvidence().add(must(seal(PILOT_EVIDENCE))))
+  const evidence = must(await importEvidenceUseCase({ evidence: memoryEvidence(), now: () => Date.parse(CREATED) }, REALM, PILOT_OBSERVATION))
   const draft = must(seal(pilotLesson(evidence.id)))
   await saveTo(store, draft, null)
   const reviewed = must(transition(draft, 'review'))

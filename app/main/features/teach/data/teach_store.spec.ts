@@ -1,18 +1,22 @@
 import { type ChildProcess, spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { access, copyFile, mkdir, mkdtemp, readdir, readFile, realpath, rm, utimes, writeFile } from 'node:fs/promises'
+import { access, copyFile, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { Host } from '../../../../../hooks/core/host/host'
+import { emptyRecord, parseRecord as parseProjectRecord, recordPath } from '../../../../../hooks/shared/records/data/datasources/record_source'
 import { STORAGE } from '../../../../../hooks/features/teach/domain/constants/limits'
 import type { Evidence, Kind, LearningRecord, TeachRecord } from '../../../../../hooks/features/teach/domain/entities/records'
 import type { Result, TeachError } from '../../../../../hooks/features/teach/domain/entities/teach_error'
 import { parseRecord, seal } from '../../../../../hooks/features/teach/domain/services/parse'
+import { previewImport, type Selection } from '../../../../../hooks/features/teach/domain/services/evidence_import'
 import { transition } from '../../../../../hooks/features/teach/domain/services/transitions'
+import { importEvidenceUseCase } from '../../../../../hooks/features/teach/domain/usecases/import_evidence'
 import {
+  DONE_QUEST,
   EVIDENCE,
   KINDS,
   LESSON,
@@ -350,6 +354,63 @@ describe('the same evidence imported at once', () => {
     const text = await readFile(join(folder, 'audit', '00000001.json'), 'utf8')
     expect(text).toContain(EV1.hash)
     expect(text).not.toContain(EV1.text)
+  })
+})
+
+describe('importing a quest outcome', () => {
+  const importInto = (store: TeachStore, selection: Selection, at = NOW, realm = REALM) =>
+    importEvidenceUseCase({ evidence: store.evidence, now: () => at }, realm, selection)
+  // The quest's Realm record as Queue-tea keeps it, written an hour ago.
+  const writeQuestRecord = async () => {
+    const file = recordPath(home, REALM)
+    await mkdir(join(home, '.queue-tea', 'projects'), { recursive: true })
+    await writeFile(file, JSON.stringify({ ...emptyRecord('queue-tea', '/work/queue-tea'), tasks: [DONE_QUEST] }, null, 2))
+    const hourAgo = new Date(Date.now() - 3_600_000)
+    await utimes(file, hourAgo, hourAgo)
+
+    return file
+  }
+  const snapshot = async (file: string) => ({
+    bytes: await readFile(file),
+    mtime: (await stat(file)).mtimeMs,
+    listing: await readdir(join(home, '.queue-tea', 'projects')),
+  })
+
+  it('a done quest read from its record imports once, however often and however many callers import it, and its record is untouched', async () => {
+    const file = await writeQuestRecord()
+    const before = await snapshot(file)
+    const record = parseProjectRecord(await readFile(file, 'utf8'))
+    if (record === 'unreadable') throw new Error('the quest record did not read')
+    const quest = record.tasks.find(t => t.state === 'done')
+    if (quest === undefined) throw new Error('the quest record holds no done quest')
+    const selection: Selection = { kind: 'quest', quest, redact: [] }
+    const preview = must(previewImport(selection))
+    const store = open()
+
+    const first = must(await importInto(store, selection))
+    const again = must(await importInto(open(), selection, NOW + 60_000))
+    const many = (await Promise.all(Array.from({ length: 20 }, (_, i) => importInto(store, selection, NOW + i * 1_000)))).map(must)
+
+    expect(preview.text).toBe(must(previewImport({ kind: 'quest', quest: DONE_QUEST, redact: [] })).text)
+    expect(first.text).toBe(preview.text)
+    expect(first.source).toBe(`quest:${DONE_QUEST.id}`)
+    expect(again).toEqual(first)
+    expect(many).toEqual(Array.from({ length: 20 }, () => first))
+    expect(await readdir(join(folder, 'evidence'))).toEqual([`${first.id}.json`])
+    expect(await audit()).toHaveLength(1)
+    expect(await snapshot(file)).toEqual(before)
+  })
+
+  it("importing into another Realm's name is refused as wrong_realm and writes no record or audit file", async () => {
+    const { host, calls } = counting()
+
+    expect(await importInto(open(host), { kind: 'quest', quest: DONE_QUEST, redact: [] }, NOW, OTHER_REALM)).toEqual({
+      ok: false,
+      error: { code: 'wrong_realm', found: OTHER_REALM },
+    })
+    expect(calls).toEqual([])
+    expect(await isThere(folder)).toBe(false)
+    expect(await isThere(teachFolder(home, OTHER_REALM))).toBe(false)
   })
 })
 

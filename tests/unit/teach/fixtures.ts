@@ -1,6 +1,7 @@
 // Tea-ch records for the tests: one valid record of every kind, sealed the way
-// Tea-ch seals them, and malformed records derived from them.
+// Tea-ch seals them, malformed records derived from them, and a done quest to import.
 
+import type { Task } from '../../../types'
 import type { Kind, RecordOf, Unsealed } from '../../../hooks/features/teach/domain/entities/records'
 import type { Result } from '../../../hooks/features/teach/domain/entities/teach_error'
 import { recordHash } from '../../../hooks/features/teach/domain/services/canonical'
@@ -180,3 +181,64 @@ export const MALFORMED = {
 // BrewMark-v0.1.zip, one attempt and a trailing newline, 545 bytes.
 export const BREWMARK_RESULTS_FILE =
   '{"id":"bf1a327c-2fa2-4f1c-a33e-4d861a23cc6d","campaign":"14a8884ed324d529","taskKey":"fa41ddbebb9dd954","fingerprint":"4fa28592ff47efe19fd9ad9b","mode":"independent","runner":"local-mimo","cliVersion":"2.1.345 (Claude Code)","modelDigest":"cc58eacf0e3e4a96556657fe6f29c80ca38401bf242eec83f4eee074dd02bc86","task":"2ec4ab5","tier":"light","attempt":1,"pass":false,"status":"agent_error","quality":null,"inputTokens":null,"outputTokens":null,"costUsd":0,"turns":null,"seconds":0,"exitCode":1,"timedOut":false,"gpuShareSamples":[],"wallSeconds":9}\n'
+
+// Freezes a value and everything under it, so any write to it throws.
+export const deepFreeze = <T>(value: T): T => {
+  if (typeof value === 'object' && value !== null) {
+    for (const inner of Object.values(value)) deepFreeze(inner)
+    Object.freeze(value)
+  }
+
+  return value
+}
+
+// A done quest, as a Realm's record holds it, with every part an import reads
+// filled. Its last turn ran a passing test, which still verifies nothing.
+// Frozen to the bottom: an import that writes to it throws.
+export const DONE_QUEST: Task = deepFreeze<Task>({
+  id: 't-5e1ec7ed',
+  title: 'Show the details of the quest last selected',
+  state: 'done',
+  priority: 'high',
+  difficulty: { expected: 'medium', actual: 'medium' },
+  messages: ['Select A, then B before A answers: the pane shows A / Apricot.', 'The pane should follow the last click — café ☕ included.'],
+  handoff: null,
+  branch: 'task/details-pane',
+  baseBranch: 'main',
+  startCommit: '63d1f9d',
+  blockedBy: [],
+  blockedReason: null,
+  checkpoint: {
+    written: '2026-12-15T17:40:00Z',
+    goal: 'The details pane answers to the last selection.',
+    acceptance: ['B / Birch stays after A answers late.'],
+    changes: ['Kept the request id beside the selection.'],
+    decisions: ['Drop a reply whose request is not the latest.'],
+    rejected: ['Debouncing the selection: it only hides the race.'],
+    remaining: [],
+    blockers: [],
+    nextAction: 'Ask for review.',
+    seen: {
+      at: '2026-12-15T17:42:00Z',
+      files: ['app/renderer/features/quests/presentation/widgets/details_pane.tsx'],
+      commands: [{ command: 'npx vitest related --run details_pane.spec.tsx', isOk: true, isTest: true, at: '2026-12-15T17:41:00Z', summary: '14 passed' }],
+      git: { branch: 'task/details-pane', head: '9b1d2c4', uncommitted: [] },
+    },
+  },
+  created: '2026-12-15T09:00:00Z',
+  started: '2026-12-15T09:05:00Z',
+  finished: '2026-12-15T17:45:00Z',
+  minutesByDay: { '2026-12-15': 95 },
+  effort: { understandingMessages: 2, improvingMessages: 3, filesRead: 2, filesChanged: 1, linesAdded: 14, linesRemoved: 3, filesTouched: 2 },
+  files: {
+    read: ['app/renderer/features/quests/presentation/pages/quest_page.tsx', 'app/renderer/features/quests/data/quest_api.ts'],
+    changed: ['app/renderer/features/quests/presentation/widgets/details_pane.tsx'],
+  },
+  parentIds: [],
+  description: 'The details pane answers to the last selection, not to the last reply.',
+  criteria: ['The pane shows B / Birch after A answers late.', 'A reply for an older selection changes nothing.'],
+  review: null,
+  helpers: { on: ['tea-dd'], ran: ['tea-dd'], reminded: true },
+  codexSince: null,
+  worktreePath: null,
+})

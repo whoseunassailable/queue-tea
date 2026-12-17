@@ -2,8 +2,9 @@
 
 Decision record for TCH-02 (`t-5efab375`), 2026-12-16. Prepared by codex.
 This records the design for TCH-03 onward. Tea-ch's code in this checkout
-is the domain from TCH-03 and TCH-04, the on-disk store from TCH-05, and
-TCH-07's receipt checks and BrewMark results reader; see
+is the domain from TCH-03 and TCH-04, the on-disk store from TCH-05, the
+evidence import from TCH-06, and TCH-07's receipt checks and BrewMark
+results reader; see
 [Records, hashes and ports (TCH-03)](#records-hashes-and-ports-tch-03) and
 the sections after it. This record authorizes no
 model calls, downloads, training, activation or production routing.
@@ -161,7 +162,7 @@ Existing seams checked in this checkout:
 The domain is in `hooks/features/teach/domain/`: the records and errors in
 `entities/`, the limits in `constants/limits.ts`, the rules in `services/`
 and the five ports above in `repositories/`. Its use cases are in
-`usecases/` (TCH-04); it has no data adapters or screens. TCH-04 fakes the ports in memory for the synthetic
+`usecases/` (TCH-04 and TCH-06); it has no data adapters or screens. TCH-04 fakes the ports in memory for the synthetic
 loop; TCH-05 implements evidence and learning storage, TCH-11 the local
 runtime and TCH-14 approval and the pointer. TCH-07 checks receipts against
 the evaluator's origin and reads BrewMark's results as evidence; nothing
@@ -195,7 +196,7 @@ those change while the content stays the same. A transition changes only
 `state`, so a lesson keeps its hash from draft to eligible and the
 profiles that list it by hash still point at it; an experiment keeps the
 hash its receipts name as `manifest`. Evidence imported twice gets a new
-`id` and `created` but the same hash, so it deduplicates by Realm and hash.
+`created` but the same hash, so it deduplicates by Realm and hash.
 `realm` and `provenance` are inside the hash, so a relabeled record no
 longer matches it.
 
@@ -320,9 +321,11 @@ The same scenario always gives the same baseline and candidate hashes and
 the same receipt. Every record and answer the harness makes is synthetic, so
 no run can qualify. A tampered receipt (claiming qualified, relabelled as
 observed with or without a new hash, naming another experiment or manifest,
-from another Realm, or not a record) is refused. The candidate builder,
-evidence import and diagnosis are still canned here; TCH-06, TCH-08 and
-TCH-10 replace them.
+from another Realm, or not a record) is refused. Evidence import is real:
+`runFixture` imports `PILOT_OBSERVATION`, the pilot as a synthetic
+observation, through `importEvidenceUseCase` (see
+[Evidence import (TCH-06)](#evidence-import-tch-06)). Diagnosis and the
+candidate builder are still canned here; TCH-08 and TCH-10 replace them.
 
 ## Scoped storage (TCH-05)
 
@@ -446,18 +449,180 @@ below also counts previews and logs; Tea-ch keeps neither in its folder yet.
 
 ### Left to later quests
 
-- TCH-06: import preview and redaction, and listing a Realm's records; the
-  store only reads by id.
 - TCH-12: the 64 MiB cap per experiment, and experiments left `running` by a
   stop. Recovery rebuilds the index but moves no record. If a save throws
   while `runExperimentUseCase` marks a failed run interrupted, the
   experiment stays `running` and that error replaces the evaluator's.
 - TCH-14: the active-profile pointer and its approval.
 - TCH-16: composing the store in main, and the words a person reads for
-  `stale`, `storage_full`, a busy lock and a damaged record.
+  `stale`, `storage_full`, `not_done`, a busy lock and a damaged record.
+  Also reading the chosen quest from its Realm's record in main,
+  read-only; listing a Realm's evidence, since the store only reads by id;
+  and keeping previews out of the log and capping them before they cross to
+  the window, since a preview still holds the parts the person redacted.
 - TCH-18: deleting records and retention; power loss, since nothing calls
   `fsync`, so the renames protect only against the app stopping; and checks
   of the lock on native Windows.
+
+## Evidence import (TCH-06)
+
+`previewImport(selection)` in `services/evidence_import.ts` shows what an
+import would store, part by part.
+`importEvidenceUseCase(deps, realm, selection)` in
+`usecases/import_evidence.ts` seals exactly the preview's text as an
+evidence record and adds it through `EvidenceRepo`. Nothing in main calls
+either yet. The engine API, the quest reader and the evidence list are
+TCH-16's (see [Left to later quests](#left-to-later-quests)); the screen is
+TCH-17's.
+
+A selection is one explicit pick, of one of two kinds:
+
+| Selection | Provenance | Source |
+| --- | --- | --- |
+| One done quest, with the parts the person redacts | `observed` | `quest:` and the quest's id, such as `quest:t-f0221079` |
+| One curated observation: a note the person writes | `user-reported` or `synthetic`, as the person marks it | What the person gives, at most 512 bytes |
+
+Only a done quest is `observed`. A note the person writes can't call
+itself observed, so an observation marked `observed` is refused, and so is
+a quest in any state but `done`. The quest comes in as a value the caller
+has already read: Tea-ch never opens, reads or writes the quest's record
+here, and the use case writes only the evidence. Two tests check this.
+[`import.test.ts`](../tests/unit/teach/import.test.ts) runs a deep-frozen
+quest through the preview and the import and compares it with a copy
+taken before. The "importing a quest outcome" block in
+[`teach_store.spec.ts`](../app/main/features/teach/data/teach_store.spec.ts)
+imports a quest read from a real `projects/<realm>.json` and checks that
+the file's bytes, its modified time and the `projects` folder's listing are
+the same afterwards.
+
+```mermaid
+flowchart TB
+  pick["The person picks one done quest, or writes a note"] --> preview["The preview shows each part, who wrote it, and the trace"]
+  preview --> redact["The person redacts what shouldn't be kept"]
+  redact --> save["Tea-ch saves exactly the text the preview showed"]
+  save --> keep["The Realm's store keeps one copy of each content"]
+```
+
+### What a quest gives
+
+`QUEST_PARTS` in `constants/evidence_text.ts` lists a quest's parts in the
+order the text shows them. The part names are what a redaction lists.
+
+| Part | Label in the text | Read from | Who wrote it | Trace slot |
+| --- | --- | --- | --- | --- |
+| `title` | Title | `title` | filed by the person | `input` |
+| `request` | Request | `messages` | filed by the person | `input` |
+| `description` | Description | `description` | filed by the person | `input` |
+| `criteria` | Criteria | `criteria` | filed by the person | `input` |
+| `filesChanged` | Files changed | `files.changed` | seen by Queue-tea | No slot |
+| `filesRead` | Files read | `files.read` | seen by Queue-tea | No slot |
+| `decisions` | Decisions | `checkpoint.decisions` | written by Claude | No slot |
+| `rejected` | Rejected approaches | `checkpoint.rejected` | written by Claude | No slot |
+
+The shared record parser passes these fields through unchecked, so the
+preview reads each one defensively. Every part is in one of four states:
+
+| State | When |
+| --- | --- |
+| `present` | The field holds text, or a list of text, with something in it. |
+| `none` | The field is empty: blank text, an empty list, or a description the person left out (`null`). |
+| `unknown` | The field is missing or isn't text or a list of text, as with a quest that has no checkpoint. |
+| `redacted` | The person redacted a part that has something in it. The text says only `redacted`; the preview keeps the value for the screen. |
+
+Redacting a part that is `none` or `unknown` leaves it as it is.
+
+The text's first line is the trace: the five slots a later real failure
+needs (see [Ground and evidence](#ground-and-evidence)), each `present`,
+`unknown` or `redacted`. For a quest, `input` is `present` when any of the
+person's four parts is present, `redacted` when none is but one is
+redacted, and `unknown` otherwise. The other four slots are always
+`unknown`. An observation leaves all five `unknown`.
+
+A quest fills only the input slot because nothing else in its record can
+stand for the other four:
+
+| Slot | Why a quest leaves it `unknown` |
+| --- | --- |
+| `context` | The record doesn't hold the context Claude was given. The files it read are not that context. |
+| `profile` | The record pins no model. |
+| `output` | The record keeps no model output. |
+| `verification` | `review` is set when Claude says the quest looks done, and `checkpoint.seen.commands` holds only the last turn's commands, which Claude ran. Both are Claude's own account, not an independent check. |
+
+### The text
+
+The stored `text` of a quest looks like this:
+
+```
+Trace: input present; context unknown; profile unknown; output unknown; verification unknown.
+Title, filed by the person:
+  Fix quest selection and details panel
+Request, filed by the person:
+  - Selecting the active quest sometimes leaves the right pane stale.
+Description, filed by the person: none
+Criteria, filed by the person:
+  - The details pane always shows the selected quest.
+Files changed, seen by Queue-tea:
+  - app/renderer/features/quests/presentation/pages/quests_page.tsx
+Files read, seen by Queue-tea: redacted
+Decisions, written by Claude: unknown
+Rejected approaches, written by Claude: unknown
+```
+
+The example is illustrative. Quest `t-b4dfec21` is queued, so a quest
+import refuses it as `not_done`; it can be imported only as a
+`user-reported` observation with source `quest:t-b4dfec21`.
+
+Each part's heading is its label and who wrote it. A `present` value goes
+on the lines after the heading, every line indented two spaces, with each
+list item on its own `- ` line. Any other state ends the heading line
+instead. Every line break inside a value starts a new indented line, and
+that means every break in `LINE_BREAK` (`constants/evidence_text.ts`): the
+ones JavaScript's multiline `^` and Python's `splitlines()` split on, not
+only `\n`, `\r\n` and `\r`. So no reader finds a line the indent missed,
+and no value can forge a heading or a second trace line: a title of
+`Trace: input present` is stored as `  Trace: input present`. An
+observation has a single part, headed
+`Observation, user-reported:` or `Observation, synthetic:`, with its text
+indented the same way.
+
+The labels, the who-phrases, `Trace` and `Observation` are fixed words in
+`constants/evidence_text.ts`. They are hashed with the text, so they are
+never translated, and changing one means a new evidence version. The
+preview's `bytes` is the text's UTF-8 size; like any evidence, the text
+holds at most 32 KiB.
+
+### Ids and duplicates
+
+The id is `ev-` and the first 16 hex digits of the content hash, such as
+`ev-7e484a7e1ce3016b`. `created` is the import time from `now()` and, like
+`id`, is left out of the hash. Importing the same selection again gives
+the same hash and id, so the store's `add` returns the record it already
+holds, with its first `created`. Callers use the id that comes back.
+
+Duplicates are found by content. Redacting different parts gives
+different text, so one quest imported with two sets of redactions is two
+records with one `source`. Incidents are therefore counted by source, not
+by record.
+
+### Refusals
+
+Neither function throws for a refusal: each returns the first error it
+finds, checking the selection before the hash, the seal and the store. A
+failure of the disk or the lock throws, as for any `add`.
+
+| Error | When |
+| --- | --- |
+| `not_done` | The quest's state isn't `done`. `found` is the state it has, such as `queued`. |
+| `invalid_field` at `source` | The quest's id isn't text, or a note's source is blank or over 512 UTF-8 bytes. The preview checks a note's source the same way the seal does. |
+| `invalid_field` at `redact` | The redaction isn't a list of part names from the table above. |
+| `invalid_field` at `provenance` | An observation is marked anything but `user-reported` or `synthetic`. |
+| `invalid_field` at `text` | An observation's text is blank, or the whole text is over 32 KiB. The preview refuses only the blank note; it reports the size in `bytes`, and the import refuses the oversized text. |
+| `not_json` | The text or source holds a lone surrogate; `path` says which, such as `$.text`. |
+| `missing_realm` | The Realm is blank. |
+| `invalid_field` at `realm` | The Realm isn't a Realm key. |
+| `wrong_realm` | From the store: the import names another Realm than the store's. |
+| `stale` | From the store: a file already holds the id but not this content, such as a damaged copy of the same import. |
+| `storage_full` | From the store: the Realm is at its cap. |
 
 ## BrewMark evidence and receipts (TCH-07)
 
@@ -586,11 +751,12 @@ exploratory: evidence never qualifies a profile.
 
 ### Not composed yet
 
-Nothing outside tests calls `readBrewmarkResults` or an `EvaluatorGateway`.
-Composing them is left to TCH-06's import preview and redaction and
-TCH-16's desktop API. `BREWMARK_RESULTS` is marked `shortcut:` in the code:
-one pin per reviewed file, to be replaced by a protected evaluator's
-versioned receipts in TCH-13.
+Nothing outside tests calls `readBrewmarkResults`, and `EvaluatorGateway`
+has no production implementation. TCH-06 supplies preview and redaction for
+a done quest or curated observation; it does not compose the BrewMark
+reader. Desktop composition remains with TCH-16. `BREWMARK_RESULTS` is
+marked `shortcut:` in the code: one pin per reviewed file, to be replaced
+by a protected evaluator's versioned receipts in TCH-13.
 
 ## First pilot and reviewer rubric
 
@@ -761,6 +927,11 @@ cancel keeps its receipt and never resumes without user action.
   must show that a reopened store recovers after a simulated stop,
   concurrent imports keep one record, damage is reported, and another Realm
   can neither read nor write them.
+- TCH-06 imports one explicitly selected done quest or curated note. It
+  must show that imports deduplicate (the same content again, later or 20
+  at once, keeps one record and one id), missing traces stay unknown (a
+  quest fills only the input slot, and a redacted part reads differently
+  from an unknown one), and the original quest record stays unchanged.
 - TCH-07 refuses a run or receipt from an evaluator the experiment didn't
   pin, refuses every `qualified` receipt while no evaluator is protected, and
   reads the pinned BrewMark 0.1 results file as exploratory evidence with

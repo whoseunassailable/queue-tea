@@ -15,6 +15,8 @@ export type TeachError =
   | { code: 'stale'; kind: Kind; id: string }
   // The Realm's store is at its cap; only new work is refused.
   | { code: 'storage_full'; limit: 'bytes' | 'records'; used: number; cap: number }
+  // Only a done quest's outcome can be imported; found is its state.
+  | { code: 'not_done'; found: string }
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: TeachError }
 

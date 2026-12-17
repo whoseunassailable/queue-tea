@@ -7,8 +7,8 @@ export class LockBusy extends Error {}
 
 export type LockDeps = { host: Host; log: Logger }
 
-// Folders this process holds now. A lock naming our pid that isn't here was
-// left by a release that failed, so it can be taken over.
+// Folders a caller in this process holds or is taking. It is claimed before
+// any disk step, so callers here take turns in memory and never race on disk.
 const held = new Set<string>()
 
 const olderThanStale = async (d: LockDeps, path: string): Promise<boolean> => {
@@ -17,7 +17,7 @@ const olderThanStale = async (d: LockDeps, path: string): Promise<boolean> => {
   return at !== null && Date.now() - at > LOCK_STALE_MS
 }
 
-const ownerGone = async (d: LockDeps, folder: string, lock: string): Promise<boolean> => {
+const ownerGone = async (d: LockDeps, lock: string): Promise<boolean> => {
   let pid = NaN
   try {
     pid = Number(await d.host.read(`${lock}/pid`))
@@ -25,7 +25,8 @@ const ownerGone = async (d: LockDeps, folder: string, lock: string): Promise<boo
     // No owner written yet: one still writing it is live, one that crashed there is not, which the age tells.
   }
   if (!Number.isInteger(pid) || pid <= 0) return olderThanStale(d, lock)
-  if (pid === process.pid) return !held.has(folder)
+  // The caller asking holds this process's claim, so a lock naming us was left by a release that failed.
+  if (pid === process.pid) return true
   try {
     process.kill(pid, 0)
 
@@ -36,7 +37,9 @@ const ownerGone = async (d: LockDeps, folder: string, lock: string): Promise<boo
   }
 }
 
-const tryTake = async (d: LockDeps, folder: string): Promise<'taken' | 'took-over' | 'busy'> => {
+type Take = 'taken' | 'took-over' | 'busy'
+
+const takeOnDisk = async (d: LockDeps, folder: string): Promise<Take> => {
   const lock = `${folder}/operation.lock`
   if ((await d.host.makeDir(lock)).exitCode === 0) return 'taken'
   const recovery = `${folder}/recovery.lock`
@@ -48,7 +51,7 @@ const tryTake = async (d: LockDeps, folder: string): Promise<'taken' | 'took-ove
   }
   try {
     // Re-read under the recovery lock, so two processes never both remove a dead lock and release the other's new one.
-    if (!(await ownerGone(d, folder, lock))) return 'busy'
+    if (!(await ownerGone(d, lock))) return 'busy'
     await d.host.remove(`${lock}/pid`)
     if ((await d.host.removeDir(lock)).exitCode) return 'busy'
   } finally {
@@ -56,6 +59,19 @@ const tryTake = async (d: LockDeps, folder: string): Promise<'taken' | 'took-ove
   }
 
   return (await d.host.makeDir(lock)).exitCode === 0 ? 'took-over' : 'busy'
+}
+
+const tryTake = async (d: LockDeps, folder: string): Promise<Take> => {
+  if (held.has(folder)) return 'busy'
+  held.add(folder)
+  let got: Take = 'busy'
+  try {
+    got = await takeOnDisk(d, folder)
+
+    return got
+  } finally {
+    if (got === 'busy') held.delete(folder)
+  }
 }
 
 // Runs work while holding the folder's lock, across windows and processes.
@@ -71,7 +87,6 @@ export const withFolderLock = async <T>(d: LockDeps, folder: string, waitMs: num
   }
   if (got === 'busy') throw new LockBusy(`${folder} is locked`)
   const lock = `${folder}/operation.lock`
-  held.add(folder)
   try {
     await d.host.write(`${lock}/pid`, String(process.pid))
 

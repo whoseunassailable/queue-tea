@@ -142,8 +142,9 @@ Existing seams checked in this checkout:
   not use that lock, and it is unchanged. Tea-ch uses the branch lock, which
   TCH-05 moved into [the folder lock](../app/main/core/folder_lock.ts) with
   three fixes: a lock with no readable owner 10 s after its last change
-  counts as dead, a lock naming this process's pid that this process doesn't
-  hold is a leftover and is taken over, and a recovery lock left for 10 s is
+  counts as dead, callers in one process take turns in memory before they
+  touch the disk, so a lock naming this process's pid can only be left by a
+  release that failed and is taken over, and a recovery lock left for 10 s is
   cleared. Branches still refuse at once; Tea-ch waits up to 2 s. Do not
   hold the lock over inference. Save the active pointer and its approval
   audit in one atomic record, with recoverable immutable refs.

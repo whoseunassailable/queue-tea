@@ -167,6 +167,33 @@ describe('callers in the same process', () => {
     expect(order.sort()).toEqual([1, 2, 3, 4, 5])
     expect(await isThere(lock())).toBe(false)
   })
+
+  // B reads A's pid, A lets go, and C takes the folder before B acts on what it read.
+  it('never takes over a lock that another caller here took while it read the owner', async () => {
+    const gate = () => { let open!: () => void; const shut = new Promise<void>(done => { open = done }); return { open, shut } }
+    const soon = (shut: Promise<void>) => Promise.race([shut, new Promise(done => setTimeout(done, 300))])
+    const aInside = gate(); const aGo = gate(); const bRead = gate(); const bGo = gate(); const cInside = gate()
+    let step = ''
+    const real = d.host
+    d = { ...d, host: { ...real,
+      read: async path => { const text = await real.read(path); if (step === 'b reads') { step = ''; bRead.open(); await bGo.shut } return text },
+      remove: async path => { if (step === 'b removes') { step = ''; await soon(cInside.shut) } return real.remove(path) },
+    } }
+    let inside = 0; let most = 0
+    const hold = (entered = () => {}, until: Promise<unknown> = new Promise(done => setTimeout(done, 50))) => async () => {
+      inside += 1; most = Math.max(most, inside); entered(); await until; inside -= 1
+    }
+    const a = withFolderLock(d, folder, 0, hold(aInside.open, aGo.shut))
+    await aInside.shut
+    step = 'b reads'
+    const b = withFolderLock(d, folder, 5_000, hold())
+    await soon(bRead.shut)
+    aGo.open(); await a
+    step = 'b removes'; bGo.open()
+    const c = withFolderLock(d, folder, 5_000, hold(cInside.open))
+    await Promise.all([b, c])
+    expect(most).toBe(1)
+  })
 })
 
 describe('the branch lock built on it', () => {

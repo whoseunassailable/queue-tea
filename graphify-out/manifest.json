@@ -5436,9 +5436,9 @@
     "semantic_hash": ""
   },
   "docs/tea-ch-architecture.md": {
-    "mtime": 1797449751.6367218,
-    "seen": 1797452410.1212218,
-    "ast_hash": "8ec5d7b771a35ed2b8e1317f58dda09e",
+    "mtime": 1797494155.2245314,
+    "seen": 1797494263.4132879,
+    "ast_hash": "d9e2cac72c971c34393bceb56586f410",
     "semantic_hash": ""
   },
   "docs/tea-cide-design.md": {
@@ -5502,15 +5502,15 @@
     "semantic_hash": ""
   },
   "app/main/core/folder_lock.spec.ts": {
-    "mtime": 1797452172.0583873,
-    "seen": 1797452410.12064,
-    "ast_hash": "d145aaf1543cdc8f5c0f3ec42e6a3dda",
+    "mtime": 1797493866.4199042,
+    "seen": 1797494263.411746,
+    "ast_hash": "e232671b7f732a88435c5205e5484e6d",
     "semantic_hash": ""
   },
   "app/main/core/folder_lock.ts": {
-    "mtime": 1797449175.3446944,
-    "seen": 1797452410.120641,
-    "ast_hash": "0814844a654ba285a9e9db6e90f249df",
+    "mtime": 1797493903.872168,
+    "seen": 1797494263.4117491,
+    "ast_hash": "9b8bc48ab4bee7f7b2c448d220b1db56",
     "semantic_hash": ""
   },
   "app/main/features/teach/data/teach_store.spec.ts": {

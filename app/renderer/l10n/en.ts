@@ -308,7 +308,7 @@ export const t = {
     linkLine: "Used by the tea cup's menu in Claude Code.",
     keyboard: 'Keyboard',
     letters: 'Single-key shortcuts in lists',
-    lettersLine: 's start · d finish · b back to the board · k seal · 1–5 priority. Off inside text fields.',
+    lettersLine: 's start · d finish · b pause · k seal · 1–5 priority. Off inside text fields.',
   },
   status: {
     needsYou: 'Needs you',
@@ -1621,7 +1621,10 @@ export const t = {
     // The quest in hand's menu of everything past Open and Finish.
     more: 'More',
     finish: 'Finish quest…',
-    back: 'Back to the board',
+    // Puts the quest in hand back on the board (b), named as Home's row names
+    // it. The palette also finds it by its old name.
+    back: 'Pause',
+    backAlso: 'back to the board',
     backNow: 'Put it back now, without one',
     ok: 'OK',
     playNext: 'Play next',

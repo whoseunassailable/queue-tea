@@ -57,6 +57,7 @@ const STEPS: Record<string, (at: number, count: number) => number> = {
 // priority menu. Opening it focuses its first item, and the arrows, Home and
 // End move between them; Enter or Space picks one. A press outside or Escape
 // closes it; a pick, or Escape from inside it, puts focus back on the button.
+// A scroll of a box around it closes it too (useDismiss has the rule).
 export const MenuButton = ({ label, ariaLabel, choices, isDisabled = false, look = 'chip', buttonRef }: Props) => {
   const [isOpen, setOpen] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
@@ -64,9 +65,11 @@ export const MenuButton = ({ label, ariaLabel, choices, isDisabled = false, look
   const buttonOf = () => box.current?.querySelector<HTMLButtonElement>('.menu-btn')
   const itemsOf = () => [...(menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])]
   useEffect(() => {
-    if (isOpen) itemsOf()[0]?.focus()
+    // The menu is in the top layer: focusing an item never needs a scroll,
+    // and one here would close it again.
+    if (isOpen) itemsOf()[0]?.focus({ preventScroll: true })
   }, [isOpen])
-  useDismiss(isOpen, box, () => setOpen(false), () => buttonOf()?.focus())
+  useDismiss(isOpen, box, () => setOpen(false), buttonOf)
   // Placed before it's painted, and again whenever the window or anything
   // around the button scrolls or resizes, so it never opens off the screen.
   useLayoutEffect(() => {

@@ -69,7 +69,7 @@ export const SkyButton = ({ sky, onPick }: Props) => {
   const box = useRef<HTMLSpanElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const close = () => setOpen(false)
-  useDismiss(isOpen, box, close, () => button.current?.focus())
+  useDismiss(isOpen, box, close, () => button.current)
   useEffect(() => {
     if (isOpen) box.current?.querySelector<HTMLButtonElement>('.dial-btn.on')?.focus()
   }, [isOpen])

@@ -115,7 +115,7 @@ describe('a menu button', () => {
         look="button"
         label="More"
         choices={[
-          { key: 'back', label: 'Back to the board', keys: 'b', onPick: () => {} },
+          { key: 'back', label: 'Pause', keys: 'b', onPick: () => {} },
           { key: 'seal', label: 'Seal…', isAfterBreak: true, onPick: () => {} },
         ]}
       />,
@@ -126,7 +126,7 @@ describe('a menu button', () => {
 
     fireEvent.click(button)
 
-    const back = screen.getByRole('menuitem', { name: 'Back to the board' })
+    const back = screen.getByRole('menuitem', { name: 'Pause' })
     expect(back.getAttribute('aria-keyshortcuts')).toBe('b')
     expect(back.querySelector('kbd')?.textContent).toBe('b')
     const menu = screen.getByRole('menu')
@@ -150,6 +150,56 @@ describe('a menu button', () => {
 
     expect(screen.queryByRole('menu')).toBeNull()
     expect(document.activeElement).toBe(button)
+  })
+
+  // A scroll box around the menu, as the floating details are.
+  const inPane = () => {
+    const pick = vi.fn()
+    render(
+      <div class="pane" style={{ overflowY: 'auto' }}>
+        <MenuButton look="button" label="More" choices={[{ key: 'back', label: 'Pause', keys: 'b', onPick: pick }]} />
+      </div>,
+    )
+    const button = screen.getByRole('button', { name: 'More' })
+    fireEvent.click(button)
+
+    return { pick, button, pane: document.querySelector<HTMLElement>('.pane')! }
+  }
+
+  it('closes when a box around it scrolls, with focus back on the button while it can be seen', () => {
+    const { button, pane } = inPane()
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Pause' }))
+
+    fireEvent.scroll(pane)
+
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(button)
+  })
+
+  it('never leaves focus on an item that scrolled out of sight, so Enter runs nothing', () => {
+    const { pick, button, pane } = inPane()
+    // The button has scrolled up past the window's top.
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue({ top: -120, bottom: -84, left: 0, right: 80, width: 80, height: 36, x: 0, y: -120, toJSON: () => ({}) })
+
+    fireEvent.scroll(pane)
+
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(document.activeElement).not.toBe(button)
+    expect(document.activeElement?.closest('[role="menu"]') ?? null).toBeNull()
+    fireEvent.keyDown(document.activeElement!, { key: 'Enter' })
+    expect(pick).not.toHaveBeenCalled()
+  })
+
+  it('stays open when only its own list, or a box beside it, scrolls', () => {
+    inPane()
+    const beside = document.body.appendChild(document.createElement('div'))
+
+    fireEvent.scroll(screen.getByRole('menu'))
+    fireEvent.scroll(beside)
+
+    expect(screen.getByRole('menu')).toBeTruthy()
+    beside.remove()
   })
 
   it("can't open while it's disabled", () => {

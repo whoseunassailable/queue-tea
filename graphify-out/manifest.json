@@ -6,9 +6,9 @@
     "semantic_hash": ""
   },
   ".claude-plugin/plugin.json": {
-    "mtime": 1797490345.501974,
-    "seen": 1797490463.37662,
-    "ast_hash": "83c7145833d2b0f85ccd2aea9dd01b2a",
+    "mtime": 1797512784.421442,
+    "seen": 1797513007.57214,
+    "ast_hash": "ce34cab86324de57cf7b7939210db83b",
     "semantic_hash": ""
   },
   "app/e2e/board.e2e.ts": {
@@ -486,9 +486,9 @@
     "semantic_hash": ""
   },
   "app/package.json": {
-    "mtime": 1797490345.502774,
-    "seen": 1797490463.377295,
-    "ast_hash": "e7d8349a9c8396c5cce3400b2574c604",
+    "mtime": 1797512784.4216487,
+    "seen": 1797513007.572368,
+    "ast_hash": "b2ef433bc20d4ee8d3438b0acd8d9e51",
     "semantic_hash": ""
   },
   "app/playwright.config.ts": {
@@ -4848,9 +4848,9 @@
     "semantic_hash": ""
   },
   "app/main/features/teacide/api/teacide_api.spec.ts": {
-    "mtime": 1797448075.0436165,
-    "seen": 1797452410.120766,
-    "ast_hash": "0850aeb7bb73159dae1eb93da28c28e2",
+    "mtime": 1797512972.567548,
+    "seen": 1797513007.57234,
+    "ast_hash": "c1bcdf8da411bbc72fc86f3d49ddb002",
     "semantic_hash": ""
   },
   "app/main/features/teacide/api/teacide_api.ts": {

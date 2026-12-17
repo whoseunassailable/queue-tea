@@ -445,9 +445,10 @@ describe('decisions over time', () => {
   it('two sends at once make one note', async () => {
     const id = (await audited([FINDING])).findings[0]!.id
     data(await api.decideTeacideFinding(KEY, id, 'approved'))
-    const [first, second] = await Promise.all([api.sendTeacideFindings(KEY), api.sendTeacideFindings(KEY)])
+    // Either send may reach the queue first: one makes the note, the other finds nothing left to send.
+    const answers = await Promise.all([api.sendTeacideFindings(KEY), api.sendTeacideFindings(KEY)])
 
-    expect([first.ok, refused(second), notes.length]).toEqual([true, MESSAGES.teacideNothingApproved, 1])
+    expect([answers.filter(a => a.ok).length, answers.filter(a => !a.ok).map(refused), notes.length]).toEqual([1, [MESSAGES.teacideNothingApproved], 1])
   })
 
   it('a note that can’t be made leaves the findings approved to send again', async () => {

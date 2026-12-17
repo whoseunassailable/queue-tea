@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -203,4 +203,20 @@ test('a commit in a linked worktree never rebuilds the installed app', () => {
   assert.doesNotMatch(result.stdout + result.stderr, /updating the installed app/)
   assert.equal(JSON.parse(readFileSync(join(linked, '.claude-plugin/plugin.json'), 'utf8')).version, '0.1.1')
   assert.equal(versionOf(r), '0.1.0')
+})
+
+// The app opened from the Finder commits with only the system's PATH, where node isn't.
+const FINDER_PATH = '/usr/bin:/bin:/usr/sbin:/sbin'
+const NODE_HOMES = ['/opt/homebrew/bin', '/usr/local/bin']
+
+test('a commit from an app opened from the Finder still moves the version', { skip: !NODE_HOMES.some(dir => existsSync(join(dir, 'node'))) && 'node is not in a usual place' }, () => {
+  const r = repo()
+  writeFileSync(join(r.root, 'work.txt'), 'fixed\n')
+  r.git('add', 'work.txt')
+
+  const result = spawnSync('/usr/bin/git', ['commit', '-q', '-m', 'fixed the library'], { cwd: r.root, encoding: 'utf8', env: { ...envFor(), PATH: FINDER_PATH } })
+
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(versionOf(r), '0.1.1')
+  assert.equal(r.git('rev-parse', 'v0.1.1'), r.git('rev-parse', 'HEAD'))
 })

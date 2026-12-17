@@ -6,9 +6,9 @@
     "semantic_hash": ""
   },
   ".claude-plugin/plugin.json": {
-    "mtime": 1797453246.205644,
-    "seen": 1797464348.698101,
-    "ast_hash": "32f3d7e81c87bba185732820408c408b",
+    "mtime": 1797490345.501974,
+    "seen": 1797490463.37662,
+    "ast_hash": "83c7145833d2b0f85ccd2aea9dd01b2a",
     "semantic_hash": ""
   },
   "app/e2e/board.e2e.ts": {
@@ -486,9 +486,9 @@
     "semantic_hash": ""
   },
   "app/package.json": {
-    "mtime": 1797453246.2058172,
-    "seen": 1797464348.698297,
-    "ast_hash": "e929680d67e76452480b2428a120e3ce",
+    "mtime": 1797490345.502774,
+    "seen": 1797490463.377295,
+    "ast_hash": "e7d8349a9c8396c5cce3400b2574c604",
     "semantic_hash": ""
   },
   "app/playwright.config.ts": {
@@ -2076,9 +2076,9 @@
     "semantic_hash": ""
   },
   "tools/hooks/post-commit": {
-    "mtime": 1797448075.1854634,
-    "seen": 1797452410.121181,
-    "ast_hash": "c39e08f1a6dbfb12fd5c0cc62b925f64",
+    "mtime": 1797490305.8226898,
+    "seen": 1797490463.391359,
+    "ast_hash": "bb09be7166ef7f65a55faea84b8754ca",
     "semantic_hash": ""
   },
   "tools/version.mjs": {
@@ -2088,9 +2088,9 @@
     "semantic_hash": ""
   },
   "tools/version.test.mjs": {
-    "mtime": 1797448075.1858258,
-    "seen": 1797452410.121183,
-    "ast_hash": "4b29340089fea875a2415904626e621d",
+    "mtime": 1797490296.1236894,
+    "seen": 1797490463.391371,
+    "ast_hash": "740da7b2d60c6b173d3e7cca2b1af393",
     "semantic_hash": ""
   },
   "tsconfig.json": {

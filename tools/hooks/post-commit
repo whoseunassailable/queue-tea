@@ -2,5 +2,8 @@
 # A local commit is not a published release. Only an acknowledged push starts
 # an update (the app's Push action or tools/push.mjs), from any worktree.
 root=$(git rev-parse --show-toplevel) || exit 0
+# The app opened from the Finder commits with only the system's PATH, where node isn't.
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+command -v node >/dev/null || { echo "queue-tea: the version did not move: node was not found" >&2; exit 0; }
 node "$root/tools/version.mjs"
 exit 0

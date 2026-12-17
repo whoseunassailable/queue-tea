@@ -9,6 +9,10 @@ export const SUPPORTED_VERSIONS: Record<Kind, readonly unknown[]> = {
   receipt: [1],
 }
 
+// Evaluators whose receipts may say qualified. Empty until a protected
+// evaluator and TCH-13's hashed policy exist, so for now no receipt qualifies.
+export const PROTECTED_EVALUATORS: readonly string[] = []
+
 // Left out of a record's hash, so a transition, a re-import or a new id keeps it.
 export const UNHASHED_KEYS: readonly string[] = ['hash', 'id', 'created', 'state']
 

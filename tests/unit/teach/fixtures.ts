@@ -175,3 +175,8 @@ export const MALFORMED = {
   // The hash can't be recomputed: canonical() refuses the text. The field check doesn't.
   evidenceLoneSurrogate: { ...SEALED_EVIDENCE, text: 'broken \uD800 text' },
 }
+
+// BrewMark 0.1's results file byte for byte: brewmark-results.jsonl from
+// BrewMark-v0.1.zip, one attempt and a trailing newline, 545 bytes.
+export const BREWMARK_RESULTS_FILE =
+  '{"id":"bf1a327c-2fa2-4f1c-a33e-4d861a23cc6d","campaign":"14a8884ed324d529","taskKey":"fa41ddbebb9dd954","fingerprint":"4fa28592ff47efe19fd9ad9b","mode":"independent","runner":"local-mimo","cliVersion":"2.1.345 (Claude Code)","modelDigest":"cc58eacf0e3e4a96556657fe6f29c80ca38401bf242eec83f4eee074dd02bc86","task":"2ec4ab5","tier":"light","attempt":1,"pass":false,"status":"agent_error","quality":null,"inputTokens":null,"outputTokens":null,"costUsd":0,"turns":null,"seconds":0,"exitCode":1,"timedOut":false,"gpuShareSamples":[],"wallSeconds":9}\n'

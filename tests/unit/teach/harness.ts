@@ -27,6 +27,8 @@ import { runExperimentUseCase } from '../../../hooks/features/teach/domain/useca
 import { must, REALM } from './fixtures'
 
 const CREATED = '2026-12-16T12:00:00Z'
+// The evaluator the fake gateway is, and the one runFixture's experiment pins.
+export const FAKE_EVALUATOR = 'synthetic-fake-evaluator'
 const SYNTHETIC = { version: 1, realm: REALM, provenance: 'synthetic', created: CREATED } as const
 
 // The pilot in docs/tea-ch-architecture.md, "First pilot and reviewer rubric".
@@ -164,6 +166,7 @@ export const fakeEvaluator = (
   profiles: Profile[],
   tamper: (receipt: Receipt) => unknown = r => r,
 ): EvaluatorGateway => ({
+  origin: FAKE_EVALUATOR,
   submit: async experiment => {
     const profileOf = (hash: string): Profile => {
       const found = profiles.find(p => p.hash === hash)
@@ -248,7 +251,7 @@ export const runFixture = async (scenario: Scenario, tamper?: (receipt: Receipt)
       role: 'review',
       baseline: baseline.hash,
       candidate: candidate.hash,
-      evaluator: { origin: 'synthetic-fake-evaluator', scorer: 'reviewer-rubric', suite: 'selection-details', split: 'development', policy: null },
+      evaluator: { origin: FAKE_EVALUATOR, scorer: 'reviewer-rubric', suite: 'selection-details', split: 'development', policy: null },
       seed: null,
       order: 'alternating',
       budget: { ...BUDGET_CAPS },

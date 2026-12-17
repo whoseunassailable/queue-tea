@@ -1,5 +1,5 @@
 import type { Experiment, Receipt } from '../entities/records'
-import type { Result } from '../entities/teach_error'
+import { fail, type Result } from '../entities/teach_error'
 import type { EvaluatorGateway } from '../repositories/evaluator_gateway'
 import type { LearningStore } from '../repositories/learning_store'
 import { readReceipt } from '../services/receipt'
@@ -21,6 +21,8 @@ const settle = async (d: RunDeps, running: Experiment, state: 'finished' | 'inte
 // it reads back. The evaluator runs each inference call under the experiment's
 // id, so a Stop cancels them all; a Stop that lands meanwhile wins.
 export const runExperimentUseCase = async (d: RunDeps, pinned: Experiment): Promise<Result<Run>> => {
+  // Refused before it starts, so another evaluator never runs inference under this experiment.
+  if (d.evaluator.origin !== pinned.evaluator.origin) return fail({ code: 'invalid_field', field: 'evaluator.origin' })
   const started = transition(pinned, 'start')
   if (!started.ok) return started
   const running = started.value
@@ -36,7 +38,7 @@ export const runExperimentUseCase = async (d: RunDeps, pinned: Experiment): Prom
   }
   const settled = await settle(d, running, 'finished')
   if (!settled.ok) return settled
-  const receipt = readReceipt(reply, settled.value)
+  const receipt = readReceipt(reply, settled.value, d.evaluator.origin)
   if (!receipt.ok) return receipt
   const kept = await d.store.put(receipt.value, null)
   if (!kept.ok) return kept

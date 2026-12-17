@@ -2,7 +2,8 @@
 
 Decision record for TCH-02 (`t-5efab375`), 2026-12-16. Prepared by codex.
 This records the design for TCH-03 onward. Tea-ch's code in this checkout
-is the domain from TCH-03 and TCH-04 and the on-disk store from TCH-05; see
+is the domain from TCH-03 and TCH-04, the on-disk store from TCH-05, and
+TCH-07's receipt checks and BrewMark results reader; see
 [Records, hashes and ports (TCH-03)](#records-hashes-and-ports-tch-03) and
 the sections after it. This record authorizes no
 model calls, downloads, training, activation or production routing.
@@ -123,7 +124,7 @@ implements the other three yet:
 | `EvidenceRepo` | Import, deduplicate and fetch explicitly selected scoped evidence. Adding evidence whose Realm and hash are already stored returns the stored record. `add` returns a Result; its errors are the store's own, such as `stale` for an id another record holds and `storage_full`. |
 | `LearningStore` | Save and fetch immutable, versioned lessons, profiles, experiments and receipts. A save names the state it read (`null` for a new id) and returns a Result: the record, the store's `stale` error when the stored state differs, or `storage_full` when the Realm is at its cap. The store writes an audit entry for every change, but the port has no call that reads them. |
 | `RuntimeGateway` | Probe installed models and run/cancel bounded inference. Cancel takes the run's id; `unconfirmed` means cleanup wasn't verified, which blocks further heavy work. |
-| `EvaluatorGateway` | Submit a pinned experiment and fetch its receipts. Replies are untrusted values the use case reads with `parseRecord`. |
+| `EvaluatorGateway` | Name its configured `origin`, submit a pinned experiment and fetch its receipts. Replies are untrusted values the use case reads with `readReceipt`. |
 | `ProfileRegistry` | Resolve the scoped pointer, activate with approval and restore the exact prior hash. A move names the pointer it read; if the pointer has changed, the move comes back `stale` and changes nothing. |
 
 Existing seams checked in this checkout:
@@ -161,9 +162,10 @@ The domain is in `hooks/features/teach/domain/`: the records and errors in
 `entities/`, the limits in `constants/limits.ts`, the rules in `services/`
 and the five ports above in `repositories/`. Its use cases are in
 `usecases/` (TCH-04); it has no data adapters or screens. TCH-04 fakes the ports in memory for the synthetic
-loop; TCH-05 implements evidence and learning storage, TCH-07 the
-evaluator's receipts, TCH-11 the local runtime and TCH-14 approval and the
-pointer.
+loop; TCH-05 implements evidence and learning storage, TCH-11 the local
+runtime and TCH-14 approval and the pointer. TCH-07 checks receipts against
+the evaluator's origin and reads BrewMark's results as evidence; nothing
+implements `EvaluatorGateway` outside tests yet.
 
 Every record has the same envelope: `version` (1 for every kind), `kind`,
 `id` (lowercase letters, digits and dashes, at most 64 characters, not
@@ -272,14 +274,18 @@ through its states. Neither knows a fake from a real adapter.
 
 | Use case | What it does |
 | --- | --- |
-| `runExperimentUseCase` | Starts a pinned experiment, hands it to the evaluator, then finishes it and keeps the receipt it reads back. If a Stop moved the experiment first, it stays cancelled or interrupted. If the evaluator throws, the experiment is saved as interrupted before the error goes on, so it never stays running. |
+| `runExperimentUseCase` | Starts a pinned experiment, hands it to the evaluator, then finishes it and keeps the receipt it reads back. An experiment pinned to another evaluator's origin is refused before it starts. If a Stop moved the experiment first, it stays cancelled or interrupted. If the evaluator throws, the experiment is saved as interrupted before the error goes on, so it never stays running. |
 | `cancelExperimentUseCase` | Stop. Asks the runtime to cancel every call made under the experiment's id. If the runtime confirms, the experiment is cancelled; if not, it is interrupted. A finished or already stopped experiment refuses Stop and stays as it is. |
 
 `readReceipt` in `services/receipt.ts` reads the evaluator's reply. It
-applies `parseRecord`, then refuses the receipt if it names another
-experiment or another manifest hash, if a synthetic experiment's receipt
-claims any other provenance, or if it is `qualified` while the experiment
-is not `finished`. A refused receipt is not saved. A save that finds the
+refuses a reply from an evaluator other than the experiment's
+`evaluator.origin`, applies `parseRecord`, then refuses the receipt if it
+names another experiment or another manifest hash, if a synthetic
+experiment's receipt claims any other provenance, or if it is `qualified`
+while the experiment is not `finished` or its evaluator isn't a protected
+one; see [BrewMark evidence and receipts
+(TCH-07)](#brewmark-evidence-and-receipts-tch-07). A refused receipt is not
+saved. A save that finds the
 record changed, or a second start of the same experiment, comes back as the
 new `stale` error.
 
@@ -453,6 +459,139 @@ below also counts previews and logs; Tea-ch keeps neither in its folder yet.
   `fsync`, so the renames protect only against the app stopping; and checks
   of the lock on native Windows.
 
+## BrewMark evidence and receipts (TCH-07)
+
+An `EvaluatorGateway` names its configured `origin`: the evaluator it
+reaches, in the form an experiment pins in `evaluator.origin`. Tea-ch
+trusts that origin, never what a reply says about itself.
+
+### The receipt boundary
+
+`runExperimentUseCase` compares the gateway's origin with the pinned
+experiment's before it starts the experiment. When they differ it returns
+`invalid_field` at `evaluator.origin`. The experiment stays `pinned`,
+nothing is saved and nothing is submitted, so no inference runs under it.
+
+`readReceipt(reply, experiment, origin)` reads the evaluator's reply after
+the run and returns the first refusal in this order:
+
+| Check | Refused as |
+| --- | --- |
+| `origin` is the experiment's `evaluator.origin` | `invalid_field` at `evaluator.origin` |
+| `parseRecord` reads a receipt for the experiment's Realm: kind, version, Realm, the schema with no extra keys, then the hash ([Reading a record](#reading-a-record)) | `unknown_version`, `wrong_realm`, `invalid_field` at the first wrong or extra key, `hash_mismatch` and the rest of that list |
+| The receipt names the experiment's id | `invalid_field` at `experiment` |
+| Its `manifest` is the experiment's hash | `invalid_field` at `manifest` |
+| A synthetic experiment's receipt is synthetic | `invalid_field` at `provenance` |
+| A `qualified` receipt is for a `finished` run whose origin is in `PROTECTED_EVALUATORS` | `invalid_field` at `outcome` |
+
+The manifest is the experiment's content hash, so it covers both profile
+hashes and the whole evaluator pin: `origin`, `scorer`, `suite`, `split` and
+`policy`. A receipt for an experiment pinned any other way names another
+manifest.
+
+`PROTECTED_EVALUATORS` in `constants/limits.ts` is empty, so every
+`qualified` receipt is refused. It stays empty until a protected evaluator
+and TCH-13's hashed policy exist. A refused receipt is not saved: the run
+returns the error, and the experiment keeps the state the run left it in,
+with no receipt.
+
+### What the boundary does not prove
+
+- The hash shows a receipt is intact, not who made it. Anyone with the
+  domain can seal one, so a receipt resealed with changed counts, or with an
+  outcome other than `qualified`, is accepted when it comes through the
+  configured evaluator's gateway. It can't qualify anything.
+- Nothing authenticates a receipt. A signature from the protected evaluator,
+  or something like it, is part of the missing receipt contract.
+- Refused receipts are not quarantined. The boundary table above asks for
+  quarantine of malformed, tampered and unknown-version results, but a
+  refused receipt comes back as an error and is not kept for audit.
+- The store's `put` still accepts a `qualified` receipt handed to it
+  directly. It reads the record with `parseRecord`, which knows nothing of
+  origins and only checks that a qualified receipt isn't synthetic and has
+  `critical: held`. The activation gates in TCH-13 and TCH-14 must check the
+  receipt again.
+
+### The BrewMark archive
+
+BrewMark 0.1 comes from `BrewMark-v0.1.zip`, SHA-256
+`cf91d8ffc1efb79d966e110ba9e61976c3c8b17d6978dc6bc6eecbce38ffeb60` (see
+[Ground and evidence](#ground-and-evidence)). Its
+`brewmark-results.jsonl`, SHA-256
+`dfa9f4ff05092ac7e421525c00070fed05a793a673e5a8e2a92fbc9f4dc1e3ab`, has one
+JSON row per attempt.
+
+`readBrewmarkResults(text, realm, created)` in `services/brewmark.ts` reads a
+results file only when the SHA-256 of its bytes is pinned in
+`BREWMARK_RESULTS`, in `constants/brewmark.ts`. Any other file, including
+the pinned one with a single byte changed, is `unknown_version`. Each row
+becomes one `observed` evidence record with the id `brewmark-<run id>`. Its
+`source` names BrewMark 0.1, protocol `brewmark-v1`, the archive's hash and
+the run id:
+
+```text
+BrewMark 0.1, protocol brewmark-v1, BrewMark-v0.1.zip sha256:cf91d8ffc1efb79d966e110ba9e61976c3c8b17d6978dc6bc6eecbce38ffeb60, result bf1a327c-2fa2-4f1c-a33e-4d861a23cc6d
+```
+
+Its `text` is canonical JSON of the row's `status`, a `meaning` for that
+status, and the allowed fields below.
+
+| `status` | `meaning` | What it says about the attempt |
+| --- | --- | --- |
+| `pass`, `verification_fail` | `graded` | It reached the verifier. |
+| `agent_error`, `infrastructure_error`, `timeout` | `invalid` | Runner or setup trouble. |
+| `scope_review_required`, `no_source_change` | `unreviewed` | It waits for a person. |
+| Any other | | The file is refused as `unknown_version`. |
+
+Only a graded attempt says anything about the model's work, so `pass: false`
+is never read as a model failure. `pass` itself is dropped; the status
+carries it.
+
+The allowed fields are `BREWMARK_FIELDS`. A row may leave any of them out;
+one it has must be `null`, an unknown value, or of its type:
+
+| Type | Fields |
+| --- | --- |
+| Text of at most 512 bytes | `campaign`, `taskKey`, `mode`, `runner`, `cliVersion`, `modelDigest`, `task`, `tier` |
+| Number | `attempt`, `quality`, `inputTokens`, `outputTokens`, `turns`, `costUsd`, `seconds`, `wallSeconds`, `exitCode` |
+| `true` or `false` | `timedOut` |
+
+Every other key is dropped. That includes the `error` text, which can carry
+the last 1,500 characters of a setup log and with them secrets; the file
+lists `excludedFiles` and `agentTestFiles`; `metrics`; the GPU samples in
+`gpuShareSamples`; and `fingerprint`. The reader takes only the results
+file, so the archive's logs, review packets, patches, verifier output,
+plans, briefs, tasks and rubric never enter.
+
+A line that isn't JSON is `not_json` at `$[<line>]`, counting lines from 0.
+A row that isn't an object is `invalid_field` at `$`, an `id` that isn't a
+lowercase UUID is `invalid_field` at `id`, and an allowed field of the wrong
+type is `invalid_field` at its name. Blank lines are skipped, and one
+refused row refuses the whole file.
+
+`created` is outside the hash, so reading the same file again gives the same
+ids and hashes, and the evidence store returns the records it holds instead
+of adding new ones. The pinned file yields one record today: run
+`bf1a327c-2fa2-4f1c-a33e-4d861a23cc6d`, status `agent_error`, meaning
+`invalid`. That is the runner invocation error described in [Ground and
+evidence](#ground-and-evidence), not a model failure.
+
+### Lesson context
+
+Lessons cite evidence in their `sources`, and evidence is the only route
+from BrewMark into Tea-ch's diagnosis and lessons. Receipts carry an outcome
+code, pair counts, the critical state and a reason of at most 2 KiB, and
+nothing turns a receipt into evidence. The imported attempts are
+exploratory: evidence never qualifies a profile.
+
+### Not composed yet
+
+Nothing outside tests calls `readBrewmarkResults` or an `EvaluatorGateway`.
+Composing them is left to TCH-06's import preview and redaction and
+TCH-16's desktop API. `BREWMARK_RESULTS` is marked `shortcut:` in the code:
+one pin per reviewed file, to be replaced by a protected evaluator's
+versioned receipts in TCH-13.
+
 ## First pilot and reviewer rubric
 
 The development fixture is synthetic and text-only. Its invented items are
@@ -622,8 +761,12 @@ cancel keeps its receipt and never resumes without user action.
   must show that a reopened store recovers after a simulated stop,
   concurrent imports keep one record, damage is reported, and another Realm
   can neither read nor write them.
-- TCH-07 uses the now-located archive as an exploratory adapter reference;
-  protected split and qualification receipt integration remain blockers.
+- TCH-07 refuses a run or receipt from an evaluator the experiment didn't
+  pin, refuses every `qualified` receipt while no evaluator is protected, and
+  reads the pinned BrewMark 0.1 results file as exploratory evidence with
+  only allowed fields. The protected split, a signed and versioned
+  qualification receipt contract and quarantine of refused receipts remain
+  blockers.
 - The real engine gate requires scoped persistence, explicit evidence
   import, bounded runtime, independent evaluation and approval/rollback.
 - V1 requires a reproducible real comparison and native checks for each

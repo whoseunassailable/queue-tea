@@ -3,13 +3,14 @@ import { expect, test } from 'claude-code/testing'
 import { HASH_PATTERN } from '../../../hooks/features/teach/domain/constants/limits'
 import type { Receipt } from '../../../hooks/features/teach/domain/entities/records'
 import type { TeachError } from '../../../hooks/features/teach/domain/entities/teach_error'
+import type { EvaluatorGateway } from '../../../hooks/features/teach/domain/repositories/evaluator_gateway'
 import { recordHash } from '../../../hooks/features/teach/domain/services/canonical'
 import { seal } from '../../../hooks/features/teach/domain/services/parse'
 import { readReceipt } from '../../../hooks/features/teach/domain/services/receipt'
 import { cancelExperimentUseCase } from '../../../hooks/features/teach/domain/usecases/cancel_experiment'
 import { runExperimentUseCase } from '../../../hooks/features/teach/domain/usecases/run_experiment'
 import { EXPERIMENT, must, OTHER_REALM, RECEIPT, REALM } from './fixtures'
-import { fakeRuntime, memoryStore, runFixture, SCENARIOS } from './harness'
+import { fakeEvaluator, fakeRuntime, memoryStore, runFixture, SCENARIOS } from './harness'
 
 const stored = async (run: Awaited<ReturnType<typeof runFixture>>, kind: 'experiment' | 'receipt', id: string) =>
   run.store.get(REALM, kind, id)
@@ -125,6 +126,7 @@ test('an evaluator that throws leaves the experiment interrupted, not running', 
   const store = memoryStore()
   await store.put(pinned, null)
   const offline = {
+    origin: pinned.evaluator.origin,
     submit: async () => {
       throw new Error('evaluator offline')
     },
@@ -145,7 +147,7 @@ test('an evaluator that throws leaves the experiment interrupted, not running', 
 test('the same pinned experiment can only be started once', async () => {
   const run = await runFixture(SCENARIOS.improved)
 
-  expect(await runExperimentUseCase({ store: run.store, evaluator: { submit: async () => null, receipts: async () => [] } }, run.pinned)).toEqual({
+  expect(await runExperimentUseCase({ store: run.store, evaluator: { origin: run.pinned.evaluator.origin, submit: async () => null, receipts: async () => [] } }, run.pinned)).toEqual({
     ok: false,
     error: { code: 'stale', kind: 'experiment', id: run.pinned.id },
   })
@@ -153,7 +155,7 @@ test('the same pinned experiment can only be started once', async () => {
 
 // Receipts Tea-ch refuses
 
-const rehashed = (receipt: Receipt, change: Partial<Receipt>): unknown => {
+const rehashed = (receipt: Receipt, change: Record<string, unknown>): unknown => {
   const next = { ...receipt, ...change }
 
   return { ...next, hash: must(recordHash(next)) }
@@ -178,12 +180,73 @@ test('a receipt that is tampered with, relabelled or for another run is refused 
   }
 })
 
-test('a qualified receipt for an observed run counts only once the run has finished', () => {
-  const finished = must(seal<'experiment'>({ ...EXPERIMENT, provenance: 'observed', state: 'finished' }))
-  const receipt = must(seal<'receipt'>({ ...RECEIPT, manifest: finished.hash }))
+test('a receipt carrying a holdout answer, an evaluator secret, its own origin or an unknown version is refused and not kept', async () => {
+  const honest = must((await runFixture(SCENARIOS.regressed)).result).receipt
+  const cases: [string, (r: Receipt) => unknown, TeachError][] = [
+    ['carries a holdout answer', r => rehashed(r, { holdout: { answer: 'B / Birch' } }), { code: 'invalid_field', field: 'holdout' }],
+    ['carries an evaluator API key', r => rehashed(r, { apiKey: 'sk-test-123' }), { code: 'invalid_field', field: 'apiKey' }],
+    ['names a protected evaluator as its origin', r => rehashed(r, { origin: 'protected-evaluator' }), { code: 'invalid_field', field: 'origin' }],
+    ['is receipt version 2', r => rehashed(r, { version: 2 }), { code: 'unknown_version', kind: 'receipt', found: 2 }],
+  ]
+  for (const [name, tamper, error] of cases) {
+    const run = await runFixture(SCENARIOS.regressed, tamper)
 
-  expect(readReceipt(receipt, finished)).toEqual({ ok: true, value: receipt })
-  for (const state of ['cancelled', 'interrupted', 'running'] as const) {
-    expect(readReceipt(receipt, { ...finished, state })).toEqual({ ok: false, error: { code: 'invalid_field', field: 'outcome' } })
+    expect([name, run.result]).toEqual([name, { ok: false, error }])
+    expect(await stored(run, 'receipt', honest.id)).toBe(null)
   }
+})
+
+// Evaluators the experiment didn't pin
+
+test('a run is refused before it starts when the evaluator is not the one the experiment pinned', async () => {
+  const { pinned, baseline, candidate } = await runFixture(SCENARIOS.improved)
+  // Another evaluator, and near-misses of the pinned one: case, a trailing space, empty.
+  for (const origin of ['brewmark-local', 'Synthetic-Fake-Evaluator', `${pinned.evaluator.origin} `, '']) {
+    const store = memoryStore()
+    await store.put(pinned, null)
+    const runtime = fakeRuntime(SCENARIOS.improved, async () => null)
+    const fake = fakeEvaluator(SCENARIOS.improved, runtime, [baseline, candidate])
+    let submits = 0
+    const elsewhere: EvaluatorGateway = {
+      ...fake,
+      origin,
+      submit: async experiment => {
+        submits += 1
+
+        return fake.submit(experiment)
+      },
+    }
+
+    expect([origin, await runExperimentUseCase({ store, evaluator: elsewhere }, pinned)]).toEqual([
+      origin,
+      { ok: false, error: { code: 'invalid_field', field: 'evaluator.origin' } },
+    ])
+    expect(await store.get(REALM, 'experiment', pinned.id)).toEqual({ ok: true, value: pinned })
+    expect([submits, runtime.calls]).toEqual([0, []])
+    expect(await store.get(REALM, 'receipt', `receipt-${pinned.id}`)).toBe(null)
+  }
+})
+
+const OBSERVED_FINISHED = must(seal<'experiment'>({ ...EXPERIMENT, provenance: 'observed', state: 'finished' }))
+const OBSERVED_REGRESSED = must(
+  seal<'receipt'>({ ...RECEIPT, manifest: OBSERVED_FINISHED.hash, outcome: 'regressed', reason: 'the candidate lost a critical case', critical: 'regressed' }),
+)
+
+test('a reply read as coming from an evaluator the experiment did not pin is refused before it is parsed', () => {
+  for (const reply of [OBSERVED_REGRESSED, 'not a record']) {
+    expect(readReceipt(reply, OBSERVED_FINISHED, 'brewmark-local')).toEqual({ ok: false, error: { code: 'invalid_field', field: 'evaluator.origin' } })
+  }
+})
+
+test('no qualified receipt counts while no evaluator is protected, in any state of the run', () => {
+  const qualified = must(seal<'receipt'>({ ...RECEIPT, manifest: OBSERVED_FINISHED.hash }))
+  const origin = OBSERVED_FINISHED.evaluator.origin
+
+  for (const state of ['finished', 'cancelled', 'interrupted', 'running'] as const) {
+    expect([state, readReceipt(qualified, { ...OBSERVED_FINISHED, state }, origin)]).toEqual([
+      state,
+      { ok: false, error: { code: 'invalid_field', field: 'outcome' } },
+    ])
+  }
+  expect(readReceipt(OBSERVED_REGRESSED, OBSERVED_FINISHED, origin)).toEqual({ ok: true, value: OBSERVED_REGRESSED })
 })

@@ -6,9 +6,9 @@
     "semantic_hash": ""
   },
   ".claude-plugin/plugin.json": {
-    "mtime": 1797448075.0185535,
-    "seen": 1797452410.1206012,
-    "ast_hash": "11868ad912891a1bbdeb739cd1b8605e",
+    "mtime": 1797453246.205644,
+    "seen": 1797464348.698101,
+    "ast_hash": "32f3d7e81c87bba185732820408c408b",
     "semantic_hash": ""
   },
   "app/e2e/board.e2e.ts": {
@@ -486,9 +486,9 @@
     "semantic_hash": ""
   },
   "app/package.json": {
-    "mtime": 1797448075.0458539,
-    "seen": 1797452410.12078,
-    "ast_hash": "ed6a3a65ecbd904ebe0761fd1803e745",
+    "mtime": 1797453246.2058172,
+    "seen": 1797464348.698297,
+    "ast_hash": "e929680d67e76452480b2428a120e3ce",
     "semantic_hash": ""
   },
   "app/playwright.config.ts": {
@@ -5514,9 +5514,9 @@
     "semantic_hash": ""
   },
   "app/main/features/teach/data/teach_store.spec.ts": {
-    "mtime": 1797452171.8671672,
-    "seen": 1797452410.120764,
-    "ast_hash": "5b3b7878d9ca5c9ae6480399f19579b3",
+    "mtime": 1797464412.936096,
+    "seen": 1797464434.673723,
+    "ast_hash": "1fcdd18b17d36c1a09c4d7138fefc59a",
     "semantic_hash": ""
   },
   "app/main/features/teach/data/teach_store.ts": {

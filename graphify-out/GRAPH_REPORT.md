@@ -1,7 +1,7 @@
 # Graph Report - tch-05-persist-scoped  (2026-12-16)
 
 ## Corpus Check
-- 907 files · ~1,075,539 words
+- 907 files · ~1,075,559 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 20 file(s) not represented in the graph (top: .css 12, (none) 4, .pen 4)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `203ffe49`
+- Built from commit: `797a30b8`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 

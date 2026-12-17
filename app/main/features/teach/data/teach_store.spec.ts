@@ -151,7 +151,8 @@ const counting = () => {
 // Another process writing to this home's store.
 type Plan = { op: 'add' | 'put'; records: unknown[]; expected?: string | null; hangAfter?: string | null }
 const startChild = (plan: Plan) => {
-  const proc = spawn(process.execPath, [VITE_NODE, CHILD, JSON.stringify({ home, realm: REALM, expected: null, hangAfter: null, ...plan })], { cwd: APP })
+  // The app's config, or the child reads the root tsconfig, whose base isn't in a release build's copy.
+  const proc = spawn(process.execPath, [VITE_NODE, '--config', 'vitest.config.ts', CHILD, JSON.stringify({ home, realm: REALM, expected: null, hangAfter: null, ...plan })], { cwd: APP })
   children.push(proc)
   let out = ''; let err = ''
   proc.stdout.setEncoding('utf8').on('data', (chunk: string) => { out += chunk })

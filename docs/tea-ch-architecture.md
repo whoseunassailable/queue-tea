@@ -3,8 +3,8 @@
 Decision record for TCH-02 (`t-5efab375`), 2026-12-16. Prepared by codex.
 This records the design for TCH-03 onward. Tea-ch's code in this checkout
 is the domain from TCH-03 and TCH-04, the on-disk store from TCH-05, the
-evidence import from TCH-06, and TCH-07's receipt checks and BrewMark
-results reader; see
+evidence import from TCH-06, TCH-07's receipt checks and BrewMark results
+reader, and TCH-08's diagnosis and ranking; see
 [Records, hashes and ports (TCH-03)](#records-hashes-and-ports-tch-03) and
 the sections after it. This record authorizes no
 model calls, downloads, training, activation or production routing.
@@ -324,8 +324,10 @@ observed with or without a new hash, naming another experiment or manifest,
 from another Realm, or not a record) is refused. Evidence import is real:
 `runFixture` imports `PILOT_OBSERVATION`, the pilot as a synthetic
 observation, through `importEvidenceUseCase` (see
-[Evidence import (TCH-06)](#evidence-import-tch-06)). Diagnosis and the
-candidate builder are still canned here; TCH-08 and TCH-10 replace them.
+[Evidence import (TCH-06)](#evidence-import-tch-06)). The lesson is still
+canned here: `runFixture` drafts it without a diagnosis. TCH-08's rules
+exist (see [Diagnosis and ranking (TCH-08)](#diagnosis-and-ranking-tch-08)),
+and TCH-10's candidate builder connects the two.
 
 ## Scoped storage (TCH-05)
 
@@ -758,6 +760,164 @@ reader. Desktop composition remains with TCH-16. `BREWMARK_RESULTS` is
 marked `shortcut:` in the code: one pin per reviewed file, to be replaced
 by a protected evaluator's versioned receipts in TCH-13.
 
+## Diagnosis and ranking (TCH-08)
+
+`diagnose(attempt)` in `services/diagnosis.ts` says why one attempt missed,
+by a fixed table. `rankGaps(diagnoses)` groups the misses a lesson can
+address and puts the recurring ones in order. The causes, their routes and
+every order the two use are in `constants/diagnosis.ts`. Both are pure: the
+same input always gives the same answer.
+
+```mermaid
+flowchart TB
+  attempt["What one attempt's evidence says about a miss"] --> broken{"Did the run fail, or was the check broken or unrelated?"}
+  broken -->|"yes"| repair["Set aside for repair: never learned from or ranked"]
+  broken -->|"no, or not known"| graded{"Did an independent check grade the miss, with both of those ruled out?"}
+  graded -->|"no"| verify["Cause unknown: ask for a check of what is still open"]
+  graded -->|"yes"| first["The first cause the evidence supports leads, cheapest change first"]
+  first -->|"none supported"| verify
+  first --> lesson["A lesson can address it, so it can rank"]
+  first --> hold["Beyond this model: kept, never ranked"]
+  lesson --> rank["Group by task family, missed assertion and profile, then count distinct incidents"]
+```
+
+### What an attempt holds
+
+An `Attempt` is what one attempt's evidence establishes about a miss. It
+comes from a person's review or, later, a teacher, so `diagnose` checks
+every field. It returns `invalid_field` at the first bad one in this
+table's order, or at `$` when the attempt isn't an object.
+
+| Field | What it holds |
+| --- | --- |
+| `evidence` | The evidence record's id. |
+| `provenance` | `observed`, `user-reported` or `synthetic`, as on the evidence. |
+| `incident` | The incident the miss belongs to. A retry names the incident of the attempt it repeats. |
+| `family` | The comparable task family. |
+| `signature` | The assertion missed, in the rubric's words. |
+| `profile` | The pinned profile's hash, or `null` when the profile wasn't pinned. |
+| `severity` | `minor`, `major` or `critical`. |
+| `run` | `graded`: an independent check established the miss. `invalid`: the run itself failed. `unverified`: nothing independent checked it. |
+| `causes` | `yes`, `no` or `unknown` for each cause below. A cause left out is `unknown`, and `unknown` is never a guess. |
+
+`incident`, `family` and `signature` must be text that isn't blank, at most
+512 bytes. `evidence` must be a record id and `profile` `null` or a
+`sha256:` hash. `causes` must be an object of causes and those three
+values.
+
+### Causes and routes
+
+The rules try causes in this order: the two that set an attempt aside, then
+the cheapest testable change first. The same order is the cost estimate
+that breaks ties when gaps are ranked.
+
+| Cause | Route | What it means |
+| --- | --- | --- |
+| `resource-runtime` | `repair` | The runtime or its resources failed, so the model never had a fair run. |
+| `benchmark-defect` | `repair` | The task or its check was broken, or checked something unrelated to the work. |
+| `ambiguous-requirement` | `lesson` | The request was unclear. |
+| `missing-context` | `lesson` | The model wasn't given context it needed. |
+| `missed-workflow-step` | `lesson` | It skipped a step of the workflow. |
+| `tool-misuse` | `lesson` | It used a tool wrongly. |
+| `missing-knowledge` | `lesson` | It didn't know something it needed. |
+| `model-limitation` | `hold` | The task is beyond what this model can do. |
+
+| Route | What happens | Academy state ([academy-design.md](academy-design.md)) |
+| --- | --- | --- |
+| `repair` | Set aside until the run or the check is fixed. Never learned from or ranked. | Quarantined |
+| `lesson` | A lesson can address the cause, and the miss can rank. | Diagnosed |
+| `hold` | Kept, but no lesson fixes it, so it never ranks. | Diagnosed |
+| `verify` | No cause leads. A verification request lists what is still open. | Needs checking |
+
+### The rules
+
+`diagnose` applies these in order, and the first that fits decides:
+
+1. The first repair cause marked `yes` leads, whatever else the evidence
+   says. On an `invalid` run with neither marked `yes`, the first of the
+   two not marked `no` leads. Route `repair`.
+2. When the run is `graded` and both repair causes are `no`, the first
+   cause marked `yes` leads: route `lesson`, or `hold` for
+   `model-limitation`. That cause comes last, so it leads only when the
+   evidence supports no lesson cause.
+3. Anything else has cause `unknown` and route `verify`. The `verify` list
+   names every cause still `unknown`, with `verification` first when the
+   run isn't `graded`.
+
+An invalid run with both repair causes ruled out reaches rule 3. So does a
+graded run with every cause `no`: nothing is left open, so its `verify`
+list is `verification` alone.
+
+A `Diagnosis` keeps the attempt's fields except `causes`, and adds `cause`,
+`route`, `verify` and `alternatives`: the other causes marked `yes`, then
+those still `unknown`, each in table order. A missing-context miss on a run
+that failed keeps `missing-context` as its first alternative, so it is
+still there when the run is repaired.
+
+| Run | The evidence says | Cause and route |
+| --- | --- | --- |
+| `graded` | Both repair causes `no`, `missing-context` `yes` | `missing-context`, `lesson` |
+| `invalid` | `missing-context` `yes`, nothing else | `resource-runtime`, `repair`, with `missing-context` the first alternative |
+| `graded` | `missing-context` `yes`, nothing else | `unknown`, `verify`: the request asks first about the two repair causes |
+| `unverified` | Both repair causes `no`, `missing-context` `yes` | `unknown`, `verify`, with `verification` first in the request |
+
+### Ranking recurring gaps
+
+`rankGaps` keeps only diagnoses routed `lesson`, so set-aside, held and
+unknown ones never rank. It groups them by `family`, `signature` and
+`profile`; a `null` profile is a group of its own, never merged with a
+pinned one. Each group is one recurring gap, a `Cluster`.
+
+Within a group, each incident counts at its weakest attempt: the lowest
+severity, the lowest provenance and the dearest leading cause among its
+attempts. The group then takes the best incident on each of those three,
+separately.
+
+| Field | What it holds |
+| --- | --- |
+| `family`, `signature`, `profile` | The group's key. |
+| `causes` | The causes that lead in its diagnoses, in table order. |
+| `alternatives` | Every other cause one of them keeps as an alternative, in table order. |
+| `severity` | The best incident's severity. |
+| `incidents` | How many distinct incidents it holds. |
+| `attempts` | How many distinct evidence ids it holds, retries included. |
+| `quality` | The best incident's provenance: `observed`, then `user-reported`, then `synthetic`. |
+| `cost` | The cheapest incident's leading cause, the one earliest in the cause table. |
+| `evidence` | Its evidence ids, each once, sorted. |
+
+Groups come back highest first, by:
+
+1. severity;
+2. distinct incidents;
+3. evidence quality;
+4. `cost`: the group whose cost comes earlier in the cause table;
+5. the key, so the order of the input never changes the ranking.
+
+A retry names the incident it repeats, so it adds an attempt and leaves
+`incidents` as it was. The same evidence twice adds neither. Ten retries of
+one miss therefore rank below two separate incidents of the same severity
+and quality. A retry can't raise severity, quality or cost either, since
+its incident counts at its weakest attempt: a `critical` retry of a `major`
+miss leaves the incident `major`, and a `minor` retry makes it `minor`.
+
+### Not composed yet
+
+- Nothing outside tests calls `diagnose` or `rankGaps`: no use case, engine
+  API or screen.
+- Nothing turns an evidence record into an `Attempt`. A quest import always
+  leaves `verification` unknown ([What a quest gives](#what-a-quest-gives)),
+  and only a `graded` attempt can lead to a cause other than a repair one.
+  BrewMark rows carry no family or missed assertion. TCH-06 counts
+  incidents by source, but nothing maps a source to an `incident` yet.
+- The Academy's states follow the routes as the table above shows. Composing
+  that is TCH-16's engine API and TCH-17's screen.
+- A diagnosis names its evidence and alternatives but no check that could
+  prove it wrong, which the boundary table above and the Academy's
+  Diagnosed state both ask for. A `verify` request lists causes, not the
+  check to run.
+- `runFixture` still drafts its lesson without a diagnosis; TCH-10's
+  candidate builder connects them.
+
 ## First pilot and reviewer rubric
 
 The development fixture is synthetic and text-only. Its invented items are
@@ -938,6 +1098,10 @@ cancel keeps its receipt and never resumes without user action.
   only allowed fields. The protected split, a signed and versioned
   qualification receipt contract and quarantine of refused receipts remain
   blockers.
+- TCH-08 diagnoses an attempt by a fixed table and ranks recurring gaps. It
+  must show that missing context and an invalid run diagnose differently,
+  retries don't add incidents, and an unknown cause routes to a
+  verification request.
 - The real engine gate requires scoped persistence, explicit evidence
   import, bounded runtime, independent evaluation and approval/rollback.
 - V1 requires a reproducible real comparison and native checks for each

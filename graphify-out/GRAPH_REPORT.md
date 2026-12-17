@@ -1,17 +1,17 @@
-# Graph Report - tch-06-import-first  (2026-12-17)
+# Graph Report - tch-08-diagnose-rank  (2026-12-17)
 
 ## Corpus Check
-- 914 files · ~1,084,994 words
+- 917 files · ~1,090,743 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 20 file(s) not represented in the graph (top: .css 12, (none) 4, .pen 4)
 
 ## Summary
-- 6533 nodes · 22403 edges · 187 communities (179 shown, 8 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 1029 edges (avg confidence: 0.92)
+- 6586 nodes · 22515 edges · 182 communities (175 shown, 7 thin omitted)
+- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 1047 edges (avg confidence: 0.92)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `8c9bf595`
+- Built from commit: `fd2646c5`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -24,7 +24,7 @@
 - evidence_import.ts
 - event_form.ts
 - taste_sheet.tsx
-- tasksDepsOf
+- queue_controller.ts
 - project_views.ts
 - teacide_page.tsx
 - teach_store.spec.ts
@@ -32,7 +32,7 @@
 - Using Notes
 - Queue-tea: design
 - tasks_api.ts
-- design_files.ts
+- designs_api.ts
 - record_source.ts
 - main.ts
 - version.test.mjs
@@ -40,42 +40,42 @@
 - workspace_store.ts
 - recipe.ts
 - main
-- vitest
-- helpers_api.spec.ts
+- core/logger.ts
+- realms_api.spec.ts
 - Part 3: setting out and coming back
 - notes_api.ts
 - ref_claude_code
 - calendar_items.ts
-- engine_api.ts
+- hud.tsx
 - codex_source.ts
 - branch_api.ts
-- start_api.spec.ts
+- Part A: the mod
 - palette.ts
 - EngineApi
 - file
 - Task 3: Entities and pure rules
 - calendar_api.ts
-- design_files.ts
-- teacide.ts
+- designs.ts
+- audit_shape.ts
 - constants/constants.ts
 - constants/constants.ts
 - devDependencies
 - claude_code.ts
 - commit_guard.ts
-- modal_focus.ts
+- notes.ts
 - compilerOptions
 - Notes: the knowledge graph view
-- bulk_bar.tsx
+- plan_pane.tsx
 - Notes
-- list_detail.spec.tsx
+- en.ts
 - branch_workflow.e2e.ts
 - space_source.ts
-- teach/fixtures.ts
-- space_api.spec.ts
+- services/diagnosis.ts
+- settings_api.ts
 - Shared Types (Task 1 writes them; every task uses them)
 - brew_robot.tsx
-- helpers_api.spec.ts
-- band_host.tsx
+- designs.e2e.ts
+- Task 3: Entities and pure rules
 - parse.ts
 - plan_changes.ts
 - Queue-tea: panel redesign
@@ -85,11 +85,11 @@
 - filing_controller.ts
 - services/brewmark.ts
 - commit-chai-n.md
-- dependency_setup.ts
-- queue_controller.ts
-- brew_note.ts
+- plan_rules.spec.ts
+- ref_claude_code
+- finding_detail.tsx
 - renderer/features/notes/domain/note_canvas.ts
-- scene_edits.ts
+- concile_report.ts
 - package.json
 - chai-pter.md
 - ics_import.ts
@@ -97,13 +97,13 @@
 - plan_rules.spec.ts
 - design_editor.tsx
 - tea-dd.md
-- ranking.ts
+- 4. Screens
 - scripts
-- brew_brief.ts
+- edits.e2e.ts
 - tsconfig.json
 - install_app.sh
 - notes_backup.spec.ts
-- brew_draft.ts
+- BrewQuest: from a note to quests
 - calendar_days.ts
 - quest_detail.tsx
 - vitest
@@ -112,7 +112,7 @@
 - tasks_controller.ts
 - Time and mana tracking: proposed design (Q01)
 - Branch workflow completion — 5 November 2026
-- chronicle.ts
+- projects_api.spec.ts
 - release_guard.d.mts
 - ics.spec.ts
 - plan_board.ts
@@ -124,29 +124,29 @@
 - register.tsx
 - opening_api.ts
 - Roadmap: the outside review, checked against the code
-- Queue-tea: workspace app UI design
+- recipe_panel.spec.tsx
 - brewquest_api.ts
-- brew_reply.ts
-- Part B: the app
+- brew_draft.ts
+- What Rohan sees
 - .line-check-NZS8Gw/tsconfig.json
 - Helper policies
 - mana_api.ts
 - view_store.ts
-- week_panel.tsx
+- main.tsx
 - brew_lessons.ts
-- server.spec.ts
-- main/features/notes/domain/note_canvas.ts
+- claude_host.ts
+- The record
 - Dialog
 - Queue-tea, the workspace app
 - library_api.ts
 - Host
 - Calendar
 - plan_filters.tsx
-- release_guard.mjs
+- Notes performance and guide
 - helper_card.tsx
 - Design
 - A task's life
-- game.ts
+- taste_shots.ts
 - design_forms.ts
 - records.ts
 - audit_brief.ts
@@ -155,11 +155,10 @@
 - sky_dial.tsx
 - inspector.tsx
 - The Academy: entry, states and action rules
-- daily_notes.e2e.ts
+- NoteMode
 - The recipe panel
 - list_detail.tsx
 - Tea-cide — Human-Centric Design & Decision Intelligence Helper
-- Tea-concile
 - Queue-tea architecture
 - Architecture
 - designs.spec.tsx
@@ -170,24 +169,20 @@
 - menu_button.tsx
 - app_menu.ts
 - @playwright/test
-- brew_drafts.ts
 - Calendar import and export with ICS
 - Designs tab
 - mocha-mockup.md
 - agents/brewquest.md
 - Tea-Concile
 - teach_store.ts
-- teach_error.ts
-- Task 2: Filing and editing carry the choice
-- description_files.ts
+- loop.test.ts
+- quest_edits.ts
 - emptyRecord
 - Guild helpers on tasks
 - list_detail.e2e.ts
-- presentation/widgets/read_view.spec.tsx
 - Meetings
 - Home dashboard and quest navigation (Q06)
 - agents/tea-concile.md
-- Tea-cide workspace: design record
 - Part 2: edits
 - ui.test.tsx
 - app.tsx
@@ -214,209 +209,209 @@
 10. `ask()` - 82 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `What the panel can draw (this build's mod API)` --references--> `width()`  [INFERRED]
-  docs/panel-redesign.md → app/e2e/card_grids.e2e.ts
 - `Parallel quests and branches` --references--> `main()`  [INFERRED]
   docs/spec.md → app/main/codex.ts
 - `G5. Parallel sessions add up` --references--> `main()`  [INFERRED]
   docs/time-tracking-audit.md → app/main/codex.ts
-- `1. Find the merge` --references--> `main()`  [INFERRED]
-  skills/tea-concile/SKILL.md → app/main/codex.ts
 - `What blocked Git before (Q02.1)` --references--> `isForbiddenGit()`  [INFERRED]
   docs/git-modes.md → app/main/core/node_host.ts
+- `Shortcuts and palette` --references--> `d()`  [INFERRED]
+  docs/panel-redesign.md → app/main/features/branches/api/branch_reads.spec.ts
+- `Keys` --references--> `d()`  [INFERRED]
+  docs/spec.md → app/main/features/branches/api/branch_reads.spec.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (187 total, 8 thin omitted)
+## Communities (182 total, 7 thin omitted)
 
 ### Community 0 - "meeting_notes.ts"
-Cohesion: 0.07
-Nodes (57): meetingOf(), MEETING, jsonOr(), meetingLines(), NoteFile, noteText(), OWNED, parseNote() (+49 more)
+Cohesion: 0.08
+Nodes (49): meetingOf(), MEETING, jsonOr(), meetingLines(), NoteFile, noteText(), OWNED, parseNote() (+41 more)
 
 ### Community 1 - "hoard_page.tsx"
-Cohesion: 0.12
-Nodes (20): STAGE_SCALE, Coins(), EggArt(), MEDALS, Sky(), StageArt(), FIRST_LEVEL, STAGES (+12 more)
+Cohesion: 0.11
+Nodes (21): STAGE_SCALE, Totals, Coins(), EggArt(), MEDALS, Sky(), StageArt(), FIRST_LEVEL (+13 more)
 
 ### Community 2 - "reply"
-Cohesion: 0.10
-Nodes (55): projectsFolder(), GAME_WORDS, MESSAGES, reply(), showBranchFolder(), readChronicle(), GameDeps, readGame() (+47 more)
+Cohesion: 0.11
+Nodes (42): projectsFolder(), GAME_WORDS, MESSAGES, readChronicle(), GameDeps, readGame(), readHoard(), changePlan() (+34 more)
 
 ### Community 3 - "brew_quest.tsx"
-Cohesion: 0.10
-Nodes (44): countOf(), criteriaError(), criteriaOf(), errorsOf(), Filed, filedIn(), filedKeysOf(), hasErrors() (+36 more)
+Cohesion: 0.09
+Nodes (51): countOf(), criteriaError(), criteriaOf(), errorsOf(), Filed, filedIn(), filedKeysOf(), hasErrors() (+43 more)
 
 ### Community 4 - "designs_api.spec.ts"
 Cohesion: 0.11
 Nodes (16): COMMENTS, data(), git(), gitEnv, json(), NOW, onDisk(), PAIR (+8 more)
 
 ### Community 5 - "evidence_import.ts"
-Cohesion: 0.07
-Nodes (40): Transitions, CURATED_PROVENANCES, EVIDENCE_ID_DIGITS, EVIDENCE_ID_PREFIX, LINE_BREAK, OBSERVATION_LABEL, QUEST_PARTS, QUEST_SOURCE_PREFIX (+32 more)
+Cohesion: 0.08
+Nodes (37): Transitions, CURATED_PROVENANCES, EVIDENCE_ID_DIGITS, EVIDENCE_ID_PREFIX, LINE_BREAK, OBSERVATION_LABEL, QUEST_PARTS, QUEST_SOURCE_PREFIX (+29 more)
 
 ### Community 6 - "event_form.ts"
-Cohesion: 0.16
-Nodes (27): dayError(), EVENT_FIELDS, EventErrors, EventField, EventForm, eventInputOf(), lengthError(), newEventForm() (+19 more)
+Cohesion: 0.13
+Nodes (33): daysBetween(), whenOf(), stampOf(), dayError(), EVENT_FIELDS, EventErrors, EventField, EventForm (+25 more)
 
 ### Community 7 - "taste_sheet.tsx"
-Cohesion: 0.10
-Nodes (29): askNotes(), listeners, NotesAsk, childNote(), CHOICE_KEYS, CHOICES, RANK, rowOf() (+21 more)
-
-### Community 8 - "tasksDepsOf"
 Cohesion: 0.09
-Nodes (51): 5. Features, shared resources and the core, Features, Shared resources, Task 5: The shared resources' data and controllers, Task 9: Keeping usage down, once(), running, pad() (+43 more)
+Nodes (31): Portal(), askNotes(), listeners, NotesAsk, childNote(), CHOICE_KEYS, CHOICES, RANK (+23 more)
+
+### Community 8 - "queue_controller.ts"
+Cohesion: 0.09
+Nodes (57): Features, The eight items, Task 10: `tasks`: the queue side, Task 11: `tasks`: the task's own cycle, once(), running, removeTaskUseCase(), setFeatureUseCase() (+49 more)
 
 ### Community 9 - "project_views.ts"
-Cohesion: 0.14
-Nodes (27): minutesOf(), parentQuestsOf(), planRealmOf(), statusOf(), activeOf(), BRANCH_ORDER, criteriaByParentOf(), difficultyOf() (+19 more)
+Cohesion: 0.05
+Nodes (87): xpOf(), isSagaWon(), kindOf(), newBadges(), victoryOf(), activeOf(), BRANCH_ORDER, criteriaByParentOf() (+79 more)
 
 ### Community 10 - "teacide_page.tsx"
-Cohesion: 0.08
-Nodes (53): HelperBot(), PIXELS, PROPS, bytesOf(), pastedName(), SHOT_ACCEPT, shotError(), approvedCount() (+45 more)
+Cohesion: 0.11
+Nodes (36): bytesOf(), pastedName(), SHOT_ACCEPT, shotError(), approvedCount(), areaError(), decisionOfKey(), evidenceError() (+28 more)
 
 ### Community 11 - "teach_store.spec.ts"
-Cohesion: 0.07
-Nodes (28): APP, audit(), auditNames(), Call, CHILD, Damage, deps(), EV0 (+20 more)
+Cohesion: 0.05
+Nodes (52): APP, audit(), auditNames(), Call, CHILD, Damage, deps(), EV0 (+44 more)
 
 ### Community 12 - "Spinner"
-Cohesion: 0.12
-Nodes (32): accountsIn(), hasAccounts(), isGone(), isKnown(), needsAnswer(), NO_ACCOUNT, pickedOf(), account() (+24 more)
+Cohesion: 0.10
+Nodes (37): accountsIn(), hasAccounts(), isGone(), isKnown(), needsAnswer(), NO_ACCOUNT, pickedOf(), account() (+29 more)
 
 ### Community 13 - "Using Notes"
 Cohesion: 0.33
 Nodes (6): Files and shortcuts, Find a note in a large realm, From a rough idea to a saga, Organize and connect, Save and recover, Using Notes
 
 ### Community 14 - "Queue-tea: design"
-Cohesion: 0.06
-Nodes (32): Commands, Effort, Errands, Helpers, Keys, Not included, Priority and difficulty, Queue-tea: design (+24 more)
+Cohesion: 0.11
+Nodes (18): Errands, Helpers, Not included, Priority and difficulty, Queue-tea: design, Settings, Test profiles, Testing (+10 more)
 
 ### Community 15 - "tasks_api.ts"
-Cohesion: 0.08
-Nodes (69): inGameWords(), Refusal, activeTask(), goBack(), lastNoteAt(), putBackNow(), putBackQuest(), notYet() (+61 more)
+Cohesion: 0.09
+Nodes (67): inGameWords(), Refusal, activeTask(), goBack(), lastNoteAt(), putBackNow(), putBackQuest(), notYet() (+59 more)
 
-### Community 16 - "design_files.ts"
-Cohesion: 0.21
-Nodes (17): approvalOf(), checkScene(), isComment(), isNumberIn(), isObject(), isText(), Json, layerFault() (+9 more)
+### Community 16 - "designs_api.ts"
+Cohesion: 0.10
+Nodes (38): counted(), DesignsApi, DesignsDeps, fileOf(), folderArg(), idArg(), idsIn(), jsonOf() (+30 more)
 
 ### Community 17 - "record_source.ts"
-Cohesion: 0.06
-Nodes (55): p, onDisk(), AS_OF_27_OCT, NOW, record(), onDisk(), game(), The BrewMark archive (+47 more)
+Cohesion: 0.08
+Nodes (45): p, readProjectPlace(), areMinutes(), arePeriods(), backupPath(), carryOverRecords(), criteriaSetsRead(), fnv1a() (+37 more)
 
 ### Community 18 - "main.ts"
 Cohesion: 0.04
-Nodes (71): BOOKMARK_AGENT, BUSY_PROBE, COPY_LIMIT, FORBIDDEN_GIT, GH_CODE_WAIT_MS, GH_LOGIN_WAIT_MS, GH_PATHS, LOG_FILE (+63 more)
+Nodes (67): BUSY_PROBE, COPY_LIMIT, FORBIDDEN_GIT, GH_CODE_WAIT_MS, GH_LOGIN_WAIT_MS, GH_PATHS, LOG_FILE, RESTART_FILE (+59 more)
 
 ### Community 19 - "version.test.mjs"
-Cohesion: 0.11
-Nodes (28): Task 2: The layer check, checkLayers(), CLAUDE_MAY(), cyclesIn(), edgeProblem(), importsOf(), isData(), isTypeOnly() (+20 more)
+Cohesion: 0.07
+Nodes (36): env, run, server, Task 2: The layer check, @modelcontextprotocol/sdk, checkLayers(), CLAUDE_MAY(), cyclesIn() (+28 more)
 
 ### Community 20 - "checkpoints.ts"
-Cohesion: 0.11
-Nodes (26): The review points, assistantRepositoryImpl(), Reply, AssistantRepository, factsNow(), HandoffDeps, HandoffResult, writeHandoffUseCase() (+18 more)
+Cohesion: 0.08
+Nodes (39): Task 3: Reading git and making branches, 4.1 Home, assistantRepositoryOf(), assistantRepositoryImpl(), Reply, AssistantRepository, factsNow(), HandoffDeps (+31 more)
 
 ### Community 21 - "workspace_store.ts"
-Cohesion: 0.04
-Nodes (114): GROWS_AT, HOME_BADGES, HOME_GROUP_PAGE, GAME, Totals, totalsOf(), Dragon(), GoldReward() (+106 more)
+Cohesion: 0.03
+Nodes (143): HOME_GROUP_PAGE, dayAndTime(), dayOf(), isClaudeOut(), NOW, GAME, totalsOf(), Dragon() (+135 more)
 
 ### Community 22 - "recipe.ts"
 Cohesion: 0.13
 Nodes (24): cleanLine(), currentStage(), fromCheckpoint(), fromHandoff(), FromNote, hasNote(), helpersOf(), isInRoute() (+16 more)
 
 ### Community 23 - "main"
-Cohesion: 0.10
-Nodes (25): main(), Forms, Repository Rules, Visual artifacts, Writing code, Duet execution audit, Root cause, What changed (+17 more)
-
-### Community 24 - "vitest"
-Cohesion: 0.04
-Nodes (62): WATCH_SETTLE_MS, took(), createLogger(), stackOf(), attempt(), failed(), isForbiddenGit(), nodeHost() (+54 more)
-
-### Community 25 - "helpers_api.spec.ts"
 Cohesion: 0.07
-Nodes (25): APP, CHART, designFile(), errors, json(), layerOn(), onDisk(), PAIR (+17 more)
+Nodes (33): main(), Forms, Repository Rules, Visual artifacts, Writing code, Duet execution audit, Root cause, What changed (+25 more)
+
+### Community 24 - "core/logger.ts"
+Cohesion: 0.03
+Nodes (83): createLogger(), Logger, stackOf(), attempt(), isForbiddenGit(), nodeHost(), host, log (+75 more)
+
+### Community 25 - "realms_api.spec.ts"
+Cohesion: 0.05
+Nodes (33): Account, plantGh(), statusOf(), APP, dayBefore(), fileOf(), records(), won() (+25 more)
 
 ### Community 26 - "Part 3: setting out and coming back"
-Cohesion: 0.08
-Nodes (25): After the first install, Part 3: setting out and coming back, Part 4: the rest of the screens, Part 5: an app you can install, Review focus, Review focus, Review focus, Review focus (+17 more)
+Cohesion: 0.10
+Nodes (20): After the first install, Part 3: setting out and coming back, Part 5: an app you can install, Review focus, Review focus, Review focus, Stage A: the quest in hand, in full, Stage B: the ways in (+12 more)
 
 ### Community 27 - "notes_api.ts"
-Cohesion: 0.05
-Nodes (88): noteFileResponse(), Asked, askedOf(), Change, changeOf(), folderNameOf(), linesOf(), LINK_KINDS (+80 more)
+Cohesion: 0.06
+Nodes (66): Asked, askedOf(), Change, changeOf(), folderNameOf(), linesOf(), LINK_KINDS, linkOf() (+58 more)
 
 ### Community 28 - "ref_claude_code"
-Cohesion: 0.05
-Nodes (57): checkProposal(), CREDITS, creditsClaude(), isPath(), PROPOSAL_LIMITS, ProposalInput, ProposalProblem, Proposed (+49 more)
+Cohesion: 0.03
+Nodes (81): One engine, two hosts, unixFiles(), checkProposal(), CREDITS, creditsClaude(), isPath(), PROPOSAL_LIMITS, ProposalInput (+73 more)
 
 ### Community 29 - "calendar_items.ts"
-Cohesion: 0.08
-Nodes (46): CALENDAR_MONTH_DOTS, CALENDAR_MONTH_ITEMS, CALENDAR_OPEN_LEAD_PX, CALENDAR_WEEK_MIN_HOURS, AGENDA_DAYS, CalendarItem, compare(), DotKind (+38 more)
+Cohesion: 0.06
+Nodes (54): APP, TASKS, CALENDAR_HOUR_PX, CALENDAR_MONTH_DOTS, CALENDAR_MONTH_ITEMS, CALENDAR_OPEN_HOUR, CALENDAR_OPEN_LEAD_PX, CALENDAR_WEEK_MIN_HOURS (+46 more)
 
-### Community 30 - "engine_api.ts"
+### Community 30 - "hud.tsx"
 Cohesion: 0.05
-Nodes (62): clockTime(), EVENING, MORNING, RENDERER, two(), isClaudeOut(), manaLeft(), refillTime() (+54 more)
+Nodes (70): hrefOf(), GROWS_AT, clockTime(), two(), dayName(), manaLeft(), refillTime(), weekdayIndex() (+62 more)
 
 ### Community 31 - "codex_source.ts"
-Cohesion: 0.17
-Nodes (10): codexEvents, CodexObservation, commandOf(), parse(), Row, textOf(), cache, catalog (+2 more)
+Cohesion: 0.14
+Nodes (14): codexEvents, CodexObservation, commandOf(), parse(), Row, now, textOf(), cache (+6 more)
 
 ### Community 32 - "branch_api.ts"
 Cohesion: 0.07
-Nodes (98): abandonMerge(), BranchDeps, completeMerge(), freshReview(), messageOf(), openMergeFolder(), prepareMerge(), readBranch() (+90 more)
+Nodes (96): reply(), abandonMerge(), BranchDeps, completeMerge(), freshReview(), messageOf(), openMergeFolder(), prepareMerge() (+88 more)
 
-### Community 33 - "start_api.spec.ts"
-Cohesion: 0.05
-Nodes (44): LOCK_RETRY_MS, LOCK_STALE_MS, held, LockDeps, olderThanStale(), ownerGone(), leave(), lock() (+36 more)
+### Community 33 - "Part A: the mod"
+Cohesion: 0.13
+Nodes (15): Global constraints, Part A: the mod, Part B: the app, Review focus, Task 10: the window's frame, Task 11: Home and Quests, read-only, Task 12: seen working, Task 1: the file seam (+7 more)
 
 ### Community 34 - "palette.ts"
-Cohesion: 0.12
-Nodes (32): PALETTE_NOTE_ROWS, PALETTE_SNIPPET, actions(), allQuests(), canRun(), creates(), entry(), filterPalette() (+24 more)
+Cohesion: 0.17
+Nodes (22): PALETTE_NOTE_ROWS, PALETTE_SNIPPET, actions(), allQuests(), creates(), entry(), filterPalette(), GO_TO (+14 more)
 
 ### Community 35 - "EngineApi"
-Cohesion: 0.03
-Nodes (131): Content(), Answer, ask(), EngineRead, useEngineRead(), NoteAttachment(), Props, State (+123 more)
+Cohesion: 0.04
+Nodes (125): ask(), EngineRead, useEngineRead(), Props, State, NoteAttachment(), Props, State (+117 more)
 
 ### Community 36 - "file"
-Cohesion: 0.04
-Nodes (45): APP, change(), git(), onDisk(), run, stored(), APP, onDisk() (+37 more)
+Cohesion: 0.03
+Nodes (50): APP, change(), git(), onDisk(), run, stored(), APP, change() (+42 more)
 
 ### Community 37 - "Task 3: Entities and pure rules"
-Cohesion: 0.07
-Nodes (37): Task 3: Entities and pure rules, Allowance, Band, Checkpoint, claude-code, CommandRun, CommitProposal, Difficulty (+29 more)
+Cohesion: 0.08
+Nodes (24): claude-code, CommitProposal, Difficulty, GitMode, HelperId, HelperNote, HelperReport, HelperReportsById (+16 more)
 
 ### Community 38 - "calendar_api.ts"
-Cohesion: 0.12
-Nodes (39): baseName(), CalendarApi, CalendarDeps, icsNameOf(), importItemsOf(), viewOf(), CalendarFile, calendarText() (+31 more)
-
-### Community 39 - "design_files.ts"
-Cohesion: 0.09
-Nodes (33): counted(), DesignsApi, DesignsDeps, fileOf(), folderArg(), idArg(), idsIn(), jsonOf() (+25 more)
-
-### Community 40 - "teacide.ts"
 Cohesion: 0.13
-Nodes (26): auditOf(), isEvidence(), isFinding(), isIn(), isRaw(), Raw, storeOf(), str() (+18 more)
+Nodes (35): baseName(), CalendarApi, CalendarDeps, icsNameOf(), importItemsOf(), viewOf(), CalendarFile, calendarText() (+27 more)
+
+### Community 39 - "designs.ts"
+Cohesion: 0.15
+Nodes (14): commentError(), CommentRow(), CommentsPanel(), Props, Approval, Author, CommentInput, DESIGN_FORMAT (+6 more)
+
+### Community 40 - "audit_shape.ts"
+Cohesion: 0.24
+Nodes (17): pathOf(), readStore(), StoreDeps, teacideFolder(), writeStore(), auditOf(), emptyStore(), isEvidence() (+9 more)
 
 ### Community 41 - "constants/constants.ts"
-Cohesion: 0.06
-Nodes (83): BREW_REACTION_MS, NEW_NOTE_SHORTCUT, NOTE_BREW_DRAG_TYPE, BREW_MOODS, BrewActivity, brewLineOf(), BrewMood, brewMoodOf() (+75 more)
+Cohesion: 0.05
+Nodes (94): BREW_REACTION_MS, NOTE_BREW_DRAG_TYPE, AttachmentInput(), bytesOf(), followUpOf(), BREW_MOODS, BrewActivity, brewLineOf() (+86 more)
 
 ### Community 42 - "constants/constants.ts"
 Cohesion: 0.04
-Nodes (90): GRAPH_CHARGE, GRAPH_DRAG_PX, GRAPH_FIT_PX, GRAPH_GRAVITY, GRAPH_HIT_PX, GRAPH_LABEL_CHARS, GRAPH_LABEL_ZOOM, GRAPH_LINK_DISTANCE (+82 more)
+Nodes (88): failed(), GRAPH_CHARGE, GRAPH_DRAG_PX, GRAPH_FIT_PX, GRAPH_GRAVITY, GRAPH_HIT_PX, GRAPH_LABEL_CHARS, GRAPH_LABEL_ZOOM (+80 more)
 
 ### Community 43 - "devDependencies"
 Cohesion: 0.10
 Nodes (20): devDependencies, d3-force, electron, electron-builder, electron-vite, @fontsource/marcellus, @fontsource/nunito-sans, jsdom (+12 more)
 
 ### Community 44 - "claude_code.ts"
-Cohesion: 0.07
-Nodes (56): appleScriptText(), bringForwardArgv(), claudeLine(), codexLine(), codexOptions(), codexPasteLine(), FORWARD_FOUND, FORWARD_MISSING (+48 more)
+Cohesion: 0.13
+Nodes (33): appleScriptText(), bringForwardArgv(), claudeLine(), codexLine(), codexOptions(), codexPasteLine(), FORWARD_FOUND, FORWARD_MISSING (+25 more)
 
 ### Community 45 - "commit_guard.ts"
 Cohesion: 0.15
 Nodes (15): GIT_OPTIONS_WITH_VALUE, isCommitOrPush(), isRefused(), lex(), Lexed, readParens(), REFUSED_GIT, RESERVED (+7 more)
 
-### Community 46 - "modal_focus.ts"
-Cohesion: 0.09
-Nodes (35): CALENDAR_IMPORT_ROWS, FOCUS_SETTLE_MS, Props, canTakeFocus(), closeOpenModals(), coverBehind(), focusDialog(), focusFallback() (+27 more)
+### Community 46 - "notes.ts"
+Cohesion: 0.06
+Nodes (46): NOW, versionsToKeep(), field(), HERE, leave(), memoryNotes(), ok(), sheet() (+38 more)
 
 ### Community 47 - "compilerOptions"
 Cohesion: 0.12
@@ -426,109 +421,109 @@ Nodes (15): compilerOptions, isolatedModules, jsx, jsxImportSource, lib, module,
 Cohesion: 0.10
 Nodes (19): Anti-goals, Approaches, Architecture, Clicking, Controls, Docs, Goals, Keys and screen readers (+11 more)
 
-### Community 49 - "bulk_bar.tsx"
-Cohesion: 0.28
-Nodes (8): ActSelect(), BulkBar(), Props, targetsOf(), BulkOp, PLAN_DIFFICULTIES, PLAN_PRIORITIES, PlanTarget
+### Community 49 - "plan_pane.tsx"
+Cohesion: 0.13
+Nodes (21): ActSelect(), BulkBar(), Props, targetsOf(), Links(), PlanPane(), Points(), Props (+13 more)
 
 ### Community 50 - "Notes"
 Cohesion: 0.08
 Nodes (25): Acceptance checks, Answered, Architecture, Attachment boundaries and design choice, Attachments, Behaviour, Bookmarks, Decisions (+17 more)
 
-### Community 51 - "list_detail.spec.tsx"
-Cohesion: 0.26
-Nodes (9): listDetailModeOf(), Page(), PausePage(), resize(), setWidth(), Sheet(), SheetBody(), useListDetail() (+1 more)
+### Community 51 - "en.ts"
+Cohesion: 0.08
+Nodes (34): Answer, todayIn(), BookErrors, BookField, BookForm, bookOf(), EMPTY_BOOK, pageError() (+26 more)
 
 ### Community 52 - "branch_workflow.e2e.ts"
 Cohesion: 0.32
 Nodes (11): check(), commitSelected(), dialog(), git(), merge(), mergeButton(), openReview(), prepare() (+3 more)
 
 ### Community 53 - "space_source.ts"
-Cohesion: 0.17
-Nodes (25): clearAfterMerge(), freeFolderSpace(), readFolderSpace(), removeTaskFolder(), headsOf(), taskReads(), buildFoldersOf(), bytesOf() (+17 more)
+Cohesion: 0.11
+Nodes (43): clearAfterMerge(), freeFolderSpace(), removeTaskFolder(), ancestor(), gitIn(), graphOf(), headsOf(), pendingGit() (+35 more)
 
-### Community 54 - "teach/fixtures.ts"
-Cohesion: 0.10
-Nodes (27): EXPERIMENT_STATES, Kind, LESSON_STATES, BASELINE, CANDIDATE, deepFreeze(), EVIDENCE, KINDS (+19 more)
+### Community 54 - "services/diagnosis.ts"
+Cohesion: 0.05
+Nodes (58): held(), hold(), What the panel can draw (this build's mod API), Task 1: Scaffold, contract and queue order, Causes and routes, Diagnosis and ranking (TCH-08), Not composed yet, Ranking recurring gaps (+50 more)
 
-### Community 55 - "space_api.spec.ts"
-Cohesion: 0.16
-Nodes (12): addThree(), fill(), folderOf(), git(), Id, mergeIntoMain(), NOW, quest() (+4 more)
+### Community 55 - "settings_api.ts"
+Cohesion: 0.14
+Nodes (24): cleanHomeNav(), cleanSettings(), DEFAULT_SETTINGS, HOME_GROUPS, homeNavOf(), isFolds(), isHomeNav(), isLastProject() (+16 more)
 
 ### Community 56 - "Shared Types (Task 1 writes them; every task uses them)"
-Cohesion: 0.24
-Nodes (11): Read, Shared Types (Task 1 writes them; every task uses them), Task 11: Live try, move and install, Task 2: The record, Task 3: Reading git and making branches, Task 5: Time and effort, Task 6: The docs log, Task 7: The message check (+3 more)
+Cohesion: 0.27
+Nodes (10): Read, Shared Types (Task 1 writes them; every task uses them), Task 11: Live try, move and install, Task 2: The record, Task 5: Time and effort, Task 6: The docs log, Task 7: The message check, Task 1: The helper list and the record field (+2 more)
 
 ### Community 57 - "brew_robot.tsx"
+Cohesion: 0.15
+Nodes (11): BrewMood, ARM_UP, ARMS_DOWN, EYES, Paint, pixels(), Pose, Px (+3 more)
+
+### Community 58 - "designs.e2e.ts"
 Cohesion: 0.17
-Nodes (10): ARM_UP, ARMS_DOWN, EYES, Paint, pixels(), Pose, Px, Robot() (+2 more)
+Nodes (12): APP, CHART, designFile(), errors, json(), layerOn(), onDisk(), PAIR (+4 more)
 
-### Community 58 - "helpers_api.spec.ts"
-Cohesion: 0.05
-Nodes (37): OutputSink, ProcessRequest, ProcessResult, running, log, streamProcess(), BREW_REFUSED_TOOLS, answered() (+29 more)
-
-### Community 59 - "band_host.tsx"
-Cohesion: 0.10
-Nodes (29): drawCup(), MOOD_COLOR, MOOD_WORD, stillCup(), saveDocsPath(), drawDocsPathBand(), AIR, body() (+21 more)
+### Community 59 - "Task 3: Entities and pure rules"
+Cohesion: 0.14
+Nodes (14): Task 3: Entities and pure rules, Allowance, Band, Checkpoint, CommandRun, Effort, GitFacts, Intent (+6 more)
 
 ### Community 60 - "parse.ts"
-Cohesion: 0.11
-Nodes (16): BUDGET_CAPS, CREATED_PATTERN, HASH_PATTERN, MAX_LIST, MAX_PAIRS, PROTECTED_EVALUATORS, STORAGE, SUPPORTED_VERSIONS (+8 more)
+Cohesion: 0.09
+Nodes (23): BUDGET_CAPS, BYTES, CREATED_PATTERN, HASH_PATTERN, ID_PATTERN, MAX_LIST, MAX_PAIRS, PROTECTED_EVALUATORS (+15 more)
 
 ### Community 61 - "plan_changes.ts"
-Cohesion: 0.15
-Nodes (31): Applied, applyPlanChange(), bulk(), childQuest(), found(), linked(), mapIds(), moved() (+23 more)
+Cohesion: 0.13
+Nodes (34): applyPlanChange(), bulk(), childQuest(), found(), linked(), mapIds(), moved(), openOnly() (+26 more)
 
 ### Community 62 - "Queue-tea: panel redesign"
-Cohesion: 0.22
-Nodes (8): Handoff card, Queue-tea: panel redesign, Shortcuts and palette, The images, described, The panel, top to bottom, What Rohan chose, What the panel can draw (this build's mod API), Where to change it
+Cohesion: 0.25
+Nodes (7): Handoff card, Queue-tea: panel redesign, Shortcuts and palette, The images, described, The panel, top to bottom, What Rohan chose, Where to change it
 
 ### Community 63 - "services/time.ts"
-Cohesion: 0.05
-Nodes (73): 1. The session's activity clock, Ctx, Env, Block, withBlock(), AddResult, BlockResult, Deps (+65 more)
+Cohesion: 0.07
+Nodes (58): chronicleOf(), dayBefore(), dayTimeOf(), hasTimeIn(), hasTimeThisWeek(), lineOf(), minutesIn(), minutesOf() (+50 more)
 
 ### Community 64 - "bookmark_page.ts"
-Cohesion: 0.16
-Nodes (9): getOnce(), isPublicAddress(), lookupOf(), PRIVATE, PrivateHost, RANGES, readPage(), servers (+1 more)
+Cohesion: 0.15
+Nodes (10): BOOKMARK_AGENT, getOnce(), isPublicAddress(), lookupOf(), PRIVATE, PrivateHost, RANGES, readPage() (+2 more)
 
 ### Community 65 - "audit_reply.ts"
-Cohesion: 0.15
-Nodes (21): alternativesOf(), auditBlockOf(), auditOfReply(), AuditRead, Checked, Dropped, findingOf(), honestOf() (+13 more)
+Cohesion: 0.08
+Nodes (36): alternativesOf(), auditBlockOf(), auditOfReply(), AuditRead, Checked, Dropped, findingOf(), isRaw() (+28 more)
 
 ### Community 66 - "filing_controller.ts"
-Cohesion: 0.07
-Nodes (60): Audit: what the menu exposes of the engine, Order to fix them, Problems not on the list, Task 9: `conversation` and `message_check`, Task 10: The panel, the band, the status line and the commands, drawQuestion(), closeBand(), showBand() (+52 more)
+Cohesion: 0.04
+Nodes (80): Audit: what the menu exposes of the engine, Order to fix them, Problems not on the list, Task 9: `conversation` and `message_check`, drawQuestion(), MOOD_COLOR, MOOD_WORD, closeBand() (+72 more)
 
 ### Community 67 - "services/brewmark.ts"
-Cohesion: 0.10
-Nodes (30): sameButState(), RFC-8785, BREWMARK_FIELDS, BREWMARK_RESULTS, BREWMARK_RUN_ID, BREWMARK_STATUS, BYTES, LONE_SURROGATE (+22 more)
+Cohesion: 0.08
+Nodes (33): sameButState(), RFC-8785, BREWMARK_FIELDS, BREWMARK_RESULTS, BREWMARK_RUN_ID, BREWMARK_STATUS, LONE_SURROGATE, MAX_DEPTH (+25 more)
 
 ### Community 68 - "commit-chai-n.md"
 Cohesion: 0.25
 Nodes (7): Branch names, Commits, Merging and pulling, Pull requests, The findings block, The rule you never bend, What you report
 
-### Community 69 - "dependency_setup.ts"
-Cohesion: 0.33
-Nodes (8): dependencyKinds, DependencySetupRequired, inside(), inspectDependencies(), Lock, Package, quote(), sameDependencies()
+### Community 69 - "plan_rules.spec.ts"
+Cohesion: 0.35
+Nodes (10): blocksOf(), byIdOf(), compareSiblings(), containerOf(), linkRefusal(), linksOf(), rankMove(), rankToEdge() (+2 more)
 
-### Community 70 - "queue_controller.ts"
-Cohesion: 0.06
-Nodes (101): readChoices(), The eight items, Task 10: `tasks`: the queue side, Task 11: `tasks`: the task's own cycle, Task 7: Split the menu and the band in place, Task 8: `tea_cup`, `history`, `settings` and the Brew view, 4.5 New task, and Add child task inline, drawHelp() (+93 more)
+### Community 70 - "ref_claude_code"
+Cohesion: 0.12
+Nodes (47): Task 7: Split the menu and the band in place, Task 8: `tea_cup`, `history`, `settings` and the Brew view, drawHelp(), HELP_KEYS, drawHome(), ENTRIES, pressMenu(), pressOpenApp() (+39 more)
 
-### Community 71 - "brew_note.ts"
-Cohesion: 0.24
-Nodes (11): BREW_NOTE_FOLDER, brewNoteBody(), brewNoteTitle(), findingLineOf(), KIND_WORDS, line(), filedQuestsOf(), plain() (+3 more)
+### Community 71 - "finding_detail.tsx"
+Cohesion: 0.17
+Nodes (17): honestOf(), choicesOf(), shotsOf(), DECISION_ORDER, FindingDetail(), List(), Part(), Props (+9 more)
 
 ### Community 72 - "renderer/features/notes/domain/note_canvas.ts"
-Cohesion: 0.04
-Nodes (78): APP, TASKS, ACTIVITY_REFRESH_MS, CALENDAR_CLOCK_MS, CALENDAR_HOUR_PX, CALENDAR_OPEN_HOUR, CANVAS_CARD_SIZE, CANVAS_CASCADE_PX (+70 more)
+Cohesion: 0.05
+Nodes (71): ACTIVITY_REFRESH_MS, CALENDAR_CLOCK_MS, CALENDAR_IMPORT_ROWS, CANVAS_CARD_SIZE, CANVAS_CASCADE_PX, CANVAS_CURVE_PX, CANVAS_DRAG_PX, CANVAS_EXCERPT (+63 more)
 
-### Community 73 - "scene_edits.ts"
-Cohesion: 0.22
-Nodes (15): Box, clamp(), copyWithIds(), DESIGN_FRAME, duplicateLayer(), Handle, mapLayers(), removeLayer() (+7 more)
+### Community 73 - "concile_report.ts"
+Cohesion: 0.21
+Nodes (9): CHOICES, clip(), ConcileChoice, ConcileDecision, DECISION_LIMITS, decisionOf(), isPath(), parsed() (+1 more)
 
 ### Community 74 - "package.json"
-Cohesion: 0.09
-Nodes (18): author, description, license, main, name, private, productName, version (+10 more)
+Cohesion: 0.12
+Nodes (15): author, description, license, main, name, private, productName, version (+7 more)
 
 ### Community 75 - "chai-pter.md"
 Cohesion: 0.29
@@ -536,67 +531,67 @@ Nodes (6): Before you write, How you write, Keeping docs true, The findings bloc
 
 ### Community 76 - "ics_import.ts"
 Cohesion: 0.11
-Nodes (37): addDays(), appOf(), Clock, cut(), durationOf(), hashOf(), IcsRead, isRepeating() (+29 more)
+Nodes (36): addDays(), appOf(), Clock, cut(), durationOf(), hashOf(), IcsRead, isRepeating() (+28 more)
 
 ### Community 77 - "UI refinement"
 Cohesion: 0.15
 Nodes (12): Audit, Buttons and card grids, Goal and limits, Scrolling, States, Task activity, Tokens, Toolbar order (+4 more)
 
 ### Community 78 - "plan_rules.spec.ts"
-Cohesion: 0.14
-Nodes (23): quests(), Backlog, backlogOf(), dropBefore(), isSaga(), pointsOf(), rows(), stepBefore() (+15 more)
+Cohesion: 0.10
+Nodes (34): quests(), openCountOf(), Backlog, backlogOf(), dropBefore(), foldKey(), isSaga(), pointsOf() (+26 more)
 
 ### Community 79 - "design_editor.tsx"
-Cohesion: 0.14
-Nodes (30): commit(), History, historyOf(), redo(), undo(), handlesOf(), layerOf(), moveBy() (+22 more)
+Cohesion: 0.11
+Nodes (42): AUTOSAVE_MS, commit(), History, historyOf(), redo(), undo(), Box, clamp() (+34 more)
 
 ### Community 80 - "tea-dd.md"
 Cohesion: 0.33
 Nodes (5): How you work, Pick a test profile first, The findings block, What you never do, What you report
 
-### Community 81 - "ranking.ts"
-Cohesion: 0.08
-Nodes (38): Already built, 4.0 The Tasks layout decision, 4.10 History (here: All projects, last week), 4.11 Usage & time, 4.12 Settings, 4.13 Guild Hall, formerly the Tea Room, 4.14 First run with no projects, 4.15 The failed record (+30 more)
+### Community 81 - "4. Screens"
+Cohesion: 0.06
+Nodes (34): options(), 1. Summary, 2.1 Chosen: "Jade Peaks", 2.2 The game layer, 2.3 Not chosen: "Tea House" (chosen 2026-10-27, replaced 2026-10-28), 2.4 Not chosen: "Neon Lab", 2.5 Not chosen: the other dragon directions (28 Oct), 2. Visual direction (+26 more)
 
 ### Community 82 - "scripts"
 Cohesion: 0.15
 Nodes (13): scripts, build, dev, e2e, e2e:packaged, install-app, package, package:stage (+5 more)
 
-### Community 83 - "brew_brief.ts"
-Cohesion: 0.20
-Nodes (16): BRIEF_LIMITS, BriefInput, briefOf(), clip(), CONTEXT_FILES, DRAFT_BLOCK, EXAMPLE, fenced() (+8 more)
+### Community 83 - "edits.e2e.ts"
+Cohesion: 0.24
+Nodes (5): APP, onDisk(), SEED, stored(), titled()
 
 ### Community 86 - "notes_backup.spec.ts"
 Cohesion: 0.10
 Nodes (24): change(), created(), data(), exported(), fillRealm(), historyCount(), LOOSE, NOW (+16 more)
 
-### Community 89 - "brew_draft.ts"
-Cohesion: 0.16
-Nodes (13): DRAFT_KEY, DraftMatch, DraftSource, likeness(), OVERLAPS_AT, POINTS_BY_DIFFICULTY, SAME_AT, stem() (+5 more)
+### Community 89 - "BrewQuest: from a note to quests"
+Cohesion: 0.20
+Nodes (10): BrewQuest: from a note to quests, Filing, Learning from your reviews, Limits, Q09's child quests, The review, What it reads, What main checks before you see it (+2 more)
 
 ### Community 90 - "calendar_days.ts"
-Cohesion: 0.19
-Nodes (25): ShowInFinder(), addDays(), addMonths(), CALENDAR_MODES, CalendarMode, dayOfNumber(), daysFrom(), monthStartOf() (+17 more)
+Cohesion: 0.31
+Nodes (16): addDays(), addMonths(), CALENDAR_MODES, CalendarMode, dayOfNumber(), daysFrom(), monthStartOf(), monthWeeksOf() (+8 more)
 
 ### Community 91 - "quest_detail.tsx"
-Cohesion: 0.07
-Nodes (45): dayAndTime(), checkTally(), DEFAULT_RECIPE_DETAIL, isRecipeDetail(), progressOf(), RECIPE_DETAILS, recipeStatus, showsSteps() (+37 more)
+Cohesion: 0.14
+Nodes (26): checkTally(), DEFAULT_RECIPE_DETAIL, isRecipeDetail(), progressOf(), RECIPE_DETAILS, recipeStatus, showsSteps(), showsTechnical() (+18 more)
 
 ### Community 92 - "vitest"
 Cohesion: 0.02
-Nodes (213): input(), App(), moodOf(), open(), tabOf(), useHour(), BOARD, FIRST (+205 more)
+Nodes (192): App(), moodOf(), open(), tabOf(), useHour(), BOARD, FIRST, open() (+184 more)
 
 ### Community 93 - "github_api.ts"
 Cohesion: 0.20
 Nodes (12): GithubApi, GithubDeps, Login, login(), accountsOf(), codeOf(), GhAccount, gitProtocolOf() (+4 more)
 
 ### Community 94 - "Designs tab"
-Cohesion: 0.06
-Nodes (38): How you judge, How you label a finding, On a quest, What you answer without a quest, What you look at, Observation, outcome(), add() (+30 more)
+Cohesion: 0.11
+Nodes (27): Observation, add(), pending(), Activation, recovery and native release, Bounds, Composition and trust boundaries, Damage and other Realms, Decisions and ownership (+19 more)
 
 ### Community 95 - "tasks_controller.ts"
 Cohesion: 0.03
-Nodes (152): codexOperations(), CodexRefusal, readable(), tasteSummary, Global constraints, Guild helpers on tasks: implementation plan, Review focus, Task 1: The helper list and the record field (+144 more)
+Nodes (163): codexSkills(), companionSkills(), files, helperBody(), helperDefinition(), helperInstructions(), skill(), skills (+155 more)
 
 ### Community 96 - "Time and mana tracking: proposed design (Q01)"
 Cohesion: 0.10
@@ -606,9 +601,9 @@ Nodes (18): Daily work time in a Realm, Earlier recorded time, Recording and rec
 Cohesion: 0.40
 Nodes (4): Branch workflow completion — 5 November 2026, Completed behavior, Handoff and supported boundaries, Verification commands and actual output
 
-### Community 98 - "chronicle.ts"
-Cohesion: 0.24
-Nodes (16): chronicleOf(), dayBefore(), dayTimeOf(), hasTimeIn(), hasTimeThisWeek(), lineOf(), minutesIn(), minutesOf() (+8 more)
+### Community 98 - "projects_api.spec.ts"
+Cohesion: 0.25
+Nodes (5): logged, NOW, put(), putRecord(), record()
 
 ### Community 100 - "ics.spec.ts"
 Cohesion: 0.10
@@ -619,16 +614,16 @@ Cohesion: 0.12
 Nodes (33): BoardCard, BoardLane, boardOf(), countIn(), DONE_SHOWN, emptyColumns(), FOLD_ORDER, folded() (+25 more)
 
 ### Community 102 - "teacide_api.ts"
-Cohesion: 0.14
-Nodes (23): BrewSent, EvidenceInput, evidenceInputOf(), idOf(), plain(), setupOf(), TEACIDE_REFUSED_TOOLS, TeacideApi (+15 more)
+Cohesion: 0.16
+Nodes (22): BrewSent, EvidenceInput, evidenceInputOf(), idOf(), plain(), setupOf(), TEACIDE_REFUSED_TOOLS, TeacideApi (+14 more)
 
 ### Community 103 - "Task Log"
 Cohesion: 0.40
 Nodes (4): 2026-11-03, 2026-11-05, 2026-11-06, Task Log
 
 ### Community 104 - "plan.ts"
-Cohesion: 0.11
-Nodes (48): rowsOf(), Links(), PlanPane(), Points(), Props, tagProblem(), Tags(), unlinkOf() (+40 more)
+Cohesion: 0.19
+Nodes (28): snapshotOf(), minutesOf(), parentQuestsOf(), planRealmOf(), statusOf(), bulkOpOf(), filtersOf(), idsOf() (+20 more)
 
 ### Community 105 - "Gaps"
 Cohesion: 0.11
@@ -636,31 +631,31 @@ Nodes (19): 2. Codex time, 3. Activity steps, 4. The time budget, Checking the r
 
 ### Community 107 - "register.tsx"
 Cohesion: 0.06
-Nodes (103): live(), The core and the app, After this plan, Feature-first restructure Implementation Plan, Global Constraints, Review Focus, Task 0: A clean start (Rohan runs these), Task 12: `app/`, and the end of the flat files (+95 more)
+Nodes (114): live(), 5. Features, shared resources and the core, Shared resources, The core and the app, After this plan, Feature-first restructure Implementation Plan, Global Constraints, Review Focus (+106 more)
 
 ### Community 108 - "opening_api.ts"
-Cohesion: 0.24
-Nodes (13): canWrite(), installCommand(), openedFromUrl(), OpeningDeps, commandFileIn(), findCommand(), isOurs(), needsPath() (+5 more)
+Cohesion: 0.13
+Nodes (27): canWrite(), installCommand(), openedFromUrl(), OpeningDeps, commandFileIn(), findCommand(), isOurs(), needsPath() (+19 more)
 
 ### Community 109 - "Roadmap: the outside review, checked against the code"
 Cohesion: 0.17
 Nodes (9): 1. The board: Backlog, In progress, Blocked, Done, 2. Recoverable tasks, 3. Checkpoints in place of the handoff note, Plan: the board, recoverable tasks and checkpoints, Later, Next: smarter filing, Not planned, Roadmap: the outside review, checked against the code (+1 more)
 
-### Community 110 - "Queue-tea: workspace app UI design"
-Cohesion: 0.13
-Nodes (16): options(), 1. Summary, 2.1 Chosen: "Jade Peaks", 2.2 The game layer, 2.3 Not chosen: "Tea House" (chosen 2026-10-27, replaced 2026-10-28), 2.4 Not chosen: "Neon Lab", 2.5 Not chosen: the other dragon directions (28 Oct), 2. Visual direction (+8 more)
+### Community 110 - "recipe_panel.spec.tsx"
+Cohesion: 0.22
+Nodes (5): ORDER, show(), forgetRecipeDetail(), RecipeHelper, RecipeStageId
 
 ### Community 111 - "brewquest_api.ts"
 Cohesion: 0.09
-Nodes (35): checkPath(), askOf(), BREW_RUN, BrewquestApi, BrewquestDeps, realmQuestsOf(), SAID, HelpersApi (+27 more)
+Nodes (34): askOf(), BREW_RUN, BrewquestApi, BrewquestDeps, realmQuestsOf(), SAID, HelpersApi, HelpersDeps (+26 more)
 
-### Community 112 - "brew_reply.ts"
-Cohesion: 0.15
-Nodes (24): blockOf(), DIFFICULTIES, draftOfReply(), isOpenTopLevel(), isRaw(), matchOf(), parentOf(), PRIORITIES (+16 more)
+### Community 112 - "brew_draft.ts"
+Cohesion: 0.06
+Nodes (57): BRIEF_LIMITS, BriefInput, briefOf(), clip(), CONTEXT_FILES, DRAFT_BLOCK, EXAMPLE, fenced() (+49 more)
 
-### Community 113 - "Part B: the app"
-Cohesion: 0.33
-Nodes (6): Part B: the app, Task 10: the window's frame, Task 11: Home and Quests, read-only, Task 12: seen working, Task 7: the project, Task 9: the game rules
+### Community 113 - "What Rohan sees"
+Cohesion: 0.25
+Nodes (8): Commands, Keys, The band above the prompt, The handoff card, The menu, The status line, The tea cup, What Rohan sees
 
 ### Community 114 - ".line-check-NZS8Gw/tsconfig.json"
 Cohesion: 0.50
@@ -671,32 +666,32 @@ Cohesion: 0.11
 Nodes (18): timed(), report(), Boundaries, Commands and tools, Helpers and companion skills, Queue-tea in Codex, Standalone setup for CLI, desktop or IDE, Start from Queue-tea (+10 more)
 
 ### Community 116 - "mana_api.ts"
-Cohesion: 0.09
-Nodes (42): readCodexSession(), observeTask(), readMana(), activeOf(), allowanceOf(), NOW, sessionFor(), sessionsIn() (+34 more)
+Cohesion: 0.10
+Nodes (35): readMana(), activeOf(), allowanceOf(), NOW, activeOf(), branchToBe(), gitOf(), linesSince() (+27 more)
 
 ### Community 117 - "view_store.ts"
 Cohesion: 0.07
 Nodes (28): allowanceAtom, bandAtom, bandQueueAtom, blockingAtom, budgetAtom, busyAtom, canContinueAtom, checkedAtom (+20 more)
 
-### Community 118 - "week_panel.tsx"
-Cohesion: 0.27
-Nodes (14): dayName(), dayOf(), Column(), dayTotal(), Legend(), mostOf(), totalText(), WeekChart() (+6 more)
+### Community 118 - "main.tsx"
+Cohesion: 0.29
+Nodes (3): workspace, @fontsource/marcellus, @fontsource/nunito-sans
 
 ### Community 119 - "brew_lessons.ts"
-Cohesion: 0.16
-Nodes (21): keepOutcome(), OutcomeDeps, outcomesFolder(), pathOf(), readOutcomes(), FIELDS, isCount(), keptOf() (+13 more)
+Cohesion: 0.15
+Nodes (22): keepOutcome(), OutcomeDeps, outcomesFolder(), pathOf(), readOutcomes(), FIELDS, isCount(), keptOf() (+14 more)
 
-### Community 120 - "server.spec.ts"
-Cohesion: 0.06
-Nodes (34): log, counts, loadCodexContext(), codexSkills(), companionSkills(), files, helperBody(), helperDefinition() (+26 more)
+### Community 120 - "claude_host.ts"
+Cohesion: 0.38
+Nodes (4): bytesOf(), readInRanges(), FileTooLarge, ENGINE_FILE_LIMIT
 
-### Community 121 - "main/features/notes/domain/note_canvas.ts"
-Cohesion: 0.30
-Nodes (12): canvasOf(), canvasText(), edgeOf(), extrasOf(), isId(), isObject(), isPlace(), isSize() (+4 more)
+### Community 121 - "The record"
+Cohesion: 0.33
+Nodes (6): Effort, The record, Time, What a task holds, Where, Writing it
 
 ### Community 122 - "Dialog"
 Cohesion: 0.04
-Nodes (97): SheetView(), AttachmentInput(), bytesOf(), Props, State, Dialog(), Deciding(), Going() (+89 more)
+Nodes (118): SheetView(), DEFAULT_LOG_PATH, FOCUS_SETTLE_MS, TOAST_ACTION_MS, TOAST_MS, Dialog(), Props, Deciding() (+110 more)
 
 ### Community 123 - "Queue-tea, the workspace app"
 Cohesion: 0.33
@@ -707,8 +702,8 @@ Cohesion: 0.23
 Nodes (18): bookOf(), isPageCount(), LibraryApi, LibraryDeps, pageIn(), addBook(), changed(), emptyLibrary() (+10 more)
 
 ### Community 125 - "Host"
-Cohesion: 0.07
-Nodes (54): holdCommandOf(), holdKindOf(), File Structure, Global Constraints, Queue-tea Implementation Plan, Review Focus, Task 8: The task flow, 4.1 Home (+46 more)
+Cohesion: 0.06
+Nodes (78): holdCommandOf(), holdKindOf(), HoldKind, Task 5: The shared resources' data and controllers, File Structure, Global Constraints, Queue-tea Implementation Plan, Review Focus (+70 more)
 
 ### Community 126 - "Calendar"
 Cohesion: 0.22
@@ -718,13 +713,13 @@ Nodes (9): Acceptance checks, Architecture, Calendar, Decisions, Fields and thei
 Cohesion: 0.20
 Nodes (17): filterCount(), isChanged(), removeView(), sameFilters(), sameName(), saveView(), state, updateView() (+9 more)
 
-### Community 128 - "release_guard.mjs"
-Cohesion: 0.23
-Nodes (11): esbuild, writeBundle(), currentProvenance(), git(), releaseProblem(), root, run(), candidate (+3 more)
+### Community 128 - "Notes performance and guide"
+Cohesion: 0.33
+Nodes (6): Goal and limits, List behavior, Notes performance and guide, Open questions, Options, Verification
 
 ### Community 129 - "helper_card.tsx"
-Cohesion: 0.07
-Nodes (37): CHOICES, clip(), ConcileChoice, ConcileDecision, concileReport, DECISION_LIMITS, decisionOf(), isPath() (+29 more)
+Cohesion: 0.09
+Nodes (31): concileReport, choicesLeft(), HelperBench(), nameOf(), Props, Report(), fileNamed(), FILES (+23 more)
 
 ### Community 130 - "Design"
 Cohesion: 0.11
@@ -734,25 +729,25 @@ Nodes (17): Acceptance criteria, Bulk edits, Design, For developers, Goal, How i
 Cohesion: 0.22
 Nodes (9): A task's life, Codex in place of Claude Code, Coming back later, Features, Filing a task, Finishing a task, Parallel quests and branches, Putting a task back (+1 more)
 
-### Community 132 - "game.ts"
-Cohesion: 0.19
-Nodes (20): actualOf(), countBadge(), dayOf(), gameOf(), hourOf(), levelOf(), nextDay(), runsOf() (+12 more)
+### Community 132 - "taste_shots.ts"
+Cohesion: 0.50
+Nodes (4): readShots(), SHOT_LIMITS, TYPES, widthOf()
 
 ### Community 133 - "design_forms.ts"
-Cohesion: 0.18
-Nodes (18): colourError(), Drafted, draftOf(), labelError(), lineOf(), NextErrors, NextField, NextForm (+10 more)
+Cohesion: 0.17
+Nodes (17): colourError(), Drafted, draftOf(), labelError(), lineOf(), NextErrors, NextField, NextForm (+9 more)
 
 ### Community 134 - "records.ts"
 Cohesion: 0.09
-Nodes (30): Composition and trust boundaries, Budget, Envelope, Evidence, ExperimentState, Hash, LearningKind, Lesson (+22 more)
+Nodes (34): Budget, Envelope, Experiment, ExperimentState, LearningKind, LearningRecord, Lesson, LessonState (+26 more)
 
 ### Community 135 - "audit_brief.ts"
-Cohesion: 0.23
-Nodes (12): AUDIT_BRIEF_LIMITS, AuditBriefInput, auditBriefOf(), evidenceLabel(), findingLimitOf(), heldOf(), inTag(), lookAgainOf() (+4 more)
+Cohesion: 0.17
+Nodes (19): AUDIT_BRIEF_LIMITS, AuditBriefInput, auditBriefOf(), evidenceLabel(), findingLimitOf(), heldOf(), inTag(), lookAgainOf() (+11 more)
 
 ### Community 136 - "ref_node_child_process"
-Cohesion: 0.07
-Nodes (35): git(), run, BUNDLE, git(), plist(), run, STAGE, UPDATE_TEXT (+27 more)
+Cohesion: 0.06
+Nodes (44): BUNDLE, git(), plist(), run, STAGE, esbuild, writeBundle(), UPDATE_TEXT (+36 more)
 
 ### Community 137 - "Queue-tea"
 Cohesion: 0.25
@@ -763,56 +758,52 @@ Cohesion: 0.36
 Nodes (7): SKY_POPOVER_ID, useDismiss(), CHOICES, Mark(), Props, SkyButton(), SkyDial()
 
 ### Community 139 - "inspector.tsx"
-Cohesion: 0.24
-Nodes (10): numberError(), Inspector(), InspectorProps, number(), Small(), WEIGHTS, LayerView(), SceneThumb() (+2 more)
+Cohesion: 0.23
+Nodes (13): numberError(), TextEdit(), Inspector(), InspectorProps, number(), Small(), WEIGHTS, LayerView() (+5 more)
 
 ### Community 140 - "The Academy: entry, states and action rules"
 Cohesion: 0.13
 Nodes (15): 1. Where it lives, 2. The screen, 3. States, 4. Action rules, 5. Keys and focus, 6. Out of scope here, Comparisons, Evidence (+7 more)
 
-### Community 141 - "daily_notes.e2e.ts"
-Cohesion: 0.40
-Nodes (5): APP, at, errors, fileTitled(), notesDir()
+### Community 141 - "NoteMode"
+Cohesion: 0.67
+Nodes (3): NoteMode, Global Constraints, Notes knowledge graph view Implementation Plan
 
 ### Community 142 - "The recipe panel"
 Cohesion: 0.13
 Nodes (15): Depths (Q07.4), Done and left, Keys and screen readers, Open questions, Options, Tea-DD profile, The depth Rohan picks (Q07.7), The recipe panel (+7 more)
 
 ### Community 143 - "list_detail.tsx"
-Cohesion: 0.24
-Nodes (11): DetailEscape, escapeInDetails(), focusTitle(), isHeld(), isTextField(), ListDetail(), ListDetailLayout, ListDetailMode (+3 more)
+Cohesion: 0.13
+Nodes (23): DETAIL_FLOATS_BELOW, DETAIL_IS_PAGE_BELOW, DetailEscape, escapeInDetails(), focusTitle(), isHeld(), isTextField(), ListDetail() (+15 more)
 
 ### Community 144 - "Tea-cide — Human-Centric Design & Decision Intelligence Helper"
 Cohesion: 0.11
 Nodes (18): 10. Structured Audit Findings, 11. Queue-Tea UI Integration, 12. BrewQuest Integration, 13. Tea-DD Integration, 14. Independent Reviewer Context, 15. Realm-Specific Memory and Audit History, 17. Performance and Resource Management, 18. Safety and Execution Boundaries (+10 more)
 
-### Community 145 - "Tea-concile"
-Cohesion: 0.22
-Nodes (8): 1. Find the merge, 2. Read both intents before editing, 3. Resolve by kind, 4. Find what git didn't flag, 5. Hand it back, Common mistakes, Report, Tea-concile
-
 ### Community 146 - "Queue-tea architecture"
-Cohesion: 0.17
-Nodes (12): chronicle(), AppError, 1. The shape of the mod, 2. Rules, 3. The layers, in a picture, 4. Pressing Start, step by step, 6. The app: frontend, backend and storage, 7. Tests (+4 more)
+Cohesion: 0.11
+Nodes (19): chronicle(), game(), AppError, 1. The shape of the mod, 2. Rules, 3. The layers, in a picture, 4. Pressing Start, step by step, 6. The app: frontend, backend and storage (+11 more)
 
 ### Community 147 - "Architecture"
 Cohesion: 0.06
-Nodes (41): claude(), BackOutcome, FinishOutcome, BrewQuest: from a note to quests, Filing, Learning from your reviews, Limits, Q09's child quests (+33 more)
+Nodes (38): claude(), BackOutcome, FinishOutcome, pen.dev and the other local tools, Screens to compare, Tea-cide workspace: design record, The rebuild: Tea-cide's panel and sheet on a quest (Q13.14 to Q13.18), What the page takes from them (+30 more)
 
 ### Community 148 - "designs.spec.tsx"
-Cohesion: 0.14
-Nodes (10): designsOf(), ok(), open(), readEach(), ready(), scene(), versionOf(), AUTOSAVE_MS (+2 more)
+Cohesion: 0.17
+Nodes (8): designsOf(), ok(), readEach(), ready(), scene(), versionOf(), NUDGE_PX, VersionView
 
 ### Community 149 - "Branch workflow in Queue-tea"
 Cohesion: 0.18
 Nodes (11): Acceptance checks, Branch workflow in Queue-tea, Conflicts and recovery, Data and implementation boundaries, Implemented flow and validation, Keep the app update tied to integrated source, Screen layout, Status and motion (+3 more)
 
 ### Community 150 - "activity.ts"
-Cohesion: 0.24
-Nodes (8): STEP_SUBJECT_LIMIT, WAITING_LIMIT, ENDED, isTime(), KINDS, Notified, STATUSES, stepSubject()
+Cohesion: 0.18
+Nodes (19): log, step(), STEP_SUBJECT_LIMIT, WAITING_LIMIT, ENDED, finishNotified(), fromOldLog(), isTime() (+11 more)
 
 ### Community 151 - "AT"
-Cohesion: 0.33
-Nodes (8): AT, step(), checkpoint(), now(), run(), started(), step(), Ids and duplicates
+Cohesion: 0.39
+Nodes (7): AT, checkpoint(), run(), stageMarks(), started(), step(), recipe()
 
 ### Community 152 - "The quests"
 Cohesion: 0.07
@@ -823,24 +814,20 @@ Cohesion: 0.22
 Nodes (12): MENU_EDGE_PX, MENU_GAP_PX, Box, lift(), MenuButton(), MenuChoice, MenuItem, placeMenu() (+4 more)
 
 ### Community 154 - "app_menu.ts"
-Cohesion: 0.14
-Nodes (16): appMenu(), command(), letter(), Send, items(), menu(), named(), TAB_LABELS (+8 more)
+Cohesion: 0.18
+Nodes (13): appMenu(), command(), letter(), Send, items(), menu(), named(), TAB_LABELS (+5 more)
 
 ### Community 155 - "@playwright/test"
 Cohesion: 0.02
-Nodes (59): width(), brewQuestDrafts(), brewQuestIsMissing(), line(), plantBrewQuest(), APP, FIRST, record() (+51 more)
-
-### Community 156 - "brew_drafts.ts"
-Cohesion: 0.31
-Nodes (8): DRAFT_KEPT_MS, drafts, forgetDraft(), keepDraft(), Kept, keptDraft(), keyOf(), BrewDraft
+Nodes (85): APP, Box, width(), APP, at, errors, fileTitled(), notesDir() (+77 more)
 
 ### Community 157 - "Calendar import and export with ICS"
 Cohesion: 0.25
 Nodes (8): Acceptance checks, Architecture, Calendar import and export with ICS, Decisions, Not in this quest, Screens, The calendar file, What the user can do
 
 ### Community 158 - "Designs tab"
-Cohesion: 0.25
-Nodes (8): Acceptance checks, Architecture, Behaviour, Decisions, Designs tab, Implemented, Screens, What the user should be able to do
+Cohesion: 0.08
+Nodes (27): How you judge, How you label a finding, On a quest, What you answer without a quest, What you look at, outcome(), version(), sources() (+19 more)
 
 ### Community 159 - "mocha-mockup.md"
 Cohesion: 0.33
@@ -858,57 +845,49 @@ Nodes (5): Child quests, How it works now, Tea-Concile, The skill it grew from (
 Cohesion: 0.11
 Nodes (25): LockBusy, withFolderLock(), Change, host, log, Plan, real, store (+17 more)
 
-### Community 163 - "teach_error.ts"
-Cohesion: 0.10
-Nodes (39): evidence(), The synthetic loop (TCH-04), Experiment, Receipt, fail(), badCombination(), badField(), isObject() (+31 more)
+### Community 163 - "loop.test.ts"
+Cohesion: 0.15
+Nodes (20): evidence(), recordHash(), seal(), importEvidenceUseCase(), EXPERIMENT, must(), RECEIPT, rehash() (+12 more)
 
-### Community 164 - "Task 2: Filing and editing carry the choice"
-Cohesion: 0.23
-Nodes (14): NewQuest, QuestEdit, Files on disk, Task 2: Filing and editing carry the choice, How the choice reaches the record, cleared(), edited(), editTaskUseCase() (+6 more)
-
-### Community 165 - "description_files.ts"
-Cohesion: 0.60
-Nodes (3): DescriptionFile, descriptionFiles(), withFilePaths()
+### Community 164 - "quest_edits.ts"
+Cohesion: 0.17
+Nodes (17): Change, changeEntry(), changeQuests(), dropQuest(), withoutQuest(), withPlayNext(), withPriority(), QuestEdits (+9 more)
 
 ### Community 166 - "emptyRecord"
-Cohesion: 0.05
-Nodes (46): APP, Box, APP, record(), won(), folders, realm(), store() (+38 more)
+Cohesion: 0.04
+Nodes (69): APP, record(), won(), folders, realm(), store(), NOW, projects() (+61 more)
 
 ### Community 167 - "Guild helpers on tasks"
-Cohesion: 0.13
-Nodes (14): Keeping usage down, Telling the mod a task looks done, What the mod itself costs, Acceptance criteria, Decisions, Errors, Guild helpers on tasks, Out of scope (+6 more)
+Cohesion: 0.12
+Nodes (15): Keeping usage down, Telling the mod a task looks done, What the mod itself costs, Acceptance criteria, Decisions, Errors, Guild helpers on tasks, How Claude uses them (the mod) (+7 more)
 
 ### Community 168 - "list_detail.e2e.ts"
-Cohesion: 0.14
-Nodes (7): APP, DETAIL_PARTS, isFocusInDetails(), openByKeys(), PAGES, TASKS, DETAIL_FLOATS_BELOW
+Cohesion: 0.15
+Nodes (6): APP, DETAIL_PARTS, isFocusInDetails(), openByKeys(), PAGES, TASKS
 
 ### Community 170 - "Meetings"
-Cohesion: 0.12
-Nodes (16): Acceptance checks, Architecture, Decisions, Fields and their checks, Meetings, Not in this quest, Screens, Testing (+8 more)
+Cohesion: 0.20
+Nodes (10): Acceptance checks, Architecture, Decisions, Fields and their checks, Meetings, Not in this quest, Screens, Testing (+2 more)
 
 ### Community 171 - "Home dashboard and quest navigation (Q06)"
-Cohesion: 0.15
-Nodes (13): Acceptance criteria, Design, Goal, Home dashboard and quest navigation (Q06), Keys, Limits, Narrow window, One layout, shared with Quests (+5 more)
+Cohesion: 0.17
+Nodes (12): Acceptance criteria, Design, Goal, Home dashboard and quest navigation (Q06), Keys, Limits, Narrow window, Open questions (+4 more)
 
 ### Community 173 - "agents/tea-concile.md"
 Cohesion: 0.29
 Nodes (6): How you work, If it goes wrong, The decisions block, The rules you never bend, What you report, Where the work comes from
 
-### Community 174 - "Tea-cide workspace: design record"
-Cohesion: 0.29
-Nodes (7): pen.dev and the other local tools, Screens to compare, Tea-cide workspace: design record, The rebuild: Tea-cide's panel and sheet on a quest (Q13.14 to Q13.18), What the page takes from them, Where the designs came from, Where the page differs, and why
-
 ### Community 176 - "Part 2: edits"
-Cohesion: 0.25
-Nodes (8): Edit, Part 2: edits, Review focus, Task 1: the engine's three additions, Task 3: edits in the window, Task 4: the forms, Task 5: the board and the detail pane, Task 6: seen working
+Cohesion: 0.29
+Nodes (7): Edit, Part 2: edits, Review focus, Task 3: edits in the window, Task 4: the forms, Task 5: the board and the detail pane, Task 6: seen working
 
 ### Community 183 - "ui.test.tsx"
 Cohesion: 0.06
 Nodes (22): HELP_COMMANDS, answerHost(), toBase64(), BAND, CLEAN, COMMAND, DEEP, DIRTY (+14 more)
 
 ### Community 185 - "app.tsx"
-Cohesion: 0.04
-Nodes (94): ContentProps, MORE_PAGES, SheetProps, TABS, ALL, hrefOf(), MOVED, Route (+86 more)
+Cohesion: 0.06
+Nodes (46): Content(), ContentProps, MORE_PAGES, SheetProps, TABS, ALL, MOVED, Route (+38 more)
 
 ### Community 186 - "tokens.spec.ts"
 Cohesion: 0.22
@@ -948,23 +927,23 @@ Nodes (4): overrides, d3-dispatch, d3-quadtree, d3-timer
 
 ## Knowledge Gaps
 - **11 isolated node(s):** `../tsconfig.json`, `RFC-5545`, `RFC-5545`, `@types/d3-force`, `@types/node` (+6 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1946 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **8 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1968 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **7 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `vitest` connect `vitest` to `meeting_notes.ts`, `helper_card.tsx`, `release_guard.mjs`, `brew_quest.tsx`, `designs_api.spec.ts`, `design_forms.ts`, `event_form.ts`, `taste_sheet.tsx`, `ref_node_child_process`, `sky_dial.tsx`, `teach_store.spec.ts`, `Spinner`, `design_files.ts`, `record_source.ts`, `designs.spec.tsx`, `workspace_store.ts`, `AT`, `menu_button.tsx`, `app_menu.ts`, `notes_api.ts`, `calendar_items.ts`, `engine_api.ts`, `branch_api.ts`, `start_api.spec.ts`, `palette.ts`, `EngineApi`, `file`, `emptyRecord`, `design_files.ts`, `constants/constants.ts`, `constants/constants.ts`, `presentation/widgets/read_view.spec.tsx`, `claude_code.ts`, `list_detail.spec.tsx`, `space_api.spec.ts`, `app.tsx`, `helpers_api.spec.ts`, `tokens.spec.ts`, `bookmark_page.ts`, `audit_reply.ts`, `renderer/features/notes/domain/note_canvas.ts`, `scene_edits.ts`, `package.json`, `plan_rules.spec.ts`, `design_editor.tsx`, `brew_brief.ts`, `notes_backup.spec.ts`, `brew_draft.ts`, `calendar_days.ts`, `quest_detail.tsx`, `vitest`, `github_api.ts`, `ics.spec.ts`, `plan_board.ts`, `plan.ts`, `brewquest_api.ts`, `brew_reply.ts`, `mana_api.ts`, `brew_lessons.ts`, `server.spec.ts`, `main/features/notes/domain/note_canvas.ts`, `Dialog`, `library_api.ts`, `Host`, `plan_filters.tsx`?**
-  _High betweenness centrality (0.110) - this node is a cross-community bridge._
+- **Why does `vitest` connect `emptyRecord` to `meeting_notes.ts`, `helper_card.tsx`, `brew_quest.tsx`, `designs_api.spec.ts`, `design_forms.ts`, `event_form.ts`, `audit_brief.ts`, `ref_node_child_process`, `taste_sheet.tsx`, `sky_dial.tsx`, `teach_store.spec.ts`, `Spinner`, `list_detail.tsx`, `designs_api.ts`, `designs.spec.tsx`, `workspace_store.ts`, `activity.ts`, `AT`, `core/logger.ts`, `realms_api.spec.ts`, `app_menu.ts`, `@playwright/test`, `notes_api.ts`, `menu_button.tsx`, `calendar_items.ts`, `codex_source.ts`, `branch_api.ts`, `hud.tsx`, `EngineApi`, `file`, `quest_edits.ts`, `designs.ts`, `audit_shape.ts`, `constants/constants.ts`, `constants/constants.ts`, `claude_code.ts`, `notes.ts`, `en.ts`, `space_source.ts`, `app.tsx`, `tokens.spec.ts`, `brew_robot.tsx`, `plan_changes.ts`, `bookmark_page.ts`, `audit_reply.ts`, `plan_rules.spec.ts`, `renderer/features/notes/domain/note_canvas.ts`, `concile_report.ts`, `package.json`, `plan_rules.spec.ts`, `design_editor.tsx`, `notes_backup.spec.ts`, `calendar_days.ts`, `quest_detail.tsx`, `vitest`, `github_api.ts`, `projects_api.spec.ts`, `ics.spec.ts`, `plan_board.ts`, `recipe_panel.spec.tsx`, `brewquest_api.ts`, `brew_draft.ts`, `mana_api.ts`, `brew_lessons.ts`, `Dialog`, `library_api.ts`, `Host`, `plan_filters.tsx`?**
+  _High betweenness centrality (0.113) - this node is a cross-community bridge._
 - **What connects `../tsconfig.json`, `RFC-5545`, `RFC-5545` to the rest of the system?**
   _11 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `meeting_notes.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.07319347319347319 - nodes in this community are weakly interconnected._
-- **Why does `file()` connect `file` to `meeting_notes.ts`, `start_api.spec.ts`, `filing_controller.ts`, `reply`, `emptyRecord`, `design_files.ts`, `ref_node_child_process`, `agents/tea-concile.md`, `record_source.ts`, `Tea-concile`, `branch_workflow.e2e.ts`, `Host`, `space_api.spec.ts`, `vitest`, `helpers_api.spec.ts`, `Shared Types (Task 1 writes them; every task uses them)`, `@playwright/test`, `Calendar import and export with ICS`?**
-  _High betweenness centrality (0.029) - this node is a cross-community bridge._
+  _Cohesion score 0.08082706766917293 - nodes in this community are weakly interconnected._
+- **Why does `main()` connect `main` to `A task's life`, `Gaps`, `@playwright/test`, `core/logger.ts`, `Queue-tea, the workspace app`?**
+  _High betweenness centrality (0.039) - this node is a cross-community bridge._
 - **Should `hoard_page.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.11822660098522167 - nodes in this community are weakly interconnected._
-- **Why does `The decisions block` connect `agents/tea-concile.md` to `file`?**
-  _High betweenness centrality (0.021) - this node is a cross-community bridge._
+  _Cohesion score 0.11264367816091954 - nodes in this community are weakly interconnected._
+- **Why does `nodeHost()` connect `core/logger.ts` to `branch_api.ts`, `projects_api.spec.ts`, `teach_store.ts`, `file`, `designs_api.spec.ts`, `emptyRecord`, `teach_store.spec.ts`, `main.ts`, `notes_backup.spec.ts`, `main`, `realms_api.spec.ts`, `@playwright/test`, `github_api.ts`?**
+  _High betweenness centrality (0.028) - this node is a cross-community bridge._
 - **Should `reply` be split into smaller, more focused modules?**
-  _Cohesion score 0.09769335142469471 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.1069182389937107 - nodes in this community are weakly interconnected._

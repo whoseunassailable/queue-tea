@@ -82,6 +82,13 @@ To work on it, install from your clone instead, so an edit reaches a session on 
 
 ## Develop
 
+Claude Code normally generates the ignored `.claude-plugin/types` directory when it loads the mod.
+If a fresh worktree lacks those files, run `node tools/setup_plugin_types.mjs` from its root.
+The command uses the installed Claude Code version's local plugin-authoring bundle.
+If the bundle isn't cached, pass the matching declaration file from an existing worktree
+as the only argument, for example `node tools/setup_plugin_types.mjs "../other/.claude-plugin/types/claude-code/index.d.ts"`.
+It leaves existing files alone. After a CLI upgrade, load the mod again to refresh generated types.
+
 ```
 claude plugin test .
 npx -y -p typescript@5.9 tsc -p .

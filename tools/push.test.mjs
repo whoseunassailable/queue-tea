@@ -28,7 +28,7 @@ test('a successful terminal push acknowledges the exact requested branch object'
   const r = fixture(); const commit = r.git('rev-parse', 'HEAD')
   r.git('switch', '-c', 'task/preview')
   const result = r.push(); assert.equal(result.status, 0, result.stderr)
-  assert.deepEqual(JSON.parse(readFileSync(join(r.repo, 'ack.json'), 'utf8')), { repo: r.repo, remote: 'origin', branch: 'main', commit })
+  assert.deepEqual(JSON.parse(readFileSync(join(r.repo, 'ack.json'), 'utf8')), { repo: r.git('rev-parse', '--show-toplevel'), remote: 'origin', branch: 'main', commit })
   assert.equal(r.git('branch', '--show-current'), 'task/preview')
 })
 test('a rejected terminal push never acknowledges an update', () => {

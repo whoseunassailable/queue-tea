@@ -139,22 +139,28 @@ const toBase64 = (bytes: Uint8Array): string => {
   return btoa(text)
 }
 
+// Windows resolves rooted fixture paths like /h against the current drive.
+// Map filesystem events back to the same keys the in-memory commands use.
+const fixturePath = (path: string) => path.replace(/^[A-Za-z]:[\\/]/, '/').replaceAll('\\', '/')
+
 // Answers the plugin's $.fs and $.process.run from a memory host, for tests
 // that raise events, the way Claude Code answers them, its file cap included.
 // `refused` lists files the engine won't open, as when the disk refuses them.
 export const answerHost = (on: On, mem: ReturnType<typeof memoryHost>, options: { refused?: string[] } = {}) => {
   const refuse = (event: string, path: string, why: string) => new Error(`queue-tea: $.fs.${event}: ${path} refused: ${why}`)
   // A folder exists while it holds a file.
-  on('fs.exists', async (_, e) => ({
-    value: (await mem.host.exists(e.path)) || [...mem.files.keys()].some(path => path.startsWith(`${e.path}/`)),
-  }))
+  on('fs.exists', async (_, e) => {
+    const path = fixturePath(e.path)
+    return { value: (await mem.host.exists(path)) || [...mem.files.keys()].some(key => key.startsWith(path + '/')) }
+  })
   on('fs.list', async (_, e) => ({
-    value: (await mem.host.list(e.path)).map(name => ({ name, kind: 'file' as const, size: 0, mtimeMs: 0, isLink: false })),
+    value: (await mem.host.list(fixturePath(e.path))).map(name => ({ name, kind: 'file' as const, size: 0, mtimeMs: 0, isLink: false })),
   }))
   on('fs.read', async (_, e) => {
-    if (options.refused?.includes(e.path)) throw refuse('read', e.path, 'permission denied')
+    const path = fixturePath(e.path)
+    if (options.refused?.includes(path)) throw refuse('read', e.path, 'permission denied')
     const read = e as typeof e & { as?: 'text' | 'bytes'; offset?: number; length?: number }
-    const bytes = new TextEncoder().encode(await mem.host.read(e.path))
+    const bytes = new TextEncoder().encode(await mem.host.read(path))
     if (read.offset === undefined && read.length === undefined) {
       if (bytes.length > ENGINE_FILE_CAP) throw refuse('read', e.path, `the file is over the ${ENGINE_FILE_CAP}-byte limit`)
 
@@ -173,12 +179,13 @@ export const answerHost = (on: On, mem: ReturnType<typeof memoryHost>, options: 
     const bytes = new TextEncoder().encode(e.text).length
     if (bytes > ENGINE_FILE_CAP) throw refuse('write', e.path, `${bytes} bytes is over the ${ENGINE_FILE_CAP}-byte limit`)
 
-    return { value: await mem.host.write(e.path, e.text) }
+    return { value: await mem.host.write(fixturePath(e.path), e.text) }
   })
   on('fs.stat', async (_, e) => {
-    const mtimeMs = await mem.host.modifiedAt(e.path)
+    const path = fixturePath(e.path)
+    const mtimeMs = await mem.host.modifiedAt(path)
     if (mtimeMs === null) throw new Error(`ENOENT: ${e.path}`)
-    const text = mem.files.get(e.path)
+    const text = mem.files.get(path)
 
     return { value: { kind: 'file' as const, size: text === undefined ? 0 : new TextEncoder().encode(text).length, mtimeMs, isLink: false } as never }
   })

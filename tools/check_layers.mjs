@@ -3,7 +3,7 @@
 // and not a test because a mod's tests can't read files. Run it from the
 // repository's root: node tools/check_layers.mjs
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { dirname, join, normalize, relative } from 'node:path'
+import { join, posix, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const walk = dir =>
@@ -45,8 +45,8 @@ const importsOf = text => [
 ]
 
 const resolve = (from, source, root) => {
-  const base = normalize(join(dirname(from), source))
-  const names = [base, `${base}.ts`, `${base}.tsx`, join(base, 'index.ts')]
+  const base = posix.join(posix.dirname(from), source)
+  const names = [base, `${base}.ts`, `${base}.tsx`, posix.join(base, 'index.ts')]
 
   return names.find(name => existsSync(join(root, name)) && statSync(join(root, name)).isFile()) ?? null
 }
@@ -108,7 +108,7 @@ const cyclesIn = graph => {
 export const checkLayers = root => {
   const hooks = join(root, 'hooks')
   const files = walk(hooks)
-    .map(path => relative(hooks, path))
+    .map(path => relative(hooks, path).split(sep).join('/'))
     .filter(path => /\.tsx?$/.test(path))
   const problems = []
   const graph = new Map()
@@ -136,7 +136,7 @@ export const checkLayers = root => {
     }
     graph.set(path, values)
     for (const [, name] of text.matchAll(/module="([^"]+)"/g)) {
-      if (!existsSync(join(hooks, dirname(path), name))) problems.push(`hooks/${path}: module="${name}" names no file`)
+      if (!existsSync(join(hooks, posix.dirname(path), name))) problems.push(`hooks/${path}: module="${name}" names no file`)
     }
   }
   for (const cycle of cyclesIn(graph)) problems.push(`import cycle: ${cycle}`)

@@ -4,11 +4,13 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(typeof __dirname === 'string' ? __dirname : dirname(fileURLToPath(import.meta.url)), '../..')
+// git writes D:/x/.git and realpath D:\x\.git; on Windows they're one folder.
+const sameRepository = (a, b) => process.platform === 'win32' ? resolve(a).toLowerCase() === resolve(b).toLowerCase() : a === b
 const git = (...args) => execFileSync('git', args, { cwd: process.env.QUEUE_TEA_RELEASE_REPOSITORY || root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
 export const currentProvenance = () => {
   if (process.env.QUEUE_TEA_RELEASE_CONTEXT) {
     const context = JSON.parse(readFileSync(process.env.QUEUE_TEA_RELEASE_CONTEXT, 'utf8'))
-    if (releaseProblem(context, null, () => true) || context.commit !== process.env.QUEUE_TEA_RELEASE_COMMIT || context.repository !== git('rev-parse', '--path-format=absolute', '--git-common-dir')) throw new Error('The published source context is invalid.')
+    if (releaseProblem(context, null, () => true) || context.commit !== process.env.QUEUE_TEA_RELEASE_COMMIT || !sameRepository(context.repository, git('rev-parse', '--path-format=absolute', '--git-common-dir'))) throw new Error('The published source context is invalid.')
     // The snapshot was exported from this exact acknowledged object. A newer
     // local commit may exist, but an unpublished/rewritten history cannot pass.
     git('merge-base', '--is-ancestor', context.commit, `refs/heads/${context.integration}`)

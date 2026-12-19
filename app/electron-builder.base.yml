@@ -27,3 +27,14 @@ mac:
   identity: null
   hardenedRuntime: false
   gatekeeperAssess: false
+# Windows gets a per-user installer, so a new version replaces the old one in
+# place and shows up once in Start and in Installed apps, under its own name.
+win:
+  icon: ../.claude-plugin/icon.png
+  target: nsis
+nsis:
+  oneClick: true
+  perMachine: false
+  shortcutName: ${productName}
+  uninstallDisplayName: ${productName}
+  deleteAppDataOnUninstall: false

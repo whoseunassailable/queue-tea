@@ -11,6 +11,16 @@ const setup = (busy = false, enabled = true) => {
     installed: async () => ({ version: '1.5.2', commit: 'b'.repeat(40) }), restart, log: createLogger('dev', () => {}) })
   return { service, restart }
 }
+it('reports a Windows installer as staged until the new app is running', async () => {
+  const { service } = setup()
+  const staged = { repository: '/repo/.git', phase: 'staged' as const, commit: 'b'.repeat(40), detail: null }
+  vi.mocked(readUpdate).mockResolvedValue(staged)
+  expect(await service.read()).toMatchObject({ state: { phase: 'staged' }, canRestart: true })
+  vi.mocked(readUpdate).mockResolvedValue({ ...staged, commit: 'a'.repeat(40) })
+  expect((await service.read()).state.phase).toBe('installed')
+  vi.mocked(readUpdate).mockResolvedValue({ ...staged, commit: 'c'.repeat(40) })
+  expect((await service.read()).canRetry).toBe(true)
+})
 it('detects a changed source at the same version and restarts only when safe', async () => {
   const safe = setup(); expect((await safe.service.read()).canRestart).toBe(true)
   await safe.service.apply(); expect(safe.restart).toHaveBeenCalledOnce()

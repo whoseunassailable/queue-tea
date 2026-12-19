@@ -1,3 +1,4 @@
+import { runInstallScript } from './test_install_shell'
 import { execFile } from 'node:child_process'
 import { copyFile, mkdir, mkdtemp, readFile, realpath, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -27,9 +28,9 @@ integration('updates from acknowledged source in any worktree', () => {
       if (corrupt) provenance.commit = '0'.repeat(40)
       await writeFile(join(resources, 'provenance.json'), JSON.stringify(provenance))
     }
-    if (argv[0] === '/bin/sh') await exec(argv[0], argv.slice(1), { cwd, env: { ...env, PATH: `${join(folder, 'bin')}:${env.PATH}` } })
+    if (argv[0] === '/bin/sh') await runInstallScript(argv[1]!, cwd, join(folder, 'bin'), env)
   }
-  const run = () => runUpdates(state, { target, tools: __dirname, command })
+  const run = () => runUpdates(state, { platform: 'darwin', target, tools: __dirname, command })
   beforeEach(async () => {
     folder = await realpath(await mkdtemp(join(tmpdir(), 'queue-tea-published-')))
     repo = join(folder, 'repo'); task = join(folder, 'task'); state = join(folder, 'state'); target = join(folder, 'Applications/Queue-tea.app')
@@ -46,7 +47,7 @@ integration('updates from acknowledged source in any worktree', () => {
     await git(repo, 'worktree', 'add', '-b', 'task/feature', task)
     await mkdir(join(task, 'app/node_modules/electron'), { recursive: true }); await writeFile(join(task, 'app/node_modules/electron/package.json'), '{"version":"1.0.0"}')
     await writeFile(join(task, 'app/node_modules/electron/path.txt'), 'Electron.app/Contents/MacOS/Electron')
-    request = { repo: task, remote: 'origin', branch: 'main', commit, repository: await git(repo, 'rev-parse', '--path-format=absolute', '--git-common-dir') }
+    request = { repo: task, remote: 'origin', branch: 'main', commit, repository: await realpath(await git(repo, 'rev-parse', '--path-format=absolute', '--git-common-dir')) }
     await writeFile(join(state, 'request.json'), JSON.stringify(request))
     commands = []; corrupt = false; fail = false; builtSource = ''
   })
@@ -84,11 +85,11 @@ integration('updates from acknowledged source in any worktree', () => {
       await command(argv, cwd, env)
       if (argv[1] === 'test') await writeFile(join(cwd, 'source.txt'), 'modified by check')
     }
-    await runUpdates(state, { target, tools: __dirname, command: modify })
+    await runUpdates(state, { platform: 'darwin', target, tools: __dirname, command: modify })
     expect((await readUpdate(state))?.phase).toBe('failed')
     expect(commands.some(c => c.startsWith('/bin/sh'))).toBe(false)
     commands = []
-    await runUpdates(state, { target, tools: __dirname, command: async (argv, cwd, env) => {
+    await runUpdates(state, { platform: 'darwin', target, tools: __dirname, command: async (argv, cwd, env) => {
       if (argv[0] === '/usr/bin/codesign') throw new Error('Invalid signature')
       await command(argv, cwd, env)
     } })
@@ -131,7 +132,7 @@ integration('updates from acknowledged source in any worktree', () => {
         await writeFile(join(state, 'request.json'), JSON.stringify(request))
       }
     }
-    await runUpdates(state, { target, tools: __dirname, command: nextCommand })
+    await runUpdates(state, { platform: 'darwin', target, tools: __dirname, command: nextCommand })
     expect(commands.filter(c => c.startsWith('/bin/sh'))).toHaveLength(1)
     expect(builtSource).toBe('newly published'); expect((await readUpdate(state))?.commit).toBe(request.commit)
   })

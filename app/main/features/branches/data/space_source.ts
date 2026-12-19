@@ -74,7 +74,7 @@ const isSessionIn = async (d: TasksDeps, path: string) => {
 export const isUpdateRunning = async (d: TasksDeps): Promise<boolean> => {
   try {
     const state = await readUpdate(updateFolder(d.home))
-    return !!state && !['idle', 'installed', 'failed'].includes(state.phase)
+    return !!state && !['idle', 'staged', 'installed', 'failed'].includes(state.phase)
   } catch (err) {
     // A damaged update state cannot say; clearing stays possible, and a
     // broken update can be retried.

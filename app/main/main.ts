@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { appendFileSync } from 'node:fs'
-import { readdir, stat, writeFile } from 'node:fs/promises'
+import { spawn } from 'node:child_process'
+import { readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -54,7 +55,8 @@ import * as setOut from './features/tasks/api/start_api'
 import * as tasks from './features/tasks/api/tasks_api'
 import * as taste from './features/tasks/api/taste_api'
 import { changePlan, readPlan } from './features/plan/api/plan_api'
-import { commitOfProvenance, relaunchArgv, restoredOf, versionOfPlist } from './features/update/data/bundle'
+import { commitOfProvenance, relaunchArgv, restoredOf, versionOfPlist, versionOfStaged, windowsRelaunchArgv } from './features/update/data/bundle'
+import { STAGED_SETUP, updateFolder } from '../tools/update_runner.mjs'
 import type { Restored } from './features/update/data/bundle'
 import { updateWatch } from './features/update/domain/update_watch'
 import { updateService } from './features/update/data/update_service'
@@ -472,12 +474,24 @@ const sendMenu = (item: MenuItem) => (BrowserWindow.getFocusedWindow() ?? Browse
 const bundle = resolve(app.getPath('exe'), '../../..')
 const restartFile = join(app.getPath('userData'), RESTART_FILE)
 
+// On Windows a ready build waits here as an installer; the running app can't be swapped under it.
+const isWindows = process.platform === 'win32'
+const staged = join(updateFolder(), 'staged')
+
 const restart = async (isInFront: boolean) => {
   const [window] = BrowserWindow.getAllWindows()
   const restored: Restored = window === undefined ? null : { hash: new URL(window.webContents.getURL()).hash, bounds: window.getBounds(), isInFront }
   await host.write(restartFile, JSON.stringify(restored))
-  const relaunched = await host.run(relaunchArgv(process.pid, bundle, isInFront))
-  if (relaunched.exitCode !== 0) throw new Error(relaunched.stderr)
+  if (isWindows) {
+    // Detached: it waits for this app to end, so it can't be one we wait on.
+    const [program, ...args] = windowsRelaunchArgv(process.pid, join(staged, STAGED_SETUP))
+    const child = spawn(program!, args, { detached: true, stdio: 'ignore', windowsHide: true })
+    await new Promise<void>((yes, no) => { child.once('spawn', yes); child.once('error', no) })
+    child.unref()
+  } else {
+    const relaunched = await host.run(relaunchArgv(process.pid, bundle, isInFront))
+    if (relaunched.exitCode !== 0) throw new Error(relaunched.stderr)
+  }
   app.exit(0)
 }
 
@@ -497,7 +511,16 @@ const isUpdateBusy = async () => {
   return window !== undefined && (await window.webContents.executeJavaScript(BUSY_PROBE)) === true
 }
 const runningBuild = { version: app.getVersion(), commit: QUEUE_TEA_SOURCE.commit }
+const stagedBuild = async () => {
+  const file = join(staged, 'version.json')
+  if (!(await host.exists(file)) || !(await host.exists(join(staged, STAGED_SETUP)))) return null
+  const version = versionOfStaged(await host.read(file))
+  if (version === null) return null
+  const commit = commitOfProvenance(await host.read(join(staged, 'provenance.json')))
+  return { version, commit }
+}
 const installedBuild = async () => {
+  if (isWindows) return stagedBuild()
   const version = versionOfPlist(await host.read(join(bundle, 'Contents/Info.plist')))
   if (version === null) return null
   const file = join(bundle, 'Contents/Resources/provenance.json')
@@ -546,7 +569,11 @@ const start = async () => {
   }
   setInterval(tellWindows, STALE_CHECK_MS)
   // Only a packaged app has a bundle that an install replaces.
-  if (app.isPackaged && flavor === 'prod') setInterval(() => void checkUpdate(), UPDATE_CHECK_MS)
+  if (app.isPackaged && flavor === 'prod') {
+    // Once the waiting installer has put its build in, it's spent.
+    if (isWindows && (await stagedBuild().catch(() => null))?.commit === runningBuild.commit) await rm(staged, { recursive: true, force: true }).catch(err => log.error('clearing the installed update failed', err))
+    setInterval(() => void checkUpdate(), UPDATE_CHECK_MS)
+  }
 }
 
 app

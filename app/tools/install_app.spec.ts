@@ -1,12 +1,10 @@
-import { execFile } from 'node:child_process'
+import { runInstallScript } from './test_install_shell'
 import { chmod, mkdir, mkdtemp, open, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-const run = promisify(execFile)
 const SCRIPT = join(__dirname, 'install_app.sh')
 
 // Run against a folder of its own, never the real /Applications.
@@ -19,7 +17,7 @@ describe('installing the app', () => {
     await writeFile(join(folder, 'bin', name), `#!/bin/sh\necho "${name} $*" >>"${join(folder, 'journal')}"\n`)
     await chmod(join(folder, 'bin', name), 0o755)
   }
-  const install = () => run('/bin/sh', [SCRIPT], { cwd: folder, env: { ...process.env, PATH: `${join(folder, 'bin')}:/usr/bin:/bin` } })
+  const install = () => runInstallScript(SCRIPT, folder, join(folder, 'bin'), { ...process.env, QUEUE_TEA_APPLICATIONS: join(folder, 'Applications').replaceAll('\\', '/') })
 
   beforeEach(async () => {
     folder = await mkdtemp(join(tmpdir(), 'queue-tea-install-'))
@@ -30,7 +28,7 @@ describe('installing the app', () => {
     await expect(install()).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('npm run package') })
   })
 
-  it('swaps the new copy in under an open app and retains the previous app for recovery', async () => {
+  it('swaps the new copy in and retains the previous app for recovery', async () => {
     const apps = join(folder, 'Applications')
     await mkdir(join(folder, 'dist/mac-arm64/Queue-tea.app/Contents'), { recursive: true })
     await writeFile(join(folder, 'dist/mac-arm64/Queue-tea.app/Contents/Info.plist'), 'new')
@@ -39,18 +37,21 @@ describe('installing the app', () => {
     await standIn('node')
     await standIn('lsregister')
     await standIn('pgrep')
-    // What the open app holds keeps reading as it was.
-    const held = await open(join(apps, 'Queue-tea.app/Contents/Info.plist'), 'r')
+    // Windows locks a directory with an open file. The Windows installer
+    // waits for exit, while macOS also guarantees the open handle survives.
+    const held = process.platform === 'win32' ? null : await open(join(apps, 'Queue-tea.app/Contents/Info.plist'), 'r')
 
-    await run('/bin/sh', [SCRIPT], { cwd: folder, env: { ...process.env, QUEUE_TEA_APPLICATIONS: apps, PATH: `${join(folder, 'bin')}:/usr/bin:/bin` } })
-
-    expect(await readFile(join(apps, 'Queue-tea.app/Contents/Info.plist'), 'utf8')).toBe('new')
-    expect((await held.readFile()).toString()).toBe('old')
-    await held.close()
+    try {
+      await install()
+      expect(await readFile(join(apps, 'Queue-tea.app/Contents/Info.plist'), 'utf8')).toBe('new')
+      if (held) expect((await held.readFile()).toString()).toBe('old')
+    } finally {
+      await held?.close()
+    }
     const names = await readdir(apps)
     expect(names).toContain('Queue-tea.app')
     const previous = names.find(n => n.startsWith('.Queue-tea.app.previous-'))!
     expect(await readFile(join(apps, previous, 'Contents/Info.plist'), 'utf8')).toBe('old')
-    expect(await readFile(join(folder, 'journal'), 'utf8')).toContain(`lsregister -f ${join(apps, 'Queue-tea.app')}\n`)
+    expect(await readFile(join(folder, 'journal'), 'utf8')).toContain(`lsregister -f ${join(apps, 'Queue-tea.app').replaceAll('\\', '/')}\n`)
   })
 })

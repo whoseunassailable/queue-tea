@@ -1,6 +1,7 @@
 import { execFile, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { access, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { updateFolder } from '../../../../tools/update_runner.mjs'
 import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
 import { promisify } from 'node:util'
@@ -14,6 +15,7 @@ import { nodeHost } from '../../../core/node_host'
 import { makeTask } from '../../tasks/api/fixtures'
 import type { TasksDeps } from '../../tasks/api/scope'
 import { startQuest } from '../../tasks/api/start_api'
+import { isUpdateRunning } from '../data/space_source'
 import { BRANCH_TEXT } from '../domain/constants'
 import { clearAfterMerge, freeFolderSpace, readFolderSpace, removeTaskFolder } from './space_api'
 
@@ -63,7 +65,7 @@ const mergeIntoMain = async (id: Id) => {
 // The app update's saved state, written where the update runner keeps it for
 // this home. Spelled out here, so a test can never write the real one.
 const update = async (state: string | { phase: string; updatedAt?: number; worker?: number }) => {
-  const folder = join(home, 'Library/Logs/Queue-tea')
+  const folder = updateFolder(home)
   await mkdir(join(folder, 'refresh.lock'), { recursive: true })
   if (typeof state === 'string') return writeFile(join(folder, 'state.json'), state)
   await writeFile(join(folder, 'state.json'), JSON.stringify({ phase: state.phase, commit: 'a'.repeat(40), repository: join(repo, '.git'), detail: null, updatedAt: state.updatedAt ?? Date.now() }))
@@ -422,6 +424,10 @@ describe('clearing after a merge', () => {
 // An app update builds with the first node_modules it finds, which can be a
 // quest folder's: nothing goes while one runs.
 describe('while an app update runs', () => {
+  it('releases the build folders once a Windows installer is staged', async () => {
+    await update({ phase: 'staged' })
+    expect(await isUpdateRunning(d)).toBe(false)
+  })
   const BUILD = ['dist', 'node_modules', 'packages/app/node_modules']
   const touched = () => runs.filter(a => a[0] === 'rm' || (a.includes('worktree') && a.includes('remove')))
 

@@ -50,7 +50,7 @@ export const t = {
   update: {
     label: 'Application update', version: (version: string) => `v${version}`, reading: 'Reading version…',
     button: 'Update', retry: 'Retry update', ready: 'Update installed. Restart when your work is saved.',
-    phases: { idle: 'Updates follow a successful push to main.', queued: 'Update queued…', checking: 'Checking published source…', building: 'Building and testing update…', verifying: 'Verifying update…', installing: 'Installing update…', installed: 'The latest build is installed. Restart waits for your work to finish.', failed: 'Update failed. Check the update log, then retry.' },
+    phases: { idle: 'Updates follow a successful push to main.', queued: 'Update queued…', checking: 'Checking published source…', building: 'Building and testing update…', verifying: 'Verifying update…', installing: 'Installing update…', staged: 'Update ready. Restart when your work is finished.', installed: 'The latest build is installed. Restart waits for your work to finish.', failed: 'Update failed. Check the update log, then retry.' },
   },
   // The step a quest is on, as Branches shows it when you review the work.
   activity: {

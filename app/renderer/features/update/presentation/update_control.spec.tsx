@@ -19,6 +19,11 @@ it('shows the running version next to Settings and disables an unavailable updat
   expect(screen.getByRole('link', { name: 'Settings' }).textContent).toContain('v1.5.2')
   expect((screen.getByRole('button', { name: 'Update' }) as HTMLButtonElement).disabled).toBe(true)
 })
+it('shows that a staged installer is waiting while work is busy', async () => {
+  await setup(view({ state: { phase: 'staged', commit: 'b'.repeat(40), detail: null }, canRestart: false }))
+  expect(screen.getByText('Update ready. Restart when your work is finished.')).toBeDefined()
+  expect((screen.getByRole('button', { name: 'Update' }) as HTMLButtonElement).disabled).toBe(true)
+})
 it('enables Update when a same-version build can safely restart', async () => {
   const { engine } = await setup(view({ installed: { version: '1.5.2', commit: 'b'.repeat(40) }, state: { phase: 'installed', commit: 'b'.repeat(40), detail: null }, canRestart: true }))
   const button = screen.getByRole('button', { name: 'Update' }) as HTMLButtonElement

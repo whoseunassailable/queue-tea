@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { updateFolder } from '../../../../tools/update_runner.mjs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -328,7 +329,7 @@ integration('user-approved branch workflow in disposable repositories', () => {
     })
     it('keeps a finished task\'s build folders while an app update is building, and says so among the merge\'s events', async () => {
       await withBuildOutput(); await setState('done')
-      const updates = join(folder, 'Library/Logs/Queue-tea'); await mkdir(join(updates, 'refresh.lock'), { recursive: true })
+      const updates = updateFolder(folder); await mkdir(join(updates, 'refresh.lock'), { recursive: true })
       await writeFile(join(updates, 'state.json'), JSON.stringify({ phase: 'building', commit: 'a'.repeat(40), repository: join(repo, '.git'), detail: null, updatedAt: Date.now() }))
       await writeFile(join(updates, 'refresh.lock/pid'), String(process.pid))
       const prepared = await prepare(); const completed = data(await finish(prepared.operation.id, prepared.approval!))

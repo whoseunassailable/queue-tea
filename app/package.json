@@ -1,7 +1,7 @@
 {
   "name": "queue-tea-app",
   "productName": "Queue-tea",
-  "version": "3.18.0",
+  "version": "3.18.1",
   "private": true,
   "description": "The Queue-tea workspace app: every project's queue, beside Claude Code.",
   "author": "Rohan Bhande",
@@ -16,6 +16,7 @@
     "test:codex": "node --test tools/codex_smoke.test.mjs",
     "e2e": "electron-vite build && playwright test",
     "package": "electron-vite build && electron-builder --mac --dir",
+    "package:win": "electron-vite build && electron-builder --win",
     "package:stage": "QUEUE_TEA_BUILD_FLAVOR=stage electron-vite build && electron-builder --mac --dir --config electron-builder.stage.yml",
     "install-app": "npm run package && sh tools/install_app.sh",
     "e2e:packaged": "npm run package:stage && npm run package && QUEUE_TEA_PACKAGED=1 playwright test packaged",

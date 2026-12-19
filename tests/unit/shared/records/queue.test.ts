@@ -97,4 +97,7 @@ test('currentTask matches the session folder, with legacy tasks in the main chec
   expect(currentTask(tasks, { projectPath: '/p', cwd: '/p' })?.id).toBe('legacy')
   expect(currentTask(tasks, { projectPath: '/p', cwd: '/worktrees/two' })?.id).toBe('two')
   expect(currentTask(tasks, { projectPath: '/p', cwd: '/another' })).toBeNull()
+  const windows = makeTask({ id: 'win', state: 'current', worktreePath: 'C:\\Users\\me/worktrees/one' })
+  expect(currentTask([windows], { projectPath: 'D:/p', cwd: 'C:/Users/me/worktrees/one' })?.id).toBe('win')
+  expect(currentTask([windows], { projectPath: 'D:/p', cwd: 'D:/Users/me/worktrees/one' })).toBeNull()
 })

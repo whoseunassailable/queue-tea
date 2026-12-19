@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { sep } from 'node:path'
 
 import type { Ctx } from '../../../../../hooks/core/env/env'
 import type { Host } from '../../../../../hooks/core/host/host'
@@ -12,8 +13,10 @@ import type { Logger } from '../../../core/logger'
 import type { CodexContext } from '../domain/operations'
 
 export const loadCodexContext = async (host: Host, log: Logger, cwd: string, home: string): Promise<CodexContext> => {
-  const place = await projectRepositoryImpl(host, text => log.debug(text)).locate(cwd, home)
-  const ctx: Ctx = { ...place, cwd: place.workingPath ?? cwd, home, projectName: place.projectPath.split('/').pop() ?? place.projectPath, options: readOptions({}) }
+  // Git returns slash-separated paths. Use the same spelling outside a checkout, too.
+  const folder = cwd.split(sep).join('/')
+  const place = await projectRepositoryImpl(host, text => log.debug(text)).locate(folder, home)
+  const ctx: Ctx = { ...place, cwd: place.workingPath ?? folder, home, projectName: place.projectPath.split('/').pop() ?? place.projectPath, options: readOptions({}) }
 
   return {
     ctx,

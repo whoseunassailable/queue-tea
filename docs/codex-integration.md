@@ -15,6 +15,23 @@ For VS Code, the app copies that complete command to paste. If terminal launch o
 
 Changes on a feature branch do not update an installed app. Keep the existing release safeguards; activate the feature through the normal reviewed release. For local development, use the standalone setup below. No app installation is needed to test the server.
 
+## Worktree-only setup
+
+For a single trusted worktree, build the app as described below and put the following in that
+worktree's ignored `.codex/config.toml`. Replace both example paths with the actual worktree
+path. Preserve any existing settings. Use a fresh session so the client loads the server.
+
+```toml
+[mcp_servers.queue-tea]
+command = "node"
+args = ["C:/work/queue-tea/app/out/codex/server.cjs", "--cwd", "C:/work/queue-tea"]
+cwd = "C:/work/queue-tea"
+```
+
+From that folder, check `codex mcp get queue-tea --json` and call `queue_tea`.
+Verify the working folder and current task before using a tool that writes to the record.
+Rebuild after changing server code. This setup leaves the installed desktop app unchanged.
+
 ## Standalone setup for CLI, desktop or IDE
 
 Build from the repository’s `app/` folder with its dependencies installed:

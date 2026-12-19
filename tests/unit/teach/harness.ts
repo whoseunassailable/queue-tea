@@ -10,6 +10,7 @@ import type {
   Evidence,
   Experiment,
   Kind,
+  LearningRecord,
   Outcome,
   Profile,
   Receipt,
@@ -22,7 +23,7 @@ import type { LearningStore } from '../../../hooks/features/teach/domain/reposit
 import type { RunResult, RuntimeGateway } from '../../../hooks/features/teach/domain/repositories/runtime_gateway'
 import type { Selection } from '../../../hooks/features/teach/domain/services/evidence_import'
 import { parseRecord, seal } from '../../../hooks/features/teach/domain/services/parse'
-import { transition } from '../../../hooks/features/teach/domain/services/transitions'
+import { changeLesson, draftLesson, saveCandidate } from '../../../hooks/features/teach/domain/usecases/lesson_library'
 import { cancelExperimentUseCase } from '../../../hooks/features/teach/domain/usecases/cancel_experiment'
 import { importEvidenceUseCase } from '../../../hooks/features/teach/domain/usecases/import_evidence'
 import { runExperimentUseCase } from '../../../hooks/features/teach/domain/usecases/run_experiment'
@@ -96,7 +97,13 @@ export const memoryStore = (): LearningStore => {
   const saved = new Map<string, string>()
   const key = (realm: string, kind: Kind, id: string) => `${realm}/${kind}/${id}`
 
-  return {
+  const store: LearningStore = {
+    start: async (running, check) => {
+      const records = Array.from(saved.values(), raw => JSON.parse(raw) as LearningRecord)
+      const result = check(records.filter(r => r.kind === 'profile' || r.kind === 'lesson'))
+      // No await between the snapshot and the synchronous map write.
+      return result.ok ? store.put(running, 'pinned') : result
+    },
     put: async (record, expected) => {
       const k = key(record.realm, record.kind, record.id)
       const held = saved.get(k)
@@ -114,6 +121,7 @@ export const memoryStore = (): LearningStore => {
       return held === undefined ? null : parseRecord(JSON.parse(held), realm, kind)
     },
   }
+  return store
 }
 
 // saved is every record it holds, for tests that count what an import stored.
@@ -236,16 +244,14 @@ const saveTo = async (store: LearningStore, record: Parameters<LearningStore['pu
 export const runFixture = async (scenario: Scenario, tamper?: (receipt: Receipt) => unknown) => {
   const store = memoryStore()
   const evidence = must(await importEvidenceUseCase({ evidence: memoryEvidence(), now: () => Date.parse(CREATED) }, REALM, PILOT_OBSERVATION))
-  const draft = must(seal(pilotLesson(evidence.id)))
-  await saveTo(store, draft, null)
-  const reviewed = must(transition(draft, 'review'))
-  await saveTo(store, reviewed, 'draft')
-  const lesson = must(transition(reviewed, 'admit'))
-  await saveTo(store, lesson, 'reviewed')
+  const draft = must(await draftLesson(store, REALM, pilotLesson(evidence.id)))
+  const reviewed = must(await changeLesson(store, REALM, draft, 'review'))
+  const lesson = must(await changeLesson(store, REALM, reviewed, 'admit'))
   const baseline = must(seal(PILOT_BASELINE))
-  const candidate = must(seal<'profile'>({ ...PILOT_BASELINE, id: 'profile-review-candidate', lessons: [lesson.hash] }))
   await saveTo(store, baseline, null)
-  await saveTo(store, candidate, null)
+  const { candidate } = must(await saveCandidate(store, REALM, baseline.id, lesson.id, {
+    id: 'profile-review-candidate', created: CREATED,
+  }))
   const pinned: Experiment = must(
     seal<'experiment'>({
       ...SYNTHETIC,

@@ -5,11 +5,13 @@ import type { Receipt } from '../../../hooks/features/teach/domain/entities/reco
 import type { TeachError } from '../../../hooks/features/teach/domain/entities/teach_error'
 import type { EvaluatorGateway } from '../../../hooks/features/teach/domain/repositories/evaluator_gateway'
 import { recordHash } from '../../../hooks/features/teach/domain/services/canonical'
+import { checkRunLessons } from '../../../hooks/features/teach/domain/services/candidate'
 import { seal } from '../../../hooks/features/teach/domain/services/parse'
 import { readReceipt } from '../../../hooks/features/teach/domain/services/receipt'
 import { cancelExperimentUseCase } from '../../../hooks/features/teach/domain/usecases/cancel_experiment'
+import { changeLesson } from '../../../hooks/features/teach/domain/usecases/lesson_library'
 import { runExperimentUseCase } from '../../../hooks/features/teach/domain/usecases/run_experiment'
-import { EXPERIMENT, must, OTHER_REALM, RECEIPT, REALM } from './fixtures'
+import { BASELINE, CANDIDATE, EXPERIMENT, LESSON, must, OTHER_REALM, RECEIPT, REALM, SEALED_BASELINE } from './fixtures'
 import { fakeEvaluator, fakeRuntime, memoryStore, runFixture, SCENARIOS } from './harness'
 
 const stored = async (run: Awaited<ReturnType<typeof runFixture>>, kind: 'experiment' | 'receipt', id: string) =>
@@ -121,9 +123,100 @@ test('Stop is refused on an experiment that already finished, and nothing change
   expect(await stored(run, 'experiment', experiment.id)).toEqual({ ok: true, value: experiment })
 })
 
-test('an evaluator that throws leaves the experiment interrupted, not running', async () => {
-  const { pinned } = await runFixture(SCENARIOS.improved)
+test('revoked, missing or ambiguous lessons block launch without consuming the pin', async () => {
+  const { pinned, baseline, candidate, lesson } = await runFixture(SCENARIOS.improved)
+  for (const action of ['reject', 'supersede', 'missing', 'duplicate']) {
+    const store = memoryStore()
+    must(await store.put(baseline, null))
+    must(await store.put(candidate, null))
+    must(await store.put(pinned, null))
+    if (action !== 'missing') {
+      must(await store.put(lesson, null))
+      if (action === 'duplicate') must(await store.put({ ...lesson, id: 'copy', state: 'rejected' }, null))
+      else must(await changeLesson(store, REALM, lesson, action))
+    }
+    let calls = 0
+    const evaluator = {
+      origin: pinned.evaluator.origin,
+      submit: async () => { calls++; return null },
+      receipts: async () => [],
+    }
+    const result = await runExperimentUseCase({ store, evaluator }, pinned)
+    expect(calls).toBe(0)
+    expect(result).toEqual({ ok: false, error: { code: 'invalid_field', field: 'lessons' } })
+    expect(await store.get(REALM, 'experiment', pinned.id)).toEqual({ ok: true, value: pinned })
+  }
+})
+
+test('a revoked baseline lesson or a changed pin cannot reach the evaluator', async () => {
+  const { pinned, baseline, candidate, lesson } = await runFixture(SCENARIOS.improved)
   const store = memoryStore()
+  must(await store.put(baseline, null))
+  must(await store.put(candidate, null))
+  must(await store.put(lesson, null))
+  const reversed = must(seal<'experiment'>({ ...pinned, baseline: candidate.hash, candidate: baseline.hash }))
+  must(await store.put(reversed, null))
+  const evaluator = {
+    origin: pinned.evaluator.origin,
+    submit: async () => { throw new Error('unexpected submission') },
+    receipts: async () => [],
+  }
+  const changed = await runExperimentUseCase({ store, evaluator }, { ...pinned, hash: reversed.hash })
+  expect(changed).toEqual({ ok: false, error: { code: 'hash_mismatch', found: reversed.hash } })
+  must(await changeLesson(store, REALM, lesson, 'reject'))
+  const result = await runExperimentUseCase({ store, evaluator }, reversed)
+  expect(result).toEqual({ ok: false, error: { code: 'invalid_field', field: 'lessons' } })
+  expect(await store.get(REALM, 'experiment', reversed.id)).toEqual({ ok: true, value: reversed })
+})
+
+const eligibleLesson = must(seal<'lesson'>({ ...LESSON, state: 'eligible' }))
+const extraLesson = must(seal<'lesson'>({ ...LESSON, id: 'extra', text: 'Check the output.', state: 'eligible' }))
+const syntheticLesson = must(seal<'lesson'>({ ...LESSON, id: 'synthetic', provenance: 'synthetic', state: 'eligible' }))
+
+test('synthetic history stays within synthetic profiles and experiments', () => {
+  for (const provenance of ['observed', 'synthetic'] as const) {
+    const baseline = must(seal<'profile'>({ ...BASELINE, provenance, lessons: [syntheticLesson.hash] }))
+    const candidate = must(seal<'profile'>({ ...CANDIDATE, provenance, lessons: [syntheticLesson.hash, eligibleLesson.hash] }))
+    const records = [baseline, candidate, syntheticLesson, eligibleLesson]
+    const fields = { ...EXPERIMENT, baseline: baseline.hash, candidate: candidate.hash }
+    expect(checkRunLessons(must(seal<'experiment'>(fields)), records).ok).toBe(provenance === 'synthetic')
+    expect(checkRunLessons(must(seal<'experiment'>({ ...fields, provenance: 'observed' })), records).ok).toBe(false)
+  }
+})
+
+for (const [label, fields] of [
+  ['prompt only', { ...BASELINE, id: CANDIDATE.id, prompt: 'Different prompt' }],
+  ['lesson plus model', { ...CANDIDATE, model: { ...BASELINE.model, name: 'another' } }],
+  ['lesson plus prompt', { ...CANDIDATE, prompt: 'Different prompt' }],
+  ['two lessons', { ...CANDIDATE, lessons: [eligibleLesson.hash, extraLesson.hash] }],
+  ['synthetic lesson on observed profile', { ...CANDIDATE, lessons: [syntheticLesson.hash] }],
+] as const) {
+  test(`launch refuses a separately sealed candidate with ${label}`, async () => {
+    const store = memoryStore()
+    const candidate = must(seal<'profile'>({ ...fields, lessons: [...fields.lessons] }))
+    const pinned = must(seal<'experiment'>({ ...EXPERIMENT, candidate: candidate.hash }))
+    for (const record of [SEALED_BASELINE, candidate, eligibleLesson, extraLesson, syntheticLesson, pinned]) {
+      must(await store.put(record, null))
+    }
+    let calls = 0
+    const evaluator = {
+      origin: pinned.evaluator.origin,
+      submit: async () => { calls++; return null },
+      receipts: async () => [],
+    }
+    const result = await runExperimentUseCase({ store, evaluator }, pinned)
+    expect(calls).toBe(0)
+    expect(result.ok).toBe(false)
+    expect(await store.get(REALM, 'experiment', pinned.id)).toEqual({ ok: true, value: pinned })
+  })
+}
+
+test('an evaluator that throws leaves the experiment interrupted, not running', async () => {
+  const { pinned, baseline, candidate, lesson } = await runFixture(SCENARIOS.improved)
+  const store = memoryStore()
+  must(await store.put(baseline, null))
+  must(await store.put(candidate, null))
+  must(await store.put(lesson, null))
   await store.put(pinned, null)
   const offline = {
     origin: pinned.evaluator.origin,

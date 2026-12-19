@@ -14,6 +14,7 @@ import type { Result, TeachError } from '../../../../../hooks/features/teach/dom
 import { parseRecord, seal } from '../../../../../hooks/features/teach/domain/services/parse'
 import { previewImport, type Selection } from '../../../../../hooks/features/teach/domain/services/evidence_import'
 import { transition } from '../../../../../hooks/features/teach/domain/services/transitions'
+import { checkRunLessons } from '../../../../../hooks/features/teach/domain/services/candidate'
 import { importEvidenceUseCase } from '../../../../../hooks/features/teach/domain/usecases/import_evidence'
 import {
   DONE_QUEST,
@@ -25,6 +26,7 @@ import {
   REALM,
   rehash,
   SEALED_BASELINE,
+  SEALED_CANDIDATE,
   SEALED_EVIDENCE,
   SEALED_EXPERIMENT,
   SEALED_LESSON,
@@ -41,7 +43,7 @@ import { openTeachStore, type TeachStore } from './teach_store'
 const NOW = Date.parse('2026-12-16T10:00:00Z')
 const DIED = 'the process died'
 const APP = fileURLToPath(new URL('../../../../', import.meta.url))
-const VITE_NODE = join(APP, 'node_modules/.bin/vite-node')
+const VITE_NODE = join(APP, 'node_modules/vite-node/vite-node.mjs')
 const CHILD = fileURLToPath(new URL('./teach_store_child.ts', import.meta.url))
 
 let home: string; let folder: string; let real: Host; let logged: string[]; let children: ChildProcess[]
@@ -195,6 +197,22 @@ beforeEach(async () => {
 afterEach(async () => {
   for (const child of children) if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
   await rm(home, { recursive: true, force: true })
+})
+
+it.each(['eligible', 'superseded'] as const)('checks a %s lesson under the launch lock and audits only saved moves', async state => {
+  const store = open()
+  for (const record of [DRAFT, SEALED_BASELINE, SEALED_CANDIDATE, SEALED_EXPERIMENT]) await save(store, record)
+  must(await store.learning.put(REVIEWED, 'draft'))
+  const eligible = must(await store.learning.put(must(transition(REVIEWED, 'admit')), 'reviewed'))
+  if (state === 'superseded') must(await store.learning.put(must(transition(eligible, 'supersede')), 'eligible'))
+  const running = must(transition(SEALED_EXPERIMENT, 'start'))
+  const result = await open().learning.start(running, records => checkRunLessons(running, records))
+  expect(result.ok).toBe(state === 'eligible')
+  expect(await open().learning.get(REALM, 'experiment', running.id)).toEqual({
+    ok: true, value: state === 'eligible' ? running : SEALED_EXPERIMENT,
+  })
+  const moves = (await audit()).filter(entry => entry.op === 'move')
+  expect(moves.map(entry => entry.state)).toEqual(['reviewed', 'eligible', state === 'eligible' ? 'running' : 'superseded'])
 })
 
 describe('reopening after a write was interrupted', () => {

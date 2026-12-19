@@ -4,6 +4,8 @@ import type { EvaluatorGateway } from '../repositories/evaluator_gateway'
 import type { LearningStore } from '../repositories/learning_store'
 import { readReceipt } from '../services/receipt'
 import { transition } from '../services/transitions'
+import { checkRunLessons } from '../services/candidate'
+import { parseRecord } from '../services/parse'
 
 export type RunDeps = { store: LearningStore; evaluator: EvaluatorGateway }
 export type Run = { experiment: Experiment; receipt: Receipt }
@@ -23,10 +25,12 @@ const settle = async (d: RunDeps, running: Experiment, state: 'finished' | 'inte
 export const runExperimentUseCase = async (d: RunDeps, pinned: Experiment): Promise<Result<Run>> => {
   // Refused before it starts, so another evaluator never runs inference under this experiment.
   if (d.evaluator.origin !== pinned.evaluator.origin) return fail({ code: 'invalid_field', field: 'evaluator.origin' })
-  const started = transition(pinned, 'start')
+  const verified = parseRecord(pinned, pinned.realm, 'experiment')
+  if (!verified.ok) return verified
+  const started = transition(verified.value, 'start')
   if (!started.ok) return started
   const running = started.value
-  const saved = await d.store.put(running, 'pinned')
+  const saved = await d.store.start(running, records => checkRunLessons(running, records))
   if (!saved.ok) return saved
   let reply: unknown
   try {

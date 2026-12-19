@@ -203,6 +203,41 @@ export const openTeachStore = (d: TeachStoreDeps, realm: string): TeachStore => 
   }
 
   const learning: LearningStore = {
+    start: async (running, check) => {
+      const input = parseRecord(running, realm, 'experiment')
+      if (!input.ok) return input
+      if (running.state !== 'running') return fail({ code: 'invalid_field', field: 'state' })
+      return withFolderLock(d, folder, LOCK_WAIT_MS, async tookOver => {
+        const index = await indexFor(tookOver)
+        const held = await load('experiment', running.id)
+        const stale = fail({ code: 'stale', kind: 'experiment', id: running.id })
+        if (!held) return stale
+        if (!held.result.ok) return held.result
+        if (held.result.value.state !== 'pinned' || !sameButState(held.result.value, running)) return stale
+        // The index locates content. Review state must come from the files under this lock.
+        const records: RecordOf<'profile' | 'lesson'>[] = []
+        const hashes = new Set<string>([running.baseline, running.candidate])
+        for (const kind of ['profile', 'lesson'] as const) {
+          for (const [key, entry] of Object.entries(index.records)) {
+            if (!key.startsWith(kind + '/') || !entry.hash || !hashes.has(entry.hash)) continue
+            const id = key.slice(kind.length + 1)
+            if (!ID_PATTERN.test(id)) return fail({ code: 'invalid_field', field: 'id' })
+            const match = await load(kind, id)
+            if (!match) return fail({ code: 'invalid_field', field: kind })
+            if (!match.result.ok) return match.result
+            const record = match.result.value
+            if (record.kind === 'profile') for (const hash of record.lessons) hashes.add(hash)
+            records.push(record)
+          }
+        }
+        const checked = check(records)
+        if (!checked.ok) return checked
+        const text = JSON.stringify(running)
+        await commit(index, { op: 'move', kind: 'experiment', id: running.id, hash: running.hash,
+          from: 'pinned', state: 'running', bytes: Buffer.byteLength(text) }, text)
+        return { ok: true, value: running }
+      })
+    },
     put: async (record, expected) => {
       const kind: unknown = (record as { kind?: unknown }).kind
       if (!isKind(kind) || kind === 'evidence') return fail({ code: 'invalid_field', field: 'kind' })

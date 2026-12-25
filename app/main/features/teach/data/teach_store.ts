@@ -203,17 +203,19 @@ export const openTeachStore = (d: TeachStoreDeps, realm: string): TeachStore => 
   }
 
   const learning: LearningStore = {
-    start: async (running, check) => {
+    start: async (running, check, from = 'pinned') => {
       const input = parseRecord(running, realm, 'experiment')
       if (!input.ok) return input
       if (running.state !== 'running') return fail({ code: 'invalid_field', field: 'state' })
       return withFolderLock(d, folder, LOCK_WAIT_MS, async tookOver => {
         const index = await indexFor(tookOver)
+        const full = fullness(index, 32768)
+        if (full) return refuseFull(full)
         const held = await load('experiment', running.id)
         const stale = fail({ code: 'stale', kind: 'experiment', id: running.id })
         if (!held) return stale
         if (!held.result.ok) return held.result
-        if (held.result.value.state !== 'pinned' || !sameButState(held.result.value, running)) return stale
+        if (held.result.value.state !== from || !sameButState(held.result.value, running)) return stale
         // The index locates content. Review state must come from the files under this lock.
         const records: RecordOf<'profile' | 'lesson'>[] = []
         const hashes = new Set<string>([running.baseline, running.candidate])
@@ -234,7 +236,7 @@ export const openTeachStore = (d: TeachStoreDeps, realm: string): TeachStore => 
         if (!checked.ok) return checked
         const text = JSON.stringify(running)
         await commit(index, { op: 'move', kind: 'experiment', id: running.id, hash: running.hash,
-          from: 'pinned', state: 'running', bytes: Buffer.byteLength(text) }, text)
+          from, state: 'running', bytes: Buffer.byteLength(text) }, text)
         return { ok: true, value: running }
       })
     },

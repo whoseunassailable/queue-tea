@@ -1,0 +1,215 @@
+import { createHash } from 'node:crypto'
+import type { Budget, Experiment, Profile, Receipt } from '../../../../../hooks/features/teach/domain/entities/records'
+import type { Result } from '../../../../../hooks/features/teach/domain/entities/teach_error'
+import { checkRunLessons } from '../../../../../hooks/features/teach/domain/services/candidate'
+import { parseRecord, seal } from '../../../../../hooks/features/teach/domain/services/parse'
+import { readReceipt } from '../../../../../hooks/features/teach/domain/services/receipt'
+import { withFolderLock } from '../../../core/folder_lock'
+import { batchA, batchB, pilotEvaluator, PilotFailure, type LocalPilot } from './local_pilot'
+import { pairedOllama } from './ollama'
+import { openTeachStore, type TeachStoreDeps } from './teach_store'
+
+// Trusted in-process text fixture only. The evaluator supplies each verdict.
+export type Fixture = {
+  mode: 'synthetic-text'
+  tasks: string[]
+  trial: (request: {
+    profile: Profile; input: string; budget: Budget; signal: AbortSignal; seed: string | null; index: number
+  }) => Promise<{ output: string; tokens: number; promptTokens?: number; passed: boolean }>
+  stop: () => Promise<'stopped' | 'unconfirmed'>
+}
+type Source = Fixture | LocalPilot | { mode: 'import'; origin: string; receipt: unknown }
+type Measurement = { task: number; arm: 'baseline' | 'candidate'; ms: number; promptTokens: number; tokens: number; passed: boolean }
+type Options = { signal?: AbortSignal; resume?: boolean }
+type Checkpoint = {
+  key: string
+  started: number
+  pairs: Receipt['pairs']
+  measurements?: Measurement[]
+  pending: boolean
+  terminal?: { state: 'finished' | 'cancelled' | 'interrupted'; receipt: Receipt }
+}
+
+const digest = (data: unknown) => createHash('sha256').update(JSON.stringify(data)).digest('hex')
+const unwrap = <T>(result: Result<T>): T => {
+  if (!result.ok) throw new Error(result.error.code)
+  return result.value
+}
+
+async function bounded<T>(work: () => Promise<T>, ms: number, signal?: AbortSignal): Promise<T> {
+  if (signal?.aborted || ms <= 0) throw new Error('stopped')
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let abort: () => void = () => {}
+  try {
+    const deadline = new Promise<never>((_, reject) => {
+      abort = () => reject(new Error('stopped'))
+      timer = setTimeout(abort, ms)
+      signal?.addEventListener('abort', abort, { once: true })
+    })
+    return await Promise.race([deadline, work()])
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', abort)
+  }
+}
+
+export async function orchestrate(d: TeachStoreDeps, pinned: Experiment, source: Source, options: Options = {}): Promise<Receipt> {
+  const run = structuredClone(unwrap(parseRecord(pinned, pinned.realm, 'experiment')))
+  const { budget, realm, id } = run
+  const store = openTeachStore(d, realm).learning
+  if (run.state !== 'pinned') throw new Error('expected pinned experiment')
+  const live = source.mode === 'local-text'
+  if (source.mode === 'synthetic-text' && ['local-text-v1', pilotEvaluator.suite, batchA, batchB].includes(run.evaluator.suite)) {
+    throw new Error('Reserved pilot suite')
+  }
+  const fixture = live ? pairedOllama(run, source) : source.mode === 'synthetic-text' ? { ...source } : null
+  const imported = source.mode === 'import' ? structuredClone(unwrap(readReceipt(source.receipt, run, source.origin))) : null
+  if (fixture && (!Array.isArray(fixture.tasks) || fixture.tasks.length * 2 > budget.calls)) throw new Error('call budget')
+  const tasks = fixture ? [...fixture.tasks] : []
+  if (fixture && (run.provenance !== 'synthetic' || !tasks.length ||
+    new Set(tasks).size !== tasks.length || tasks.some(t => typeof t !== 'string' || !t || Buffer.byteLength(t) > budget.inputBytes))) {
+    throw new Error('invalid fixture or budget')
+  }
+  if (!fixture && !imported) throw new Error('import only')
+  const key = digest([realm, id, run.created, run.hash, tasks, imported?.hash, imported?.id, ...(live ? [source.mode] : [])])
+  const folder = d.home + '/.queue-tea/teach'
+  const path = folder + '/active.json'
+  return withFolderLock(d, folder, 0, async () => {
+    const exists = await d.host.exists(path)
+    if (exists !== !!options.resume) throw new Error('checkpoint requires explicit recovery')
+    let cp: Checkpoint = { key, started: d.now(), pending: false, pairs: { improved: 0, regressed: 0, tied: 0, invalid: 0 } }
+    if (exists) {
+      const saved = JSON.parse(await d.host.read(path))
+      if (saved.data.key !== key || saved.checksum !== digest(saved.data)) throw new Error('checkpoint mismatch')
+      cp = saved.data
+    }
+    const save = async () => {
+      const text = JSON.stringify({ data: cp, checksum: digest(cp) })
+      if (Buffer.byteLength(text) > 32768) throw new Error('checkpoint too large')
+      await d.host.write(path + '.tmp', text)
+      if ((await d.host.move(path + '.tmp', path)).exitCode) throw new Error('checkpoint failed')
+    }
+    const clear = async () => {
+      if ((await d.host.remove(path)).exitCode) throw new Error('checkpoint removal failed')
+    }
+    const held = await store.get(realm, 'experiment', id)
+    if (!held?.ok || held.value.hash !== run.hash || held.value.created !== run.created) throw new Error('missing pin')
+    let state = held.value.state
+    const running = { ...run, state: 'running' } as const
+    const finish = async (terminal: NonNullable<Checkpoint['terminal']>) => {
+      const receipt = unwrap(readReceipt(terminal.receipt, run, run.evaluator.origin))
+      if (state === 'running') unwrap(await store.put({ ...run, state: terminal.state }, 'running'))
+      else if (state !== terminal.state) throw new Error('stale settlement')
+      const prior = await store.get(realm, 'receipt', receipt.id)
+      if (!prior) unwrap(await store.put(receipt, null))
+      else if (!prior.ok || prior.value.hash !== receipt.hash) throw new Error('receipt conflict')
+      await clear()
+      return receipt
+    }
+    const stopped = async () => fixture && await bounded(() => fixture.stop(), 5000).catch(() => 'unconfirmed') === 'stopped'
+    if (cp.terminal) {
+      if (cp.pending && !await stopped()) throw new Error('cleanup unconfirmed')
+      return finish(cp.terminal)
+    }
+    if (exists && state === 'running') {
+      unwrap(await store.put({ ...run, state: 'interrupted' }, 'running'))
+      state = 'interrupted'
+    }
+    if (state !== 'pinned' && state !== 'interrupted' || !exists && state !== 'pinned') throw new Error('duplicate')
+    if (await store.get(realm, 'receipt', imported?.id ?? id)) throw new Error('receipt conflict')
+    const profiles: Profile[] = []
+    const lessons = new Map<string, string>()
+    if (!exists) await save()
+    const start = await store.start(running, records => {
+      const checked = checkRunLessons(run, records)
+      if (!checked.ok) return checked
+      for (const record of records) {
+        if (record.kind === 'lesson') lessons.set(record.hash, record.text)
+        else profiles.push(structuredClone(record))
+      }
+      return checked
+    }, state)
+    if (!start.ok) {
+      if (!cp.pending) await clear()
+      throw new Error(start.error.code)
+    }
+    state = 'running'
+    const settle = async (status: NonNullable<Checkpoint['terminal']>['state'], receipt: Receipt) => {
+      cp.terminal = { state: status, receipt }
+      await save()
+      if (cp.pending) {
+        unwrap(await store.put({ ...run, state: 'interrupted' }, 'running'))
+        throw new Error('cleanup unconfirmed')
+      }
+      return finish(cp.terminal)
+    }
+    if (imported) return settle('finished', imported)
+    if (!fixture) throw new Error('import only')
+    const { pairs } = cp
+    const completed = () => pairs.improved + pairs.regressed + pairs.tied
+    const remaining = () => {
+      const elapsed = d.now() - cp.started
+      return elapsed < 0 ? 0 : budget.totalMs - elapsed
+    }
+    let failedCall: Pick<Measurement, 'task' | 'arm'> & NonNullable<PilotFailure['counters']> | undefined
+    const report = (reason: string | null) => unwrap(seal<'receipt'>({
+      kind: 'receipt', version: 1, id, realm, created: run.created, provenance: 'synthetic',
+      experiment: id, manifest: run.hash, pairs, critical: 'unknown',
+      reason: live ? JSON.stringify({ suite: run.evaluator.suite, reason, calls: cp.measurements ?? [], failedCall }) : reason ?? 'synthetic: fixture only',
+      outcome: reason ? 'invalid' : pairs.regressed ? 'regressed' : pairs.improved ? 'inconclusive' : 'unchanged',
+    }))
+    const controller = new AbortController()
+    const interrupt = async (reason: string) => {
+      controller.abort()
+      if (cp.pending) cp.pending = !await stopped()
+      pairs.invalid = tasks.length - completed()
+      return settle(!cp.pending && options.signal?.aborted ? 'cancelled' : 'interrupted', report(reason))
+    }
+    // An unknown in-flight result cannot be replayed against the call cap.
+    if (cp.pending) return interrupt('interrupted trial')
+    for (let i = completed(); i < tasks.length; i++) {
+      const order = [run.baseline, run.candidate]
+      if ((i % 2 === 1) !== (live && run.evaluator.suite === batchB)) order.reverse()
+      const scores = new Map<string, boolean>()
+      cp.pending = true
+      await save()
+      for (const hash of order) {
+        const profile = profiles.find(p => p.hash === hash)!
+        const input = [profile.prompt, ...profile.lessons.map(h => lessons.get(h)), tasks[i]].join('\n')
+        if (Buffer.byteLength(input) > Math.min(budget.inputBytes, budget.contextTokens - budget.outputTokens)) {
+          return interrupt('input budget')
+        }
+        const ms = Math.min(budget.callMs, remaining())
+        const before = d.now()
+        try {
+          const result = await bounded(() => fixture.trial({
+            profile: structuredClone(profile), input, budget: { ...budget, callMs: ms },
+            signal: controller.signal, seed: run.seed, index: i,
+          }), ms, options.signal)
+          if (options.signal?.aborted || remaining() <= 0 || d.now() - before >= ms ||
+            typeof result.passed !== 'boolean' || typeof result.output !== 'string' ||
+            Buffer.byteLength(result.output) > budget.outputBytes || !Number.isInteger(result.tokens) ||
+            result.tokens < 0 || result.tokens > budget.outputTokens) return interrupt('trial budget or invalid result')
+          scores.set(hash, result.passed)
+          if (live && result.promptTokens !== undefined) {
+            const measurements = cp.measurements ??= []
+            measurements.push({ task: i, arm: hash === run.baseline ? 'baseline' : 'candidate',
+              ms: Math.round(d.now() - before), promptTokens: result.promptTokens, tokens: result.tokens, passed: result.passed })
+          }
+        } catch (error) {
+          if (options.signal?.aborted) return interrupt('cancelled')
+          if (live && error instanceof PilotFailure && error.counters) {
+            failedCall = { task: i, arm: hash === run.baseline ? 'baseline' : 'candidate', ...error.counters }
+          }
+          return interrupt(live && error instanceof PilotFailure ? error.message : 'timeout or worker exit')
+        }
+      }
+      const base = scores.get(run.baseline)
+      pairs[base === scores.get(run.candidate) ? 'tied' : base ? 'regressed' : 'improved']++
+      cp.pending = false
+      await save()
+    }
+    if (options.signal?.aborted || remaining() <= 0) return interrupt('cancelled or expired')
+    return settle('finished', report(null))
+  })
+}

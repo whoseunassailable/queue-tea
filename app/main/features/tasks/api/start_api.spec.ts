@@ -1,7 +1,8 @@
+import { appleScriptText } from '../../../core/platform/mac'
 import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, normalize } from 'node:path'
 import { promisify } from 'node:util'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -77,6 +78,7 @@ beforeEach(async () => {
   await mkdir(repo)
   await run('git', ['init', '--bare', '-b', 'main', join(home, 'remote.git')])
   await git('init', '-b', 'main')
+  await git('config', 'core.autocrlf', 'false')
   await git('config', 'user.email', 'test@example.com')
   await git('config', 'user.name', 'Test')
   await writeFile(join(repo, 'a.txt'), 'a\n')
@@ -212,7 +214,7 @@ describe('Start', () => {
 
     expect(outcome.handover).toMatchObject({ kind: 'opened' })
     expect(terminalRuns).toHaveLength(1)
-    expect(terminalRuns[0]!.join(' ')).toContain((await onDisk()).tasks[0]!.worktreePath!)
+    expect(terminalRuns[0]!.join(' ')).toContain(appleScriptText((await onDisk()).tasks[0]!.worktreePath!).slice(1, -1))
     expect((await onDisk()).requests).toHaveLength(1)
   })
 
@@ -526,9 +528,9 @@ describe('parallel quests in real worktrees', () => {
       expect(await readFile(join(task.worktreePath!, 'a.txt'), 'utf8')).toBe('a\n')
       expect((await run('git', ['branch', '--show-current'], { cwd: task.worktreePath! })).stdout.trim()).toBe(task.branch)
       const place = await readProjectPlace(deps.host, task.worktreePath!, home, () => {})
-      expect(place.projectPath).toBe(repo)
-      expect(place.workingPath).toBe(task.worktreePath)
-      expect(terminalRuns.some(argv => argv.join(' ').includes(task.worktreePath!))).toBe(true)
+      expect(normalize(place.projectPath)).toBe(repo)
+      expect(normalize(place.workingPath!)).toBe(normalize(task.worktreePath!))
+      expect(terminalRuns.some(argv => argv.join(' ').includes(appleScriptText(task.worktreePath!).slice(1, -1)))).toBe(true)
     }
     expect(await git('branch', '--show-current')).toBe('unrelated')
     expect(await readFile(join(repo, 'a.txt'), 'utf8')).toBe('uncommitted local work\n')
@@ -557,7 +559,7 @@ describe('parallel quests in real worktrees', () => {
     terminalRuns.length = 0
     data(await openClaude(deps, KEY, 'two'))
     expect(terminalRuns).toHaveLength(1)
-    expect(terminalRuns[0]!.join(' ')).toContain(second.ctx.cwd)
+    expect(terminalRuns[0]!.join(' ')).toContain(appleScriptText(second.ctx.cwd).slice(1, -1))
     expect(terminalRuns[0]!.join(' ')).not.toContain('do script')
   })
 

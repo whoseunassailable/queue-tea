@@ -1,6 +1,6 @@
 import { copyFile, lstat, realpath } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import type { ConflictFile, MergeOperation, MergeWorkspace } from '../../../../shared/branches'
 import { Refusal } from '../../../core/reply'
 import type { TasksDeps } from '../../tasks/api/scope'
@@ -10,7 +10,7 @@ import { isFile } from '../domain/git_rules'
 import { ancestor, digest, gitIn, headOf } from './branch_source'
 import { operationPath } from './operation_store'
 
-export const workspacePath = (d: TasksDeps, op: MergeOperation) => `${operationPath(d, op.key, op.id)}/worktree`
+export const workspacePath = (d: TasksDeps, op: MergeOperation) => join(operationPath(d, op.key, op.id), 'worktree')
 type StageEntry = { mode: string; oid: string; stage: number; path: string }
 export const conflictEntries = (text: string): StageEntry[] => text.split('\0').filter(Boolean).map(line => {
   const tab = line.indexOf('\t'); const [mode = '', oid = '', stage = ''] = line.slice(0, tab).split(' ')
@@ -23,7 +23,7 @@ export const safeResolutionPath = async (folder: string, path: string) => {
   const root = await realpath(folder); const file = resolve(root, path)
   if (relative(root, file).startsWith('..')) throw new Refusal(BRANCH_TEXT.unsafePath)
   const parent = await realpath(dirname(file))
-  if (parent !== root && !parent.startsWith(root + '/')) throw new Refusal(BRANCH_TEXT.unsafePath)
+  if (parent !== root && !parent.startsWith(root + sep)) throw new Refusal(BRANCH_TEXT.unsafePath)
   try { if (!(await lstat(file)).isFile()) throw new Refusal(BRANCH_TEXT.unsafePath) } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
   }
@@ -74,13 +74,13 @@ export const safeRestorePath = async (folder: string, path: string) => {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
   }
   const root = await realpath(folder)
-  for (let dir = dirname(resolve(root, path)); dir !== root && dir.startsWith(root + '/'); dir = dirname(dir)) {
+  for (let dir = dirname(resolve(root, path)); dir !== root && dir.startsWith(root + sep); dir = dirname(dir)) {
     const stat = await lstat(dir).catch((err: NodeJS.ErrnoException) => { if (err.code === 'ENOENT') return null; throw err })
     if (stat === null) continue
     // A symlink or a file where the folder was: never write through it.
     if (!stat.isDirectory()) throw new Refusal(BRANCH_TEXT.unsafePath)
     const real = await realpath(dir)
-    if (real !== root && !real.startsWith(root + '/')) throw new Refusal(BRANCH_TEXT.unsafePath)
+    if (real !== root && !real.startsWith(root + sep)) throw new Refusal(BRANCH_TEXT.unsafePath)
     break
   }
   return resolve(root, path)
@@ -137,7 +137,7 @@ export const workspaceOf = async (d: TasksDeps, root: string, saved: MergeOperat
   for (const name of [...untracked]) {
     if (!/(^|\/)node_modules\/$/.test(name) || !isFile(name.slice(0, -1))) continue
     const file = resolve(path, name)
-    if ((await lstat(file)).isDirectory() && (await realpath(file)).startsWith((await realpath(path)) + '/')) untracked = untracked.filter(p => p !== name)
+    if ((await lstat(file)).isDirectory() && (await realpath(file)).startsWith((await realpath(path)) + sep)) untracked = untracked.filter(p => p !== name)
   }
   const metadata = `${operationPath(d, op.key, op.id)}/dependencies.json`
   if (await d.host.exists(metadata)) {

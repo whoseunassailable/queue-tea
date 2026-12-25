@@ -1,3 +1,4 @@
+import { shellEnv, shellFile, testShell, windows } from '../../../../tools/test_shell'
 import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -292,7 +293,12 @@ describe('with a real process', () => {
   const real = () => {
     const log = createLogger('dev', () => {})
 
-    return helpersApi({ host: nodeHost(log, async () => ran(0)), home, now: () => NOW, log, offsetMinutes: () => 60, newId: () => 't-new', terminal: async () => 'terminal', copy: () => {}, stream: streamProcess, tell: jobs => told.push(jobs) })
+    return helpersApi({ host: nodeHost(log, async () => ran(0)), home, now: () => NOW, log, offsetMinutes: () => 60, newId: () => 't-new', terminal: async () => 'terminal', copy: () => {}, stream: (logger, request, output) => {
+      if (!windows) return streamProcess(logger, request, output)
+      return streamProcess(logger, {
+        ...request, env: shellEnv, argv: [testShell, shellFile(join(home, '.local/bin/claude')), ...request.argv.slice(1)],
+      }, output)
+    }, tell: jobs => told.push(jobs) })
   }
   afterEach(() => vi.unstubAllEnvs())
 

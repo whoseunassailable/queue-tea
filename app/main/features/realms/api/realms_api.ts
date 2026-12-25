@@ -1,3 +1,4 @@
+import { basename, isAbsolute, normalize } from 'node:path'
 import type { Host } from '../../../../../hooks/core/host/host'
 import { readOptions } from '../../../../../hooks/core/session/options'
 import { backupPath, emptyRecord, projectKey, restoreRecord } from '../../../../../hooks/shared/records/data/datasources/record_source'
@@ -28,7 +29,7 @@ export type RealmsDeps = {
   pickFolder: () => Promise<string | null>
 }
 
-const nameOf = (path: string): string => path.split('/').pop() || path
+const nameOf = (path: string): string => basename(path) || path
 
 const fileOf = (d: RealmsDeps, key: string): string => `${projectsFolder(d.home)}/${key}.json`
 
@@ -59,7 +60,7 @@ export const readSettingsPage = (d: RealmsDeps & { commandDirs?: string[] }, key
               key: scanned.key,
               name: scanned.kind === 'readable' ? scanned.record.project.name : scanned.name,
               path: scanned.kind === 'readable' ? scanned.record.project.path : '',
-              file: scanned.file.split('/').pop()!,
+              file: basename(scanned.file),
               hasCopy: await d.host.exists(backupPath(scanned.file)),
               logPath: scanned.kind === 'readable' ? scanned.record.docsLogPath : null,
               gitMode: scanned.kind === 'readable' ? gitModeOf(scanned.record) : 'assisted',
@@ -105,7 +106,7 @@ export const setGitMode = (d: RealmsDeps, key: unknown, mode: unknown): Promise<
 // By key and never by path: the window can't ask for anything but a record.
 export const showRecord = (d: RealmsDeps, key: unknown): Promise<Reply<null>> =>
   reply(d.log, MESSAGES.showRecord, async () => {
-    d.reveal((await realmFile(d, key)).file)
+    d.reveal(normalize((await realmFile(d, key)).file))
 
     return null
   })
@@ -115,7 +116,7 @@ export const showRecord = (d: RealmsDeps, key: unknown): Promise<Reply<null>> =>
 export const placeOf = async (d: RealmsDeps, path: string): Promise<FolderPick> => {
   const top = await d.host.run(['git', 'rev-parse', '--show-toplevel'], path)
   const root = top.exitCode === 0 ? top.stdout.trim() : ''
-  const place = root === '' ? path : root
+  const place = root === '' ? path : normalize(root)
   const key = projectKey(place)
 
   return { path: place, name: nameOf(place), key, isKnown: await d.host.exists(fileOf(d, key)), isRepo: root !== '' }
@@ -132,7 +133,7 @@ export const openFolder = (d: RealmsDeps): Promise<Reply<FolderPick | null>> =>
 // already there is left as it is.
 export const addProject = (d: RealmsDeps, path: unknown): Promise<Reply<string>> =>
   reply(d.log, MESSAGES.addProject, async () => {
-    if (typeof path !== 'string' || !path.startsWith('/')) throw new Refusal(MESSAGES.badFolder)
+    if (typeof path !== 'string' || (!isAbsolute(path) || (process.platform === 'win32' && !/^[a-z]:[\\/]/i.test(path)))) throw new Refusal(MESSAGES.badFolder)
     if (!(await d.host.exists(path))) throw new Refusal(MESSAGES.badFolder)
     const place = await placeOf(d, path)
     if (place.isKnown) return place.key
@@ -153,5 +154,5 @@ export const restoreRealm = (d: RealmsDeps, key: unknown): Promise<Reply<string>
     const restored = await restoreRecord(d.host, file, stamp)
     if (restored === 'no-copy') throw new Refusal(MESSAGES.noGoodCopy)
 
-    return restored === 'readable' ? '' : restored.keptAt.split('/').pop()!
+    return restored === 'readable' ? '' : basename(restored.keptAt)
   })

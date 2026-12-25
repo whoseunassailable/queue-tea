@@ -52,7 +52,7 @@ const fill = async (path: string) => {
     ['target/junk.o', 'object'], ['logs/out.log', 'log'], ['.env', 'SECRET=1']] as const) {
     await mkdir(join(path, name, '..'), { recursive: true }); await writeFile(join(path, name), text)
   }
-  await symlink(join(home, 'shared-modules'), join(path, 'apps/web/node_modules'))
+  await symlink(join(home, 'shared-modules'), join(path, 'apps/web/node_modules'), 'dir')
 }
 // A third quest folder, for a sweep that must tell two other folders apart.
 const addThree = async () => { await git(repo, 'worktree', 'add', '-b', 'task/three', folderOf('three'), 'main'); await fill(folderOf('three')) }
@@ -84,6 +84,7 @@ beforeEach(async () => {
   await mkdir(join(home, '.queue-tea/projects'), { recursive: true }); await mkdir(repo); await mkdir(join(home, 'quests'))
   await mkdir(join(home, 'shared-modules')); await writeFile(join(home, 'shared-modules/keep.js'), 'shared')
   await git(repo, 'init', '-b', 'main')
+  await git(repo, 'config', 'core.autocrlf', 'false')
   await git(repo, 'config', 'user.name', 'Queue-tea test'); await git(repo, 'config', 'user.email', 'test@example.invalid')
   await git(repo, 'config', 'core.hooksPath', '/dev/null'); await git(repo, 'config', 'commit.gpgsign', 'false')
   await writeFile(join(repo, '.gitignore'), 'node_modules\ndist/\ntarget/\nlogs/\n.env\n')
@@ -171,9 +172,14 @@ describe('Free space', () => {
     expect(await readFile(join(one, 'build/index.html'), 'utf8')).toBe('<p>tracked</p>\n')
     expect(await isThere(join(one, 'node_modules'))).toBe(false)
   })
-  it('runs one rm -rf per confirmed folder, inside the quest folder, never git clean', async () => {
+  it('removes each confirmed folder once, inside the quest folder, never git clean', async () => {
     data(await freeFolderSpace(d, KEY, [one]))
-    expect(runs.filter(a => a[0] === 'rm')).toEqual([['rm', '-rf', '--', 'dist'], ['rm', '-rf', '--', 'node_modules'], ['rm', '-rf', '--', 'packages/app/node_modules']])
+    const cleared = logged.filter(line => line.includes('Cleared '))
+    expect(cleared).toHaveLength(3)
+    for (const path of ['dist', 'node_modules', 'packages/app/node_modules']) {
+      expect(cleared.some(line => line.includes(`Cleared ${path} in ${one}`))).toBe(true)
+    }
+    if (process.platform !== 'win32') expect(runs.filter(a => a[0] === 'rm')).toEqual([['rm', '-rf', '--', 'dist'], ['rm', '-rf', '--', 'node_modules'], ['rm', '-rf', '--', 'packages/app/node_modules']])
     expect(runs.some(a => a[0] === 'git' && a.includes('clean'))).toBe(false)
   })
   it('refuses when the current quest works in one picked folder, and clears none of them', async () => {
@@ -182,6 +188,27 @@ describe('Free space', () => {
     expect(await isThere(join(one, 'node_modules/pkg/index.js'))).toBe(true)
     expect(await isThere(join(two, 'node_modules/pkg/index.js'))).toBe(true)
     expect(runs.some(a => a[0] === 'rm')).toBe(false)
+  })
+  it('recognizes a current quest even when Git and the record use different separators', async () => {
+    await seed([quest('one'), quest('two', { state: 'current', worktreePath: one.split(sep).join('/') })])
+    expect(refused(await freeFolderSpace(d, KEY, [one]))).toBe(BRANCH_TEXT.spaceHeld)
+    expect(await isThere(join(one, 'node_modules/pkg/index.js'))).toBe(true)
+  })
+  it.runIf(process.platform === 'win32')('refuses a junction substituted after Git checked an ignored folder', async () => {
+    const run = d.host.run
+    const outside = join(home, 'shared-modules')
+    const target = join(one, 'dist')
+    d.host.run = async (argv, cwd) => {
+      const result = await run(argv, cwd)
+      if (argv.includes('check-ignore') && argv.at(-1) === 'dist' && cwd === one) {
+        await rm(target, { recursive: true })
+        await symlink(outside, target, 'junction')
+      }
+      return result
+    }
+    expect((await freeFolderSpace(d, KEY, [one])).ok).toBe(false)
+    expect((await lstat(target)).isSymbolicLink()).toBe(true)
+    expect(await readFile(join(outside, 'keep.js'), 'utf8')).toBe('shared')
   })
   it('refuses a folder another current quest has taken as its own', async () => {
     await seed([quest('one'), quest('two', { state: 'current', worktreePath: one })])
@@ -194,7 +221,7 @@ describe('Free space', () => {
     expect(await isThere(join(one, 'node_modules/pkg/index.js'))).toBe(true)
   })
   it('refuses a folder a live session reaches through a symlink, and changes nothing', async () => {
-    await symlink(join(home, 'quests'), join(home, 'linked')); await session({ workingPath: join(home, 'linked/one') })
+    await symlink(join(home, 'quests'), join(home, 'linked'), 'dir'); await session({ workingPath: join(home, 'linked/one') })
     const before = await snapshot()
     expect(refused(await freeFolderSpace(d, KEY, [one]))).toBe(BRANCH_TEXT.spaceHeld)
     expect(await snapshot()).toEqual(before)

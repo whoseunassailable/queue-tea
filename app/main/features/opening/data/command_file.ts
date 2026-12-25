@@ -1,10 +1,11 @@
+import { join } from 'node:path'
 import type { Host } from '../../../../../hooks/core/host/host'
 import type { InstalledCommand } from '../../../../shared/engine_api'
 import { COMMAND_MARK } from './command_script'
 
 const COMMAND_NAME = 'queue-tea'
 
-export const commandFileIn = (dir: string): string => `${dir}/${COMMAND_NAME}`
+export const commandFileIn = (dir: string): string => join(dir, COMMAND_NAME)
 
 export const isOurs = async (host: Host, file: string): Promise<boolean> => (await host.read(file)).includes(COMMAND_MARK)
 

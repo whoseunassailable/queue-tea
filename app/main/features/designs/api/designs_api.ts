@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { createHash, randomBytes } from 'node:crypto'
 
 import { DESIGNS_FOLDER, folderOf, freeId, isDesignId, isFolderName, isOpen, LIMITS } from '../../../../shared/designs'
@@ -60,7 +61,7 @@ export const designsApi = (d: DesignsDeps) => {
   const realmOf = async (key: unknown) => {
     const scope = await scopeOf(d, key)
 
-    return { key: scope.key, path: scope.ctx.projectPath, base: `${scope.ctx.projectPath}/${DESIGNS_FOLDER}` }
+    return { key: scope.key, path: scope.ctx.projectPath, base: join(scope.ctx.projectPath, DESIGNS_FOLDER) }
   }
   type Realm = Awaited<ReturnType<typeof realmOf>>
 
@@ -184,11 +185,12 @@ export const designsApi = (d: DesignsDeps) => {
     return status.stdout.split('\n').filter(line => line.trim() !== '').length
   }
 
-  const changeComments = (key: unknown, folder: unknown, failure: string, work: (file: CommentsFile, realm: Realm, folder: string) => Promise<CommentsFile>) =>
+  const changeComments = (key: unknown, folder: unknown, failure: string, work: (file: CommentsFile, realm: Realm, folder: string) => Promise<CommentsFile>, validate?: () => void) =>
     inTurn(key, () =>
       reply(d.log, failure, async () => {
         const realm = await realmOf(key)
         const name = folderArg(folder)
+        validate?.()
         await versionOf(realm, name)
         const next = await work(await commentsOf(realm, name), realm, name)
         await writeFile(realm, name, COMMENTS, jsonOf(next))
@@ -309,7 +311,7 @@ export const designsApi = (d: DesignsDeps) => {
         const comment: DesignComment = { id: `c-${randomBytes(4).toString('hex')}`, design, on, text, by: await authorOf(realm), at: now(), resolved: null, sentTo: null }
 
         return { ...file, comments: [...file.comments, comment] }
-      }),
+      }, () => { idArg((input as { design?: unknown } | null)?.design) }),
 
     setDesignComment: (key: unknown, folder: unknown, id: unknown, isResolved: unknown): Promise<Reply<DesignComment[]>> =>
       changeComments(key, folder, MESSAGES.setComment, async file => {

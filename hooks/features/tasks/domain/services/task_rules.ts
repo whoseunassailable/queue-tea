@@ -18,6 +18,20 @@ export const withBlock = (t: Task, block: Block | undefined): Task =>
 // The file a task log path names, or null when it would leave the project. One
 // project's log never lands in another, however the path is written.
 export const logFileIn = (projectPath: string, logPath: string): string | null => {
+  // Resolve drive-qualified paths with the same containment rule as POSIX.
+  if (/^[a-z]:[\\/]/i.test(projectPath)) {
+    const drive = projectPath.slice(0, 2)
+    const rootPath = projectPath.slice(2).replaceAll('\\', '/')
+    let candidate = logPath.replaceAll('\\', '/')
+    if (candidate.startsWith('//')) return null
+    if (/^[a-z]:\//i.test(candidate)) {
+      if (candidate.slice(0, 2).toLowerCase() !== drive.toLowerCase()) return null
+      candidate = candidate.slice(2)
+    }
+    if (candidate.includes(':')) return null
+    const file = logFileIn(rootPath, candidate)
+    return file === null ? null : drive + file
+  }
   const root = projectPath.replace(/\/+$/, '')
   const parts: string[] = []
   for (const part of (logPath.startsWith('/') ? logPath : `${root}/${logPath}`).split('/')) {

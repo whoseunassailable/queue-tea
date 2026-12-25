@@ -596,3 +596,8 @@ test('a hand-edited helper reports field that reads as nothing is dropped, and t
     expect(read(bad)?.helperReports).toBeUndefined()
   }
 })
+
+test('Git and native Windows separators give the same Realm key', () => {
+  expect(projectKey('D:\\work\\demo\\')).toBe(projectKey('D:/work/demo'))
+  expect(projectKey('D:\\work\\demo')).toMatch(/^demo-[0-9a-f]{6}$/)
+})

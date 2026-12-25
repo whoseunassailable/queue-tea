@@ -1,8 +1,8 @@
-import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { emptyRecord } from '../../../../../hooks/shared/records/data/datasources/record_source'
 import type { Reply } from '../../../../shared/engine_api'
@@ -10,10 +10,20 @@ import type { NoteChange, NotesExport, NotesRestore } from '../../../../shared/n
 import { createLogger } from '../../../core/logger'
 import { MESSAGES } from '../../../core/messages'
 import { nodeHost } from '../../../core/node_host'
+import * as backupFiles from '../data/note_backup'
 import { notesApi } from './notes_api'
 import type { NotesDeps } from './notes_api'
 import { NO_MEETING } from '../../../../shared/meetings'
 import { BIG_FIXTURE_TIMEOUT_MS } from '../../../../tools/test_limits'
+
+// chmod(000) does not deny reads on Windows.
+function denyRead(name: string) {
+  const original = backupFiles.readBackupFile
+  vi.spyOn(backupFiles, 'readBackupFile').mockImplementation(async (root, path) => {
+    if (path === name) throw Object.assign(new Error('access denied'), { code: 'EACCES' })
+    return original(root, path)
+  })
+}
 
 const KEY = 'demo-abc123'
 const OTHER = 'other-def456'
@@ -131,7 +141,10 @@ beforeEach(async () => {
   api = notesApi(deps)
 })
 
-afterEach(() => rm(home, { recursive: true, force: true }))
+afterEach(async () => {
+  vi.restoreAllMocks()
+  await rm(home, { recursive: true, force: true })
+})
 
 describe('exporting notes', () => {
   it('copies the notes and the files they can link byte for byte, and nothing else but the manifest', async () => {
@@ -156,7 +169,7 @@ describe('exporting notes', () => {
     const plan = await created()
     await writeFile(join(dir, 'huge.pdf'), Buffer.alloc(TEN_MB))
     await writeFile(join(dir, 'Locked.md'), 'secret')
-    await chmod(join(dir, 'Locked.md'), 0o000)
+    denyRead('Locked.md')
 
     expect(data(await api.exportNotes(KEY))).toEqual({ folder: BACKUP, notes: 1, files: 0, skipped: [{ path: 'Locked.md', reason: 'unreadable' }, { path: 'huge.pdf', reason: 'size' }] })
     expect(Object.keys(await tree(join(outside, BACKUP))).sort()).toEqual([`${plan.id}.md`, MANIFEST].sort())
@@ -197,15 +210,11 @@ describe('exporting notes', () => {
 
   it('a write that fails part way removes the unfinished backup and says nothing was saved', async () => {
     await created({ title: 'A' })
-    // A note whose path in the backup is longer than the system allows.
-    await writeFile(join(dir, `Z${'z'.repeat(80)}.md`), 'too long a path there')
-    let parent = outside
-    while (parent.length < 950) parent = join(parent, 'd'.repeat(Math.min(200, 950 - parent.length - 1)))
-    await mkdir(parent, { recursive: true })
-    chosen = parent
+    const write = backupFiles.writeBackupFile
+    vi.spyOn(backupFiles, 'writeBackupFile').mockImplementationOnce(write).mockRejectedValueOnce(new Error('disk full'))
 
     expect(refused(await api.exportNotes(KEY))).toBe(MESSAGES.exportNotes)
-    expect(await readdir(parent)).toEqual([])
+    expect(await readdir(outside)).toEqual([])
   })
 })
 
@@ -317,7 +326,7 @@ describe('restoring notes', () => {
     await writeFile(join(backup, realm.picture.path), 'not the picture its name promises')
     await writeFile(join(backup, 'huge.pdf'), Buffer.alloc(TEN_MB))
     await writeFile(join(backup, 'locked.csv'), 'x')
-    await chmod(join(backup, 'locked.csv'), 0o000)
+    denyRead('locked.csv')
     await writeFile(join(backup, 'Long.md'), `---\ntitle: Long\n---\n${'x'.repeat(1_000_001)}`)
     await symlink(join(home, 'secret.png'), join(backup, 'attachments/escape.png'))
 
@@ -344,7 +353,7 @@ describe('restoring notes', () => {
     const backup = await exported()
     await mkdir(join(home, 'elsewhere'))
     await writeFile(join(home, 'elsewhere/private.png'), PNG)
-    await symlink(join(home, 'elsewhere'), join(backup, 'attachments'))
+    await symlink(join(home, 'elsewhere'), join(backup, 'attachments'), 'dir')
 
     expect(await restored(backup)).toMatchObject({ added: 0, same: 1, files: 0, skipped: [] })
     expect(Object.keys(await tree(dir)).filter(path => !path.startsWith('.history/'))).toEqual([`${plan.id}.md`])
@@ -355,7 +364,7 @@ describe('restoring notes', () => {
     const backup = await exported()
     await rm(join(dir, 'attachments'), { recursive: true })
     await mkdir(join(home, 'outside-vault'))
-    await symlink(join(home, 'outside-vault'), join(dir, 'attachments'))
+    await symlink(join(home, 'outside-vault'), join(dir, 'attachments'), 'dir')
 
     expect((await restored(backup)).skipped.map(skip => skip.path)).toEqual([realm.picture.path])
     expect(await readdir(join(home, 'outside-vault'))).toEqual([])

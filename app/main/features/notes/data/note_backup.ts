@@ -1,5 +1,5 @@
 import { constants } from 'node:fs'
-import { mkdir, open, readdir, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, open, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { NOTE_ATTACHMENTS, NOTE_FILE_LIMIT, noteFilePath } from '../../../../shared/note_attachments'
@@ -28,9 +28,14 @@ export const backupEntriesOf = async (root: string): Promise<{ notes: string[]; 
 
 // One file of a vault or backup, refused when it isn't a plain file under the limit.
 export const readBackupFile = async (root: string, path: string): Promise<Buffer> => {
-  const file = await open(join(root, path), constants.O_RDONLY | constants.O_NOFOLLOW)
+  // Windows lacks O_NOFOLLOW. Refuse links and verify the opened file identity.
+  const target = join(root, path)
+  const entry = await lstat(target, { bigint: true })
+  if (!entry.isFile()) throw new Refusal(MESSAGES.badNoteFile)
+  const file = await open(target, constants.O_RDONLY | constants.O_NOFOLLOW)
   try {
-    const info = await file.stat()
+    const info = await file.stat({ bigint: true })
+    if (info.dev !== entry.dev || info.ino !== entry.ino) throw new Refusal(MESSAGES.badNoteFile)
     if (!info.isFile() || info.size >= NOTE_FILE_LIMIT) throw new Refusal(MESSAGES.noteFileSize)
 
     return await file.readFile()

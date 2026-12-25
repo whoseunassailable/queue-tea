@@ -1,3 +1,4 @@
+import { basename, join } from 'node:path'
 import { createHash } from 'node:crypto'
 
 import { blockTaskUseCase } from '../../../../../hooks/features/tasks/domain/usecases/block_task'
@@ -187,8 +188,8 @@ const skipOf = (err: unknown): BackupSkip['reason'] => (err instanceof Refusal ?
 export const notesApi = (d: NotesDeps) => {
   const files = noteFiles(d.home)
   const bookmarks = new Map<string, NoteBookmark>()
-  const folderOf = (key: string) => `${d.home}/${NOTES_FOLDER}/${key}`
-  const pathOf = (key: string, id: string) => `${folderOf(key)}/${id}.md`
+  const folderOf = (key: string) => join(d.home, NOTES_FOLDER, key)
+  const pathOf = (key: string, id: string) => join(folderOf(key), `${id}.md`)
   const historyOf = (key: string, id: string) => `${folderOf(key)}/${NOTE_HISTORY_FOLDER}/${id}`
   const nowText = () => isoLocal(d.now(), d.offsetMinutes())
 
@@ -536,7 +537,7 @@ export const notesApi = (d: NotesDeps) => {
         }
         d.log.debug(`notes exported: ${folder}`)
 
-        return { folder: folder.split('/').at(-1)!, ...copied, skipped }
+        return { folder: basename(folder), ...copied, skipped }
       })
     },
 

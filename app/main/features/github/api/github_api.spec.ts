@@ -1,8 +1,9 @@
+import { shellEnv, shellFile, testShell, windows } from '../../../../tools/test_shell'
 import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Reply } from '../../../../shared/engine_api'
 import { createLogger } from '../../../core/logger'
@@ -28,10 +29,23 @@ const statusJson = (accounts: { login: string; active: boolean; state?: string; 
 
 // A stand-in gh, run as a real process. It answers status from a file, and on
 // login prints what the real one prints, then waits to be told how it went.
+// Windows cannot launch a shebang script directly. Only the fixture
+// executable is routed through sh, with the original arguments intact.
+vi.mock('node:child_process', async importOriginal => {
+  const real = await importOriginal<typeof import('node:child_process')>()
+  return {
+    ...real,
+    spawn: (file: string, args: string[], options: import('node:child_process').SpawnOptions) =>
+      windows && file === gh
+        ? real.spawn(testShell, [shellFile(file), ...args], { ...options, env: shellEnv })
+        : real.spawn(file, args, options),
+  }
+})
+
 const fakeGh = async (statusFile: string, loginScript: string) => {
   await writeFile(
     gh,
-    `#!/bin/sh
+    `#!/bin/sh\nPATH=/usr/bin:/bin
 echo "$*" >> '${calls}'
 case "$2" in
   status) cat '${statusFile}' ;;
@@ -69,10 +83,15 @@ beforeEach(async () => {
 
     return { exitCode: 0, stdout: '', stderr: '' }
   })
+  if (windows) {
+    const run = host.run
+    host.run = (argv, cwd) => run(argv[0] === gh ? [testShell, shellFile(gh), ...argv.slice(1)] : argv, cwd)
+  }
   deps = { host, home, log, ghPaths: [join(home, 'bin/missing'), gh], codeWaitMs: 2_000, loginWaitMs: 5_000 }
 })
 
-afterEach(() => rm(home, { recursive: true, force: true }))
+// The fixture shell may still have a short-lived sleep holding the directory.
+afterEach(() => rm(home, { recursive: true, force: true, maxRetries: 4 }))
 
 describe('reading what gh says', () => {
   it('lists the accounts on github.com', () => {
@@ -130,7 +149,7 @@ describe('the accounts', () => {
   it('has an empty list when gh is signed out, which it reports as a failure', async () => {
     await writeFile(state, '{"hosts":{}}')
     await fakeGh(state, ':')
-    await writeFile(gh, `#!/bin/sh\ncat '${state}'\nexit 1\n`)
+    await writeFile(gh, `#!/bin/sh\nPATH=/usr/bin:/bin\ncat '${state}'\nexit 1\n`)
 
     expect(data(await login().readGithub())).toEqual({ kind: 'ready', accounts: [] })
   })
@@ -254,7 +273,7 @@ describe('adding an account', () => {
   })
 
   it('stops gh if the code never comes', async () => {
-    await fakeGh(state, 'sleep 30')
+    await fakeGh(state, 'exec sleep 30')
     const api = login({ codeWaitMs: 100 })
 
     expect(await api.startGithubLogin()).toEqual({ ok: false, error: { message: "GitHub's sign-in didn't start. Check your connection and try again." } })

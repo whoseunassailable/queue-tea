@@ -99,3 +99,12 @@ test('a log path that leaves the project writes nothing, anywhere', async () => 
 
   expect([...mem.files.keys()]).toEqual([])
 })
+
+test('drive-qualified task logs stay inside the Windows project', () => {
+  const root = 'D:\\work\\demo'
+  expect(logFileIn(root, 'docs\\log.md')).toBe('D:/work/demo/docs/log.md')
+  expect(logFileIn(root, 'D:/work/demo/log.md')).toBe('D:/work/demo/log.md')
+  for (const path of ['..\\other\\log.md', 'D:/work/demo-other/log.md', 'C:/work/demo/log.md', 'C:log.md', '//host/share/log.md']) {
+    expect(logFileIn(root, path)).toBeNull()
+  }
+})

@@ -13,7 +13,7 @@ export const pathFromUrl = (url: string): string | null => {
   }
   if (parsed.protocol !== SCHEME || parsed.hostname !== ACTION) return null
   const path = parsed.searchParams.get('path')
-  if (path === null || !path.startsWith('/') || path.includes('\0')) return null
+  if (path === null || (!path.startsWith('/') && !/^[a-z]:[\\/]/i.test(path)) || path.includes('\0')) return null
 
   return path.length > 1 ? path.replace(/\/+$/, '') : path
 }

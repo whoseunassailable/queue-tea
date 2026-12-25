@@ -8,7 +8,7 @@ import type { TasksDeps } from '../../tasks/api/scope'
 import { BRANCH_TEXT } from '../domain/constants'
 import { gitIn, headsOf } from '../data/branch_source'
 import { withBranchLock } from '../data/operation_store'
-import { clearBuildFolders, folderStateOf, heldOf, isUpdateRunning, mergedOf, ownedFolders, spaceOf } from '../data/space_source'
+import { clearBuildFolders, folderStateOf, heldOf, isUpdateRunning, mergedOf, sameFolder, ownedFolders, spaceOf } from '../data/space_source'
 
 export const readFolderSpace = (d: TasksDeps, key: unknown): Promise<Reply<FolderSpace>> =>
   reply(d.log, BRANCH_TEXT.spaceRead, async () => spaceOf(d, await scopeOf(d, key)))
@@ -46,7 +46,7 @@ export const removeTaskFolder = (d: TasksDeps, key: unknown, taskId: unknown): P
     if (await isUpdateRunning(d)) throw new Refusal(BRANCH_TEXT.spaceUpdating)
     await gitIn(d, scope.ctx.projectPath)(['worktree', 'remove', '--', owned.path])
     d.log.debug(`Removed the worktree ${owned.path}`)
-    const saved = await scope.deps.records.update(r => ({ ...r, tasks: r.tasks.map(t => t.id === id && t.worktreePath === owned.path ? { ...t, worktreePath: null } : t) }))
+    const saved = await scope.deps.records.update(r => ({ ...r, tasks: r.tasks.map(t => t.id === id && t.worktreePath && sameFolder(t.worktreePath, owned.path) ? { ...t, worktreePath: null } : t) }))
     if (saved === 'unreadable') throw new Refusal(MESSAGES.unreadableRealm)
     return spaceOf(d, await scopeOf(d, key))
   })

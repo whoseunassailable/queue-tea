@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import type { Host } from '../../../../../hooks/core/host/host'
 import { CALENDAR_FILE, CALENDAR_LIMITS, ICS_LIMITS, SOURCE_LIMITS } from '../../../../shared/calendar'
 import type { CalendarExport, CalendarImport, CalendarImportPreview, CalendarView, ImportItem } from '../../../../shared/calendar'
@@ -54,8 +55,8 @@ const viewOf = (file: CalendarFile): CalendarView => ({ events: file.events, unr
 // A realm's calendar lives in its notes folder, beside Canvas.canvas, so the
 // notes' export and restore carry it too.
 export const calendarApi = (d: CalendarDeps) => {
-  const folderOf = (key: string) => `${d.home}/${NOTES_FOLDER}/${key}`
-  const pathOf = (key: string) => `${folderOf(key)}/${CALENDAR_FILE}`
+  const folderOf = (key: string) => join(d.home, NOTES_FOLDER, key)
+  const pathOf = (key: string) => join(folderOf(key), CALENDAR_FILE)
 
   const realmOf = async (key: unknown): Promise<string> => {
     if (!isProjectKey(key) || !(await d.host.exists(`${projectsFolder(d.home)}/${key}.json`))) throw new Refusal(MESSAGES.unknownProject)

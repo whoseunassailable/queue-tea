@@ -19,5 +19,5 @@ export const buildFoldersIn = (listing: string): string[] => {
 
 // Who is working in a quest's folder: its quest or another current one, then
 // a live session. A held folder is never cleared or removed.
-export const holdOf = (tasks: Task[], task: Task, path: string, projectPath: string, isSessionOpen: boolean): 'current' | 'session' | null =>
-  task.state === 'current' || tasks.some(t => t.state === 'current' && (t.worktreePath ?? projectPath) === path) ? 'current' : isSessionOpen ? 'session' : null
+export const holdOf = (tasks: Task[], task: Task, path: string, projectPath: string, isSessionOpen: boolean, same = (a: string, b: string) => a === b): 'current' | 'session' | null =>
+  task.state === 'current' || tasks.some(t => t.state === 'current' && same(t.worktreePath ?? projectPath, path)) ? 'current' : isSessionOpen ? 'session' : null

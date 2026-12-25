@@ -24,7 +24,8 @@ const fnv1a = (text: string): string => {
 
 // `<folder>-<6 hex>`, so two repositories with the same folder name differ.
 export const projectKey = (path: string): string => {
-  const trimmed = path.replace(/\/+$/, '')
+  const portable = /^[A-Za-z]:[\\/]/.test(path) ? path.replaceAll('\\', '/') : path
+  const trimmed = portable.replace(/\/+$/, '')
   const folder = trimmed.split('/').pop() || 'project'
 
   return `${folder}-${fnv1a(trimmed).slice(0, 6)}`

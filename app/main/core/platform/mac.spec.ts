@@ -1,5 +1,6 @@
+import { shellEnv, shellFile, testShell, windows } from '../../../tools/test_shell'
 import { execFile } from 'node:child_process'
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -18,14 +19,23 @@ describe('the line given to a terminal', () => {
   it.each(NASTY)('reaches the folder %s and runs nothing else', async name => {
     const root = await realpath(await mkdtemp(join(tmpdir(), 'queue-tea-quote-')))
     const folder = join(root, name)
-    await mkdir(folder)
     try {
+      // These names cannot be literal Windows directory entries. Check
+      // the exact argument delivered to cd using a shell function instead.
+      if (windows && /["\\]/.test(name)) {
+        const line = claudeLine(folder).replace(/claude$/, ':')
+        const { stdout } = await run(testShell, ['-c', "cd() { printf '%s' \"$1\"; }; " + line], { cwd: root, env: shellEnv })
+        expect(stdout).toBe(folder)
+        await expect(access(join(root, 'pwned'))).rejects.toThrow()
+        return
+      }
+      await mkdir(folder)
       // The same line, with pwd in claude's place, run by a real shell.
-      const line = claudeLine(folder).replace(/claude$/, 'pwd')
-      const { stdout } = await run('sh', ['-c', line], { cwd: root })
+      const line = claudeLine(shellFile(folder)).replace(/claude$/, windows ? 'pwd -W' : 'pwd')
+      const { stdout } = await run(testShell, ['-c', line], { cwd: root, env: shellEnv })
 
-      expect(stdout.trim()).toBe(folder)
-      await expect(run('ls', [join(root, 'pwned')])).rejects.toThrow()
+      expect(stdout.trim()).toBe(shellFile(folder))
+      await expect(access(join(root, 'pwned'))).rejects.toThrow()
     } finally {
       await rm(root, { recursive: true, force: true })
     }
@@ -38,7 +48,7 @@ describe('the line given to a terminal', () => {
 
 // Each argument codex gets, in <>, from a real shell with codex as a function.
 const codexArgs = async (line: string, cwd: string) =>
-  (await run('sh', ['-c', `codex() { for arg in "$@"; do printf '<%s>' "$arg"; done; }; ${line}`], { cwd })).stdout
+  (await run(testShell, ['-c', `codex() { for arg in "$@"; do printf '<%s>' "$arg"; done; }; ${line}`], { cwd, env: shellEnv })).stdout
 
 const BRIEF = 'From Queue-tea:\n- Don\'t commit; say "done".\n$(touch pwned) `touch pwned` back\\slash'
 
@@ -46,10 +56,10 @@ describe('the line that opens Codex', () => {
   it('passes MCP configuration through the shell as literal arguments, even with quoted paths', async () => {
     const root = await realpath(await mkdtemp(join(tmpdir(), 'queue-tea-mcp-quote-')))
     try {
-      const config = codexConfigArgs({ command: `o'brien $(touch pwned)`, server: `${root}/a "quoted" server.cjs`, electron: true }, root)
-      const line = codexPasteLine(root, BRIEF, config)
+      const config = codexConfigArgs({ command: `o'brien $(touch pwned)`, server: `${shellFile(root)}/a "quoted" server.cjs`, electron: true }, shellFile(root))
+      const line = codexPasteLine(shellFile(root), BRIEF, config)
       expect(await codexArgs(line, root)).toBe(`<--sandbox><workspace-write><--ask-for-approval><on-request>${config.map(arg => `<${arg}>`).join('')}<${BRIEF}>`)
-      await expect(run('ls', [join(root, 'pwned')])).rejects.toThrow()
+      await expect(access(join(root, 'pwned'))).rejects.toThrow()
     } finally {
       await rm(root, { recursive: true, force: true })
     }
@@ -58,17 +68,17 @@ describe('the line that opens Codex', () => {
   it('reaches the folder and gives codex its guard, then the brief from the file whole, running nothing else', async () => {
     const root = await realpath(await mkdtemp(join(tmpdir(), 'queue-tea-codex-')))
     const folder = join(root, "o'brien $(touch pwned)")
-    const briefs = join(root, 'say "hi"')
+    const briefs = join(root, windows ? "say 'hi'" : 'say "hi"')
     await mkdir(folder)
     await mkdir(briefs)
     const file = join(briefs, 't-1.md')
     await writeFile(file, `${BRIEF}\n`)
     try {
-      const args = await codexArgs(codexLine(folder, file), root)
+      const args = await codexArgs(codexLine(shellFile(folder), shellFile(file)), root)
 
       expect(args).toBe(`<--sandbox><workspace-write><--ask-for-approval><on-request><${BRIEF}>`)
-      await expect(run('ls', [join(root, 'pwned')])).rejects.toThrow()
-      await expect(run('ls', [join(folder, 'pwned')])).rejects.toThrow()
+      await expect(access(join(root, 'pwned'))).rejects.toThrow()
+      await expect(access(join(folder, 'pwned'))).rejects.toThrow()
     } finally {
       await rm(root, { recursive: true, force: true })
     }
@@ -77,12 +87,12 @@ describe('the line that opens Codex', () => {
   it('to paste, carries the brief itself, quoted, and needs no file', async () => {
     const root = await realpath(await mkdtemp(join(tmpdir(), 'queue-tea-codex-')))
     try {
-      const line = codexPasteLine(root, BRIEF)
+      const line = codexPasteLine(shellFile(root), BRIEF)
 
       expect(line).not.toContain('$(cat')
       expect(line).toContain(`'From Queue-tea:\n- Don'\\''t commit;`)
       expect(await codexArgs(line, root)).toBe(`<--sandbox><workspace-write><--ask-for-approval><on-request><${BRIEF}>`)
-      await expect(run('ls', [join(root, 'pwned')])).rejects.toThrow()
+      await expect(access(join(root, 'pwned'))).rejects.toThrow()
     } finally {
       await rm(root, { recursive: true, force: true })
     }

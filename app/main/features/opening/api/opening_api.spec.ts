@@ -1,3 +1,4 @@
+import { shellEnv, shellFile, testShell, windows } from '../../../../tools/test_shell'
 import { execFile } from 'node:child_process'
 import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -38,8 +39,18 @@ beforeEach(async () => {
   bins = { usr: join(home, 'usr-bin'), brew: join(home, 'brew-bin'), local: join(home, '.local/bin') }
   logged.length = 0
   const log = createLogger('dev', line => logged.push(line))
+  const host = nodeHost(log, async () => ({ exitCode: 0, stdout: '', stderr: '' }))
+  if (windows) {
+    const run = host.run
+    host.run = (argv, cwd) => {
+      if (argv[0] === 'test' || argv[0] === 'chmod') {
+        return run([testShell, '-c', 'PATH=/usr/bin:/bin; "$@"', 'fixture', ...argv.map(shellFile)], cwd)
+      }
+      return run(argv, cwd)
+    }
+  }
   deps = {
-    host: nodeHost(log, async () => ({ exitCode: 0, stdout: '', stderr: '' })),
+    host,
     home,
     now: () => 0,
     log,
@@ -128,18 +139,24 @@ describe('installing the command', () => {
     await made()
 
     expect(data(await installCommand(deps))).toEqual({ path: join(bins.usr, 'queue-tea'), needsPath: false })
-    expect((await stat(join(bins.usr, 'queue-tea'))).mode & 0o111).toBe(0o111)
+    if (windows) expect(await run(testShell, ['-c', 'test -x "$1"', 'test', shellFile(join(bins.usr, 'queue-tea'))])).toBeDefined()
+    else expect((await stat(join(bins.usr, 'queue-tea'))).mode & 0o111).toBe(0o111)
     expect(await readFile(join(bins.usr, 'queue-tea'), 'utf8')).toBe(COMMAND_SCRIPT)
   })
 
   it('moves on from a folder it can\'t write to', async () => {
     await made()
-    await chmod(bins.usr, 0o555)
+    if (windows) {
+      // Windows ACLs do not implement Unix directory mode bits.
+      const run = deps.host.run
+      deps.host.run = async (argv, cwd) => argv[0] === 'test' && argv.includes(bins.usr)
+        ? { exitCode: 1, stdout: '', stderr: '' } : run(argv, cwd)
+    } else await chmod(bins.usr, 0o555)
 
     try {
       expect(data(await installCommand(deps)).path).toBe(join(bins.brew, 'queue-tea'))
     } finally {
-      await chmod(bins.usr, 0o755)
+      if (!windows) await chmod(bins.usr, 0o755)
     }
   })
 
@@ -193,7 +210,7 @@ describe('the command itself', () => {
   let opened: string
 
   // A real shell runs the real script; only `open` stands in.
-  const runIt = (args: string[], cwd = home) => run('/bin/sh', [script, ...args], { cwd, env: { ...process.env, PATH: `${join(home, 'fake-bin')}:/usr/bin:/bin` } })
+  const runIt = (args: string[], cwd = home) => run(testShell, [shellFile(script), ...args], { cwd, env: windows ? shellEnv : { ...process.env, PATH: `${join(home, 'fake-bin')}:/usr/bin:/bin` } })
   const openedLink = async () => (await readFile(opened, 'utf8')).trim()
 
   beforeEach(async () => {

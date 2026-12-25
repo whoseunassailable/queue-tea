@@ -4,7 +4,7 @@ import { access, copyFile, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Host } from '../../../../../hooks/core/host/host'
 import { emptyRecord, parseRecord as parseProjectRecord, recordPath } from '../../../../../hooks/shared/records/data/datasources/record_source'
@@ -17,7 +17,11 @@ import { transition } from '../../../../../hooks/features/teach/domain/services/
 import { checkRunLessons } from '../../../../../hooks/features/teach/domain/services/candidate'
 import { importEvidenceUseCase } from '../../../../../hooks/features/teach/domain/usecases/import_evidence'
 import {
+  BASELINE,
+  CANDIDATE,
   DONE_QUEST,
+  EXPERIMENT,
+  SEALED_SYNTHETIC_RECEIPT,
   EVIDENCE,
   KINDS,
   LESSON,
@@ -35,6 +39,8 @@ import {
 import { createLogger } from '../../../core/logger'
 import { nodeHost } from '../../../core/node_host'
 import { teachFolder } from '../domain/constants'
+import { pilotEvaluator, type LocalPilot } from './local_pilot'
+import { orchestrate, type Fixture } from './orchestrate'
 import { openTeachStore, type TeachStore } from './teach_store'
 
 // Real files in a disposable home. A test that needs a crash wraps the real
@@ -670,5 +676,384 @@ describe('immutable versions', () => {
   it('evidence with the same id but other content is stale', async () => {
     await save(open(), EV1)
     expect(await open().evidence.add(evidence(EV1.id, 'Other words.'))).toEqual({ ok: false, error: { code: 'stale', kind: 'evidence', id: EV1.id } })
+  })
+})
+
+describe('bounded experiments', () => {
+  const pin = async (run = SEALED_EXPERIMENT) => {
+    const store = open()
+    for (const record of [DRAFT, SEALED_BASELINE, SEALED_CANDIDATE, run]) await save(store, record)
+    must(await store.learning.put(REVIEWED, 'draft'))
+    must(await store.learning.put(must(transition(REVIEWED, 'admit')), 'reviewed'))
+  }
+  const fixture = (calls: string[]): Fixture => ({
+    mode: 'synthetic-text', tasks: ['one', 'two'],
+    trial: async ({ profile }) => {
+      calls.push(profile.id)
+      return { passed: profile.hash === SEALED_CANDIDATE.hash, output: 'ok', tokens: 1 }
+    },
+    stop: async () => 'stopped',
+  })
+  it('alternates the pinned profiles and rejects replay', async () => {
+    await pin()
+    const calls: string[] = []
+    const run = () => orchestrate(deps(real), SEALED_EXPERIMENT, fixture(calls))
+    expect((await run()).pairs.improved).toBe(2)
+    await expect(run()).rejects.toThrow()
+    const b = SEALED_BASELINE.id, c = SEALED_CANDIDATE.id
+    expect(calls).toEqual([b, c, c, b])
+  })
+
+  it.each(['cancel', 'timeout', 'exit', 'unconfirmed'] as const)('cleans up after %s', async event => {
+    const run = must(seal<'experiment'>({ ...EXPERIMENT, budget: { ...EXPERIMENT.budget, callMs: 20 } }))
+    await pin(run)
+    const controller = new AbortController()
+    let active = 0
+    const worker: Fixture = {
+      ...fixture([]),
+      trial: async ({ signal }) => {
+        active++
+        if (event === 'exit') throw new Error('exit')
+        if (event === 'cancel') controller.abort()
+        return new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('abort'))))
+      },
+      stop: async () => {
+        active--
+        return event === 'unconfirmed' ? 'unconfirmed' : 'stopped'
+      },
+    }
+    const result = orchestrate(deps(real), run, worker, { signal: controller.signal })
+    if (event === 'unconfirmed') {
+      await expect(result).rejects.toThrow('cleanup unconfirmed')
+      await expect(orchestrate(deps(real), run, fixture([]))).rejects.toThrow('checkpoint')
+      expect((await orchestrate(deps(real), run, fixture([]), { resume: true })).outcome).toBe('invalid')
+    } else expect((await result).pairs.invalid).toBe(2)
+    expect(active).toBe(0)
+    expect(await open().learning.get(REALM, 'experiment', run.id)).toMatchObject({
+      value: { state: event === 'cancel' ? 'cancelled' : 'interrupted' },
+    })
+    await expect(orchestrate(deps(real), run, worker, { resume: true })).rejects.toThrow()
+  })
+
+  it.each([2, 3, 4, 5, 6])('recovers after checkpoint write %i without replay', async crash => {
+    await pin()
+    const calls: string[] = []
+    let writes = 0
+    const host: Host = { ...real, move: async (from, to) => {
+      const moved = await real.move(from, to)
+      if (to.endsWith('/active.json') && ++writes === crash) throw new Error(DIED)
+      return moved
+    } }
+    await expect(orchestrate(deps(host), SEALED_EXPERIMENT, fixture(calls))).rejects.toThrow(DIED)
+    const resume = { resume: true }
+    await expect(orchestrate(deps(real), SEALED_EXPERIMENT, { ...fixture(calls), tasks: ['changed'] }, resume)).rejects.toThrow('mismatch')
+    const receipt = await orchestrate(deps(real), SEALED_EXPERIMENT, fixture(calls), resume)
+    expect(calls.length).toBe(crash === 2 ? 0 : crash === 4 ? 2 : 4)
+    expect(receipt.pairs.improved).toBe(calls.length / 2)
+    expect(receipt.pairs.invalid).toBe(2 - calls.length / 2)
+  })
+
+  it('reconciles an already saved receipt after exit', async () => {
+    await pin()
+    const calls: string[] = []
+    const host: Host = { ...real, remove: async path => {
+      if (path.endsWith('/active.json')) throw new Error(DIED)
+      return real.remove(path)
+    } }
+    await expect(orchestrate(deps(host), SEALED_EXPERIMENT, fixture(calls))).rejects.toThrow(DIED)
+    const before = await open().learning.get(REALM, 'receipt', SEALED_EXPERIMENT.id)
+    expect(before?.ok).toBe(true)
+    expect(await orchestrate(deps(real), SEALED_EXPERIMENT, fixture(calls), { resume: true })).toEqual(before?.ok && before.value)
+    expect(calls.length).toBe(4)
+  })
+
+  it('refuses overlapping jobs across Realms', async () => {
+    await pin()
+    const other = must(seal<'experiment'>({ ...EXPERIMENT, realm: OTHER_REALM }))
+    const worker = fixture([])
+    const trial = worker.trial
+    worker.trial = async request => {
+      await expect(orchestrate(deps(real), other, fixture([]))).rejects.toThrow('locked')
+      return trial(request)
+    }
+    expect((await orchestrate(deps(real), SEALED_EXPERIMENT, worker)).pairs.improved).toBe(2)
+  })
+
+  it.each(['inputBytes', 'outputBytes', 'contextTokens', 'outputTokens', 'totalMs'] as const)('bounds %s', async field => {
+    const run = must(seal<'experiment'>({ ...EXPERIMENT, budget: { ...EXPERIMENT.budget, [field]: 1 } }))
+    await pin(run)
+    let now = NOW
+    const worker = fixture([])
+    worker.tasks = ['x']
+    worker.trial = async () => {
+      now += 2
+      return { passed: true, output: '\u00e9', tokens: 2 }
+    }
+    expect((await orchestrate({ ...deps(real), now: () => now }, run, worker)).outcome).toBe('invalid')
+  })
+
+  it('rejects excess calls and accepts only a bound import without isolation', async () => {
+    await pin()
+    await expect(orchestrate(deps(real), SEALED_EXPERIMENT, {
+      ...fixture([]), tasks: Array.from({ length: 8 }, (_, i) => String(i)),
+    })).rejects.toThrow('budget')
+    const receipt = SEALED_SYNTHETIC_RECEIPT
+    const source = { mode: 'import' as const, origin: SEALED_EXPERIMENT.evaluator.origin, receipt }
+    await expect(orchestrate(deps(real), SEALED_EXPERIMENT, { ...source, origin: 'wrong' })).rejects.toThrow()
+    expect(await orchestrate(deps(real), SEALED_EXPERIMENT, source)).toEqual(receipt)
+  })
+
+  it.each(['cancel', 'timeout', 'exit'] as const)('waits for a native fixture process on %s', async event => {
+    const run = must(seal<'experiment'>({ ...EXPERIMENT, budget: { ...EXPERIMENT.budget, callMs: 500 } }))
+    await pin(run)
+    const controller = new AbortController()
+    let exited = false
+    let done: Promise<void>
+    const receipt = await orchestrate(deps(real), run, {
+      ...fixture([]),
+      trial: async () => {
+        const child = spawn(process.execPath, ['-e', event === 'exit' ? 'process.exit(1)' : 'setInterval(() => {}, 1000)'],
+          { env: {}, windowsHide: true, stdio: 'ignore' })
+        children.push(child)
+        done = once(child, 'exit').then(() => { exited = true })
+        if (event === 'cancel') controller.abort()
+        await done
+        throw new Error('worker exited')
+      },
+      stop: async () => {
+        if (!exited) children[0]!.kill()
+        await done
+        return 'stopped'
+      },
+    }, { signal: controller.signal })
+    expect(receipt.outcome).toBe('invalid')
+    expect(children).toHaveLength(1)
+    expect(exited).toBe(true)
+  })
+
+  it('keeps profile and budget snapshots stable between trials', async () => {
+    const run = structuredClone(SEALED_EXPERIMENT)
+    await pin(run)
+    const worker = fixture([])
+    const seen: string[] = []
+    worker.trial = async ({ profile, budget }) => {
+      seen.push(profile.model.name)
+      profile.model.name = 'changed'
+      run.candidate = run.baseline
+      budget.calls = 1
+      return { output: 'ok', tokens: 1, passed: true }
+    }
+    expect((await orchestrate(deps(real), run, worker)).pairs.tied).toBe(2)
+    expect(seen).toEqual(Array(4).fill(SEALED_BASELINE.model.name))
+  })
+})
+
+describe('isolated local pairs', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  async function setup(suite: string = pilotEvaluator.suite, calls = 4) {
+    const model = { name: 'llama3.2:latest', digest: 'a'.repeat(64), runtime: 'ollama:0.40.25', quantization: 'Q4_K_M' }
+    const base = must(seal<'profile'>({ ...BASELINE, model }))
+    const candidate = must(seal<'profile'>({ ...CANDIDATE, model }))
+    const run = must(seal<'experiment'>({
+      ...EXPERIMENT, baseline: base.hash, candidate: candidate.hash, seed: '42', evaluator: { ...pilotEvaluator, suite },
+      budget: { ...EXPERIMENT.budget, calls, contextTokens: 2048, outputTokens: 128 },
+    }))
+    const store = open()
+    for (const record of [DRAFT, base, candidate, run]) await save(store, record)
+    must(await store.learning.put(REVIEWED, 'draft'))
+    must(await store.learning.put(must(transition(REVIEWED, 'admit')), 'reviewed'))
+    const source: LocalPilot = {
+      mode: 'local-text', approval: { id: run.id, manifest: run.hash }, confirmIdle: async () => true,
+    }
+    const requests: { prompt: string; options: object }[] = []
+    const answers = ['wrong', 'BLUE', '9', '9']
+    const state = { cloudDisabled: true, digest: model.digest, tokens: 1, loaded: false, reason: 'stop' }
+    const fetch = vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith('/generate')) {
+        requests.push(JSON.parse(String(init.body)))
+        return Response.json({ model: model.name, done: true, done_reason: state.reason, passed: true,
+          response: answers.shift() ?? "wrong", eval_count: state.tokens, prompt_eval_count: 32 })
+      }
+      const routes: Record<string, unknown> = {
+        version: { version: '0.40.25' }, status: { cloud: { disabled: state.cloudDisabled } },
+        tags: { models: [{ name: model.name, digest: state.digest, capabilities: ['completion'],
+          details: { quantization_level: model.quantization } }] },
+        ps: { models: state.loaded ? [model] : [] },
+      }
+      return Response.json(routes[url.split('/').pop()!])
+    })
+    vi.stubGlobal('fetch', fetch)
+    return { source, run, requests, state, fetch }
+  }
+
+  it.each(['a', 'b'])('balances extension batch %s and records ten scores', async batch => {
+    const suite = 'local-text-native-v2-' + batch
+    const { run, source, requests } = await setup(suite, 10)
+    const receipt = await orchestrate(deps(real), run, source)
+    const report = JSON.parse(receipt.reason!)
+    expect(report.suite).toBe(suite)
+    expect(report.calls).toHaveLength(10)
+    expect(receipt.pairs.tied).toBe(5)
+    expect(requests.map(r => r.prompt.includes(DRAFT.text))).toEqual(
+      [false, true, true, false, false, true, true, false, false, true].map(value => batch === 'a' ? value : !value))
+  }, 20000)
+
+  it('runs ABBA with one lesson delta, independent scoring and no replay', async () => {
+    const { run, source, requests, fetch } = await setup()
+    const receipt = await orchestrate(deps(real), run, source)
+    expect(receipt.pairs).toEqual({ improved: 1, tied: 1, invalid: 0, regressed: 0 })
+    expect(receipt.outcome).toBe('inconclusive')
+    expect(receipt.reason).toContain('promptTokens')
+    expect(receipt.reason).not.toContain('BLUE')
+    expect(requests.map(r => r.prompt.includes(DRAFT.text))).toEqual([false, true, true, false])
+    for (const request of requests) expect(request).toMatchObject({
+      raw: false, stream: false, keep_alive: 0, options: { seed: 42, temperature: 0, num_ctx: 2048, num_predict: 128 },
+    })
+    expect(JSON.parse(receipt.reason!).suite).toBe('local-text-native-v2')
+    for (const request of requests) expect(request).not.toHaveProperty('template')
+    for (const [url, init] of fetch.mock.calls) {
+      expect(url).toMatch(/^http:\/\/127\.0\.0\.1:11435\/api\/(status|version|tags|ps|generate)$/)
+      expect(init.redirect).toBe('error')
+    }
+    await expect(orchestrate(deps(real), run, source)).rejects.toThrow('duplicate')
+    expect(requests).toHaveLength(4)
+  })
+
+  it('refuses a different approval or evaluator before network access', async () => {
+    const { run, source, fetch } = await setup()
+    const { hash: _hash, ...fields } = run
+    const raw = must(seal<'experiment'>({ ...fields, evaluator: { ...run.evaluator, suite: 'local-text-v1' } }))
+    await expect(orchestrate(deps(real), raw, { ...source,
+      approval: { id: raw.id, manifest: raw.hash } })).rejects.toThrow('Unapproved local pilot')
+    await expect(orchestrate(deps(real), run, { ...source, approval: { ...source.approval, id: 'other' } })).rejects.toThrow()
+    await expect(orchestrate(deps(real), SEALED_EXPERIMENT, { ...source,
+      approval: { id: SEALED_EXPERIMENT.id, manifest: SEALED_EXPERIMENT.hash } })).rejects.toThrow()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('aborts a generation and blocks replay until the owner verifies cleanup', async () => {
+    const { run, source, fetch } = await setup()
+    const controller = new AbortController()
+    const reply = fetch.getMockImplementation()!
+    let aborted = false
+    let confirmed = true
+    source.confirmIdle = async () => {
+      if (!confirmed) throw new Error('worker check unavailable')
+      return true
+    }
+    fetch.mockImplementation(async (url, init) => {
+      if (!url.endsWith('/generate')) return reply(url, init)
+      confirmed = false
+      return new Promise<Response>((_, reject) => {
+        init.signal!.addEventListener('abort', () => { aborted = true; reject(init.signal!.reason) })
+        controller.abort()
+      })
+    })
+    await expect(orchestrate(deps(real), run, source, { signal: controller.signal })).rejects.toThrow('cleanup unconfirmed')
+    expect(aborted).toBe(true)
+    await expect(orchestrate(deps(real), run, source)).rejects.toThrow('checkpoint')
+    confirmed = true
+    const recovered = await orchestrate(deps(real), run, source, { resume: true })
+    expect(recovered.outcome).toBe('invalid')
+    expect(recovered.reason).toContain('cancelled')
+    expect(fetch.mock.calls.filter(([url]) => url.endsWith('/generate'))).toHaveLength(1)
+  })
+
+  it('retains completed metrics and only runs the second pair after a crash', async () => {
+    const { run, source, requests } = await setup()
+    let writes = 0
+    const host: Host = { ...real, move: async (from, to) => {
+      const moved = await real.move(from, to)
+      if (to.endsWith('/active.json') && ++writes === 3) throw new Error(DIED)
+      return moved
+    } }
+    await expect(orchestrate(deps(host), run, source)).rejects.toThrow(DIED)
+    expect(requests).toHaveLength(2)
+    const receipt = await orchestrate(deps(real), run, source, { resume: true })
+    expect(requests).toHaveLength(4)
+    expect(JSON.parse(receipt.reason!).calls).toHaveLength(4)
+    expect(receipt.pairs).toEqual({ improved: 1, tied: 1, regressed: 0, invalid: 0 })
+  })
+
+  it('rejects a tag that changes during a call and discards its answer', async () => {
+    const { run, source, fetch, state, requests } = await setup()
+    const reply = fetch.getMockImplementation()!
+    fetch.mockImplementation(async (url, init) => {
+      if (url.endsWith('/generate')) state.digest = 'b'.repeat(64)
+      return reply(url, init)
+    })
+    const receipt = await orchestrate(deps(real), run, source)
+    expect(JSON.parse(receipt.reason!).calls).toHaveLength(0)
+    expect(JSON.parse(receipt.reason!).reason).toBe('Model pin changed after generation')
+    expect(receipt.pairs.invalid).toBe(2)
+    expect(requests).toHaveLength(1)
+  })
+
+  it('waits through a late worker after an initially idle sample', async () => {
+    const { run, source, requests, fetch } = await setup()
+    const reply = fetch.getMockImplementation()!
+    let samples = 0
+    source.confirmIdle = async () => requests.length !== 1 || ++samples !== 2
+    fetch.mockImplementation(async (url, init) => {
+      if (url.endsWith('/generate') && requests.length === 1 && samples < 5) throw new Error('unstable idle')
+      return reply(url, init)
+    })
+    expect((await orchestrate(deps(real), run, source)).pairs.invalid).toBe(0)
+    expect(requests).toHaveLength(4)
+  })
+
+  it('waits for both the worker and model to clear before another request', async () => {
+    const { run, source, fetch, requests, state } = await setup()
+    const reply = fetch.getMockImplementation()!
+    let ownerBusy = false
+    let observedLoad = false
+    source.confirmIdle = async () => {
+      if (!ownerBusy) return true
+      ownerBusy = false
+      return false
+    }
+    fetch.mockImplementation(async (url, init) => {
+      if (url.endsWith('/generate') && (state.loaded || ownerBusy)) throw new Error('overlap')
+      const result = await reply(url, init)
+      if (url.endsWith('/generate') && requests.length === 1) {
+        state.loaded = true
+        ownerBusy = true
+      } else if (url.endsWith('/ps') && state.loaded) {
+        observedLoad = true
+        state.loaded = false
+      }
+      return result
+    })
+    expect((await orchestrate(deps(real), run, source)).pairs.invalid).toBe(0)
+    expect(observedLoad).toBe(true)
+    expect(requests).toHaveLength(4)
+  })
+
+  it.each([
+    ['cloud', 'Cloud disablement unconfirmed'],
+    ['pin', 'Unverified model pin'],
+    ['tokens', 'Output token budget exceeded'],
+    ['length', 'Generation stopped at length limit'],
+    ['unknown', 'Unexpected completion reason'],
+  ])('invalidates %s and stops without retry', async (fault, reason) => {
+    const { run, source, state, requests } = await setup()
+    if (fault === 'cloud') state.cloudDisabled = false
+    if (fault === 'pin') state.digest = 'b'.repeat(64)
+    if (fault === 'tokens') state.tokens = 129
+    if (fault === 'length') state.reason = 'length'
+    if (fault === 'unknown') state.reason = 'untrusted server text'
+    const receipt = await orchestrate(deps(real), run, source)
+    expect(receipt.pairs.invalid).toBe(2)
+    const report = JSON.parse(receipt.reason!)
+    expect(report.reason).toBe(reason)
+    if (fault === 'length' || fault === 'unknown') {
+      expect(report.failedCall).toEqual({
+        arm: 'baseline', task: 0, tokens: 1, promptTokens: 32, completion: fault === 'length' ? 'length' : 'other',
+      })
+      expect(receipt.reason).not.toContain('untrusted server text')
+      expect(report.calls).toHaveLength(0)
+    }
+    expect(requests.length).toBe(fault === 'cloud' || fault === 'pin' ? 0 : 1)
   })
 })

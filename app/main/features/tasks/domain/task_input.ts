@@ -163,7 +163,7 @@ export const logPathOf = (value: unknown): string | null => {
   if (value === null || value === undefined) return null
   const path = typeof value === 'string' ? value.trim() : ''
   if (path === '') throw new Refusal(MESSAGES.logPathRequired)
-  if (path.endsWith('/') || /[\r\n\0]/.test(path)) throw new Refusal(MESSAGES.logPathBad)
+  if (/[\\/]$/.test(path) || /[\r\n\0]/.test(path)) throw new Refusal(MESSAGES.logPathBad)
 
   return path
 }

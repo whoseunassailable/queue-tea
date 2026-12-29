@@ -399,6 +399,7 @@ Codex runs without the mod, so its time comes from Codex's own session logs, `~/
 ## The docs log
 
 - **Where:** set per project in the record (`docsLogPath`). The first time a task is finished in a project, the band asks for it, suggesting `docs/task_log.md`.
+- **Staying in the project.** A path that would put the log outside the project's folder is refused, in the mod and the app alike (`logFileIn` in `hooks/features/tasks/domain/services/task_rules.ts`). A project on a Windows drive (`D:\`) or network share (`\\server\share`) takes Windows rules: either separator works and case is ignored. There a path is refused when `..` takes it out of the folder, when it has a colon past the drive (a drive-relative path such as `D:x.md`, or a stream), or when a name in it ends in a dot or a space, which Windows would trim, so the file written wouldn't be the file checked. The app's quest form and task input refuse a path ending in `/` or `\`, since that names a folder.
 - **Holds:** titles and numbers about the work only; never message text, never anything from a recording.
 - **Shape:** newest first, one heading per date. An example with made-up values:
 

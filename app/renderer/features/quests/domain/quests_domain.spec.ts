@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import type { BoardEntry } from '../../../../shared/engine_api'
+import { t } from '../../../l10n/en'
 import { quest } from '../../../test_support'
 import { isTyping, questKeyOf } from '../presentation/state_management/quest_keys'
 import { openRow, rowsOf, stepFrom } from './board'
-import { asksCriteriaMode, emptyQuestForm, partChoicesOf, partModeOf, questOf, sealError, sealOf, tickPart, titleError, validateQuest, withCriteriaMode, withQuestPart } from './quest_form'
+import { asksCriteriaMode, emptyQuestForm, logPathError, partChoicesOf, partModeOf, questOf, sealError, sealOf, tickPart, titleError, validateQuest, withCriteriaMode, withQuestPart } from './quest_form'
 
 const press = (key: string, over: Partial<KeyboardEvent> = {}) => ({ key, metaKey: false, ctrlKey: false, altKey: false, ...over })
 
@@ -110,6 +111,29 @@ describe('the Seal form', () => {
   it('says which', () => {
     expect(sealOf({ waitFor: 'x', reason: '' })).toEqual({ waitFor: 'x' })
     expect(sealOf({ waitFor: null, reason: ' Later ' })).toEqual({ reason: 'Later' })
+  })
+})
+
+describe('the task log path', () => {
+  it('takes the default path in a realm on a Windows drive', () => {
+    expect(logPathError('docs/task_log.md', 'D:\\p\\mine')).toBe(undefined)
+  })
+
+  it('refuses a folder written with a backslash, as with a slash', () => {
+    expect(logPathError('docs\\', 'D:\\p\\mine')).toBe(t.finish.pathBad)
+    expect(logPathError('docs/', 'D:\\p\\mine')).toBe(t.finish.pathBad)
+  })
+
+  it('refuses a Windows path into a parent folder', () => {
+    expect(logPathError('..\\x.md', 'D:\\p\\mine')).toBe(t.finish.pathOutside)
+  })
+
+  it('refuses a NUL character, as main does', () => {
+    expect(logPathError('docs/a\0b.md', 'D:\\p\\mine')).toBe(t.finish.pathBad)
+  })
+
+  it('takes the default path in a POSIX realm', () => {
+    expect(logPathError('docs/task_log.md', '/p/mine')).toBe(undefined)
   })
 })
 

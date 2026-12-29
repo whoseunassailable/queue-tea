@@ -143,7 +143,7 @@ export const sealOf = (form: SealForm): Seal => (form.waitFor !== null ? { waitF
 export const logPathError = (path: string, realmPath: string): string | undefined => {
   const trimmed = path.trim()
   if (trimmed === '') return t.finish.pathRequired
-  if (trimmed.endsWith('/') || /[\r\n]/.test(trimmed)) return t.finish.pathBad
+  if (/[\\/]$/.test(trimmed) || /[\r\n\0]/.test(trimmed)) return t.finish.pathBad
 
   return logFileIn(realmPath, trimmed) === null ? t.finish.pathOutside : undefined
 }

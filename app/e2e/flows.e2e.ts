@@ -221,7 +221,7 @@ test('with no session, Back to the board goes at once and keeps the branch', asy
   await page.keyboard.press('s')
   await expect(questHeading('Second quest')).toBeVisible()
   await noRequests()
-  await expect(page.getByText('No Claude Code session')).toBeVisible()
+  await expect(page.getByText('No Claude Code session', { exact: true })).toBeVisible()
   const { branch, startCommit } = await stored('two')
 
   await page.keyboard.press('b')

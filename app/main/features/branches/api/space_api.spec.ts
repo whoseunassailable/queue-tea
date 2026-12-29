@@ -18,6 +18,7 @@ import { startQuest } from '../../tasks/api/start_api'
 import { isUpdateRunning } from '../data/space_source'
 import { BRANCH_TEXT } from '../domain/constants'
 import { clearAfterMerge, freeFolderSpace, readFolderSpace, removeTaskFolder } from './space_api'
+import * as mac from '../../../core/platform/mac'
 
 // Real Git in a disposable folder: a project with two quest worktrees, each
 // holding build output beside things that must survive. Only git, rm and du
@@ -111,7 +112,7 @@ beforeEach(async () => {
     },
   }
   let ids = 0
-  d = { host, home, now: () => NOW, log, offsetMinutes: () => 60, newId: () => `q-${(ids += 1)}`, terminal: async () => 'terminal', copy: () => {} }
+  d = { host, home, now: () => NOW, log, offsetMinutes: () => 60, newId: () => `q-${(ids += 1)}`, terminal: async () => 'terminal', launcher: mac, copy: () => {} }
 })
 afterEach(() => rm(home, { recursive: true, force: true }))
 

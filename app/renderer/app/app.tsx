@@ -471,7 +471,7 @@ export const App = ({ workspace, engine }: { workspace: Workspace; engine: Engin
   const classes = ['rm', `t-${skyOf(state.settings.sky, hour)}`, state.won === null ? moodOf(session) : 'm-cheer', isPetted ? 'pet' : '', state.settings.isCalm ? 'calm' : '', isSideOpen ? 'side-open' : ''].filter(c => c !== '')
 
   return (
-    <div class={classes.join(' ')} style={{ '--title-bar': `${TITLE_BAR_PX}px` }} data-testid="root">
+    <div class={classes.join(' ')} style={{ '--title-bar': engine.onMac ? `${TITLE_BAR_PX}px` : 'var(--space-3)' }} data-testid="root">
       <Sky />
       <Sidebar engine={engine} projects={state.projects} selected={state.selected} detected={state.detected} route={route} onPick={pickRealm} onOpenFolder={() => void openFolder()} />
       <div class="main">

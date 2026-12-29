@@ -460,6 +460,9 @@ export type HelperJob = {
 }
 
 export type EngineApi = {
+  // The Mac draws its own title strip, with the traffic lights; elsewhere the
+  // window's standard frame has the title bar.
+  onMac: boolean
   readAppUpdate: () => Promise<Reply<import('./update').AppUpdate>>
   applyAppUpdate: () => Promise<Reply<import('./update').AppUpdate>>
   listProjects: () => Promise<Reply<ProjectRow[]>>

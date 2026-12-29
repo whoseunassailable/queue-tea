@@ -17,6 +17,7 @@ import { makeTask } from './fixtures'
 import { readLive, setTimeBudget, switchBranch } from './live_api'
 import type { TasksDeps } from './scope'
 import { setPriority } from './tasks_api'
+import * as mac from '../../../core/platform/mac'
 
 const KEY = 'live-abc123'
 const NOW = Date.parse('2026-10-27T17:50:00Z')
@@ -54,7 +55,7 @@ beforeEach(async () => {
   await git('commit', '-m', 'first')
   await git('branch', 'task/mine')
   const log = createLogger('dev', () => {})
-  deps = { host: nodeHost(log, async () => ({ exitCode: 0, stdout: '', stderr: '' })), home, now: () => NOW, log, offsetMinutes: () => 60, newId: () => 'q-1', terminal: async () => 'terminal', copy: () => {} }
+  deps = { host: nodeHost(log, async () => ({ exitCode: 0, stdout: '', stderr: '' })), home, now: () => NOW, log, offsetMinutes: () => 60, newId: () => 'q-1', terminal: async () => 'terminal', launcher: mac, copy: () => {} }
 })
 
 afterEach(() => rm(home, { recursive: true, force: true }))

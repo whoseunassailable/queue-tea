@@ -291,6 +291,7 @@ export const MESSAGES = {
 export const UPDATE_TEXT = {
   startFailed: "The push succeeded, but the update couldn't start. Check the app log, then retry.",
   failed: "Couldn't read or apply the app update. Try again.",
+  lookFailed: "Couldn't check main for updates. Trying again shortly; the app log has the details.",
   ready: (version: string) => `Queue-tea ${version} is installed`,
   detail: "It's a big update, so Queue-tea restarts to use it. Your quests are saved, and sessions in Terminal keep running. Choose Later and it restarts on its own the next time you step away.",
   restartNow: 'Restart now',

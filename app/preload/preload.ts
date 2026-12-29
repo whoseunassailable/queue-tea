@@ -5,6 +5,7 @@ import type { EngineApi } from '../shared/engine_api'
 
 // The window reaches main through this one object and nothing else.
 const engine: EngineApi = {
+  onMac: process.platform === 'darwin',
   readAppUpdate: () => ipcRenderer.invoke(CHANNELS.readAppUpdate),
   applyAppUpdate: () => ipcRenderer.invoke(CHANNELS.applyAppUpdate),
   listProjects: () => ipcRenderer.invoke(CHANNELS.listProjects),

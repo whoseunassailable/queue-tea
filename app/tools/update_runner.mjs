@@ -35,6 +35,18 @@ const isQueueTea = async (repo, commit) => {
   const pkg = JSON.parse(await git(repo, 'show', `${commit}:app/package.json`))
   return pkg.name === 'queue-tea-app' && pkg.productName === 'Queue-tea' ? pkg : null
 }
+// The source checkout's integration branch when it descends from the running
+// build: a main pulled or merged here, which no push announced.
+export const availableUpdate = async (repository, running) => {
+  const repo = (await git(repository, 'worktree', 'list', '--porcelain')).split('\n').find(line => line.startsWith('worktree '))?.slice(9)
+  if (!repo || !OID.test(running ?? '')) return null
+  const branch = await integrationOf(repo)
+  const commit = await git(repo, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`).catch(() => '')
+  if (!OID.test(commit) || commit === running) return null
+  try { await git(repo, 'merge-base', '--is-ancestor', running, commit) } catch { return null } // rewritten history, or a build main never had
+  const pkg = await isQueueTea(repo, commit).catch(() => null) // no app/package.json at that commit
+  return pkg ? { repo, remote: 'local', branch, commit, version: String(pkg.version) } : null
+}
 export const publishedSource = async request => {
   if (!request || !OID.test(request.commit ?? '') || typeof request.repo !== 'string' || typeof request.remote !== 'string') throw new Error('No acknowledged push is available.')
   const integration = await integrationOf(request.repo)

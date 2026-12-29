@@ -13,6 +13,7 @@ import { nodeHost } from '../../../core/node_host'
 import { makeTask } from '../../tasks/api/fixtures'
 import type { TasksDeps } from '../../tasks/api/scope'
 import { readMana } from './mana_api'
+import * as mac from '../../../core/platform/mac'
 
 const HERE = 'here-abc123'
 const THERE = 'there-def456'
@@ -41,7 +42,7 @@ beforeEach(async () => {
   await seed(HERE, 'here', { tasks: [makeTask({ id: 'now', title: 'The boss', state: 'current', priority: 'urgent', minutesByDay: { [TODAY]: 20 } })], unassignedMinutesByDay: { [TODAY]: 10 } })
   await seed(THERE, 'there', { unassignedMinutesByDay: { [TODAY]: 30 } })
   const log = createLogger('dev', () => {})
-  deps = { host: nodeHost(log, async () => ({ exitCode: 0, stdout: '', stderr: '' })), home, now: () => NOW, log, offsetMinutes: () => 60, newId: () => 'q-1', terminal: async () => 'terminal', copy: () => {} }
+  deps = { host: nodeHost(log, async () => ({ exitCode: 0, stdout: '', stderr: '' })), home, now: () => NOW, log, offsetMinutes: () => 60, newId: () => 'q-1', terminal: async () => 'terminal', launcher: mac, copy: () => {} }
 })
 
 afterEach(() => rm(home, { recursive: true, force: true }))

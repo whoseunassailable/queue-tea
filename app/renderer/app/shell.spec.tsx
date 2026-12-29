@@ -441,6 +441,12 @@ describe('the title strip', () => {
     expect(screen.getByTestId('root').style.getPropertyValue('--title-bar')).toBe(`${TITLE_BAR_PX}px`)
   })
 
+  it('is only the 12 px gutter of the other edges off the Mac, where the window frame has its own title bar', async () => {
+    await open('/home', BOARD, { onMac: false })
+
+    expect(screen.getByTestId('root').style.getPropertyValue('--title-bar')).toBe('var(--space-3)')
+  })
+
   it('comes after the panels, so nothing scrolled up behind it takes its drag away, and before a dialog, which stays pressable over it', async () => {
     await open('/home')
     await act(() => void fireEvent.click(screen.getByRole('button', { name: t.actions.newQuest })))

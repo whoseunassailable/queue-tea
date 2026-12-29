@@ -20,6 +20,7 @@ import type { BranchDeps } from './branch_api'
 import { commitBranchFiles } from './commit_api'
 import { runMergeChecks, cancelMergeChecks } from './checks_api'
 import { pushMerge, readPush } from './push_api'
+import * as mac from '../../../core/platform/mac'
 
 // Opt-in because these tests execute real commits/merges and a local-only
 // push. Every repository, worktree, record and remote is under our temp root.
@@ -51,7 +52,7 @@ integration('user-approved branch workflow in disposable repositories', () => {
     await git(repo, 'worktree', 'add', '-b', 'task/one', taskPath, 'main')
     await taskCommit('feature.txt', 'feature\n')
     const log = createLogger('dev', () => {})
-    d = { host: nodeHost(log, async () => ({ exitCode: 0, stdout: '', stderr: '' })), home: folder, now: () => Date.now(), log, offsetMinutes: () => 0, newId: () => 'test', terminal: async () => 'terminal', copy: () => {}, userGit: nodeUserGit(log) }
+    d = { host: nodeHost(log, async () => ({ exitCode: 0, stdout: '', stderr: '' })), home: folder, now: () => Date.now(), log, offsetMinutes: () => 0, newId: () => 'test', terminal: async () => 'terminal', launcher: mac, copy: () => {}, userGit: nodeUserGit(log) }
     const record = { ...emptyRecord('demo', repo), version: 2, tasks: [makeTask({ id: 'one', state: 'current', branch: 'task/one', baseBranch: 'main', startCommit, worktreePath: taskPath })] }
     await mkdir(join(folder, '.queue-tea/projects'), { recursive: true })
     await writeFile(join(folder, `.queue-tea/projects/${KEY}.json`), JSON.stringify(record))

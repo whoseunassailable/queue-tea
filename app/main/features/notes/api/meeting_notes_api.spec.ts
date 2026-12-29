@@ -14,6 +14,7 @@ import { MESSAGES } from '../../../core/messages'
 import { nodeHost } from '../../../core/node_host'
 import { notesApi } from './notes_api'
 import type { NotesDeps } from './notes_api'
+import * as mac from '../../../core/platform/mac'
 
 const KEY = 'demo-abc123'
 const NOW = Date.parse('2026-11-25T12:00:00Z')
@@ -43,7 +44,7 @@ const only = (view: NotesView, id: string) => view.notes.find(n => n.id === id)!
 const makeApi = () => {
   const log = createLogger('dev', () => {})
   const host = nodeHost(log, async () => ({ exitCode: 0, stdout: '', stderr: '' }))
-  const deps: NotesDeps = { host, home, now: () => NOW, offsetMinutes: () => -360, log, newId: () => `t-${(ids += 1)}`, newNoteId: () => `n-${(ids += 1)}`, terminal: async () => 'terminal', copy: () => {}, prepareCodex: async () => [], reveal: () => {} }
+  const deps: NotesDeps = { host, home, now: () => NOW, offsetMinutes: () => -360, log, newId: () => `t-${(ids += 1)}`, newNoteId: () => `n-${(ids += 1)}`, terminal: async () => 'terminal', launcher: mac, copy: () => {}, prepareCodex: async () => [], reveal: () => {} }
 
   return notesApi(deps)
 }

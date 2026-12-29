@@ -4,9 +4,14 @@ import { describe, expect, it, vi } from 'vitest'
 import type { MenuItem } from '../../shared/engine_api'
 import { appMenu } from './app_menu'
 
-const menu = (isDev = false, send: (item: MenuItem) => void = () => {}) => appMenu('Queue-tea', isDev, send)
+const menu = (isDev = false, send: (item: MenuItem) => void = () => {}) => appMenu('Queue-tea', isDev, true, send)
 
-const items = (label: string, template = menu()): MenuItemConstructorOptions[] => (template.find(top => top.label === label)?.submenu ?? []) as MenuItemConstructorOptions[]
+const offMac = (send: (item: MenuItem) => void = () => {}) => appMenu('Queue-tea', false, false, send)
+
+const items = (label: string, template = menu()): MenuItemConstructorOptions[] => (template.find(top => (top.label ?? top.role) === label)?.submenu ?? []) as MenuItemConstructorOptions[]
+// A menu as its words: a label, else the role Electron fills in, and '-' for a line.
+const shape = (list: MenuItemConstructorOptions[]) => list.map(item => (item.type === 'separator' ? '-' : (item.label ?? item.role)))
+const everyItem = (template: MenuItemConstructorOptions[]) => template.flatMap(top => [top, ...((top.submenu as MenuItemConstructorOptions[] | undefined) ?? [])])
 const named = (top: string, label: string, template = menu()) => items(top, template).find(item => item.label === label)
 const click = (item: MenuItemConstructorOptions | undefined) => (item?.click as (() => void) | undefined)?.()
 
@@ -92,5 +97,71 @@ describe('the menu bar', () => {
   it('leaves Reload and the developer tools out of a real build', () => {
     expect(items('View', menu(false)).some(item => item.role === 'toggleDevTools')).toBe(false)
     expect(items('View', menu(true)).some(item => item.role === 'toggleDevTools')).toBe(true)
+  })
+})
+
+describe('the menu bar on the Mac', () => {
+  it('keeps the app menu, File and Help as they were', () => {
+    expect(shape(items('Queue-tea'))).toEqual(['about', '-', 'Settings…', 'Install command line tool…', '-', 'hide', 'hideOthers', 'unhide', '-', 'quit'])
+    expect(shape(items('File'))).toEqual(['New quest', 'New note', 'Open folder…', '-', 'Show record in Finder'])
+    expect(shape(items('help'))).toEqual(['Keys and commands'])
+  })
+
+  it('installs the command line tool from the app menu', () => {
+    const send = vi.fn()
+
+    click(named('Queue-tea', 'Install command line tool…', menu(false, send)))
+
+    expect(send).toHaveBeenCalledWith({ kind: 'installCommand' })
+  })
+})
+
+describe('the menu bar off the Mac', () => {
+  it('has no app-name menu, so File comes first', () => {
+    expect(offMac().map(top => top.label ?? top.role)).toEqual(['File', 'Edit', 'Quest', 'View', 'windowMenu', 'help'])
+  })
+
+  it('ends File with Settings… and Quit, which Electron calls Exit on Windows, and names File Explorer for the record', () => {
+    expect(shape(items('File', offMac()))).toEqual(['New quest', 'New note', 'Open folder…', '-', 'Show record in File Explorer', '-', 'Settings…', '-', 'quit'])
+  })
+
+  it('ends Help with About', () => {
+    expect(shape(items('help', offMac()))).toEqual(['Keys and commands', '-', 'about'])
+  })
+
+  it('has no Hide, Hide Others, Show All, Finder or command line tool anywhere, and no item installs the command', () => {
+    const send = vi.fn()
+    const all = everyItem(offMac(send))
+
+    expect(all.filter(item => item.role === 'hide' || item.role === 'hideOthers' || item.role === 'unhide')).toEqual([])
+    expect(all.map(item => item.label ?? '').filter(label => /command line tool|Finder/.test(label))).toEqual([])
+    for (const item of all) click(item)
+    expect(send).not.toHaveBeenCalledWith({ kind: 'installCommand' })
+  })
+
+  it('shows the record through the window, as on the Mac', () => {
+    const send = vi.fn()
+
+    click(named('File', 'Show record in File Explorer', offMac(send)))
+
+    expect(send).toHaveBeenCalledWith({ kind: 'showRecord' })
+  })
+
+  it('keeps Edit, Quest and View with the same items and keys as on the Mac', () => {
+    const keys = (template: MenuItemConstructorOptions[], top: string) => items(top, template).map(item => [item.label ?? item.role ?? item.type, item.accelerator])
+
+    for (const top of ['Edit', 'Quest', 'View']) expect(keys(offMac(), top), top).toEqual(keys(menu(), top))
+  })
+})
+
+describe('Settings…', () => {
+  it.each([['on the Mac', true], ['off the Mac', false]])('%s, has CmdOrCtrl+, and sends , as a command', (_where, isMac) => {
+    const send = vi.fn()
+    const settings = everyItem(appMenu('Queue-tea', false, isMac, send)).filter(item => item.label === 'Settings…')
+
+    expect(settings).toHaveLength(1)
+    expect(settings[0]!.accelerator).toBe('CmdOrCtrl+,')
+    click(settings[0])
+    expect(send).toHaveBeenCalledWith({ kind: 'key', key: ',', isMeta: true })
   })
 })

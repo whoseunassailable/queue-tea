@@ -13,6 +13,7 @@ import { nodeHost } from '../../../core/node_host'
 import { putBackNow, putBackQuest } from './back_api'
 import { makeTask } from './fixtures'
 import type { TasksDeps } from './scope'
+import * as mac from '../../../core/platform/mac'
 
 const KEY = 'demo-abc123'
 const NOW = Date.parse('2026-10-27T17:50:00Z')
@@ -47,7 +48,7 @@ beforeEach(async () => {
   file = join(home, '.queue-tea/projects', `${KEY}.json`)
   await mkdir(join(home, '.queue-tea/projects'), { recursive: true })
   const log = createLogger('dev', () => {})
-  deps = { host: nodeHost(log, async () => ({ exitCode: 0, stdout: '', stderr: '' })), home, now: () => NOW, log, offsetMinutes: () => 60, newId: () => 'q-1', terminal: async () => 'terminal', copy: () => {} }
+  deps = { host: nodeHost(log, async () => ({ exitCode: 0, stdout: '', stderr: '' })), home, now: () => NOW, log, offsetMinutes: () => 60, newId: () => 'q-1', terminal: async () => 'terminal', launcher: mac, copy: () => {} }
 })
 
 afterEach(() => rm(home, { recursive: true, force: true }))

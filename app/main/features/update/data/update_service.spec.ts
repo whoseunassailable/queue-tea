@@ -1,14 +1,21 @@
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { updateService } from './update_service'
-import { readUpdate, queuePublished } from '../../../../tools/update_runner.mjs'
+import { availableUpdate, readUpdate, queuePublished } from '../../../../tools/update_runner.mjs'
 import { createLogger } from '../../../core/logger'
+import { UPDATE_TEXT } from '../../../core/messages'
 
-vi.mock('../../../../tools/update_runner.mjs', () => ({ readUpdate: vi.fn(async () => null), queuePublished: vi.fn(async () => true), updateFolder: () => '/unused' }))
-beforeEach(() => vi.mocked(readUpdate).mockReset().mockResolvedValue(null))
-const setup = (busy = false, enabled = true) => {
+vi.mock('../../../../tools/update_runner.mjs', () => ({ readUpdate: vi.fn(async () => null), queuePublished: vi.fn(async () => true), availableUpdate: vi.fn(async () => null), updateFolder: () => '/unused' }))
+beforeEach(() => {
+  vi.mocked(readUpdate).mockReset().mockResolvedValue(null)
+  vi.mocked(availableUpdate).mockReset().mockResolvedValue(null)
+  vi.mocked(queuePublished).mockClear()
+})
+let logged: string[] = []
+const setup = (busy = false, enabled = true, over: Partial<Parameters<typeof updateService>[0]> = {}) => {
   const restart = vi.fn(async () => {})
-  const service = updateService({ running: { version: '1.5.2', commit: 'a'.repeat(40) }, repository: '/repo/.git', enabled, tools: '/trusted/tools', isBusy: async () => busy,
-    installed: async () => ({ version: '1.5.2', commit: 'b'.repeat(40) }), restart, log: createLogger('dev', () => {}) })
+  logged = []
+  const service = updateService({ running: { version: '1.5.2', commit: 'a'.repeat(40) }, repository: '/repo/.git', enabled, offersPulledMain: false, tools: '/trusted/tools', isBusy: async () => busy,
+    installed: async () => ({ version: '1.5.2', commit: 'b'.repeat(40) }), restart, log: createLogger('dev', line => void logged.push(line)), ...over })
   return { service, restart }
 }
 it('reports a Windows installer as staged until the new app is running', async () => {
@@ -58,4 +65,130 @@ it('keeps stage/development and unrelated repository state away from production 
   await disabled.service.published('/repo', 'origin', 'main', 'c'.repeat(40)); expect(queuePublished).not.toHaveBeenCalled()
   vi.mocked(readUpdate).mockResolvedValue({ repository: '/other/.git', phase: 'failed', commit: 'b'.repeat(40), detail: null })
   expect((await setup().service.read()).state.phase).toBe('idle')
+})
+
+// Windows also offers a main pulled into the source checkout that no push announced.
+describe('a newer main in the source checkout', () => {
+  const MAIN = 'c'.repeat(40)
+  const pulled = { repo: '/repo', remote: 'local', branch: 'main', commit: MAIN, version: '1.6.0' }
+  const onWindows = (over: Partial<Parameters<typeof updateService>[0]> = {}) => setup(false, true, { offersPulledMain: true, installed: async () => null, ...over })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('is never looked for where pulled mains are not offered, as on the Mac, or with updates off', async () => {
+    vi.mocked(availableUpdate).mockResolvedValue(pulled)
+
+    expect((await setup().service.read()).available).toBeNull()
+    expect((await setup(false, false, { offersPulledMain: true }).service.read()).available).toBeNull()
+    expect(availableUpdate).not.toHaveBeenCalled()
+  })
+
+  it('is offered when main has moved past the running build', async () => {
+    vi.mocked(availableUpdate).mockResolvedValue(pulled)
+
+    expect(await onWindows().service.read()).toMatchObject({ available: { version: '1.6.0', commit: MAIN }, state: { phase: 'idle' }, canRetry: false })
+    expect(availableUpdate).toHaveBeenCalledWith('/repo/.git', 'a'.repeat(40))
+  })
+
+  it('is not offered once it is installed', async () => {
+    vi.mocked(availableUpdate).mockResolvedValue(pulled)
+
+    expect((await onWindows({ installed: async () => ({ version: '1.6.0', commit: MAIN }) }).service.read()).available).toBeNull()
+  })
+
+  it('is not offered when the saved build is that main, so its failure is retried', async () => {
+    vi.mocked(availableUpdate).mockResolvedValue(pulled)
+    vi.mocked(readUpdate).mockResolvedValue({ repository: '/repo/.git', phase: 'failed', commit: MAIN, detail: null })
+
+    expect(await onWindows().service.read()).toMatchObject({ available: null, state: { phase: 'failed' }, canRetry: true })
+  })
+
+  it('is not offered while another build is under way', async () => {
+    vi.mocked(availableUpdate).mockResolvedValue(pulled)
+    for (const phase of ['queued', 'checking', 'building', 'verifying', 'installing'] as const) {
+      vi.mocked(readUpdate).mockResolvedValue({ repository: '/repo/.git', phase, commit: 'd'.repeat(40), detail: null })
+
+      expect((await onWindows().service.read()).available, phase).toBeNull()
+    }
+  })
+
+  it('supersedes a failed build: the line is idle, with no retry, and Update builds main', async () => {
+    vi.mocked(availableUpdate).mockResolvedValue(pulled)
+    vi.mocked(readUpdate).mockResolvedValue({ repository: '/repo/.git', phase: 'failed', commit: 'd'.repeat(40), detail: 'Update failed.' })
+    const { service } = onWindows()
+
+    expect(await service.read()).toMatchObject({ available: { version: '1.6.0', commit: MAIN }, state: { phase: 'idle', commit: null, detail: null }, canRetry: false })
+    await service.apply()
+    expect(queuePublished).toHaveBeenCalledOnce()
+    expect(queuePublished).toHaveBeenCalledWith({ repo: '/repo', remote: 'local', branch: 'main', commit: MAIN }, { repository: '/repo/.git', tools: '/trusted/tools', retry: false })
+  })
+
+  it('is queued when Update is pressed', async () => {
+    vi.mocked(availableUpdate).mockResolvedValue(pulled)
+    const { service, restart } = onWindows()
+
+    await service.apply()
+
+    expect(restart).not.toHaveBeenCalled()
+    expect(queuePublished).toHaveBeenCalledWith({ repo: '/repo', remote: 'local', branch: 'main', commit: MAIN }, { repository: '/repo/.git', tools: '/trusted/tools', retry: false })
+  })
+
+  it('waits behind a restart into a build that is ready', async () => {
+    vi.mocked(availableUpdate).mockResolvedValue(pulled)
+    const { service, restart } = onWindows({ installed: async () => ({ version: '1.5.2', commit: 'b'.repeat(40) }) })
+
+    expect((await service.read()).available).toMatchObject({ commit: MAIN })
+    await service.apply()
+
+    expect(restart).toHaveBeenCalledOnce()
+    expect(queuePublished).not.toHaveBeenCalled()
+  })
+
+  it('waits behind a retry of a push that failed to start at that same commit', async () => {
+    vi.mocked(availableUpdate).mockResolvedValue(pulled)
+    vi.mocked(queuePublished).mockRejectedValueOnce(new Error('State directory unavailable'))
+    const { service } = onWindows()
+    await service.published('/repo', 'origin', 'main', MAIN)
+
+    expect(await service.read()).toMatchObject({ available: null, canRetry: true })
+    await service.apply()
+
+    expect(queuePublished).toHaveBeenLastCalledWith({ repo: '/repo', remote: 'origin', branch: 'main', commit: MAIN }, { repository: '/repo/.git', tools: '/trusted/tools', retry: true })
+  })
+
+  it('a look that fails is logged once a streak, offers nothing, and says so on the idle line', async () => {
+    let now = 1_000_000
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    vi.mocked(availableUpdate).mockRejectedValue(new Error('git is missing'))
+    const { service } = onWindows()
+    const failures = () => logged.filter(line => line.includes('looking for a newer main failed')).length
+
+    expect(await service.read()).toMatchObject({ available: null, state: { phase: 'idle', detail: UPDATE_TEXT.lookFailed } })
+    now += 15_000
+    await service.read()
+    expect(availableUpdate).toHaveBeenCalledTimes(2)
+    expect(failures()).toBe(1)
+    expect(logged.join('')).toContain('git is missing')
+
+    vi.mocked(availableUpdate).mockResolvedValueOnce(null)
+    now += 15_000
+    expect((await service.read()).state.detail).toBeNull()
+    now += 15_000
+    await service.read()
+    expect(failures()).toBe(2)
+  })
+
+  it('is looked for once in 15 seconds, however often the control reads', async () => {
+    let now = 1_000_000
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    vi.mocked(availableUpdate).mockResolvedValue(pulled)
+    const { service } = onWindows()
+
+    await service.read()
+    now += 14_999
+    expect((await service.read()).available).toMatchObject({ commit: MAIN })
+    expect(availableUpdate).toHaveBeenCalledOnce()
+    now += 1
+    await service.read()
+    expect(availableUpdate).toHaveBeenCalledTimes(2)
+  })
 })

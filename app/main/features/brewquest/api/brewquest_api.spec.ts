@@ -15,6 +15,7 @@ import { nodeHost } from '../../../core/node_host'
 import type { ProcessRequest, ProcessResult, streamProcess } from '../../../core/stream_process'
 import { makeTask } from '../../tasks/api/fixtures'
 import { BREW_REFUSED_TOOLS, brewquestApi } from './brewquest_api'
+import * as mac from '../../../core/platform/mac'
 
 const KEY = 'demo-abc123'
 const NOW = Date.parse('2026-11-07T12:00:00Z')
@@ -82,6 +83,7 @@ beforeEach(async () => {
     offsetMinutes: () => 60,
     newId: () => 't-new',
     terminal: async () => 'terminal',
+    launcher: mac,
     copy: () => {},
     stream,
     newDraftId: () => `d-test000${(drafts += 1)}`,

@@ -14,6 +14,7 @@ import { createLogger } from '../../../core/logger'
 import { MESSAGES } from '../../../core/messages'
 import { nodeHost } from '../../../core/node_host'
 import { designsApi } from './designs_api'
+import * as mac from '../../../core/platform/mac'
 
 const KEY = 'gait-abc123'
 const NOW = Date.parse('2026-11-05T12:00:00Z')
@@ -143,6 +144,7 @@ beforeEach(async () => {
     offsetMinutes: () => 60,
     newId: () => 'q-1',
     terminal: async () => 'terminal',
+    launcher: mac,
     copy: () => {},
     reveal,
     listFolders: async dir => {

@@ -16,6 +16,7 @@ import { nodeHost } from '../../../core/node_host'
 import type { ProcessRequest, ProcessResult, streamProcess } from '../../../core/stream_process'
 import { makeTask } from '../../tasks/api/fixtures'
 import { TEACIDE_REFUSED_TOOLS, teacideApi } from './teacide_api'
+import * as mac from '../../../core/platform/mac'
 
 const KEY = 'demo-abc123'
 const NOW = Date.parse('2026-12-01T10:00:00Z')
@@ -89,6 +90,7 @@ beforeEach(async () => {
     offsetMinutes: () => 0,
     newId: () => 't-new',
     terminal: async () => 'terminal',
+    launcher: mac,
     copy: () => {},
     stream,
     // The vault's own import, in small: kept once by content.

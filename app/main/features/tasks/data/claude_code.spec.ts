@@ -7,6 +7,8 @@ import { createLogger } from '../../../core/logger'
 import { codexLine, codexPasteLine } from '../../../core/platform/mac'
 import { focusCodex, openClaudeCode, openCodex, openSessionOf } from './claude_code'
 import type { ClaudeDeps, OpenSession } from './claude_code'
+import * as mac from '../../../core/platform/mac'
+import * as windows from '../../../core/platform/windows'
 
 let ran: string[][]
 let exitCode: number
@@ -24,6 +26,7 @@ const deps = (terminal: TerminalChoice = 'terminal', over: Partial<ClaudeDeps> =
   } as unknown as Host,
   home: '/home',
   terminal: async () => terminal,
+  launcher: mac,
   copy: text => void copied.push(text),
   log: createLogger('dev', line => void logged.push(line)),
   ...over,
@@ -235,6 +238,46 @@ describe('opening Codex', () => {
     const handover = await openCodex(deps('iterm', { host }), '/p/demo', 't-1', 'Task: A')
 
     expect(handover).toEqual({ kind: 'failed', terminal: 'iterm', command: codexLine('/p/demo', BRIEF_FILE) })
+  })
+})
+
+describe('on Windows', () => {
+  const REALM = 'D:\\p\\demo'
+  const onWindows = (terminal: TerminalChoice = 'terminal', over: Partial<ClaudeDeps> = {}) => deps(terminal, { launcher: windows, ...over })
+
+  it('a new Claude session opens a PowerShell window on claude in the realm', async () => {
+    const handover = await openClaudeCode(onWindows(), REALM, null)
+
+    expect(handover).toEqual({ kind: 'opened', terminal: 'terminal' })
+    expect(ran).toEqual([windows.openLineArgv('terminal', REALM, windows.claudeLine(REALM))])
+    expect(ran[0]![0]).toBe('powershell.exe')
+  })
+
+  it('a window that prints missing is notFound, and starts no second session', async () => {
+    stdout = 'missing\r\n'
+    const handover = await openClaudeCode(onWindows(), REALM, SESSION)
+
+    expect(handover).toEqual({ kind: 'notFound', terminal: 'terminal' })
+    expect(ran).toEqual([windows.bringForwardArgv('terminal', REALM)])
+    expect(copied).toEqual([])
+  })
+
+  it('VS Code opens the realm and copies claude, which has to be pasted', async () => {
+    await openClaudeCode(onWindows('vscode'), REALM, null)
+
+    expect(ran).toEqual([windows.openLineArgv('vscode', REALM, windows.claudeLine(REALM))])
+    expect(copied).toEqual(['claude'])
+  })
+
+  it('Codex opens on a line that reads the brief file', async () => {
+    const { host, written } = briefHost()
+
+    const handover = await openCodex(onWindows('terminal', { host }), REALM, 't-1', 'Task: A')
+
+    expect(handover).toEqual({ kind: 'opened', terminal: 'terminal' })
+    expect(written).toEqual({ [BRIEF_FILE]: 'Task: A' })
+    expect(ran).toEqual([windows.openLineArgv('terminal', REALM, windows.codexLine(REALM, BRIEF_FILE))])
+    expect(windows.codexLine(REALM, BRIEF_FILE)).toContain(`-LiteralPath '${BRIEF_FILE}'`)
   })
 })
 

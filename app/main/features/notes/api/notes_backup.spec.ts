@@ -15,6 +15,7 @@ import { notesApi } from './notes_api'
 import type { NotesDeps } from './notes_api'
 import { NO_MEETING } from '../../../../shared/meetings'
 import { BIG_FIXTURE_TIMEOUT_MS } from '../../../../tools/test_limits'
+import * as mac from '../../../core/platform/mac'
 
 // chmod(000) does not deny reads on Windows.
 function denyRead(name: string) {
@@ -133,7 +134,7 @@ beforeEach(async () => {
   await writeFile(join(home, '.queue-tea/projects', `${OTHER}.json`), JSON.stringify(emptyRecord('other', '/p/other')))
   const log = createLogger('dev', () => {})
   const host = nodeHost(log, async () => ({ exitCode: 0, stdout: '', stderr: '' }))
-  deps = { host, home, now: () => NOW, offsetMinutes: () => 60, log, newId: () => `t-${(ids += 1)}`, newNoteId: () => `n-${(ids += 1)}`, terminal: async () => 'terminal', copy: () => {}, prepareCodex: async () => [], reveal: () => {}, pickFolder: async button => {
+  deps = { host, home, now: () => NOW, offsetMinutes: () => 60, log, newId: () => `t-${(ids += 1)}`, newNoteId: () => `n-${(ids += 1)}`, terminal: async () => 'terminal', launcher: mac, copy: () => {}, prepareCodex: async () => [], reveal: () => {}, pickFolder: async button => {
       buttons.push(button)
 
       return chosen

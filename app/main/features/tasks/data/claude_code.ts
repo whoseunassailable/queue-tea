@@ -2,9 +2,10 @@ import type { Host } from '../../../../../hooks/core/host/host'
 import type { SessionFile } from '../../../../../hooks/shared/sessions/domain/entities/session_file'
 import type { Handover, TerminalChoice } from '../../../../shared/engine_api'
 import type { Logger } from '../../../core/logger'
-import { bringForwardArgv, claudeLine, codexLine, codexPasteLine, FORWARD_MISSING, openLineArgv, terminalOfProgram } from '../../../core/platform/mac'
+import type { Launcher } from '../../../core/platform'
+import { FORWARD_MISSING, terminalOfProgram } from '../../../core/platform/mac'
 
-export type ClaudeDeps = { host: Host; home: string; terminal: () => Promise<TerminalChoice>; copy: (text: string) => void; log: Logger; prepareCodex?: (path: string) => Promise<string[]> }
+export type ClaudeDeps = { host: Host; home: string; terminal: () => Promise<TerminalChoice>; copy: (text: string) => void; log: Logger; launcher: Launcher; prepareCodex?: (path: string) => Promise<string[]> }
 
 const CLAUDE = 'claude'
 
@@ -27,7 +28,7 @@ const launch = async (d: ClaudeDeps, path: string, line: string, session: OpenSe
   const failed: Handover = { kind: 'failed', terminal, command: line }
   try {
     // From home: osascript has no need of the project, whose folder may be gone.
-    const ran = await d.host.run(session === null ? openLineArgv(terminal, path, line) : bringForwardArgv(terminal, path, session.tty), d.home)
+    const ran = await d.host.run(session === null ? d.launcher.openLineArgv(terminal, path, line) : d.launcher.bringForwardArgv(terminal, path, session.tty), d.home)
     if (ran.exitCode !== 0) {
       d.log.warn(`opening ${terminal} failed: ${ran.stderr}`)
 
@@ -52,7 +53,7 @@ const launch = async (d: ClaudeDeps, path: string, line: string, session: OpenSe
 // A session already here only comes forward, because Open in Claude Code must
 // not start a second one: null opens a new one, a session brings its own tab.
 export const openClaudeCode = (d: ClaudeDeps, path: string, session: OpenSession | null): Promise<Handover> =>
-  launch(d, path, claudeLine(path), session, CLAUDE)
+  launch(d, path, d.launcher.claudeLine(path), session, CLAUDE)
 
 // Codex writes no session file, so its tab is found by its title in the chosen
 // terminal.
@@ -61,7 +62,7 @@ const CODEX_TAB: OpenSession = { tty: null, terminal: null }
 // Only brings the existing terminal forward. If that fails, recovery stays
 // with Codex and carries the brief without relying on a file still existing.
 export const focusCodex = async (d: ClaudeDeps, path: string, brief: string): Promise<Handover> => {
-  const line = codexPasteLine(path, brief)
+  const line = d.launcher.codexPasteLine(path, brief)
   const focused = await launch(d, path, line, CODEX_TAB, line)
   if (focused.kind === 'opened' || focused.kind === 'session') return focused
 
@@ -70,7 +71,7 @@ export const focusCodex = async (d: ClaudeDeps, path: string, brief: string): Pr
   // start a replacement session.
   const args = await d.prepareCodex?.(path) ?? []
 
-  return { kind: 'failed', terminal: focused.terminal, command: codexPasteLine(path, brief, args) }
+  return { kind: 'failed', terminal: focused.terminal, command: d.launcher.codexPasteLine(path, brief, args) }
 }
 
 // Codex gets the brief as its first prompt, written to a file first. A brief
@@ -80,7 +81,7 @@ export const openCodex = async (d: ClaudeDeps, path: string, taskId: string, bri
   // Preparation failure reaches the API's normal error path. Do not silently
   // open an unconfigured session and claim the integration is available.
   const args = await d.prepareCodex?.(path) ?? []
-  const line = codexLine(path, file, args)
+  const line = d.launcher.codexLine(path, file, args)
   try {
     const made = await d.host.makeDirs(`${d.home}/.queue-tea/briefs`)
     if (made.exitCode !== 0) throw new Error(made.stderr)
@@ -88,7 +89,7 @@ export const openCodex = async (d: ClaudeDeps, path: string, taskId: string, bri
   } catch (err) {
     d.log.error('writing the Codex brief failed', err)
 
-    return { kind: 'failed', terminal: await d.terminal(), command: codexPasteLine(path, brief, args) }
+    return { kind: 'failed', terminal: await d.terminal(), command: d.launcher.codexPasteLine(path, brief, args) }
   }
 
   return launch(d, path, line, null, line)

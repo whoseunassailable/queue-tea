@@ -19,7 +19,7 @@ import { MESSAGES, UPDATE_TEXT } from './core/messages'
 import { nodeHost } from './core/node_host'
 import { codexConfigArgs, installCodexSkills, linkCompanionSkills } from './features/codex/data/setup'
 import { stopProcesses, streamProcess } from './core/stream_process'
-import { windowChrome } from './core/platform/mac'
+import { launcher, windowChrome } from './core/platform'
 import { reply } from './core/reply'
 import { watchFolders } from './core/watcher'
 import { readChronicle } from './features/chronicle/api/chronicle_api'
@@ -109,6 +109,7 @@ const quests = {
     return chosen.ok ? chosen.data.terminal : DEFAULT_SETTINGS.terminal
   },
   copy: (text: string) => clipboard.writeText(text),
+  launcher,
   prepareCodex: async (path: string) => {
     try {
       const server = app.isPackaged ? join(process.resourcesPath, 'codex/server.cjs') : join(__dirname, '../codex/server.cjs')
@@ -529,7 +530,7 @@ const installedBuild = async () => {
 }
 const updates = updateService({ running: runningBuild, repository: QUEUE_TEA_SOURCE.repository, enabled: app.isPackaged && flavor === 'prod',
   tools: app.isPackaged ? join(process.resourcesPath, 'update-tools') : resolve(__dirname, '../../tools'),
-  isBusy: isUpdateBusy, installed: installedBuild, restart: () => restart(true), log })
+  offersPulledMain: isWindows, isBusy: isUpdateBusy, installed: installedBuild, restart: () => restart(true), log })
 const checkUpdate = updateWatch({
   running: runningBuild,
   installed: async () => { const state = await updates.read(); return state.canRestart ? state.installed : null },
@@ -557,7 +558,7 @@ const takeRestored = async (): Promise<Restored | undefined> => {
 const start = async () => {
   protocol.handle(NOTE_FILE_SCHEME, request => noteFileResponse(request.url, notes))
   serveEngine()
-  Menu.setApplicationMenu(Menu.buildFromTemplate(appMenu(app.getName(), flavor === 'dev', sendMenu)))
+  Menu.setApplicationMenu(Menu.buildFromTemplate(appMenu(app.getName(), flavor === 'dev', process.platform === 'darwin', sendMenu)))
   const restored = await takeRestored()
   // Closed before the restart: it stays closed until the Dock icon opens it.
   if (restored !== null) await openWindow(restored)

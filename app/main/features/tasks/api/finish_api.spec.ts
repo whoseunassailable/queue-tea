@@ -14,6 +14,7 @@ import { nodeHost } from '../../../core/node_host'
 import { makeTask } from './fixtures'
 import { finishQuest, notYet, retryTaskLog } from './finish_api'
 import type { TasksDeps } from './scope'
+import * as mac from '../../../core/platform/mac'
 
 const KEY = 'demo-abc123'
 const NOW = Date.parse('2026-10-27T17:50:00Z')
@@ -60,6 +61,7 @@ beforeEach(async () => {
     offsetMinutes: () => 60,
     newId: () => 'q-1',
     terminal: async () => 'terminal',
+    launcher: mac,
     copy: () => {},
   }
 })

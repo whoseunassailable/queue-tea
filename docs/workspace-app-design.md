@@ -301,7 +301,7 @@ Edits are optimistic. The UI changes in the same frame, the record write follows
 
 **Window**
 - Default size 1280×800; minimum 720×560. Size and position are remembered per display.
-- A 28 px title strip across the top of the window: `titleBarStyle: 'hiddenInset'`, traffic lights at x 20, centred in the strip. The strip drags the window from anywhere along it and holds nothing to press; the sidebar and the toolbar start under it. The toolbar's gaps drag too, and its controls are `no-drag`. Updated 2026-11-26: this replaces a 52 px bar whose drag areas sat inside the sidebar and the scrolling content, so the window couldn't be dragged from its top.
+- On the Mac, a 28 px title strip across the top of the window: `titleBarStyle: 'hiddenInset'`, traffic lights at x 20, centred in the strip. Elsewhere the window keeps its standard frame and menu bar, and the strip is only the 12 px gutter the other edges keep (the engine API's `onMac`). The strip drags the window from anywhere along it and holds nothing to press; the sidebar and the toolbar start under it. The toolbar's gaps drag too, and its controls are `no-drag`. Updated 2026-11-26: this replaces a 52 px bar whose drag areas sat inside the sidebar and the scrolling content, so the window couldn't be dragged from its top.
 
 **Panes**
 - Sidebar 248 px, resizable 200–320, collapses below 180. Toggle with ⌃⌘S.
@@ -314,14 +314,14 @@ Edits are optimistic. The UI changes in the same frame, the record write follows
 - Below 900 px: the sidebar folds away (⌃⌘S brings it back as an overlay), the tabs become a menu, and the detail opens as its own page with ‹ Back. That page is the shape the phone app can reuse later.
 
 **Sidebar**, top to bottom:
-1. The traffic lights sit in the title strip above the sidebar (see Window), so the sidebar starts with its header. The [⊟] toggle isn't built.
+1. On the Mac the traffic lights sit in the title strip above the sidebar (see Window), so the sidebar starts with its header. The [⊟] toggle isn't built.
 2. A "Projects" header (28 px) with **+**, which is Open folder….
 3. One row per record in `~/.queue-tea/projects/*.json`, skipping names that start with ".", `.bak`, `.lock` and `.broken-*`. Each row is 44 px:
    - Line 1: the session mark, the name, and the open count on the right: the quests Plan's board counts, the active one included and sagas left out.
    - Line 2: "Detected" when it applies, then the status. Status, first match wins: Needs you (amber) › Working › ▶ current task › "N waiting · ★ title" › "Nothing queued".
    - An unreadable record shows "⚠ name / Couldn't read".
    - Order is last activity at launch, then stable for the session.
-4. Pinned to the bottom: Guild Hall, Hoard and Library (36 px rows), then Settings with the running version on its right, an **Update** button, and one status line (spinner while an update runs, warning colour with **Retry update** when it fails).
+4. Pinned to the bottom: Guild Hall, Hoard and Library (36 px rows), then Settings with the running version on its right, an **Update** button, and one status line (spinner while an update runs, warning colour with **Retry update** when it fails, and **Restart** once a Windows build waits to install).
 5. The project the app was opened from (`queue-tea open`, or `queue-tea://open?path=` from the tea-cup menu) is selected and tagged Detected. Opened without one, the app shows the last project used. On the very first launch with records it shows a "Pick a project" list beside Open folder….
 
 **Navigation**

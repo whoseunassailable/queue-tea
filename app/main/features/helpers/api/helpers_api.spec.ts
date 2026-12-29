@@ -19,6 +19,7 @@ import { makeTask } from '../../tasks/api/fixtures'
 import { HELPER_LIMITS } from '../domain/helper_stream'
 import { CONCILE_ONLY } from '../domain/concile_brief'
 import { helpersApi } from './helpers_api'
+import * as mac from '../../../core/platform/mac'
 
 const KEY = 'demo-abc123'
 const NOW = Date.parse('2026-11-06T09:00:00Z')
@@ -71,7 +72,7 @@ beforeEach(async () => {
 
     return script(request, out ?? (() => {}))
   }) as typeof streamProcess
-  api = helpersApi({ host: nodeHost(log, async () => ran(0)), home, now: () => NOW, log, offsetMinutes: () => 60, newId: () => 't-new', terminal: async () => 'terminal', copy: () => {}, stream, tell: jobs => told.push(jobs) })
+  api = helpersApi({ host: nodeHost(log, async () => ran(0)), home, now: () => NOW, log, offsetMinutes: () => 60, newId: () => 't-new', terminal: async () => 'terminal', launcher: mac, copy: () => {}, stream, tell: jobs => told.push(jobs) })
 })
 afterEach(() => rm(home, { recursive: true, force: true }))
 
@@ -293,7 +294,7 @@ describe('with a real process', () => {
   const real = () => {
     const log = createLogger('dev', () => {})
 
-    return helpersApi({ host: nodeHost(log, async () => ran(0)), home, now: () => NOW, log, offsetMinutes: () => 60, newId: () => 't-new', terminal: async () => 'terminal', copy: () => {}, stream: (logger, request, output) => {
+    return helpersApi({ host: nodeHost(log, async () => ran(0)), home, now: () => NOW, log, offsetMinutes: () => 60, newId: () => 't-new', terminal: async () => 'terminal', launcher: mac, copy: () => {}, stream: (logger, request, output) => {
       if (!windows) return streamProcess(logger, request, output)
       return streamProcess(logger, {
         ...request, env: shellEnv, argv: [testShell, shellFile(join(home, '.local/bin/claude')), ...request.argv.slice(1)],

@@ -6,7 +6,7 @@ import { fakeEngine } from '../../../test_support'
 import { UpdateControl } from './update_control'
 
 afterEach(cleanup)
-const view = (over: Partial<AppUpdate> = {}): AppUpdate => ({ running: { version: '1.5.2', commit: 'a'.repeat(40) }, installed: null, state: { phase: 'idle', commit: null, detail: null }, canRetry: false, canRestart: false, ...over })
+const view = (over: Partial<AppUpdate> = {}): AppUpdate => ({ running: { version: '1.5.2', commit: 'a'.repeat(40) }, installed: null, state: { phase: 'idle', commit: null, detail: null }, available: null, canRetry: false, canRestart: false, ...over })
 const setup = async (data = view()) => {
   const readAppUpdate = vi.fn(async () => ({ ok: true as const, data }))
   const { engine, fire } = fakeEngine({ readAppUpdate })
@@ -68,4 +68,57 @@ it('allows a failed status read to be tried again', async () => {
   const retry = await screen.findByRole('button', { name: 'Retry update' })
   await act(() => void fireEvent.click(retry))
   await waitFor(() => expect(screen.getByText('v1.5.2')).toBeTruthy())
+})
+it('offers a newer main by its version, and Update builds it', async () => {
+  const { engine } = await setup(view({ available: { version: '1.6.0', commit: 'c'.repeat(40) } }))
+  expect(screen.getByRole('status').textContent).toContain('v1.6.0')
+  expect(screen.getByRole('status').textContent).not.toContain('ccccccc')
+  const button = screen.getByRole('button', { name: 'Update' }) as HTMLButtonElement
+  expect(button.disabled).toBe(false)
+  await act(() => void fireEvent.click(button)); expect(engine.applyAppUpdate).toHaveBeenCalledOnce()
+})
+it('names a newer main at the running version by its short commit too', async () => {
+  await setup(view({ available: { version: '1.5.2', commit: 'c'.repeat(40) } }))
+  expect(screen.getByRole('status').textContent).toContain('v1.5.2 (ccccccc)')
+})
+it('with nothing offered, keeps the idle line and a disabled Update', async () => {
+  await setup(view({ available: null }))
+  expect(screen.getByRole('status').textContent).toBe('Updates follow a successful push to main.')
+  expect((screen.getByRole('button', { name: 'Update' }) as HTMLButtonElement).disabled).toBe(true)
+})
+it('a staged installer that can restart says it is ready, not installed, and its button says Restart', async () => {
+  const { engine } = await setup(view({ installed: { version: '1.5.2', commit: 'b'.repeat(40) }, state: { phase: 'staged', commit: 'b'.repeat(40), detail: null }, canRestart: true }))
+  expect(screen.getByRole('status').textContent).toBe('Update ready. Restart when your work is finished.')
+  const button = screen.getByRole('button', { name: 'Restart' }) as HTMLButtonElement
+  expect(button.disabled).toBe(false)
+  await act(() => void fireEvent.click(button)); expect(engine.applyAppUpdate).toHaveBeenCalledOnce()
+})
+it('keeps one status region through a failed build and back, empty while the failure has its own alert', async () => {
+  const { fire, readAppUpdate } = await setup(view({ state: { phase: 'building', commit: 'b'.repeat(40), detail: null } }))
+  const status = screen.getByRole('status')
+  expect(status.textContent).toContain('Building and testing')
+  readAppUpdate.mockResolvedValue({ ok: true, data: view({ state: { phase: 'failed', commit: 'b'.repeat(40), detail: 'Fix local dependencies, then retry.' }, canRetry: true }) })
+  act(fire)
+  expect((await screen.findByRole('alert')).textContent).toBe('Fix local dependencies, then retry.')
+  expect(screen.getByRole('status')).toBe(status)
+  expect(status.textContent).toBe('')
+  readAppUpdate.mockResolvedValue({ ok: true, data: view({ state: { phase: 'building', commit: 'c'.repeat(40), detail: null } }) })
+  act(fire)
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  expect(screen.getByRole('status')).toBe(status)
+  expect(status.textContent).toContain('Building and testing')
+})
+it('a failed look at the update shows in the alert beside the same, empty status region, and a later read clears it', async () => {
+  const { fire, readAppUpdate } = await setup()
+  const status = screen.getByRole('status')
+  expect(status.textContent).toBe('Updates follow a successful push to main.')
+  readAppUpdate.mockRejectedValueOnce(new Error('IPC gone'))
+  act(fire)
+  expect((await screen.findByRole('alert')).textContent).not.toBe('')
+  expect(screen.getByRole('status')).toBe(status)
+  expect(status.textContent).toBe('')
+  act(fire)
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  expect(screen.getByRole('status')).toBe(status)
+  expect(status.textContent).toBe('Updates follow a successful push to main.')
 })

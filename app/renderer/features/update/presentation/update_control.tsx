@@ -32,14 +32,22 @@ export const UpdateControl = ({ engine, isSettings = false }: { engine: EngineAp
     else setFailure({ message: result.message, at })
   }
   const failed = failure?.at === at ? failure.message : null
-  const line = failed ?? read.note ?? data?.state.detail ?? (read.load.status === 'loading' ? t.update.reading : data?.canRestart ? t.update.ready : t.update.phases[phase])
+  const next = data?.available ?? null
+  // A merge keeps the version number, so the same number gets its commit too.
+  const offer = next && t.update.available(next.version, next.version === data?.running.version ? next.commit : null)
+  const line = failed ?? read.note ?? data?.state.detail ?? (read.load.status === 'loading' ? t.update.reading : data?.canRestart ? (phase === 'staged' ? t.update.phases.staged : t.update.ready) : offer ?? t.update.phases[phase])
+  const isAlert = !!(failed || phase === 'failed' || read.note)
   return <div class="app-update" aria-label={t.update.label}>
     <a class={isSettings ? 'side-link on' : 'side-link'} href={hrefOf(ROUTES.settings)} aria-label={t.nav.settings} aria-current={isSettings ? 'page' : undefined}>
       {t.nav.settings} <span class="app-version" title={data?.running.commit ?? undefined}>{data ? t.update.version(data.running.version) : t.update.reading}</span>
     </a>
-    <button type="button" class="update-button" disabled={sending || (!data?.canRestart && (busy || (!data?.canRetry && !readFailed)))} onClick={() => void apply()}>
-      {data?.canRetry || readFailed ? t.update.retry : t.update.button}
+    <button type="button" class="update-button" disabled={sending || (!data?.canRestart && !next && (busy || (!data?.canRetry && !readFailed)))} onClick={() => void apply()}>
+      {data?.canRetry || readFailed ? t.update.retry : data?.canRestart && phase === 'staged' ? t.update.restart : t.update.button}
     </button>
-    <p role={failed || phase === 'failed' || read.note ? 'alert' : 'status'}>{busy && <Spinner />}{line}</p>
+    {/* The status region stays put, since a screen reader may not announce one whose role swaps; a failure gets its own alert. */}
+    <div class="update-line">
+      <p role="status">{!isAlert && <>{busy && <Spinner />}{line}</>}</p>
+      {isAlert && <p role="alert">{line}</p>}
+    </div>
   </div>
 }

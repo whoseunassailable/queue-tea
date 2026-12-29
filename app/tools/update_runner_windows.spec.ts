@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { readUpdate, runUpdates } from './update_runner.mjs'
+import { availableUpdate, readUpdate, runUpdates } from './update_runner.mjs'
 import type { PublishedRequest } from './update_runner.mjs'
 
 const exec = promisify(execFile)
@@ -56,6 +56,55 @@ integration('Windows updates after an acknowledged push', () => {
     commands = []; corrupt = false
   })
   afterEach(async () => { await rm(folder, { recursive: true, force: true }) })
+
+  // Windows offers this main beside the push it updates from.
+  describe('a newer main pulled into the source checkout', () => {
+    const repository = () => git(repo, 'rev-parse', '--path-format=absolute', '--git-common-dir')
+
+    it('is offered from the checkout when main descends from the running build', async () => {
+      const next = await commit('pulled source', '1.6.0')
+      const found = await availableUpdate(await repository(), first)
+
+      expect(found).toEqual({ repo: expect.any(String), remote: 'local', branch: 'main', commit: next, version: '1.6.0' })
+      expect(await realpath(found!.repo)).toBe(repo)
+    })
+
+    it('is not offered when main is the running build', async () => {
+      expect(await availableUpdate(await repository(), first)).toBeNull()
+    })
+
+    it('is not offered when main was rewritten past the running build, or never had it', async () => {
+      await git(repo, 'commit', '--amend', '-m', 'rewritten running source')
+      await commit('pulled source', '1.6.0')
+
+      expect(await availableUpdate(await repository(), first)).toBeNull()
+      expect(await availableUpdate(await repository(), 'f'.repeat(40))).toBeNull()
+    })
+
+    it('is not offered to a running build with no commit id', async () => {
+      await commit('pulled source', '1.6.0')
+
+      expect(await availableUpdate(await repository(), null)).toBeNull()
+    })
+
+    it("is not offered when main's app is not Queue-tea, or is gone", async () => {
+      await commit('another app', '9.9.9', 'something-else')
+      expect(await availableUpdate(await repository(), first)).toBeNull()
+
+      await git(repo, 'rm', '-q', 'app/package.json'); await git(repo, 'commit', '-m', 'no app')
+      expect(await availableUpdate(await repository(), first)).toBeNull()
+    })
+
+    it('follows the branch git config names as the integration branch', async () => {
+      await git(repo, 'checkout', '-q', '-b', 'trunk')
+      const next = await commit('trunk source', '1.7.0')
+      await git(repo, 'checkout', '-q', 'main')
+      expect(await availableUpdate(await repository(), first)).toBeNull()
+
+      await git(repo, 'config', 'queue-tea.integrationBranch', 'trunk')
+      expect(await availableUpdate(await repository(), first)).toMatchObject({ remote: 'local', branch: 'trunk', commit: next, version: '1.7.0' })
+    })
+  })
 
   it('keeps the installed app untouched if the test gate fails', async () => {
     await commit('new release', '1.6.0')

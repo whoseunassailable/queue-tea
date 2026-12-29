@@ -13,6 +13,7 @@ import type { TasksDeps } from '../../tasks/api/scope'
 import { scopeOf } from '../../tasks/api/scope'
 import { makeTask } from '../../tasks/api/fixtures'
 import { changePlan, readPlan } from './plan_api'
+import * as mac from '../../../core/platform/mac'
 
 const KEY = 'demo-abc123'
 const OTHER = 'other-def456'
@@ -37,7 +38,7 @@ beforeEach(async () => {
   await mkdir(join(home, '.queue-tea/projects'), { recursive: true })
   logged.length = 0
   const log = createLogger('dev', line => logged.push(line))
-  deps = { host: nodeHost(log, async () => ({ exitCode: 0, stdout: '', stderr: '' })), home, now: () => NOW, log, offsetMinutes: () => 60, newId: () => 't-child', terminal: async () => 'terminal', copy: () => {} }
+  deps = { host: nodeHost(log, async () => ({ exitCode: 0, stdout: '', stderr: '' })), home, now: () => NOW, log, offsetMinutes: () => 60, newId: () => 't-child', terminal: async () => 'terminal', launcher: mac, copy: () => {} }
 })
 afterEach(() => rm(home, { recursive: true, force: true }))
 

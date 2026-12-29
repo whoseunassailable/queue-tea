@@ -19,6 +19,7 @@ import { scopeOf } from './scope'
 import { makeTask } from './fixtures'
 import type { TasksDeps } from './scope'
 import { checkStart, continueIn, copyText, openClaude, startQuest } from './start_api'
+import * as mac from '../../../core/platform/mac'
 
 const KEY = 'demo-abc123'
 const NOW = Date.parse('2026-10-27T17:50:00Z')
@@ -116,6 +117,7 @@ beforeEach(async () => {
     offsetMinutes: () => 60,
     newId: () => `q-${(ids += 1)}`,
     terminal: async (): Promise<TerminalChoice> => 'terminal',
+    launcher: mac,
     copy: text => void copied.push(text),
   }
 })

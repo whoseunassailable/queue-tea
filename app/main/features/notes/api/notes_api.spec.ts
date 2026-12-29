@@ -16,6 +16,7 @@ import { notesApi } from './notes_api'
 import type { NotesDeps } from './notes_api'
 import { noteFileResponse } from './note_protocol'
 import { NO_MEETING } from '../../../../shared/meetings'
+import * as mac from '../../../core/platform/mac'
 
 const KEY = 'demo-abc123'
 const NOW = Date.parse('2026-11-07T12:00:00Z')
@@ -45,7 +46,7 @@ const makeApi = (over: Partial<NotesDeps> = {}) => {
   const log = createLogger('dev', () => {})
   const host = nodeHost(log, async () => ({ exitCode: 0, stdout: '', stderr: '' }))
 
-  return notesApi({ host, home, now: () => NOW, offsetMinutes: () => 60, log, newId: () => `t-${(ids += 1)}`, newNoteId: () => `n-${(ids += 1)}`, terminal: async () => 'terminal', copy: () => {}, prepareCodex: async () => [], reveal: path => void revealed.push(path), ...over })
+  return notesApi({ host, home, now: () => NOW, offsetMinutes: () => 60, log, newId: () => `t-${(ids += 1)}`, newNoteId: () => `n-${(ids += 1)}`, terminal: async () => 'terminal', launcher: mac, copy: () => {}, prepareCodex: async () => [], reveal: path => void revealed.push(path), ...over })
 }
 
 beforeEach(async () => {
@@ -57,7 +58,7 @@ beforeEach(async () => {
   await writeFile(join(home, '.queue-tea/projects', `${KEY}.json`), JSON.stringify(emptyRecord('demo', '/p/demo')))
   const log = createLogger('dev', () => {})
   const host = nodeHost(log, async () => ({ exitCode: 0, stdout: '', stderr: '' }))
-  deps = { host, home, now: () => NOW, offsetMinutes: () => 60, log, newId: () => `t-${(ids += 1)}`, newNoteId: () => `n-${(ids += 1)}`, terminal: async () => 'terminal', copy: () => {}, prepareCodex: async () => [], reveal: path => void revealed.push(path), saveNoteFile: async (name, bytes) => { downloads.push({ name, bytes }); return true } }
+  deps = { host, home, now: () => NOW, offsetMinutes: () => 60, log, newId: () => `t-${(ids += 1)}`, newNoteId: () => `n-${(ids += 1)}`, terminal: async () => 'terminal', launcher: mac, copy: () => {}, prepareCodex: async () => [], reveal: path => void revealed.push(path), saveNoteFile: async (name, bytes) => { downloads.push({ name, bytes }); return true } }
   api = notesApi(deps)
 })
 

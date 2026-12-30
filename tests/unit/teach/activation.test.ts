@@ -57,7 +57,7 @@ test('an approved comparison puts its candidate in use, in one record that says 
     approved: { ids: idsOf(parts), manifest: parts.experiment.hash, policy: parts.policy.hash, receipt: parts.receipt.hash, scores: parts.scores.hash },
   })
   expect(await history(d)).toEqual([saved])
-  expect(must(await inUse(d, REALM, ROLE))).toEqual({ status: 'active', profile: parts.candidate, head: saved.hash, since: saved.created, canRollBack: true, blockers: [], error: null })
+  expect(must(await inUse(d, REALM, ROLE))).toEqual({ status: 'active', profile: parts.candidate, head: saved.hash, since: saved.created, canRollBack: true, before: parts.baseline.hash, blockers: [], error: null })
 })
 
 test('with no protected evaluator nothing can be approved, however good its scores', async () => {

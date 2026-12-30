@@ -2,6 +2,7 @@ import { branchGraph, branchReview, mergeWorkspace } from './features/branches/t
 import { planView } from './features/plan/test_fixtures'
 import { vi } from 'vitest'
 
+import type { AcademyChange, AcademyLive, AcademyView } from '../shared/academy'
 import type { DesignsView } from '../shared/designs'
 import type { ActiveQuest, BrewProgress, ChronicleView, DayTime, EngineApi, GameView, HelperJob, HoardView, LibraryView, ManaView, MenuItem, ProjectRow, ProjectView, QuestFacts, QuestRow, Reply, SettingsPage, Victory, VictoryLine } from '../shared/engine_api'
 import type { Note, NotesView } from '../shared/notes'
@@ -209,6 +210,12 @@ export const MANA: ManaView = {
 
 const reply = async (key: string): Promise<Reply<ProjectView>> => ({ ok: true, data: projectView(key) })
 
+export const ACADEMY: AcademyView = {
+  key: 'a-000001', realm: 'alpha', evidence: [], lessons: [], damaged: 0,
+  inUse: { status: 'original', role: 'review', lesson: null, since: null, profile: null, before: null, head: null },
+  space: { used: 0, cap: 268_435_456 }, busy: null, hasPractice: false, importing: { blocked: null },
+}
+
 export const helperJob = (over: Partial<HelperJob> = {}): HelperJob => ({
   helper: 'tea-dd',
   realm: 'a-000001',
@@ -230,6 +237,8 @@ export const fakeEngine = (over: Partial<EngineApi> = {}) => {
   const listeners = new Set<() => void>()
   const helperListeners = new Set<(jobs: HelperJob[]) => void>()
   const brewListeners = new Set<(progress: BrewProgress) => void>()
+  const academyListeners = new Set<(live: AcademyLive | null) => void>()
+  const academyDid = async (): Promise<Reply<AcademyChange<string>>> => ({ ok: true, data: { view: ACADEMY, result: '' } })
   const auditListeners = new Set<(progress: AuditProgress) => void>()
   const menuListeners = new Set<(item: MenuItem) => void>()
   const teacide: TeacideView = { tray: [], audits: [], running: false, setAside: null, filed: {} }
@@ -309,6 +318,29 @@ export const fakeEngine = (over: Partial<EngineApi> = {}) => {
       return () => brewListeners.delete(listener)
     },
     readTeacide: vi.fn(async () => ({ ok: true as const, data: teacide })),
+    readAcademy: vi.fn(async () => ({ ok: true as const, data: ACADEMY })),
+    readAcademyModel: vi.fn(async () => ({ ok: true as const, data: { kind: 'none' as const } })),
+    readAcademyRun: vi.fn(async () => ({ ok: true as const, data: null })),
+    readAcademyEvidence: vi.fn(async () => ({ ok: true as const, data: '' })),
+    listAcademyQuests: vi.fn(async () => ({ ok: true as const, data: [] })),
+    previewAcademyImport: vi.fn(async () => ({ ok: true as const, data: { parts: [], text: '', bytes: 0, maxBytes: 32_768 } })),
+    importAcademyQuest: vi.fn(academyDid),
+    addAcademyPractice: vi.fn(academyDid),
+    draftAcademyLesson: vi.fn(academyDid),
+    saveAcademyLesson: vi.fn(academyDid),
+    reviewAcademyLesson: vi.fn(academyDid),
+    rejectAcademyLesson: vi.fn(academyDid),
+    redraftAcademyLesson: vi.fn(academyDid),
+    runAcademyComparison: vi.fn(academyDid),
+    stopAcademyRun: vi.fn(async () => ({ ok: true as const, data: null })),
+    checkAcademyCleanup: vi.fn(async () => ({ ok: true as const, data: { view: ACADEMY, result: null } })),
+    approveAcademyRun: vi.fn(academyDid),
+    rollBackAcademy: vi.fn(academyDid),
+    onAcademyRun: listener => {
+      academyListeners.add(listener)
+
+      return () => academyListeners.delete(listener)
+    },
     addTeacideEvidence: vi.fn(async () => ({ ok: true as const, data: evidence() })),
     captureTeacide: vi.fn(async () => ({ ok: true as const, data: evidence({ source: 'capture' }) })),
     removeTeacideEvidence: vi.fn(async () => ({ ok: true as const, data: null })),
@@ -393,5 +425,5 @@ export const fakeEngine = (over: Partial<EngineApi> = {}) => {
     ...over,
   }
 
-  return { engine, fire: () => listeners.forEach(listener => listener()), tellHelpers: (jobs: HelperJob[]) => helperListeners.forEach(listener => listener(jobs)), tellBrewing: (progress: BrewProgress) => brewListeners.forEach(listener => listener(progress)), tellAuditing: (progress: AuditProgress) => auditListeners.forEach(listener => listener(progress)), tellMenu: (item: MenuItem) => menuListeners.forEach(listener => listener(item)) }
+  return { engine, fire: () => listeners.forEach(listener => listener()), tellHelpers: (jobs: HelperJob[]) => helperListeners.forEach(listener => listener(jobs)), tellBrewing: (progress: BrewProgress) => brewListeners.forEach(listener => listener(progress)), tellAuditing: (progress: AuditProgress) => auditListeners.forEach(listener => listener(progress)), tellAcademy: (live: AcademyLive | null) => academyListeners.forEach(listener => listener(live)), tellMenu: (item: MenuItem) => menuListeners.forEach(listener => listener(item)) }
 }

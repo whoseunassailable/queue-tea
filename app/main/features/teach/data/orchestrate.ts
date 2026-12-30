@@ -20,7 +20,9 @@ export type Fixture = {
 }
 type Source = Fixture | LocalPilot | { mode: 'import'; origin: string; receipt: unknown }
 type Measurement = { task: number; arm: 'baseline' | 'candidate'; ms: number; promptTokens: number; tokens: number; passed: boolean }
-type Options = { signal?: AbortSignal; resume?: boolean }
+// Told before each model call: the task it is on, whose turn it is and the calls made so far.
+export type Progress = { task: number; arm: 'baseline' | 'candidate'; calls: number }
+type Options = { signal?: AbortSignal; resume?: boolean; settle?: boolean; onProgress?: (at: Progress) => void }
 type Checkpoint = {
   key: string
   started: number
@@ -34,6 +36,18 @@ const digest = (data: unknown) => createHash('sha256').update(JSON.stringify(dat
 const unwrap = <T>(result: Result<T>): T => {
   if (!result.ok) throw new Error(result.error.code)
   return result.value
+}
+
+const checkpointFile = (home: string) => home + '/.queue-tea/teach/active.json'
+const checkpointKey = (run: Experiment, tasks: string[], rest: unknown[] = [undefined, undefined]) =>
+  digest([run.realm, run.id, run.created, run.hash, tasks, ...rest])
+
+// Whether a comparison left a checkpoint behind, and if so whether it belongs to this fixture run.
+export const hasCheckpoint = (d: TeachStoreDeps) => d.host.exists(checkpointFile(d.home))
+export const ownsCheckpoint = async (d: TeachStoreDeps, run: Experiment, tasks: string[]): Promise<boolean> => {
+  const saved = JSON.parse(await d.host.read(checkpointFile(d.home))) as { data?: { key?: unknown } }
+
+  return saved.data?.key === checkpointKey(run, tasks)
 }
 
 async function bounded<T>(work: () => Promise<T>, ms: number, signal?: AbortSignal): Promise<T> {
@@ -71,9 +85,9 @@ export async function orchestrate(d: TeachStoreDeps, pinned: Experiment, source:
     throw new Error('invalid fixture or budget')
   }
   if (!fixture && !imported) throw new Error('import only')
-  const key = digest([realm, id, run.created, run.hash, tasks, imported?.hash, imported?.id, ...(live ? [source.mode] : [])])
+  const key = checkpointKey(run, tasks, [imported?.hash, imported?.id, ...(live ? [source.mode] : [])])
   const folder = d.home + '/.queue-tea/teach'
-  const path = folder + '/active.json'
+  const path = checkpointFile(d.home)
   return withFolderLock(d, folder, 0, async () => {
     const exists = await d.host.exists(path)
     if (exists !== !!options.resume) throw new Error('checkpoint requires explicit recovery')
@@ -165,8 +179,8 @@ export async function orchestrate(d: TeachStoreDeps, pinned: Experiment, source:
       pairs.invalid = tasks.length - completed()
       return settle(!cp.pending && options.signal?.aborted ? 'cancelled' : 'interrupted', report(reason))
     }
-    // An unknown in-flight result cannot be replayed against the call cap.
-    if (cp.pending) return interrupt('interrupted trial')
+    // An unknown in-flight result cannot be replayed against the call cap. settle ends a run left behind rather than going on with it.
+    if (cp.pending || options.settle) return interrupt('interrupted trial')
     for (let i = completed(); i < tasks.length; i++) {
       const order = [run.baseline, run.candidate]
       if ((i % 2 === 1) !== (live && run.evaluator.suite === batchB)) order.reverse()
@@ -181,6 +195,7 @@ export async function orchestrate(d: TeachStoreDeps, pinned: Experiment, source:
         }
         const ms = Math.min(budget.callMs, remaining())
         const before = d.now()
+        options.onProgress?.({ task: i, arm: hash === run.baseline ? 'baseline' : 'candidate', calls: i * 2 + scores.size })
         try {
           const result = await bounded(() => fixture.trial({
             profile: structuredClone(profile), input, budget: { ...budget, callMs: ms },

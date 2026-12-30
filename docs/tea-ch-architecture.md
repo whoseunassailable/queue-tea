@@ -457,12 +457,6 @@ below also counts previews and logs; Tea-ch keeps neither in its folder yet.
   stop. Recovery rebuilds the index but moves no record. If a save throws
   while `runExperimentUseCase` marks a failed run interrupted, the
   experiment stays `running` and that error replaces the evaluator's.
-- TCH-16: composing the store in main, and the words a person reads for
-  `stale`, `storage_full`, `not_done`, a busy lock and a damaged record.
-  Also reading the chosen quest from its Realm's record in main,
-  read-only; listing a Realm's evidence, since the store only reads by id;
-  and keeping previews out of the log and capping them before they cross to
-  the window, since a preview still holds the parts the person redacted.
 - TCH-18: deleting records and retention; power loss, since nothing calls
   `fsync`, so the renames protect only against the app stopping; and checks
   of the lock on native Windows.
@@ -473,9 +467,8 @@ below also counts previews and logs; Tea-ch keeps neither in its folder yet.
 import would store, part by part.
 `importEvidenceUseCase(deps, realm, selection)` in
 `usecases/import_evidence.ts` seals exactly the preview's text as an
-evidence record and adds it through `EvidenceRepo`. Nothing in main calls
-either yet. The engine API, the quest reader and the evidence list are
-TCH-16's (see [Left to later quests](#left-to-later-quests)); the screen is
+evidence record and adds it through `EvidenceRepo`. Main calls
+both through [TCH-16's desktop API](#the-desktop-api-tch-16); the screen is
 TCH-17's.
 
 A selection is one explicit pick, of one of two kinds:
@@ -758,7 +751,8 @@ exploratory: evidence never qualifies a profile.
 Nothing outside tests calls `readBrewmarkResults`, and `EvaluatorGateway`
 has no production implementation. TCH-06 supplies preview and redaction for
 a done quest or curated observation; it does not compose the BrewMark
-reader. Desktop composition remains with TCH-16. `BREWMARK_RESULTS` is
+reader, and nor does TCH-16, since those rows can't teach a lesson yet.
+`BREWMARK_RESULTS` is
 marked `shortcut:` in the code: one pin per reviewed file, to be replaced
 by a protected evaluator's versioned receipts in TCH-13.
 
@@ -904,15 +898,14 @@ miss leaves the incident `major`, and a `minor` retry makes it `minor`.
 
 ### Not composed yet
 
-- Nothing outside tests calls `diagnose` or `rankGaps`: no use case, engine
-  API or screen.
+- Only [TCH-16's desktop API](#the-desktop-api-tch-16) calls `diagnose`, for
+  each piece of evidence it shows. Nothing outside tests calls `rankGaps`.
 - Nothing turns an evidence record into an `Attempt`. A quest import always
   leaves `verification` unknown ([What a quest gives](#what-a-quest-gives)),
   and only a `graded` attempt can lead to a cause other than a repair one.
   BrewMark rows carry no family or missed assertion. TCH-06 counts
   incidents by source, but nothing maps a source to an `incident` yet.
-- The Academy's states follow the routes as the table above shows. Composing
-  that is TCH-16's engine API and TCH-17's screen.
+- The Academy's states follow the routes as the table above shows.
 - A diagnosis names its evidence and alternatives but no check that could
   prove it wrong, which the boundary table above and the Academy's
   Diagnosed state both ask for. A `verify` request lists causes, not the
@@ -926,7 +919,7 @@ A comparison counts only when Tea-ch can work its verdict out again. The
 experiment pins a policy before it runs, the evaluator sends a receipt and
 the scored rows behind it, and the review judges the rows itself. Nothing
 in main calls this yet: TCH-14's approval runs it, and TCH-16's desktop API
-will call both.
+calls both.
 
 ```mermaid
 flowchart TB
@@ -1038,8 +1031,8 @@ each profile's total time and tokens.
 
 A person approves one finished comparison, and its candidate is then the
 profile in use for that Realm and role. Rolling back restores the exact
-profile that was in use before. Nothing in main calls this yet; TCH-16's
-desktop API will.
+profile that was in use before. The window reaches it through
+[TCH-16's desktop API](#the-desktop-api-tch-16).
 
 ```mermaid
 flowchart TB
@@ -1111,9 +1104,78 @@ experiment or a profile, so a running job keeps its manifest.
 - Nothing can be approved yet, because the review's own blockers still stand:
   see [What still blocks every comparison](#what-still-blocks-every-comparison).
 - `provenance` says a person approved, but the domain can't check who
-  called it. TCH-16 must accept an approval only from the window.
+  called it. TCH-16 takes one only from the app's own window.
 - Someone who can write to the store can reseal a whole history. Hashes
   show damage, not who wrote a record.
+
+## The desktop API (TCH-16)
+
+The window reaches Tea-ch through the calls below and nothing else. They are
+in `EngineApi` (`app/shared/engine_api.ts`), their types are in
+`app/shared/academy.ts`, and `app/main/features/teach/api/academy_api.ts`
+carries them out. The rules follow section 4 of the
+[Academy's design](academy-design.md).
+
+```mermaid
+flowchart TB
+  window["The window sends ids and what it was looking at"] --> frame["Main accepts it only from the app's own page"]
+  frame --> realm{"Is it for the realm on screen?"}
+  realm -->|"no"| refuse["Refused, and nothing changes"]
+  realm -->|"yes"| read["Main reads the records again, one change at a time"]
+  read --> rule{"Does the button's own rule still allow it?"}
+  rule -->|"no"| refuse
+  rule -->|"yes"| save["It is saved, and the window gets the Academy as it is now"]
+```
+
+| Call | What it does |
+| --- | --- |
+| `readAcademy` | Everything the screen shows for one realm. Every action carries `blocked`: the reason it can't run, or `null`. |
+| `readAcademyEvidence` | One piece of evidence's stored text. |
+| `readAcademyModel` | Whether Ollama answers on this computer, and the first model it has. |
+| `listAcademyQuests`, `previewAcademyImport`, `importAcademyQuest` | The realm's finished quests, exactly what an import would store, and the import. |
+| `addAcademyPractice` | Imports the practice example. |
+| `draftAcademyLesson`, `saveAcademyLesson`, `reviewAcademyLesson`, `rejectAcademyLesson`, `redraftAcademyLesson` | Move a lesson along. |
+| `runAcademyComparison`, `stopAcademyRun`, `checkAcademyCleanup` | Start a practice comparison, stop the one named, and end one a closed app left behind. |
+| `approveAcademyRun`, `rollBackAcademy` | TCH-14's approval and rollback. |
+| `onAcademyRun` | Each step of the running comparison, then `null` when it ends. |
+
+### What a call must get right
+
+- **The realm.** Main finds the realm's record itself, and refuses a change
+  for any realm but the one the screen last opened.
+- **The version.** A lesson's `version` is its state and hash. An approval
+  sends back the receipt, scores and newest entry; a rollback sends the
+  newest entry. Any difference is refused.
+- **The rule.** Main works the same `blocked` reason out again from records
+  read under the change's turn, so a button and its call can't disagree.
+- **Stop** names the run and skips the other checks, so it works from any
+  realm.
+
+### Choices to know
+
+- **A saved draft is a new record.** A stored lesson never changes, so saving
+  makes `lesson-3-r2` and rejects `lesson-3-r1`. The screen shows only the
+  newest, as L-3.
+- **Only the practice example has a known cause.** A finished quest doesn't
+  record why something went wrong, so its diagnosis is unknown, it asks for a
+  check, and it can't teach a lesson yet.
+- **Only practice comparisons run.** They use canned answers and three tasks,
+  through the same runner, checkpoint and lock as a real one. A lesson from
+  real evidence is refused, because no protected evaluator exists.
+- **Text that looks like a credential is never imported**, whatever the window
+  asks, and never reaches the window. The patterns are in `domain/secrets.ts`
+  and can miss one, so the person still sees every other part first.
+- The reason for running again is a text file beside the records, in `why/`,
+  because an experiment has no field for it.
+
+### Left out
+
+- The design's **Connect BrewMark…** and **Import results…** have no call:
+  with no protected evaluator, neither could do anything.
+- The design marks a lesson superseded when its replacement is approved. That
+  isn't built: the replacement's profile still lists the old lesson, and a
+  superseded lesson can't be in a profile that is in use.
+- Deleting evidence is TCH-18's.
 
 ## First pilot and reviewer rubric
 

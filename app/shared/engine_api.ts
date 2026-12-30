@@ -1,3 +1,4 @@
+import type { AcademyChange, AcademyLive, AcademyModel, AcademyPreview, AcademyQuest, AcademySeen, AcademyView, LessonFields } from './academy'
 import type { CommentInput, DesignComment, DesignRead, DesignSave, DesignsView, NextVersion, Scene, VersionView } from './designs'
 import type { NoteAttachment, NoteUpload } from './note_attachments'
 import type { NoteBookmark } from './note_bookmarks'
@@ -540,6 +541,27 @@ export type EngineApi = {
   fileNoteQuests: (key: string, id: string, proposal: QuestProposal) => Promise<Reply<NoteFiled>>
   // Tea-cide audits screenshots with Claude Code and keeps what it finds for
   // Rohan to decide on; approved findings go to BrewQuest as a note.
+  // Tea-ch's Academy. A change sends back what the person was looking at, and is refused if that has moved on.
+  readAcademy: (key: string) => Promise<Reply<AcademyView>>
+  readAcademyModel: () => Promise<Reply<AcademyModel>>
+  readAcademyRun: () => Promise<Reply<AcademyLive | null>>
+  readAcademyEvidence: (key: string, id: string) => Promise<Reply<string>>
+  listAcademyQuests: (key: string) => Promise<Reply<AcademyQuest[]>>
+  previewAcademyImport: (key: string, questId: string, leaveOut: string[]) => Promise<Reply<AcademyPreview>>
+  importAcademyQuest: (key: string, questId: string, leaveOut: string[]) => Promise<Reply<AcademyChange<string>>>
+  addAcademyPractice: (key: string) => Promise<Reply<AcademyChange<string>>>
+  draftAcademyLesson: (key: string, evidenceId: string) => Promise<Reply<AcademyChange<string>>>
+  saveAcademyLesson: (key: string, id: string, version: string, fields: LessonFields) => Promise<Reply<AcademyChange<string>>>
+  reviewAcademyLesson: (key: string, id: string, version: string) => Promise<Reply<AcademyChange<string>>>
+  rejectAcademyLesson: (key: string, id: string, version: string) => Promise<Reply<AcademyChange<string>>>
+  redraftAcademyLesson: (key: string, id: string, version: string) => Promise<Reply<AcademyChange<string>>>
+  runAcademyComparison: (key: string, id: string, version: string, why: string | null) => Promise<Reply<AcademyChange<string>>>
+  stopAcademyRun: (runId: string) => Promise<Reply<null>>
+  checkAcademyCleanup: (key: string) => Promise<Reply<AcademyChange<null>>>
+  approveAcademyRun: (key: string, runId: string, seen: AcademySeen) => Promise<Reply<AcademyChange<string>>>
+  rollBackAcademy: (key: string, head: string) => Promise<Reply<AcademyChange<string>>>
+  // The running comparison each time it moves on; null once it has ended.
+  onAcademyRun: (listener: (live: AcademyLive | null) => void) => () => void
   readTeacide: (key: string) => Promise<Reply<TeacideView>>
   addTeacideEvidence: (key: string, input: { upload: NoteUpload; label: string; source: EvidenceSource }) => Promise<Reply<Evidence>>
   // Captures the window that asks, named after the page it shows.
@@ -683,6 +705,25 @@ export const CHANNELS = {
   draftNoteQuests: 'engine:draft-note-quests',
   stopNoteDraft: 'engine:stop-note-draft',
   brewing: 'engine:brewing',
+  readAcademy: 'engine:read-academy',
+  readAcademyModel: 'engine:read-academy-model',
+  readAcademyRun: 'engine:read-academy-run',
+  readAcademyEvidence: 'engine:read-academy-evidence',
+  listAcademyQuests: 'engine:list-academy-quests',
+  previewAcademyImport: 'engine:check-academy-import',
+  importAcademyQuest: 'engine:import-academy-quest',
+  addAcademyPractice: 'engine:add-academy-practice',
+  draftAcademyLesson: 'engine:draft-academy-lesson',
+  saveAcademyLesson: 'engine:save-academy-lesson',
+  reviewAcademyLesson: 'engine:review-academy-lesson',
+  rejectAcademyLesson: 'engine:reject-academy-lesson',
+  redraftAcademyLesson: 'engine:redraft-academy-lesson',
+  runAcademyComparison: 'engine:run-academy-comparison',
+  stopAcademyRun: 'engine:stop-academy-run',
+  checkAcademyCleanup: 'engine:settle-academy-run',
+  approveAcademyRun: 'engine:approve-academy-run',
+  rollBackAcademy: 'engine:roll-back-academy',
+  academyRun: 'engine:academy-run',
   readTeacide: 'engine:read-teacide',
   addTeacideEvidence: 'engine:add-teacide-evidence',
   captureTeacide: 'engine:capture-teacide',

@@ -25,6 +25,8 @@ export type InUse = {
   head: Hash | null
   since: string | null
   canRollBack: boolean
+  // The profile a rollback would restore.
+  before: Hash | null
   // Why it is on hold: what the review found, or the record that no longer checks out.
   blockers: string[]
   error: TeachError | null
@@ -163,6 +165,7 @@ export const activationUseCases = (review: typeof reviewComparison) => {
         head: at.head?.hash ?? null,
         since: at.head?.created ?? null,
         canRollBack: last !== null,
+        before: last?.from ?? null,
         blockers,
         error,
       },

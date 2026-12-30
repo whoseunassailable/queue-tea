@@ -78,6 +78,30 @@ const engine: EngineApi = {
 
     return () => ipcRenderer.off(CHANNELS.brewing, heard)
   },
+  readAcademy: key => ipcRenderer.invoke(CHANNELS.readAcademy, key),
+  readAcademyModel: () => ipcRenderer.invoke(CHANNELS.readAcademyModel),
+  readAcademyRun: () => ipcRenderer.invoke(CHANNELS.readAcademyRun),
+  readAcademyEvidence: (key, id) => ipcRenderer.invoke(CHANNELS.readAcademyEvidence, key, id),
+  listAcademyQuests: key => ipcRenderer.invoke(CHANNELS.listAcademyQuests, key),
+  previewAcademyImport: (key, questId, leaveOut) => ipcRenderer.invoke(CHANNELS.previewAcademyImport, key, questId, leaveOut),
+  importAcademyQuest: (key, questId, leaveOut) => ipcRenderer.invoke(CHANNELS.importAcademyQuest, key, questId, leaveOut),
+  addAcademyPractice: key => ipcRenderer.invoke(CHANNELS.addAcademyPractice, key),
+  draftAcademyLesson: (key, evidenceId) => ipcRenderer.invoke(CHANNELS.draftAcademyLesson, key, evidenceId),
+  saveAcademyLesson: (key, id, version, fields) => ipcRenderer.invoke(CHANNELS.saveAcademyLesson, key, id, version, fields),
+  reviewAcademyLesson: (key, id, version) => ipcRenderer.invoke(CHANNELS.reviewAcademyLesson, key, id, version),
+  rejectAcademyLesson: (key, id, version) => ipcRenderer.invoke(CHANNELS.rejectAcademyLesson, key, id, version),
+  redraftAcademyLesson: (key, id, version) => ipcRenderer.invoke(CHANNELS.redraftAcademyLesson, key, id, version),
+  runAcademyComparison: (key, id, version, why) => ipcRenderer.invoke(CHANNELS.runAcademyComparison, key, id, version, why),
+  stopAcademyRun: runId => ipcRenderer.invoke(CHANNELS.stopAcademyRun, runId),
+  checkAcademyCleanup: key => ipcRenderer.invoke(CHANNELS.checkAcademyCleanup, key),
+  approveAcademyRun: (key, runId, seen) => ipcRenderer.invoke(CHANNELS.approveAcademyRun, key, runId, seen),
+  rollBackAcademy: (key, head) => ipcRenderer.invoke(CHANNELS.rollBackAcademy, key, head),
+  onAcademyRun: listener => {
+    const heard = (_: unknown, live: Parameters<typeof listener>[0]) => listener(live)
+    ipcRenderer.on(CHANNELS.academyRun, heard)
+
+    return () => ipcRenderer.off(CHANNELS.academyRun, heard)
+  },
   readTeacide: key => ipcRenderer.invoke(CHANNELS.readTeacide, key),
   addTeacideEvidence: (key, input) => ipcRenderer.invoke(CHANNELS.addTeacideEvidence, key, input),
   captureTeacide: (key, label) => ipcRenderer.invoke(CHANNELS.captureTeacide, key, label),

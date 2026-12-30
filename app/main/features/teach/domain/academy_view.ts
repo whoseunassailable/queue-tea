@@ -1,0 +1,278 @@
+import type { Activation, Evidence, Experiment, Lesson, Policy, Profile, Receipt, Scores } from '../../../../../hooks/features/teach/domain/entities/records'
+import { type Diagnosis, diagnose } from '../../../../../hooks/features/teach/domain/services/diagnosis'
+import type { InUse } from '../../../../../hooks/features/teach/domain/usecases/activation'
+import type { ComparisonIds } from '../../../../../hooks/features/teach/domain/usecases/review_experiment'
+import type { AcademyAction, AcademyBusy, AcademyEvidenceRow, AcademyInUse, AcademyLesson, AcademyRun, LessonStatus } from '../../../../shared/academy'
+import { BLOCKER_WORDS, CAUSE_WORDS, CHECK_WORDS, SAYS } from './academy_words'
+import { PRACTICE_ATTEMPT, PRACTICE_SOURCE, PRACTICE_TITLE, ROLE } from './practice'
+
+// One Realm's records as the store holds them, and what is going on around them.
+export type AcademyRecords = {
+  evidence: Evidence[]
+  lessons: Lesson[]
+  profiles: Profile[]
+  experiments: Experiment[]
+  receipts: Receipt[]
+  scores: Scores[]
+  policies: Policy[]
+  history: Activation[]
+}
+export type AcademyNow = {
+  inUse: InUse
+  busy: AcademyBusy
+  isFull: boolean
+  // Why a run was started again, by its id.
+  whys: Record<string, string>
+  // A quest's title, null when the record no longer has it.
+  questTitle: (id: string) => string | null
+}
+
+const can = (blocked: string | null): AcademyAction => ({ blocked })
+const QUEST = /^quest:(.+)$/
+const LESSON_ID = /^lesson-(\d{1,6})-r(\d{1,6})$/
+
+export const lessonId = (number: number, revision: number) => `lesson-${number}-r${revision}`
+export const lessonParts = (id: string): { number: number; revision: number } | null => {
+  const [, number, revision] = LESSON_ID.exec(id) ?? []
+
+  return number === undefined ? null : { number: Number(number), revision: Number(revision) }
+}
+export const lessonName = (id: string): string => {
+  const parts = lessonParts(id)
+
+  return parts === null ? id : `L-${parts.number}`
+}
+// A first comparison admits a reviewed lesson, which changes nothing a person sees, so it keeps its version.
+export const versionOf = (lesson: Lesson): string => `${lesson.state === 'eligible' ? 'reviewed' : lesson.state}.${lesson.hash}`
+
+// Saving a draft makes its next revision and rejects the one before, since a
+// stored lesson never changes. Only the newest is a lesson to the person.
+export const currentLessons = (lessons: readonly Lesson[]): Lesson[] => {
+  const newest = new Map<string, Lesson>()
+  for (const lesson of lessons) {
+    const parts = lessonParts(lesson.id)
+    const key = parts === null ? lesson.id : String(parts.number)
+    const held = newest.get(key)
+    if (held === undefined || (lessonParts(held.id)?.revision ?? 0) < (parts?.revision ?? 0)) newest.set(key, lesson)
+  }
+
+  return [...newest.values()].sort((a, b) => b.created.localeCompare(a.created) || (lessonParts(b.id)?.number ?? 0) - (lessonParts(a.id)?.number ?? 0))
+}
+
+export const isPracticeEvidence = (e: Evidence): boolean => e.source === PRACTICE_SOURCE && e.provenance === 'synthetic'
+
+// An import records what happened, not why, so only the practice example, whose
+// answer is known, has a cause. Everything else asks for a check.
+export const diagnosisOf = (e: Evidence): Diagnosis => {
+  const known = isPracticeEvidence(e)
+    ? PRACTICE_ATTEMPT
+    : ({ incident: e.source, family: 'unknown', signature: 'unknown', profile: null, severity: 'minor', run: 'unverified', causes: {} } as const)
+  const read = diagnose({ ...known, evidence: e.id, provenance: e.provenance })
+  if (!read.ok) throw new Error(`diagnosing ${e.id}: ${JSON.stringify(read.error)}`)
+
+  return read.value
+}
+
+const draftBlock = (e: Evidence, diagnosis: Diagnosis, lessons: readonly Lesson[], isFull: boolean): string | null => {
+  if (diagnosis.route === 'verify' || diagnosis.cause === 'unknown') return SAYS.unknownCause
+  if (diagnosis.route === 'repair') return SAYS.setAside
+  if (diagnosis.route === 'hold') return SAYS.notALesson(CAUSE_WORDS[diagnosis.cause])
+  if (lessons.some(l => l.state === 'draft' && l.sources.includes(e.id))) return SAYS.hasDraft
+
+  return isFull ? SAYS.full : null
+}
+
+export const evidenceRows = (records: AcademyRecords, now: AcademyNow): AcademyEvidenceRow[] => {
+  const lessons = currentLessons(records.lessons)
+
+  return [...records.evidence]
+    .sort((a, b) => b.created.localeCompare(a.created) || (a.id < b.id ? -1 : 1))
+    .map(e => {
+      const quest = QUEST.exec(e.source)?.[1] ?? null
+      const diagnosis = diagnosisOf(e)
+
+      return {
+        id: e.id,
+        title: isPracticeEvidence(e) ? PRACTICE_TITLE : quest === null ? e.source : (now.questTitle(quest) ?? `Quest ${quest}`),
+        source: e.provenance,
+        quest,
+        added: e.created,
+        diagnosis: {
+          cause: diagnosis.cause === 'unknown' ? null : CAUSE_WORDS[diagnosis.cause],
+          alternatives: diagnosis.cause === 'unknown' ? [] : diagnosis.alternatives.map(c => CAUSE_WORDS[c]),
+          checks: (diagnosis.cause === 'unknown' ? diagnosis.verify : diagnosis.alternatives.slice(0, 1)).map(c => CHECK_WORDS[c]),
+        },
+        lessons: lessons.filter(l => l.sources.includes(e.id)).map(l => l.id),
+        draft: can(draftBlock(e, diagnosis, lessons, now.isFull)),
+      }
+    })
+}
+
+const whereStopped = (receipt: Receipt | undefined): [number, number] => {
+  if (receipt === undefined) return [1, 1]
+  const { improved, regressed, tied, invalid } = receipt.pairs
+  const done = improved + regressed + tied
+
+  return [Math.min(done + 1, done + invalid), done + invalid]
+}
+
+const outcomeSays = (run: Experiment, receipt: Receipt | undefined, busy: AcademyBusy): string => {
+  if (run.state === 'pinned') return SAYS.never
+  if (run.state === 'running') return busy?.kind === 'elsewhere' || (busy?.kind === 'here' && busy.live.run === run.id) ? SAYS.runningNow : SAYS.left
+  if (run.state === 'cancelled') return SAYS.stopped(...whereStopped(receipt))
+  if (run.state === 'interrupted') return SAYS.interrupted(...whereStopped(receipt))
+  if (receipt === undefined) return SAYS.noReceipt
+  switch (receipt.outcome) {
+    case 'qualified': return SAYS.qualified
+    case 'regressed': return receipt.critical === 'regressed' ? SAYS.worseCritical : SAYS.worse(receipt.pairs.regressed)
+    case 'unchanged': return SAYS.unchanged
+    case 'inconclusive': return run.provenance === 'synthetic' ? SAYS.practice : SAYS.inconclusive
+    case 'invalid': return SAYS.invalid
+    case 'contaminated': return SAYS.contaminated
+  }
+}
+
+// A comparison's records by the hashes that tie them together, never by name.
+export const partsOf = (records: AcademyRecords, run: Experiment) => {
+  const candidate = records.profiles.find(p => p.hash === run.candidate)
+  const receipt = records.receipts.find(r => r.experiment === run.id && r.manifest === run.hash)
+
+  return {
+    baseline: records.profiles.find(p => p.hash === run.baseline),
+    candidate,
+    lessons: (candidate?.lessons ?? []).map(hash => records.lessons.find(l => l.hash === hash)),
+    policy: records.policies.find(p => p.hash === run.evaluator.policy),
+    receipt,
+    scores: receipt === undefined ? undefined : records.scores.find(s => s.receipt === receipt.hash && s.experiment === run.id),
+  }
+}
+
+export const idsOf = (records: AcademyRecords, run: Experiment): ComparisonIds | null => {
+  const { baseline, candidate, lessons, policy, receipt, scores } = partsOf(records, run)
+  const found = lessons.filter((l): l is Lesson => l !== undefined)
+  if (baseline === undefined || candidate === undefined || receipt === undefined || policy === undefined || scores === undefined || found.length !== lessons.length) return null
+
+  return { experiment: run.id, baseline: baseline.id, candidate: candidate.id, lessons: found.map(l => l.id), policy: policy.id, receipt: receipt.id, scores: scores.id }
+}
+
+const approveBlock = (records: AcademyRecords, now: AcademyNow, run: Experiment, says: string): string | null => {
+  if (run.provenance === 'synthetic') return SAYS.practiceResult
+  const { receipt, baseline, lessons } = partsOf(records, run)
+  if (receipt?.outcome !== 'qualified') return says
+  if (idsOf(records, run) === null) return SAYS.receiptAside
+  if (lessons.some(l => l?.sources.some(id => !records.evidence.some(e => e.id === id)))) return SAYS.evidenceGone
+  const current = records.history.at(-1)?.to ?? null
+  const isCurrent = current === null ? baseline?.lessons.length === 0 : current === run.baseline
+
+  return isCurrent ? null : SAYS.profileMoved
+}
+
+const runRow = (records: AcademyRecords, now: AcademyNow, run: Experiment): AcademyRun => {
+  const { baseline, receipt, scores } = partsOf(records, run)
+  const says = outcomeSays(run, receipt, now.busy)
+
+  return {
+    id: run.id,
+    state: run.state,
+    isPractice: run.provenance === 'synthetic',
+    started: run.created,
+    why: now.whys[run.id] ?? null,
+    outcome: receipt?.outcome ?? null,
+    says,
+    pairs: receipt?.pairs ?? null,
+    critical: receipt?.critical ?? null,
+    model: baseline?.model.name ?? null,
+    evaluator: run.evaluator.origin,
+    baseline: run.baseline,
+    candidate: run.candidate,
+    approve: can(approveBlock(records, now, run, says)),
+    seen: receipt === undefined || scores === undefined ? null : { receipt: receipt.hash, scores: scores.hash, head: now.inUse.head },
+  }
+}
+
+const busyBlock = (busy: AcademyBusy): string | null => {
+  if (busy === null) return null
+  if (busy.kind === 'here') return SAYS.running(busy.live.realm)
+
+  return busy.kind === 'elsewhere' ? SAYS.elsewhere : SAYS.cleanupFirst
+}
+
+const statusOf = (records: AcademyRecords, now: AcademyNow, lesson: Lesson): LessonStatus => {
+  if (lesson.state === 'draft' || lesson.state === 'rejected' || lesson.state === 'superseded') return lesson.state
+  const isGone = lesson.sources.some(id => !records.evidence.some(e => e.id === id))
+  const isUsed = now.inUse.status !== 'original' && now.inUse.profile?.lessons.includes(lesson.hash) === true
+  if (isGone || (isUsed && now.inUse.status === 'on-hold')) return 'on-hold'
+
+  return isUsed ? 'in-use' : 'reviewed'
+}
+
+const RETIRED: readonly LessonStatus[] = ['rejected', 'superseded']
+
+const lessonActions = (records: AcademyRecords, now: AcademyNow, lesson: Lesson, status: LessonStatus): AcademyLesson['can'] => {
+  const isRetired = RETIRED.includes(status)
+  // One that is starting is still pinned on disk, and locks its lesson all the same.
+  const isStarting = (e: Experiment) => now.busy?.kind === 'here' && now.busy.live.run === e.id && now.busy.live.key === e.realm
+  const isRunning = records.experiments.some(e => (e.state === 'running' || isStarting(e)) && partsOf(records, e).lessons.some(l => l?.id === lesson.id))
+  const hasDraft = currentLessons(records.lessons).some(l => l.state === 'draft' && l.sources.some(id => lesson.sources.includes(id)))
+  const runs = (): string | null => {
+    if (status === 'draft') return SAYS.reviewFirst
+    if (status === 'on-hold') return SAYS.reviewAgain
+    if (isRetired) return SAYS.retired
+    if (status === 'in-use') return SAYS.alreadyInUse
+    if (lesson.provenance !== 'synthetic') return SAYS.noEvaluator
+
+    return busyBlock(now.busy) ?? (now.isFull ? SAYS.full : null)
+  }
+
+  return {
+    edit: can(status === 'draft' ? (now.isFull ? SAYS.full : null) : SAYS.notDraft),
+    review: can(status === 'draft' ? null : SAYS.notDraft),
+    reject: can(isRetired ? SAYS.retired : isRunning ? SAYS.locked : now.inUse.status !== 'original' && now.inUse.profile?.lessons.includes(lesson.hash) ? SAYS.inUseReject : null),
+    redraft: can(status === 'draft' ? SAYS.draftsOnly : isRetired ? SAYS.retired : hasDraft ? SAYS.hasRedraft : now.isFull ? SAYS.full : null),
+    run: can(runs()),
+  }
+}
+
+export const lessonRows = (records: AcademyRecords, now: AcademyNow): AcademyLesson[] =>
+  currentLessons(records.lessons).map(lesson => {
+    const status = statusOf(records, now, lesson)
+    const runs = records.experiments
+      .filter(e => e.role === ROLE && partsOf(records, e).candidate?.lessons.at(-1) === lesson.hash)
+      .sort((a, b) => b.created.localeCompare(a.created) || b.id.localeCompare(a.id, 'en', { numeric: true }))
+
+    return {
+      id: lesson.id,
+      name: lessonName(lesson.id),
+      version: versionOf(lesson),
+      status,
+      source: lesson.provenance,
+      role: lesson.role,
+      trigger: lesson.trigger,
+      text: lesson.text,
+      counterexample: lesson.counterexample,
+      reviewWhen: lesson.reviewWhen,
+      sources: [...lesson.sources],
+      created: lesson.created,
+      runs: runs.map(run => runRow(records, now, run)),
+      can: lessonActions(records, now, lesson, status),
+    }
+  })
+
+export const inUseRow = (records: AcademyRecords, inUse: InUse): AcademyInUse => {
+  const last = inUse.profile?.lessons.at(-1)
+  const lesson = inUse.status === 'original' ? undefined : records.lessons.find(l => l.hash === last)
+
+  return {
+    status: inUse.status,
+    role: ROLE,
+    lesson: lesson === undefined ? null : lessonName(lesson.id),
+    since: inUse.status === 'original' ? null : inUse.since,
+    profile: inUse.profile?.hash ?? null,
+    before: inUse.before,
+    head: inUse.head,
+  }
+}
+
+// A review's blocker as words, for a result the screen thought could be approved.
+export const blockerSays = (codes: readonly string[]): string =>
+  codes.includes('evidence-missing') ? SAYS.evidenceGone : `This result can't be approved yet: ${codes.map(c => (BLOCKER_WORDS as Record<string, string>)[c] ?? c).join('; ')}.`

@@ -16,7 +16,15 @@ import type { Logger } from '../../../core/logger'
 import { AUDIT_FILE, auditName, LOCK_WAIT_MS, teachFolder } from '../domain/constants'
 
 export type TeachStoreDeps = { host: Host; home: string; now: () => number; log: Logger }
-export type TeachStore = { evidence: EvidenceRepo; learning: LearningStore; profiles: ProfileRegistry }
+export type TeachStore = {
+  evidence: EvidenceRepo
+  learning: LearningStore
+  profiles: ProfileRegistry
+  // Every record of a kind that reads, in id order, and how many files don't.
+  list: <K extends Kind>(kind: K) => Promise<{ records: RecordOf<K>[]; damaged: number }>
+  // What the caps count, from the index.
+  space: () => Promise<{ records: number; bytes: number }>
+}
 
 // What the index keeps per record file; hash is null when the file doesn't read.
 type Entry = { hash: string | null; bytes: number }
@@ -357,5 +365,19 @@ export const openTeachStore = (d: TeachStoreDeps, realm: string): TeachStore => 
     },
   }
 
-  return { evidence, learning, profiles }
+  const list: TeachStore['list'] = async <K extends Kind>(kind: K) => {
+    const held = await Promise.all((await idsIn(kind)).map(id => load(kind, id)))
+    const records = held.flatMap(h => (h?.result.ok ? [h.result.value] : []))
+
+    return { records, damaged: held.filter(h => h !== null && !h.result.ok).length }
+  }
+
+  const space: TeachStore['space'] = async () => {
+    const index = await readIndex()
+    const entries = typeof index === 'string' ? [] : Object.values(index.records)
+
+    return { records: entries.length, bytes: entries.reduce((sum, e) => sum + e.bytes, 0) }
+  }
+
+  return { evidence, learning, profiles, list, space }
 }

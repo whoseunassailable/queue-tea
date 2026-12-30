@@ -32,6 +32,8 @@ import { noteFileResponse } from './features/notes/api/note_protocol'
 import { designsApi } from './features/designs/api/designs_api'
 import { helpersApi } from './features/helpers/api/helpers_api'
 import { brewquestApi } from './features/brewquest/api/brewquest_api'
+import { academyApi } from './features/teach/api/academy_api'
+import { ollama } from './features/teach/data/ollama'
 import { teacideApi } from './features/teacide/api/teacide_api'
 import { judgementWatch } from './features/notify/domain/judgements'
 import type { Asked } from './features/notify/domain/judgements'
@@ -203,6 +205,15 @@ const teacide = teacideApi({
     for (const window of BrowserWindow.getAllWindows()) window.webContents.send(CHANNELS.auditing, progress)
   },
 })
+// Tea-ch's Academy; each step of a running comparison goes to every window.
+const academy = academyApi({
+  ...quests,
+  probe: () => ollama.probe(),
+  paceMs: 900,
+  tell: live => {
+    for (const window of BrowserWindow.getAllWindows()) window.webContents.send(CHANNELS.academyRun, live)
+  },
+})
 const designs = designsApi({
   ...quests,
   reveal: (path: string) => shell.showItemInFolder(path),
@@ -307,6 +318,24 @@ const serveEngine = () => {
   handle(CHANNELS.fileNoteQuests, (_, key: unknown, id: unknown, proposal: unknown) => notes.fileNoteQuests(key, id, proposal))
   handle(CHANNELS.draftNoteQuests, (_, key: unknown, id: unknown, ask: unknown) => brewquest.draftNoteQuests(key, id, ask))
   handle(CHANNELS.stopNoteDraft, (_, key: unknown) => brewquest.stopNoteDraft(key))
+  handle(CHANNELS.readAcademy, (_, key: unknown) => academy.readAcademy(key))
+  handle(CHANNELS.readAcademyModel, () => academy.readAcademyModel())
+  handle(CHANNELS.readAcademyRun, () => academy.readAcademyRun())
+  handle(CHANNELS.readAcademyEvidence, (_, key: unknown, id: unknown) => academy.readAcademyEvidence(key, id))
+  handle(CHANNELS.listAcademyQuests, (_, key: unknown) => academy.listAcademyQuests(key))
+  handle(CHANNELS.previewAcademyImport, (_, key: unknown, questId: unknown, leaveOut: unknown) => academy.previewAcademyImport(key, questId, leaveOut))
+  handle(CHANNELS.importAcademyQuest, (_, key: unknown, questId: unknown, leaveOut: unknown) => academy.importAcademyQuest(key, questId, leaveOut))
+  handle(CHANNELS.addAcademyPractice, (_, key: unknown) => academy.addAcademyPractice(key))
+  handle(CHANNELS.draftAcademyLesson, (_, key: unknown, evidenceId: unknown) => academy.draftAcademyLesson(key, evidenceId))
+  handle(CHANNELS.saveAcademyLesson, (_, key: unknown, id: unknown, version: unknown, fields: unknown) => academy.saveAcademyLesson(key, id, version, fields))
+  handle(CHANNELS.reviewAcademyLesson, (_, key: unknown, id: unknown, version: unknown) => academy.reviewAcademyLesson(key, id, version))
+  handle(CHANNELS.rejectAcademyLesson, (_, key: unknown, id: unknown, version: unknown) => academy.rejectAcademyLesson(key, id, version))
+  handle(CHANNELS.redraftAcademyLesson, (_, key: unknown, id: unknown, version: unknown) => academy.redraftAcademyLesson(key, id, version))
+  handle(CHANNELS.runAcademyComparison, (_, key: unknown, id: unknown, version: unknown, why: unknown) => academy.runAcademyComparison(key, id, version, why))
+  handle(CHANNELS.stopAcademyRun, (_, runId: unknown) => academy.stopAcademyRun(runId))
+  handle(CHANNELS.checkAcademyCleanup, (_, key: unknown) => academy.checkAcademyCleanup(key))
+  handle(CHANNELS.approveAcademyRun, (_, key: unknown, runId: unknown, seen: unknown) => academy.approveAcademyRun(key, runId, seen))
+  handle(CHANNELS.rollBackAcademy, (_, key: unknown, head: unknown) => academy.rollBackAcademy(key, head))
   handle(CHANNELS.readTeacide, (_, key: unknown) => teacide.readTeacide(key))
   handle(CHANNELS.addTeacideEvidence, (_, key: unknown, input: unknown) => teacide.addTeacideEvidence(key, input))
   handle(CHANNELS.captureTeacide, async (event, key: unknown, label: unknown) => {
@@ -502,7 +531,7 @@ const askRestart = async (version: string): Promise<boolean> => {
 
 const isUpdateBusy = async () => {
   // A restart would end a helper's order half done.
-  if (callsRunning > 0 || helpers.isBusy() || brewquest.isBusy() || teacide.isBusy()) return true
+  if (callsRunning > 0 || helpers.isBusy() || brewquest.isBusy() || teacide.isBusy() || academy.isBusy()) return true
   const [window] = BrowserWindow.getAllWindows()
 
   return window !== undefined && (await window.webContents.executeJavaScript(BUSY_PROBE)) === true

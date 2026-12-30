@@ -1,12 +1,14 @@
 import { createHash } from 'node:crypto'
-import type { Budget, Experiment, Profile, Receipt } from '../../../../../hooks/features/teach/domain/entities/records'
+import type { Budget, Experiment, Profile, Receipt, Row, Side } from '../../../../../hooks/features/teach/domain/entities/records'
 import type { Result } from '../../../../../hooks/features/teach/domain/entities/teach_error'
 import { checkRunLessons } from '../../../../../hooks/features/teach/domain/services/candidate'
 import { parseRecord, seal } from '../../../../../hooks/features/teach/domain/services/parse'
+import { pairsOf } from '../../../../../hooks/features/teach/domain/services/qualify'
 import { readReceipt } from '../../../../../hooks/features/teach/domain/services/receipt'
 import { withFolderLock } from '../../../core/folder_lock'
+import { type Exam, examRecords, type ExamSource, NO_SCORE } from './exam'
 import { batchA, batchB, pilotEvaluator, PilotFailure, type LocalPilot } from './local_pilot'
-import { pairedOllama } from './ollama'
+import { examOllama, pairedOllama } from './ollama'
 import { openTeachStore, type TeachStoreDeps } from './teach_store'
 
 // Trusted in-process text fixture only. The evaluator supplies each verdict.
@@ -18,7 +20,10 @@ export type Fixture = {
   }) => Promise<{ output: string; tokens: number; promptTokens?: number; passed: boolean }>
   stop: () => Promise<'stopped' | 'unconfirmed'>
 }
-type Source = Fixture | LocalPilot | { mode: 'import'; origin: string; receipt: unknown }
+type Runner = Pick<Fixture, 'tasks' | 'stop'> & {
+  trial: (...request: Parameters<Fixture['trial']>) => Promise<{ output: string; tokens: number; promptTokens?: number; ms?: number; passed: boolean | null }>
+}
+type Source = Fixture | LocalPilot | ExamSource | { mode: 'import'; origin: string; receipt: unknown }
 type Measurement = { task: number; arm: 'baseline' | 'candidate'; ms: number; promptTokens: number; tokens: number; passed: boolean }
 // Told before each model call: the task it is on, whose turn it is and the calls made so far.
 export type Progress = { task: number; arm: 'baseline' | 'candidate'; calls: number }
@@ -28,9 +33,14 @@ type Checkpoint = {
   started: number
   pairs: Receipt['pairs']
   measurements?: Measurement[]
+  // An exam's marks, one row a finished pair.
+  rows?: Row[]
   pending: boolean
   terminal?: { state: 'finished' | 'cancelled' | 'interrupted'; receipt: Receipt }
 }
+
+// An exam's checkpoint carries a row for every pair, up to MAX_PAIRS of them.
+const EXAM_CHECKPOINT = 1_048_576
 
 const digest = (data: unknown) => createHash('sha256').update(JSON.stringify(data)).digest('hex')
 const unwrap = <T>(result: Result<T>): T => {
@@ -58,6 +68,8 @@ export const ownsCheckpoint = async (d: TeachStoreDeps, run: Experiment, tasks: 
   return saved?.data?.key === checkpointKey(run, tasks)
 }
 
+class Late extends Error {}
+
 async function bounded<T>(work: () => Promise<T>, ms: number, signal?: AbortSignal): Promise<T> {
   if (signal?.aborted || ms <= 0) throw new Error('stopped')
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -65,7 +77,7 @@ async function bounded<T>(work: () => Promise<T>, ms: number, signal?: AbortSign
   try {
     const deadline = new Promise<never>((_, reject) => {
       abort = () => reject(new Error('stopped'))
-      timer = setTimeout(abort, ms)
+      timer = setTimeout(() => reject(new Late('stopped')), ms)
       signal?.addEventListener('abort', abort, { once: true })
     })
     return await Promise.race([deadline, work()])
@@ -84,16 +96,17 @@ export async function orchestrate(d: TeachStoreDeps, pinned: Experiment, source:
   if (source.mode === 'synthetic-text' && ['local-text-v1', pilotEvaluator.suite, batchA, batchB].includes(run.evaluator.suite)) {
     throw new Error('Reserved pilot suite')
   }
-  const fixture = live ? pairedOllama(run, source) : source.mode === 'synthetic-text' ? { ...source } : null
+  const exam: Exam | null = source.mode === 'exam' ? examOllama(run, source) : null
+  const fixture: Runner | null = exam ?? (source.mode === 'local-text' ? pairedOllama(run, source) : source.mode === 'synthetic-text' ? { ...source } : null)
   const imported = source.mode === 'import' ? structuredClone(unwrap(readReceipt(source.receipt, run, source.origin))) : null
   if (fixture && (!Array.isArray(fixture.tasks) || fixture.tasks.length * 2 > budget.calls)) throw new Error('call budget')
   const tasks = fixture ? [...fixture.tasks] : []
-  if (fixture && (run.provenance !== 'synthetic' || !tasks.length ||
+  if (fixture && ((run.provenance !== 'synthetic' && exam === null) || !tasks.length ||
     new Set(tasks).size !== tasks.length || tasks.some(t => typeof t !== 'string' || !t || Buffer.byteLength(t) > budget.inputBytes))) {
     throw new Error('invalid fixture or budget')
   }
   if (!fixture && !imported) throw new Error('import only')
-  const key = checkpointKey(run, tasks, [imported?.hash, imported?.id, ...(live ? [source.mode] : [])])
+  const key = checkpointKey(run, tasks, [imported?.hash, imported?.id, ...(live || exam ? [source.mode] : [])])
   const folder = d.home + '/.queue-tea/teach'
   const path = checkpointFile(d.home)
   return withFolderLock(d, folder, 0, async () => {
@@ -107,7 +120,7 @@ export async function orchestrate(d: TeachStoreDeps, pinned: Experiment, source:
     }
     const save = async () => {
       const text = JSON.stringify({ data: cp, checksum: digest(cp) })
-      if (Buffer.byteLength(text) > 32768) throw new Error('checkpoint too large')
+      if (Buffer.byteLength(text) > (exam ? EXAM_CHECKPOINT : 32768)) throw new Error('checkpoint too large')
       await d.host.write(path + '.tmp', text)
       await d.flush?.(path + '.tmp')
       if ((await d.host.move(path + '.tmp', path)).exitCode) throw new Error('checkpoint failed')
@@ -126,6 +139,12 @@ export async function orchestrate(d: TeachStoreDeps, pinned: Experiment, source:
       const prior = await store.get(realm, 'receipt', receipt.id)
       if (!prior) unwrap(await store.put(receipt, null))
       else if (!prior.ok || prior.value.hash !== receipt.hash) throw new Error('receipt conflict')
+      if (exam && terminal.state === 'finished') {
+        const { scores } = examRecords(run, exam.policy, cp.rows ?? [])
+        const kept = await store.get(realm, 'scores', scores.id)
+        if (!kept) unwrap(await store.put(scores, null))
+        else if (!kept.ok || kept.value.hash !== scores.hash) throw new Error('scores conflict')
+      }
       await clear()
       return receipt
     }
@@ -169,23 +188,23 @@ export async function orchestrate(d: TeachStoreDeps, pinned: Experiment, source:
     if (imported) return settle('finished', imported)
     if (!fixture) throw new Error('import only')
     const { pairs } = cp
-    const completed = () => pairs.improved + pairs.regressed + pairs.tied
+    const completed = () => cp.rows?.length ?? pairs.improved + pairs.regressed + pairs.tied
     const remaining = () => {
       const elapsed = d.now() - cp.started
       return elapsed < 0 ? 0 : budget.totalMs - elapsed
     }
     let failedCall: Pick<Measurement, 'task' | 'arm'> & NonNullable<PilotFailure['counters']> | undefined
     const report = (reason: string | null) => unwrap(seal<'receipt'>({
-      kind: 'receipt', version: 1, id, realm, created: run.created, provenance: 'synthetic',
+      kind: 'receipt', version: 1, id, realm, created: run.created, provenance: exam ? 'observed' : 'synthetic',
       experiment: id, manifest: run.hash, pairs, critical: 'unknown',
-      reason: live ? JSON.stringify({ suite: run.evaluator.suite, reason, calls: cp.measurements ?? [], failedCall }) : reason ?? 'synthetic: fixture only',
+      reason: exam ? reason : live ? JSON.stringify({ suite: run.evaluator.suite, reason, calls: cp.measurements ?? [], failedCall }) : reason ?? 'synthetic: fixture only',
       outcome: reason ? 'invalid' : pairs.regressed ? 'regressed' : pairs.improved ? 'inconclusive' : 'unchanged',
     }))
-    const controller = new AbortController()
+    let controller = new AbortController()
     const interrupt = async (reason: string) => {
       controller.abort()
       if (cp.pending) cp.pending = !await stopped()
-      pairs.invalid = tasks.length - completed()
+      pairs.invalid = tasks.length - pairs.improved - pairs.regressed - pairs.tied
       return settle(!cp.pending && options.signal?.aborted ? 'cancelled' : 'interrupted', report(reason))
     }
     // An unknown in-flight result cannot be replayed against the call cap. settle ends a run left behind rather than going on with it.
@@ -193,7 +212,8 @@ export async function orchestrate(d: TeachStoreDeps, pinned: Experiment, source:
     for (let i = completed(); i < tasks.length; i++) {
       const order = [run.baseline, run.candidate]
       if ((i % 2 === 1) !== (live && run.evaluator.suite === batchB)) order.reverse()
-      const scores = new Map<string, boolean>()
+      const scores = new Map<string, boolean | null>()
+      const sides = new Map<string, Side>()
       cp.pending = true
       await save()
       for (const hash of order) {
@@ -211,29 +231,45 @@ export async function orchestrate(d: TeachStoreDeps, pinned: Experiment, source:
             signal: controller.signal, seed: run.seed, index: i,
           }), ms, options.signal)
           if (options.signal?.aborted || remaining() <= 0 || d.now() - before >= ms ||
-            typeof result.passed !== 'boolean' || typeof result.output !== 'string' ||
+            !(typeof result.passed === 'boolean' || (exam && result.passed === null)) || typeof result.output !== 'string' ||
             Buffer.byteLength(result.output) > budget.outputBytes || !Number.isInteger(result.tokens) ||
             result.tokens < 0 || result.tokens > budget.outputTokens) return interrupt('trial budget or invalid result')
           scores.set(hash, result.passed)
+          if (result.ms !== undefined) sides.set(hash, { pass: result.passed, ms: Math.round(result.ms), outputTokens: result.tokens })
           if (live && result.promptTokens !== undefined) {
             const measurements = cp.measurements ??= []
             measurements.push({ task: i, arm: hash === run.baseline ? 'baseline' : 'candidate',
-              ms: Math.round(d.now() - before), promptTokens: result.promptTokens, tokens: result.tokens, passed: result.passed })
+              ms: Math.round(d.now() - before), promptTokens: result.promptTokens, tokens: result.tokens, passed: result.passed === true })
           }
         } catch (error) {
           if (options.signal?.aborted) return interrupt('cancelled')
+          // An exam goes on after a call that ran out of time, once the model has let go. The pair just has no score.
+          if (exam && error instanceof Late && remaining() > 0) {
+            controller.abort()
+            if (!await stopped()) return interrupt('timeout or worker exit')
+            controller = new AbortController()
+            scores.set(hash, null)
+            sides.set(hash, NO_SCORE)
+            continue
+          }
           if (live && error instanceof PilotFailure && error.counters) {
             failedCall = { task: i, arm: hash === run.baseline ? 'baseline' : 'candidate', ...error.counters }
           }
-          return interrupt(live && error instanceof PilotFailure ? error.message : 'timeout or worker exit')
+          return interrupt((live || exam) && error instanceof PilotFailure ? error.message : 'timeout or worker exit')
         }
       }
-      const base = scores.get(run.baseline)
-      pairs[base === scores.get(run.candidate) ? 'tied' : base ? 'regressed' : 'improved']++
+      if (exam) {
+        const rows = cp.rows ??= []
+        rows.push({ ...exam.sheet[i]!, baseline: sides.get(run.baseline) ?? NO_SCORE, candidate: sides.get(run.candidate) ?? NO_SCORE })
+        Object.assign(pairs, pairsOf(rows))
+      } else {
+        const base = scores.get(run.baseline)
+        pairs[base === scores.get(run.candidate) ? 'tied' : base ? 'regressed' : 'improved']++
+      }
       cp.pending = false
       await save()
     }
     if (options.signal?.aborted || remaining() <= 0) return interrupt('cancelled or expired')
-    return settle('finished', report(null))
+    return settle('finished', exam ? examRecords(run, exam.policy, cp.rows ?? []).receipt : report(null))
   })
 }

@@ -1,5 +1,8 @@
 import type { Blocker } from '../../../../../hooks/features/teach/domain/services/review'
+import type { Why } from '../../../../../hooks/features/teach/domain/services/qualify'
 import type { Cause } from '../../../../../hooks/features/teach/domain/services/diagnosis'
+
+import type { FileProblem } from './academy_file'
 
 // Every sentence the Academy says, in one place, so a refusal from main reads
 // the same as the reason shown under the button.
@@ -43,6 +46,29 @@ export const BLOCKER_WORDS: Record<Blocker, string> = {
   'not-qualified': "it didn't qualify",
 }
 
+// Why a real comparison's numbers come out the way they do.
+export const WHY_WORDS: Record<Why, (kinds: number, needed: number) => string> = {
+  contaminated: () => "Can't count: protected answers reached the run. It needs a fresh set of protected tasks.",
+  'critical-lost': () => 'Worse: it broke a must-keep check.',
+  'no-valid-target-pair': () => "Didn't count: nothing the lesson is for has a score.",
+  'fewer-passes': () => 'Worse: it got fewer right with the lesson than without it.',
+  'family-lost': () => 'Worse: it lost too many right answers in one family of tasks, whatever it gained elsewhere.',
+  'critical-not-scored': () => "Inconclusive: a must-keep check has no score, so harm can't be ruled out.",
+  'family-not-scored': () => "Inconclusive: some tasks have no score, so harm can't be ruled out.",
+  'too-many-invalid': () => 'Inconclusive: too many tasks have no score.',
+  'too-few-templates': (kinds, needed) => `Inconclusive: it was tried on ${kinds} ${kinds === 1 ? 'kind' : 'kinds'} of task, and a real answer needs ${needed}.`,
+  'gain-not-shown': () => "Inconclusive: the gain isn't clear enough to rule out luck.",
+}
+
+// Why a results file can't be used. Nothing in it is saved then.
+export const FILE_WORDS: Record<FileProblem, string> = {
+  'not-academy': "That isn't an Academy file, so nothing was imported.",
+  'other-realm': 'That file is from another realm, so nothing was imported.',
+  damaged: "Something in that file is missing or was changed, so nothing was imported.",
+  secret: 'That file holds something that looks like a password or key, so nothing was imported.',
+  none: 'That file has no finished real comparison, so nothing was imported.',
+}
+
 export const SAYS = {
   switched: (realm: string) => `You switched realms, so nothing changed. Try again in ${realm}.`,
   changed: "This changed since you opened it. It's been reloaded; look again and retry.",
@@ -77,7 +103,7 @@ export const SAYS = {
   reviewFirst: 'Mark the lesson reviewed first.',
   sourceGone: 'Evidence behind this lesson was deleted. Draft a new lesson from other evidence.',
   alreadyInUse: 'This lesson is already in use.',
-  noEvaluator: "Real comparisons need BrewMark, which can't be connected yet. Practice comparisons still work.",
+  noEvaluator: "A real comparison can't be started from here yet. Its results can be imported.",
   running: (realm: string) => `Tea-ch is already comparing in ${realm}. One comparison runs at a time.`,
   elsewhere: 'Tea-ch is comparing in another Queue-tea window. One comparison runs at a time.',
   cleanupFirst: "Check the interrupted run's cleanup first.",
@@ -90,6 +116,9 @@ export const SAYS = {
   practiceResult: "Practice results can't be approved.",
   receiptAside: "BrewMark's receipt was set aside, so this result can't be approved.",
   evidenceGone: 'Evidence behind this result was deleted, so it no longer counts.',
+  nameTaken: "A different comparison here already has the same name, so that file can't be brought in.",
+  goodNumbers: "The numbers are good enough, but this evaluator doesn't keep the answers protected, so they can't count.",
+  otherRole: (role: string) => `This lesson is for ${role}, and nothing in Queue-tea uses that profile yet.`,
   profileMoved: 'The profile in use changed since this ran. Run it again against the current one.',
   original: 'Reviews already use the original profile.',
 

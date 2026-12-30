@@ -3,10 +3,13 @@ import type { Budget, Experiment, ModelPin, Profile } from '../../../../../hooks
 import type { RuntimeGateway } from '../../../../../hooks/features/teach/domain/repositories/runtime_gateway'
 import { parseRecord, seal } from '../../../../../hooks/features/teach/domain/services/parse'
 import { TEACHER_BUDGET } from '../../../../../hooks/features/teach/domain/constants/teacher'
+import { exam, type ExamSource } from './exam'
 import { localPilot, PilotFailure, type LocalPilot } from './local_pilot'
 import type { TeacherGateway } from './teacher'
 
 const prompt = 'Reply with OK only.'
+// OpenAI's own settings for gpt-oss. An exam's suite stands for them, so changing one needs a new suite.
+const EXAM_SAMPLING = { temperature: 1, top_p: 1, top_k: 0, min_p: 0, repeat_penalty: 1 }
 const label = (value: unknown) => typeof value === 'string' && value.trim() && value.length <= 128 ? value : null
 const count = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null
 
@@ -208,11 +211,40 @@ function adapter(port: 11434 | 11435) {
     }
   }
 
-  return { probe, resolve, baseline, smoke, teacher, unloaded, generate }
+  // One exam question. The model thinks, and is sampled the way its maker says:
+  // at temperature 0 a thinking model goes round in circles. A null output is
+  // an answer that was cut off, came back empty or was longer than allowed.
+  async function ask(profile: Profile, input: string, seed: number, budget: Budget, signal: AbortSignal) {
+    if (busy || port !== 11435) throw new PilotFailure('Isolated runtime unavailable')
+    busy = true
+    try {
+      const { model } = profile
+      if (!model.digest || !model.quantization || !model.runtime || await resolve(profile, signal) !== 'ready') throw new PilotFailure('Unverified model pin')
+      if ((await request('status', undefined, signal))?.cloud?.disabled !== true) throw new PilotFailure('Cloud disablement unconfirmed')
+      const before = performance.now()
+      const result = await request('generate', {
+        model: model.name, prompt: input, stream: false, keep_alive: 0, think: 'medium',
+        options: { ...EXAM_SAMPLING, seed, num_ctx: budget.contextTokens, num_predict: budget.outputTokens },
+      }, signal, budget.callMs)
+      const ms = performance.now() - before
+      const [tokens, promptTokens] = [count(result?.eval_count), count(result?.prompt_eval_count)]
+      const isCut = result?.done_reason === 'length'
+      if (result?.error || result?.model !== model.name || result.done !== true || !(isCut || result.done_reason === 'stop')
+        || typeof result.response !== 'string' || !tokens || !promptTokens || tokens > budget.outputTokens) throw new PilotFailure('Incomplete answer')
+      if (await resolve(profile, signal) !== 'ready') throw new PilotFailure('Model pin changed after generation')
+      const isAnswer = !isCut && result.response.trim() !== '' && Buffer.byteLength(result.response) <= budget.outputBytes
+      return { output: isAnswer ? result.response as string : null, tokens, promptTokens, ms }
+    } finally {
+      busy = false
+    }
+  }
+
+  return { probe, resolve, baseline, smoke, teacher, unloaded, generate, ask }
 }
 
-export type PilotRuntime = Pick<ReturnType<typeof adapter>, 'unloaded' | 'generate'>
+export type PilotRuntime = Pick<ReturnType<typeof adapter>, 'unloaded' | 'generate' | 'ask'>
 const isolated = adapter(11435)
 const smokeApi = ({ probe, resolve, baseline, smoke, teacher }: ReturnType<typeof adapter>) => ({ probe, resolve, baseline, smoke, teacher })
 export const ollama = { ...smokeApi(adapter(11434)), isolated: smokeApi(isolated) }
 export const pairedOllama = (run: Experiment, source: LocalPilot) => localPilot(run, source, isolated)
+export const examOllama = (run: Experiment, source: ExamSource) => exam(run, source, isolated)

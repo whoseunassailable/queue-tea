@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { _electron as electron, expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from '@playwright/test'
 
+import { evidenceOf, real, recordsOf, textOf } from '../main/features/teach/domain/academy_file_fixtures'
+
 const APP = join(__dirname, '..')
 const SHOTS = process.env.QUEUE_TEA_SHOTS
 
@@ -153,6 +155,31 @@ test('an export goes where it is saved, and deleting evidence takes its text off
   await page.getByRole('button', { name: /^L-1/ }).click()
   await expect(page.getByText('Evidence this lesson learned from was deleted, so it isn’t used.')).toBeVisible()
   await shot('academy-13-on-hold')
+})
+
+test('results made elsewhere come in from a file, with the numbers behind them, and can’t be approved', async () => {
+  const file = join(home, 'pilot.json')
+  await writeFile(file, textOf(recordsOf(real({}, evidenceOf('It gave a woodlouse twelve legs.', 'beta-abc124'))), 'beta-abc124'))
+  // The system's own open window can't be driven from here, so it answers at once.
+  await app.evaluate(({ dialog }, path) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] }) }, file)
+  await page.getByRole('button', { name: 'Import results…' }).click()
+  await expect(page.getByText('That file is from another realm, so nothing was imported.')).toBeVisible()
+  await page.getByRole('button', { name: /^beta/ }).click()
+  await expect(page.getByText('Nothing to learn from yet')).toBeVisible()
+  await page.getByRole('button', { name: 'Import results…' }).press('Enter')
+  await expect(page.getByRole('status').filter({ hasText: 'Imported 1 comparison from pilot.json.' })).toBeFocused()
+  const real1 = page.getByRole('region', { name: 'Comparison' })
+  await expect(real1.getByRole('row', { name: /^late-reply · what the lesson is for/ })).toContainText('20 of 20')
+  await expect(real1.getByRole('button', { name: 'Approve and activate…' })).toHaveAttribute('aria-disabled', 'true')
+  await real1.getByText('Why it can’t be approved').click()
+  await fits()
+  await shot('academy-14-results')
+  await width(900)
+  await fits()
+  await shot('academy-15-results-narrow')
+  await width(1440)
+  await page.getByRole('button', { name: /^alpha/ }).click()
+  await page.getByRole('button', { name: /^Lessons 1/ }).click()
 })
 
 test('a rejected lesson stays in the record with nothing more to do', async () => {

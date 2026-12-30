@@ -217,6 +217,15 @@ const academy = academyApi({
 
     return picked.canceled || picked.filePath === '' ? null : picked.filePath
   },
+  chooseOpen: async () => {
+    const window = BrowserWindow.getFocusedWindow()
+    const options: Electron.OpenDialogOptions = { properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] }
+    const picked = window === null ? await dialog.showOpenDialog(options) : await dialog.showOpenDialog(window, options)
+
+    const path = picked.canceled ? undefined : picked.filePaths[0]
+
+    return path === undefined ? null : { path, bytes: (await stat(path)).size }
+  },
   paceMs: 900,
   tell: live => {
     for (const window of BrowserWindow.getAllWindows()) window.webContents.send(CHANNELS.academyRun, live)
@@ -336,6 +345,7 @@ const serveEngine = () => {
   handle(CHANNELS.addAcademyPractice, (_, key: unknown) => academy.addAcademyPractice(key))
   handle(CHANNELS.deleteAcademyEvidence, (_, key: unknown, evidenceId: unknown) => academy.deleteAcademyEvidence(key, evidenceId))
   handle(CHANNELS.exportAcademy, (_, key: unknown) => academy.exportAcademy(key))
+  handle(CHANNELS.importAcademyResults, (_, key: unknown) => academy.importAcademyResults(key))
   handle(CHANNELS.draftAcademyLesson, (_, key: unknown, evidenceId: unknown) => academy.draftAcademyLesson(key, evidenceId))
   handle(CHANNELS.saveAcademyLesson, (_, key: unknown, id: unknown, version: unknown, fields: unknown) => academy.saveAcademyLesson(key, id, version, fields))
   handle(CHANNELS.reviewAcademyLesson, (_, key: unknown, id: unknown, version: unknown) => academy.reviewAcademyLesson(key, id, version))

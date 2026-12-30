@@ -13,6 +13,8 @@ trigger.
 - For an executable benchmark without reviewed isolation, use `mode: 'import'`
   with the configured evaluator origin and receipt. The receipt must match
   the experiment, Realm, provenance rules and manifest. No worker runs.
+- Use `mode: 'exam'` for a real comparison marked by another program.
+  [tea-ch-pilot.md](tea-ch-pilot.md) covers it.
 - Pass an AbortSignal in `options.signal` to stop the job. A worker must
   confirm cleanup within five seconds. Unconfirmed cleanup leaves the job
   interrupted and blocks new work across Realms sharing that home.
@@ -59,8 +61,8 @@ reports. No model output is interpreted as a command or saved to the receipt.
 
 The store checks both profile hashes and the eligible lesson delta while
 holding the Realm lock. Each task runs once per profile with the same seed.
-The baseline goes first on even zero-based task indices. At most seven pairs
-fit the 14-call cap. A failed trial ends the run and the unfinished pairs
+The baseline goes first on even zero-based task indices. The call cap allows
+a hundred pairs. A failed trial ends the run and the unfinished pairs
 count as invalid. An improved synthetic result stays inconclusive.
 
 The manifest sets tighter limits within the caps in

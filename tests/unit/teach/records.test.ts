@@ -103,7 +103,7 @@ const REFUSED: [string, Kind, unknown, TeachError][] = [
   ['a lesson id with capitals is refused on id', 'lesson', MALFORMED.lessonUpperCaseId, { code: 'invalid_field', field: 'id' }],
   ['a created time that is not UTC ISO is refused on created', 'lesson', MALFORMED.lessonLocalCreated, { code: 'invalid_field', field: 'created' }],
   ['a receipt with 1001 improved pairs is refused on pairs.improved', 'receipt', MALFORMED.receipt1001Pairs, { code: 'invalid_field', field: 'pairs.improved' }],
-  ['an experiment with budget.calls 15 is over its cap', 'experiment', MALFORMED.experimentCalls15, { code: 'invalid_field', field: 'budget.calls' }],
+  ['an experiment with budget.calls 201 is over its cap', 'experiment', MALFORMED.experimentCalls201, { code: 'invalid_field', field: 'budget.calls' }],
   ['an experiment whose baseline is its candidate is refused on candidate', 'experiment', MALFORMED.experimentSameProfiles, { code: 'invalid_field', field: 'candidate' }],
 
   ['a synthetic receipt never qualifies', 'receipt', MALFORMED.syntheticQualified, { code: 'invalid_field', field: 'outcome' }],

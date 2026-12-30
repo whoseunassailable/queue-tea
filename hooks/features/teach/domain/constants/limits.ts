@@ -30,15 +30,15 @@ export const MAX_DEPTH = 32
 export const MAX_LIST = 64
 export const MAX_PAIRS = 1_000
 
-// The later live pilot's caps (docs/tea-ch-architecture.md, "Experiment, bounds and decision").
+// The most any comparison may pin (docs/tea-ch-architecture.md, "Experiment, bounds and decision").
 export const BUDGET_CAPS = {
-  calls: 14,
+  calls: 200,
   inputBytes: 32_768,
-  outputBytes: 8_192,
-  outputTokens: 1_024,
+  outputBytes: 32_768,
+  outputTokens: 16_384,
   contextTokens: 1_048_576,
-  callMs: 60_000,
-  totalMs: 1_200_000,
+  callMs: 300_000,
+  totalMs: 14_400_000,
 }
 
 // What one Realm's store holds before it refuses new work. The record cap

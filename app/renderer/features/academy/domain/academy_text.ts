@@ -11,6 +11,13 @@ export const dayOf = (iso: string): string => new Date(iso).toLocaleDateString('
 // The first eight digits, enough to tell two profiles apart by eye.
 export const shortHash = (hash: string | null): string => (hash === null ? '—' : `${hash.replace('sha256:', '').slice(0, 8)}…`)
 
+// A change in the share of right answers, as points out of 100, with its sign said.
+export const points = (share: number): string => {
+  const whole = Math.round(share * 100)
+
+  return `${whole > 0 ? '+' : whole < 0 ? '−' : ''}${Math.abs(whole)} points`
+}
+
 export const spentOf = (live: AcademyLive, now: number): string => {
   const spent = Math.max(0, Math.round((now - live.startedAt) / 1000))
   const cap = Math.round(live.maxMs / 1000)

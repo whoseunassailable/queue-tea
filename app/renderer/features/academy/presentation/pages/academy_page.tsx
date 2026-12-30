@@ -232,6 +232,14 @@ const Workspace = ({ engine, realm, isFirst }: { engine: EngineApi; realm: Acade
     if (!answer.ok) setProblem(answer.message)
     else if (answer.data !== null) say(t.academy.exported(answer.data.file, answer.data.records))
   }
+  // Main asks for the file, so a cancel comes back as no result.
+  const importResults = async () => {
+    const done = await did(act('results', () => engine.importAcademyResults(realm.key)), false)
+    if (done === null || done.result === null) return
+    const { file, lesson: about, added, already } = done.result
+    open('lessons', about)
+    say(added === 0 ? t.academy.resultsAlready(file, already) : t.academy.resultsImported(file, added))
+  }
   const ask = (next: Asking) => {
     setAskProblem(null)
     setAsking(next)
@@ -331,6 +339,7 @@ const Workspace = ({ engine, realm, isFirst }: { engine: EngineApi; realm: Acade
       onCleanUp={() => void cleanUp()}
       onStop={() => void stop()}
       onExport={() => void exportAll()}
+      onImportResults={() => void importResults()}
     />
   )
   if (read.load.status !== 'ready') {

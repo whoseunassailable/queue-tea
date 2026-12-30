@@ -328,6 +328,7 @@ export const fakeEngine = (over: Partial<EngineApi> = {}) => {
     addAcademyPractice: vi.fn(academyDid),
     deleteAcademyEvidence: vi.fn(async () => ({ ok: true as const, data: { view: ACADEMY, result: null } })),
     exportAcademy: vi.fn(async () => ({ ok: true as const, data: null })),
+    importAcademyResults: vi.fn(async () => ({ ok: true as const, data: { view: ACADEMY, result: null } })),
     draftAcademyLesson: vi.fn(academyDid),
     saveAcademyLesson: vi.fn(academyDid),
     reviewAcademyLesson: vi.fn(academyDid),

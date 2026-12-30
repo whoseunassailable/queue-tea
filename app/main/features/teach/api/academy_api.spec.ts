@@ -11,7 +11,7 @@ import { activationId } from '../../../../../hooks/features/teach/domain/service
 import { seal } from '../../../../../hooks/features/teach/domain/services/parse'
 import { activationUseCases } from '../../../../../hooks/features/teach/domain/usecases/activation'
 import { emptyRecord } from '../../../../../hooks/shared/records/data/datasources/record_source'
-import { comparison, openReview } from '../../../../../tests/unit/teach/comparison'
+import { comparison, openReview, rowsOf } from '../../../../../tests/unit/teach/comparison'
 import { SEALED_EVIDENCE } from '../../../../../tests/unit/teach/fixtures'
 import type { AcademyLesson, AcademyLive, AcademyView, LessonFields } from '../../../../shared/academy'
 import type { Reply } from '../../../../shared/engine_api'
@@ -20,7 +20,8 @@ import { nodeHost } from '../../../core/node_host'
 import * as mac from '../../../core/platform/mac'
 import { makeTask } from '../../tasks/api/fixtures'
 import { openTeachStore } from '../data/teach_store'
-import { SAYS } from '../domain/academy_words'
+import { evidenceOf, real, recordsOf, textOf } from '../domain/academy_file_fixtures'
+import { FILE_WORDS, SAYS, WHY_WORDS } from '../domain/academy_words'
 import { practiceAnswer } from '../domain/practice'
 import { type AcademyDeps, academyApi } from './academy_api'
 
@@ -32,7 +33,7 @@ let api: ReturnType<typeof academyApi>
 const make = (change: Partial<AcademyDeps> = {}) =>
   academyApi({
     host, home, now: () => (clock += 1), log: createLogger('dev', line => logged.push(line)), offsetMinutes: () => 0, newId: () => 't-new',
-    terminal: async () => 'terminal', launcher: mac, copy: () => {}, tell: live => told.push(live), probe: async () => [], chooseSave: async () => null, paceMs: 0, ...change,
+    terminal: async () => 'terminal', launcher: mac, copy: () => {}, tell: live => told.push(live), probe: async () => [], chooseSave: async () => null, chooseOpen: async () => null, paceMs: 0, ...change,
   })
 const data = <T>(answer: Reply<T>): T => { if (!answer.ok) throw new Error(answer.error.message); return answer.data }
 const refused = <T>(answer: Reply<T>): string => { if (answer.ok) throw new Error('expected a refusal'); return answer.error.message }
@@ -564,6 +565,112 @@ it('no evidence, lesson or reason ever reaches the log, whatever happens to it',
   for (const word of ['MARKER', 'The pane goes stale', 'Fix the details pane', 'hunter2', 'details without checking']) expect(logged.join('\n')).not.toContain(word)
 })
 
+describe('importing results', () => {
+  const file = () => `${home}/in.json`
+  const parts = () => real({}, evidenceOf('It gave a woodlouse twelve legs.', KEY))
+  const bring = async (text: string, change: Partial<AcademyDeps> = {}) => {
+    await writeFile(file(), text)
+    api = make({ chooseOpen: async () => ({ path: file(), bytes: Buffer.byteLength(text) }), ...change })
+    await read()
+
+    return api.importAcademyResults(KEY)
+  }
+
+  it('shows a real comparison with what it rests on, and never lets it be approved', async () => {
+    const from = parts()
+    const { view, result } = data(await bring(textOf(recordsOf(from), KEY)))
+    expect(result).toEqual({ file: 'in.json', lesson: 'lesson-1-r1', added: 1, already: 0 })
+    const lesson = only(view)
+    expect(lesson).toMatchObject({ name: 'L-1', status: 'reviewed', source: 'observed', sources: [from.evidence.id], text: from.lessons[0]!.text })
+    expect(lesson.runs).toEqual([expect.objectContaining({
+      id: from.experiment.id, isPractice: false, outcome: 'inconclusive', says: SAYS.goodNumbers, approve: { blocked: SAYS.goodNumbers },
+      details: expect.objectContaining({
+        families: [
+          { name: 'late-reply', isTarget: true, of: 20, before: 0, after: 20, noScore: 0 },
+          { name: 'guarded', isTarget: false, of: 1, before: 1, after: 1, noScore: 0 },
+          { name: 'stale-list', isTarget: false, of: 1, before: 1, after: 1, noScore: 0 },
+        ],
+        gain: 1, kinds: 20, kindsNeeded: 20, blockers: ["its evaluator doesn't keep the answers protected", "it didn't qualify"],
+      }),
+    })])
+    expect(refused(await api.approveAcademyRun(KEY, from.experiment.id, lesson.runs[0]!.seen))).toBe(SAYS.goodNumbers)
+    expect(view.inUse.status).toBe('original')
+  })
+
+  it('says why in words when the numbers fall short', async () => {
+    // One of the lesson's own tasks ran out of time.
+    const rows = [...rowsOf(7), ...rowsOf(24).slice(0, 24).map(r => ({ ...r, task: `more-${r.task}`, template: 't0' })), { ...rowsOf(1)[0]!, task: 'late', candidate: { pass: null, ms: null, outputTokens: null } }]
+    const few = real({ scores: { rows }, receipt: { reason: 'too-few-templates', pairs: { improved: 31, regressed: 0, tied: 2, invalid: 1 } } }, evidenceOf('x', KEY))
+    const [row] = only(data(await bring(textOf(recordsOf(few), KEY))).view).runs
+    expect(row).toMatchObject({ says: WHY_WORDS['too-few-templates'](7, 20), details: { kinds: 7, kindsNeeded: 20, costs: { after: { ms: null, tokens: null } } } })
+    expect(row!.details!.families[0]).toMatchObject({ of: 31, before: 0, after: 31, noScore: 1 })
+  })
+
+  it('the same file twice adds nothing, and a lesson rejected here stays rejected', async () => {
+    const text = textOf(recordsOf(parts()), KEY)
+    const lesson = only(data(await bring(text)).view)
+    data(await api.rejectAcademyLesson(KEY, lesson.id, lesson.version))
+    const before = await disk()
+    const again = data(await api.importAcademyResults(KEY))
+    expect(again.result).toEqual({ file: 'in.json', lesson: lesson.id, added: 0, already: 1 })
+    expect(only(again.view).status).toBe('rejected')
+    expect(await disk()).toEqual(before)
+  })
+
+  it('takes the next free lesson number beside the lessons already here', async () => {
+    const own = await reviewed()
+    const view = data(await bring(textOf(recordsOf(parts()), KEY))).view
+    expect(view.lessons.map(l => l.name).sort()).toEqual(['L-1', 'L-2'])
+    expect(view.lessons.find(l => l.id === own.id)).toMatchObject({ source: 'synthetic', runs: [] })
+  })
+
+  it('what the Academy exports, another Academy of the realm reads back', async () => {
+    data(await bring(textOf(recordsOf(parts()), KEY)))
+    api = make({ chooseSave: async () => file() })
+    const was = await read()
+    data(await api.exportAcademy(KEY))
+    await rm(join(home, '.queue-tea/teach'), { recursive: true })
+    const back = data(await bring(await readFile(file(), 'utf8'))).view
+    expect(back.lessons).toEqual(was.lessons)
+    expect(back.evidence).toEqual(was.evidence)
+  })
+
+  it('cancelled, refused, too big, or for another realm than the one on screen, it changes nothing', async () => {
+    const good = textOf(recordsOf(parts()), KEY)
+    await read()
+    const before = await disk()
+    const same = async () => { const { [Object.keys(await disk()).find(name => name.endsWith('in.json'))!]: _, ...rest } = await disk(); expect(rest).toEqual(before) }
+    expect(data(await bring(good, { chooseOpen: async () => null })).result).toBeNull()
+    await same()
+    expect(refused(await bring('nope'))).toBe(FILE_WORDS['not-academy'])
+    expect(refused(await bring(textOf(recordsOf(real({}, evidenceOf('x', OTHER))), OTHER)))).toBe(FILE_WORDS['other-realm'])
+    expect(refused(await bring(good.replace('"improved":20', '"improved":19')))).toBe(FILE_WORDS.damaged)
+    expect(refused(await bring(good, { chooseOpen: async () => ({ path: file(), bytes: STORAGE.realmBytes + 1 }) }))).toBe(FILE_WORDS['not-academy'])
+    await same()
+    let asked = 0
+    api = make({ chooseOpen: async () => { asked += 1; return null } })
+    await read(OTHER)
+    expect(refused(await api.importAcademyResults(KEY))).toBe(SAYS.switched('queue-tea'))
+    expect(asked).toBe(0)
+    await same()
+  })
+
+  it('a different comparison with a name that is taken is refused before anything is saved', async () => {
+    data(await bring(textOf(recordsOf(parts()), KEY)))
+    const before = await disk()
+    const other = textOf(recordsOf(real({ experiment: { seed: '7' } }, evidenceOf('Another mistake.', KEY))), KEY)
+    expect(refused(await bring(other))).toBe(SAYS.nameTaken)
+    expect({ ...(await disk()), ...Object.fromEntries(Object.entries(before).filter(([name]) => name.endsWith('in.json'))) }).toEqual(before)
+  })
+
+  it('one that stopped halfway is finished by the next try', async () => {
+    const text = textOf(recordsOf(parts()), KEY)
+    refused(await bring(text, { host: { ...host, write: async (path, body) => { if (path.includes('/receipts/') || path.includes('/receipt/')) throw noRoom(); return host.write(path, body) } } }))
+    const view = data(await bring(text)).view
+    expect(only(view).runs[0]).toMatchObject({ outcome: 'inconclusive', details: { kinds: 20 } })
+  })
+})
+
 describe('approving and rolling back', () => {
   const role = 'review'
   const parts = comparison({ baseline: { role }, candidate: { role }, lesson: { role }, experiment: { role } })
@@ -595,10 +702,12 @@ describe('approving and rolling back', () => {
     expect(refused(await api.approveAcademyRun(KEY, row.id, row.seen))).toBe(SAYS.changed)
   })
 
-  it('a real lesson waits for an evaluator, and another role\'s results are not shown as this one\'s', async () => {
+  it('a real lesson can\'t be run from here, and one for another role shows its result but is never put in use', async () => {
     await seed(comparison())
+    api = make({ gate: activationUseCases(openReview) })
     const lesson = only(await read())
-    expect(lesson).toMatchObject({ source: 'observed', runs: [] })
+    expect(lesson).toMatchObject({ source: 'observed', runs: [{ outcome: 'qualified', approve: { blocked: SAYS.otherRole(lesson.role) } }] })
+    expect(refused(await api.approveAcademyRun(KEY, lesson.runs[0]!.id, lesson.runs[0]!.seen))).toBe(SAYS.otherRole(lesson.role))
     expect(refused(await api.runAcademyComparison(KEY, lesson.id, lesson.version, null))).toBe(SAYS.noEvaluator)
   })
 

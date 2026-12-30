@@ -99,7 +99,7 @@ export const LessonPane = ({ lesson, evidence, realm, pending, isEditing, next, 
           ))}
         </dl>
       )}
-      <p class="card-note">{t.academy.scope(realm)}</p>
+      <p class="card-note">{t.academy.scope(realm, lesson.role)}</p>
       <details>
         <summary>{t.academy.whatChanges}</summary>
         <p class="card-note">{t.academy.whatChangesLine}</p>

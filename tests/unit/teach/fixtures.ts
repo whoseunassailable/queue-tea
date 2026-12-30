@@ -245,7 +245,7 @@ export const MALFORMED = {
   lessonUpperCaseId: rehash({ ...SEALED_LESSON, id: 'Lesson-1' }),
   lessonLocalCreated: rehash({ ...SEALED_LESSON, created: '2026-12-16 09:30:00' }),
   receipt1001Pairs: rehash({ ...SEALED_RECEIPT, pairs: { ...RECEIPT.pairs, improved: 1001 } }),
-  experimentCalls15: rehash({ ...SEALED_EXPERIMENT, budget: { ...EXPERIMENT.budget, calls: 15 } }),
+  experimentCalls201: rehash({ ...SEALED_EXPERIMENT, budget: { ...EXPERIMENT.budget, calls: 201 } }),
   experimentSameProfiles: rehash({ ...SEALED_EXPERIMENT, candidate: SEALED_EXPERIMENT.baseline }),
 
   syntheticQualified: rehash({ ...SEALED_RECEIPT, provenance: 'synthetic' }),

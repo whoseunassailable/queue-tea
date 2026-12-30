@@ -1,4 +1,4 @@
-import type { AcademyChange, AcademyExport, AcademyLive, AcademyModel, AcademyPreview, AcademyQuest, AcademySeen, AcademyView, LessonFields } from './academy'
+import type { AcademyChange, AcademyExport, AcademyImported, AcademyLive, AcademyModel, AcademyPreview, AcademyQuest, AcademySeen, AcademyView, LessonFields } from './academy'
 import type { CommentInput, DesignComment, DesignRead, DesignSave, DesignsView, NextVersion, Scene, VersionView } from './designs'
 import type { NoteAttachment, NoteUpload } from './note_attachments'
 import type { NoteBookmark } from './note_bookmarks'
@@ -554,6 +554,8 @@ export type EngineApi = {
   deleteAcademyEvidence: (key: string, evidenceId: string) => Promise<Reply<AcademyChange<null>>>
   // Asks where, then writes everything this realm's Academy holds to that one file. null: cancelled.
   exportAcademy: (key: string) => Promise<Reply<AcademyExport | null>>
+  // Asks for a results file and keeps the real comparisons in it. The result is null when cancelled.
+  importAcademyResults: (key: string) => Promise<Reply<AcademyChange<AcademyImported | null>>>
   draftAcademyLesson: (key: string, evidenceId: string) => Promise<Reply<AcademyChange<string>>>
   saveAcademyLesson: (key: string, id: string, version: string, fields: LessonFields) => Promise<Reply<AcademyChange<string>>>
   reviewAcademyLesson: (key: string, id: string, version: string) => Promise<Reply<AcademyChange<string>>>
@@ -719,6 +721,7 @@ export const CHANNELS = {
   addAcademyPractice: 'engine:add-academy-practice',
   deleteAcademyEvidence: 'engine:delete-academy-evidence',
   exportAcademy: 'engine:export-academy',
+  importAcademyResults: 'engine:import-academy-results',
   draftAcademyLesson: 'engine:draft-academy-lesson',
   saveAcademyLesson: 'engine:save-academy-lesson',
   reviewAcademyLesson: 'engine:review-academy-lesson',

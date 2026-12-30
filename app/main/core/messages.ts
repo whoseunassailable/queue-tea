@@ -143,6 +143,7 @@ export const MESSAGES = {
   approveAcademyRun: "It wasn't approved, and the profile in use didn't change. Try again; the log says why.",
   deleteAcademyEvidence: "Deleting it didn't finish. Look again; if it's still there, try once more. The log says why.",
   exportAcademy: "The Academy wasn't exported. Try again; the log says why.",
+  importAcademyResults: "The results weren't imported. Try again; the log says why.",
   rollBackAcademy: "It wasn't rolled back, and the profile in use didn't change. Try again; the log says why.",
   readTeacide: "Couldn't read Tea-cide's audits for this realm. Try again.",
   teacideSetAside: (path: string) => `Tea-cide's audit file for this realm didn't read, so it was set aside at ${path} and a new one started.`,

@@ -12,7 +12,8 @@ import { nodeHost } from '../../../../../main/core/node_host'
 import * as mac from '../../../../../main/core/platform/mac'
 import { academyApi } from '../../../../../main/features/teach/api/academy_api'
 import type { AcademyDeps } from '../../../../../main/features/teach/api/academy_api'
-import { SAYS } from '../../../../../main/features/teach/domain/academy_words'
+import { evidenceOf, real, recordsOf, textOf } from '../../../../../main/features/teach/domain/academy_file_fixtures'
+import { FILE_WORDS, SAYS } from '../../../../../main/features/teach/domain/academy_words'
 import { makeTask } from '../../../../../main/features/tasks/api/fixtures'
 import type { AcademyLesson, AcademyLive, AcademyRun, AcademyView } from '../../../../../shared/academy'
 import type { EngineApi } from '../../../../../shared/engine_api'
@@ -32,7 +33,7 @@ const log = createLogger('dev', () => {})
 const realAcademy = (paceMs = 0, change: Partial<AcademyDeps> = {}): Partial<EngineApi> => {
   api = academyApi({
     host: nodeHost(log, async () => ({ exitCode: 0, stdout: '', stderr: '' })), home, now: Date.now, log, offsetMinutes: () => 0, newId: () => 't-new',
-    terminal: async () => 'terminal', launcher: mac, copy: () => {}, tell: live => act(() => listeners.forEach(one => one(live))), probe: async () => [], chooseSave: async () => join(home, 'out.json'), paceMs, ...change,
+    terminal: async () => 'terminal', launcher: mac, copy: () => {}, tell: live => act(() => listeners.forEach(one => one(live))), probe: async () => [], chooseSave: async () => join(home, 'out.json'), chooseOpen: async () => ({ path: join(home, 'in.json'), bytes: 1 }), paceMs, ...change,
   })
   const { isBusy: _, settled: __, ...calls } = api
 
@@ -219,7 +220,7 @@ describe('importing a quest', () => {
 
 const run = (over: Partial<AcademyRun> = {}): AcademyRun => ({
   id: 'run-1', state: 'finished', isPractice: false, started: '2026-12-20T10:00:00Z', why: null, outcome: 'qualified', says: SAYS.qualified, pairs: { improved: 20, regressed: 0, tied: 0, invalid: 0 }, critical: 'held',
-  model: 'gpt-oss:20b', evaluator: 'BrewMark', baseline: 'sha256:aaaaaaaa11', candidate: 'sha256:cccccccc22', approve: { blocked: null }, seen: { receipt: 'r', scores: 's', head: null }, ...over,
+  model: 'gpt-oss:20b', evaluator: 'BrewMark', baseline: 'sha256:aaaaaaaa11', candidate: 'sha256:cccccccc22', approve: { blocked: null }, seen: { receipt: 'r', scores: 's', head: null }, details: null, ...over,
 })
 const free = { blocked: null }
 const lessonOf = (over: Partial<AcademyLesson> = {}): AcademyLesson => ({
@@ -275,6 +276,49 @@ describe('deleting and exporting', () => {
     await press(t.academy.export)
     await waitFor(() => expect(screen.getByText(t.academy.exported('out.json', 1))).toBeTruthy())
     expect(JSON.parse(await readFile(join(home, 'out.json'), 'utf8'))).toMatchObject({ realm: KEY, records: expect.not.arrayContaining([expect.objectContaining({ kind: 'evidence' })]) })
+  })
+})
+
+describe('importing results', () => {
+  const text = (from = KEY) => textOf(recordsOf(real({}, evidenceOf('It gave a woodlouse twelve legs.', from))), from)
+
+  it('opens the lesson it brought, with the numbers its verdict rests on and why it can’t be approved', async () => {
+    await writeFile(join(home, 'in.json'), text())
+    await show(realAcademy())
+    await press(t.academy.importResults)
+    await statusSays(t.academy.resultsImported('in.json', 1))
+    expect(screen.getByText(/^Applies to tea-dd in .+ only\.$/)).toBeTruthy()
+    const shown = within(pane(t.academy.comparison))
+    expect(shown.getAllByRole('row').map(r => r.textContent)).toEqual([
+      'FamilyWithoutWith', 'late-reply · what the lesson is for0 of 2020 of 20', 'guarded1 of 11 of 1', 'stale-list1 of 11 of 1',
+    ])
+    expect(shown.getByText('On what the lesson is for: +100 points. Allowing for luck, somewhere from +100 points to +100 points.')).toBeTruthy()
+    expect(shown.getByText(t.academy.kinds(20, 20))).toBeTruthy()
+    expect(shown.getByText("its evaluator doesn't keep the answers protected")).toBeTruthy()
+    expect(shown.getAllByText(SAYS.goodNumbers).length).toBeGreaterThan(0)
+    await press(t.academy.importResults)
+    await statusSays(t.academy.resultsAlready('in.json', 1))
+  })
+
+  it('cancelled says nothing, and a file that can’t be used says why', async () => {
+    await writeFile(join(home, 'in.json'), text(OTHER))
+    const chooseOpen = vi.fn().mockResolvedValueOnce(null).mockResolvedValue({ path: join(home, 'in.json'), bytes: 1 })
+    await show(realAcademy(0, { chooseOpen }))
+    await press(t.academy.importResults)
+    await waitFor(() => expect(chooseOpen).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: t.academy.importResults }).disabled).toBe(false))
+    expect(document.querySelector('.ac-said')).toBeNull()
+    await press(t.academy.importResults)
+    expect(await screen.findByText(FILE_WORDS['other-realm'])).toBeTruthy()
+  })
+
+  it('says what has no score and what wasn’t measured', async () => {
+    const details = { families: [{ name: 'legs', isTarget: true, of: 27, before: 20, after: 18, noScore: 1 }], gain: -0.07, interval: [-0.2, 0.04] as const, kinds: 1, kindsNeeded: 20, costs: { before: { ms: 90_000, tokens: 12_345 }, after: { ms: null, tokens: null } }, blockers: [] }
+    await show({ readAcademy: reading(viewOf({ lessons: [lessonOf({ runs: [run({ outcome: 'regressed', details })] })] })) })
+    await press(/Lessons 1/)
+    await press(/^L-1/)
+    for (const said of [/1 with no score/, /−7 points\. Allowing for luck, somewhere from −20 points to \+4 points/, /Tried on 1 kind of task; a real answer needs 20/, /1\.5 min, 12,345 tokens → time not all measured, tokens not all measured/]) expect(screen.getByText(said)).toBeTruthy()
+    expect(screen.queryByText(t.academy.blockers)).toBeNull()
   })
 })
 

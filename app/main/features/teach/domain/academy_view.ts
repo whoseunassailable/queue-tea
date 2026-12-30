@@ -1,9 +1,10 @@
 import type { Activation, Evidence, Experiment, Lesson, Policy, Profile, Receipt, Scores } from '../../../../../hooks/features/teach/domain/entities/records'
 import { type Diagnosis, diagnose } from '../../../../../hooks/features/teach/domain/services/diagnosis'
+import { reviewComparison } from '../../../../../hooks/features/teach/domain/services/review'
 import type { InUse } from '../../../../../hooks/features/teach/domain/usecases/activation'
 import type { ComparisonIds } from '../../../../../hooks/features/teach/domain/usecases/review_experiment'
-import type { AcademyAction, AcademyBusy, AcademyEvidenceRow, AcademyInUse, AcademyLesson, AcademyRun, LessonStatus } from '../../../../shared/academy'
-import { BLOCKER_WORDS, CAUSE_WORDS, CHECK_WORDS, SAYS } from './academy_words'
+import type { AcademyAction, AcademyBusy, AcademyDetails, AcademyEvidenceRow, AcademyInUse, AcademyLesson, AcademyRun, LessonStatus } from '../../../../shared/academy'
+import { BLOCKER_WORDS, CAUSE_WORDS, CHECK_WORDS, SAYS, WHY_WORDS } from './academy_words'
 import { PRACTICE_ATTEMPT, PRACTICE_SOURCE, PRACTICE_TITLE, ROLE } from './practice'
 
 // One Realm's records as the store holds them, and what is going on around them.
@@ -171,10 +172,40 @@ export const idsOf = (records: AcademyRecords, run: Experiment): ComparisonIds |
   return { experiment: run.id, baseline: baseline.id, candidate: candidate.id, lessons: found.map(l => l.id), policy: policy.id, receipt: receipt.id, scores: scores.id }
 }
 
+// A real comparison judged again from its rows, in words. Null for a practice
+// run, and for one whose records no longer check out together.
+const judgedAgain = (records: AcademyRecords, run: Experiment): { says: string; details: AcademyDetails } | null => {
+  const { baseline, candidate, lessons, policy, receipt, scores } = partsOf(records, run)
+  if (run.provenance === 'synthetic' || run.state !== 'finished' || policy === undefined || scores === undefined) return null
+  const read = reviewComparison(run.realm, { experiment: run, policy, baseline, candidate, lessons, receipt, scores })
+  if (!read.ok || read.value.verdict === null || read.value.costs === null) return null
+  const { verdict, families, costs, blockers } = read.value
+  const passes = (family: string) => {
+    const rows = scores.rows.filter(r => r.family === family)
+    const scored = rows.filter(r => r.baseline.pass !== null && r.candidate.pass !== null)
+
+    return { of: scored.length, before: scored.filter(r => r.baseline.pass).length, after: scored.filter(r => r.candidate.pass).length, noScore: rows.length - scored.length }
+  }
+
+  return {
+    says: verdict.reason !== null ? WHY_WORDS[verdict.reason](verdict.templates, policy.minTemplates) : verdict.outcome === 'unchanged' ? SAYS.unchanged : SAYS.goodNumbers,
+    details: {
+      families: families.map(f => ({ name: f.family, isTarget: f.isTarget, ...passes(f.family) })).sort((a, b) => Number(b.isTarget) - Number(a.isTarget) || (a.name < b.name ? -1 : 1)),
+      gain: verdict.gain,
+      interval: verdict.interval,
+      kinds: verdict.templates,
+      kindsNeeded: policy.minTemplates,
+      costs: { before: { ms: costs.baseline.ms, tokens: costs.baseline.outputTokens }, after: { ms: costs.candidate.ms, tokens: costs.candidate.outputTokens } },
+      blockers: blockers.map(b => BLOCKER_WORDS[b]),
+    },
+  }
+}
+
 const approveBlock = (records: AcademyRecords, now: AcademyNow, run: Experiment, says: string): string | null => {
   if (run.provenance === 'synthetic') return SAYS.practiceResult
   const { receipt, baseline, lessons } = partsOf(records, run)
   if (receipt?.outcome !== 'qualified') return says
+  if (run.role !== ROLE) return SAYS.otherRole(run.role)
   if (idsOf(records, run) === null) return SAYS.receiptAside
   if (lessons.some(l => l?.sources.some(id => !records.evidence.some(e => e.id === id)))) return SAYS.evidenceGone
   const current = records.history.at(-1)?.to ?? null
@@ -185,7 +216,8 @@ const approveBlock = (records: AcademyRecords, now: AcademyNow, run: Experiment,
 
 const runRow = (records: AcademyRecords, now: AcademyNow, run: Experiment): AcademyRun => {
   const { baseline, receipt, scores } = partsOf(records, run)
-  const says = outcomeSays(run, receipt, now.busy)
+  const judged = judgedAgain(records, run)
+  const says = receipt?.outcome === 'qualified' ? SAYS.qualified : (judged?.says ?? outcomeSays(run, receipt, now.busy))
 
   return {
     id: run.id,
@@ -203,6 +235,7 @@ const runRow = (records: AcademyRecords, now: AcademyNow, run: Experiment): Acad
     candidate: run.candidate,
     approve: can(approveBlock(records, now, run, says)),
     seen: receipt === undefined || scores === undefined ? null : { receipt: receipt.hash, scores: scores.hash, head: now.inUse.head },
+    details: judged?.details ?? null,
   }
 }
 
@@ -257,7 +290,7 @@ export const lessonRows = (records: AcademyRecords, now: AcademyNow): AcademyLes
   currentLessons(records.lessons).map(lesson => {
     const status = statusOf(records, now, lesson)
     const runs = records.experiments
-      .filter(e => e.role === ROLE && partsOf(records, e).candidate?.lessons.at(-1) === lesson.hash)
+      .filter(e => e.role === lesson.role && partsOf(records, e).candidate?.lessons.at(-1) === lesson.hash)
       .sort((a, b) => b.created.localeCompare(a.created) || b.id.localeCompare(a.id, 'en', { numeric: true }))
 
     return {

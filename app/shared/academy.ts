@@ -57,7 +57,25 @@ export type AcademyRun = {
   approve: AcademyAction
   // What the person is looking at; an approval sends it back. null: nothing to approve.
   seen: AcademySeen | null
+  // null: a practice run, or one that can't be judged again.
+  details: AcademyDetails | null
 }
+// How a real comparison was judged, worked out again each time it is read.
+export type AcademyDetails = {
+  // Right answers of the pairs that have a score, by family. isTarget: what the lesson is for.
+  families: { name: string; isTarget: boolean; of: number; before: number; after: number; noScore: number }[]
+  // Change in the share of right answers on the target, and its 95% interval, from -1 to 1.
+  gain: number | null
+  interval: readonly [number, number] | null
+  // Kinds of task the target was tried on, and how many a real answer needs.
+  kinds: number
+  kindsNeeded: number
+  // null: not all of it was measured.
+  costs: { before: AcademyCost; after: AcademyCost }
+  // Everything that keeps it from being approved.
+  blockers: string[]
+}
+export type AcademyCost = { ms: number | null; tokens: number | null }
 export type AcademySeen = { receipt: string; scores: string; head: string | null }
 
 export type AcademyLesson = LessonFields & {
@@ -138,6 +156,9 @@ export type AcademyPreview = { parts: ImportPart[]; text: string; bytes: number;
 
 // Where an export went, by its file name, and how many records it holds.
 export type AcademyExport = { file: string; records: number }
+
+// Comparisons read from a results file: how many are new here, and the lesson the last one is about.
+export type AcademyImported = { file: string; lesson: string; added: number; already: number }
 
 // What a change answers with: the Academy as it is now, and the id it made or moved.
 export type AcademyChange<T> = { view: AcademyView; result: T }

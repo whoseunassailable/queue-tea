@@ -11,7 +11,7 @@ import { seal } from '../../../../../hooks/features/teach/domain/services/parse'
 import { type activationUseCases, approve, inUse, qualificationOf, rollBack } from '../../../../../hooks/features/teach/domain/usecases/activation'
 import { importEvidenceUseCase } from '../../../../../hooks/features/teach/domain/usecases/import_evidence'
 import { changeLesson, draftLesson, saveCandidate } from '../../../../../hooks/features/teach/domain/usecases/lesson_library'
-import type { AcademyBusy, AcademyExport, AcademyLive, AcademyModel, AcademyPreview, AcademyQuest, AcademySeen, AcademyView, ImportPart, LessonFields } from '../../../../shared/academy'
+import type { AcademyBusy, AcademyExport, AcademyImported, AcademyLive, AcademyModel, AcademyPreview, AcademyQuest, AcademySeen, AcademyView, ImportPart, LessonFields } from '../../../../shared/academy'
 import { LESSON_FIELDS, lessonProblems } from '../../../../shared/academy'
 import type { Reply } from '../../../../shared/engine_api'
 import { projectsFolder } from '../../../core/constants'
@@ -20,10 +20,12 @@ import { MESSAGES } from '../../../core/messages'
 import { Refusal, reply } from '../../../core/reply'
 import { isProjectKey } from '../../projects/api/projects_api'
 import { type Scope, scopeOf, type TasksDeps } from '../../tasks/api/scope'
+import { type Kept, keepComparison } from '../data/import_results'
 import { type Fixture, hasCheckpoint, orchestrate, ownsCheckpoint } from '../data/orchestrate'
 import { openTeachStore, type TeachStore } from '../data/teach_store'
+import { academyText, comparisonsIn } from '../domain/academy_file'
 import { type AcademyNow, type AcademyRecords, blockerSays, evidenceRows, idsOf, inUseRow, isPracticeEvidence, lessonId, lessonParts, lessonRows, partsOf } from '../domain/academy_view'
-import { SAYS } from '../domain/academy_words'
+import { FILE_WORDS, SAYS } from '../domain/academy_words'
 import { teachFolder } from '../domain/constants'
 import { practiceAnswer, PRACTICE_BUDGET, PRACTICE_EVALUATOR, PRACTICE_LESSON, PRACTICE_PROFILE, PRACTICE_SELECTION, PRACTICE_TASKS, ROLE } from '../domain/practice'
 import { looksSecret } from '../domain/secrets'
@@ -34,6 +36,8 @@ export type AcademyDeps = TasksDeps & {
   probe: () => Promise<ModelPin[]>
   // Asks where to save an export; null when the person cancels.
   chooseSave: (name: string) => Promise<string | null>
+  // Asks which results file to import; null when the person cancels.
+  chooseOpen: () => Promise<{ path: string; bytes: number } | null>
   // Keeps each saved file through a power cut.
   flush?: (path: string) => Promise<void>
   // How long each practice answer takes, so a person can see it run and stop it.
@@ -299,9 +303,9 @@ export const academyApi = (d: AcademyDeps) => {
       return inTurn(async () => {
         const store = openTeachStore(d, scope.key)
         const kinds = await Promise.all(EXPORTED.map(async kind => ({ kind, ...(await store.list(kind)) })))
-        const about = { format: 'queue-tea-academy', version: 1, realm: scope.key, name: scope.record.project.name, exported: new Date(d.now()).toISOString(), damaged: kinds.reduce((sum, k) => sum + k.damaged, 0), reasons: await whysOf(scope.key) }
-        const records = kinds.flatMap(k => k.records.map(record => JSON.stringify(record)))
-        const text = `${JSON.stringify(about).slice(0, -1)},"records":[\n${records.join(',\n')}\n]}\n`
+        const about = { realm: scope.key, name: scope.record.project.name, exported: new Date(d.now()).toISOString(), damaged: kinds.reduce((sum, k) => sum + k.damaged, 0), reasons: await whysOf(scope.key) }
+        const records = kinds.flatMap(k => k.records)
+        const text = academyText(about, records)
         const temp = `${path}.${randomUUID()}.tmp`
         try {
           await d.host.write(temp, text)
@@ -317,6 +321,37 @@ export const academyApi = (d: AcademyDeps) => {
         return { file: basename(path), records: records.length }
       })
     })
+
+  // Real comparisons made elsewhere, from a file in the export's own format.
+  // Every number is worked out again before anything is saved.
+  const importAcademyResults = async (key: unknown): Promise<Reply<{ view: AcademyView; result: AcademyImported | null }>> => {
+    const picked = await reply(d.log, MESSAGES.importAcademyResults, async () => {
+      const scope = await scopeOf(d, key)
+      if (scope.key !== shown) throw new Refusal(SAYS.switched(scope.record.project.name))
+      const file = await d.chooseOpen()
+      if (file === null) return null
+      // No export is larger than the Academy it came from may be.
+      if (file.bytes > STORAGE.realmBytes) throw new Refusal(FILE_WORDS['not-academy'])
+
+      return { name: basename(file.path), text: await d.host.read(file.path) }
+    })
+    if (!picked.ok) return picked
+
+    return change(key, MESSAGES.importAcademyResults, async ({ scope, store, view }) => {
+      if (picked.data === null) return null
+      allowed(view.importing.blocked)
+      const found = comparisonsIn(picked.data.text, scope.key)
+      if (!found.ok) throw new Refusal(FILE_WORDS[found.problem])
+      const kept: Kept[] = []
+      for (const filed of found.value) {
+        const saved = await keepComparison(store, scope.key, filed, async () => lessonId(await nextLesson(store), 1))
+        if (!saved.ok && saved.error.code === 'stale') throw new Refusal(SAYS.nameTaken)
+        kept.push(must(saved))
+      }
+
+      return { file: picked.data.name, lesson: kept.at(-1)!.lesson, added: kept.filter(k => k.isNew).length, already: kept.filter(k => !k.isNew).length }
+    })
+  }
 
   // ---- Lessons
 
@@ -526,7 +561,7 @@ export const academyApi = (d: AcademyDeps) => {
 
   return {
     readAcademy, readAcademyModel, readAcademyRun, readAcademyEvidence, listAcademyQuests, previewAcademyImport,
-    importAcademyQuest, addAcademyPractice, deleteAcademyEvidence, exportAcademy, draftAcademyLesson, saveAcademyLesson, reviewAcademyLesson, rejectAcademyLesson, redraftAcademyLesson,
+    importAcademyQuest, addAcademyPractice, deleteAcademyEvidence, exportAcademy, importAcademyResults, draftAcademyLesson, saveAcademyLesson, reviewAcademyLesson, rejectAcademyLesson, redraftAcademyLesson,
     runAcademyComparison, stopAcademyRun, checkAcademyCleanup, approveAcademyRun, rollBackAcademy,
     isBusy: () => live !== null,
     // Resolves once the running comparison has ended, or at once if none is.

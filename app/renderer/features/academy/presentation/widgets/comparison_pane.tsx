@@ -1,9 +1,9 @@
 import type { ComponentChildren, Ref } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 
-import type { AcademyLesson, AcademyLive, AcademyRun } from '../../../../../shared/academy'
+import type { AcademyCost, AcademyDetails, AcademyLesson, AcademyLive, AcademyRun } from '../../../../../shared/academy'
 import { t } from '../../../../l10n/en'
-import { chipOf, dayOf, shortHash, spentOf } from '../../domain/academy_text'
+import { chipOf, dayOf, points, shortHash, spentOf } from '../../domain/academy_text'
 import { SourceChip } from './academy_list'
 import { Act } from './act'
 
@@ -40,6 +40,50 @@ const Progress = ({ live }: { live: AcademyLive }) => {
   )
 }
 
+const costWords = (cost: AcademyCost) => t.academy.costOf(t.academy.minutes(cost.ms), t.academy.tokens(cost.tokens))
+
+// What the verdict rests on, for a real comparison.
+const Details = ({ details }: { details: AcademyDetails }) => (
+  <>
+    <table class="ac-families">
+      <caption>{t.academy.byFamily}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{t.academy.familyLabel}</th>
+          <th scope="col">{t.academy.without}</th>
+          <th scope="col">{t.academy.withLesson}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {details.families.map(f => (
+          <tr key={f.name}>
+            <th scope="row">
+              {f.name}
+              {f.isTarget && <span class="card-note"> · {t.academy.target}</span>}
+              {f.noScore > 0 && <span class="card-note"> · {t.academy.noScore(f.noScore)}</span>}
+            </th>
+            <td>{t.academy.familyOf(f.before, f.of)}</td>
+            <td>{t.academy.familyOf(f.after, f.of)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    {details.gain !== null && details.interval !== null && <p>{t.academy.gain(points(details.gain), points(details.interval[0]), points(details.interval[1]))}</p>}
+    <p class="card-note">{t.academy.kinds(details.kinds, details.kindsNeeded)}</p>
+    <p class="card-note">{t.academy.cost(costWords(details.costs.before), costWords(details.costs.after))}</p>
+    {details.blockers.length > 0 && (
+      <details>
+        <summary>{t.academy.blockers}</summary>
+        <ul class="ac-blockers">
+          {details.blockers.map(one => (
+            <li key={one}>{one}</li>
+          ))}
+        </ul>
+      </details>
+    )}
+  </>
+)
+
 const Result = ({ run }: { run: AcademyRun }) => (
   <>
     {/* A stopped or interrupted run says how far it got; its counts would read as a result. */}
@@ -58,6 +102,7 @@ const Result = ({ run }: { run: AcademyRun }) => (
     <p class="card-note">
       {t.academy.critical[run.critical ?? 'unknown']} · {t.academy.costUnknown}
     </p>
+    {run.details !== null && <Details details={run.details} />}
     <details>
       <summary>{t.academy.provenance}</summary>
       <dl class="ac-fields">

@@ -88,6 +88,7 @@ const engine: EngineApi = {
   addAcademyPractice: key => ipcRenderer.invoke(CHANNELS.addAcademyPractice, key),
   deleteAcademyEvidence: (key, evidenceId) => ipcRenderer.invoke(CHANNELS.deleteAcademyEvidence, key, evidenceId),
   exportAcademy: key => ipcRenderer.invoke(CHANNELS.exportAcademy, key),
+  importAcademyResults: key => ipcRenderer.invoke(CHANNELS.importAcademyResults, key),
   draftAcademyLesson: (key, evidenceId) => ipcRenderer.invoke(CHANNELS.draftAcademyLesson, key, evidenceId),
   saveAcademyLesson: (key, id, version, fields) => ipcRenderer.invoke(CHANNELS.saveAcademyLesson, key, id, version, fields),
   reviewAcademyLesson: (key, id, version) => ipcRenderer.invoke(CHANNELS.reviewAcademyLesson, key, id, version),

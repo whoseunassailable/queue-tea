@@ -36,6 +36,13 @@
 .rm .ac-counts div { display: flex; flex-direction: column-reverse; }
 .rm .ac-counts dt { font-size: 12px; color: var(--ink2); }
 .rm .ac-counts dd { margin: 0; font-size: 20px; font-weight: 800; }
+.rm .ac-families { width: 100%; border-collapse: collapse; font-size: 14px; }
+.rm .ac-families caption { padding-bottom: var(--space-1); text-align: left; font-size: 13px; font-weight: 800; color: var(--ink2); }
+.rm .ac-families th, .rm .ac-families td { padding: var(--space-1) var(--space-2) var(--space-1) 0; border-top: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
+.rm .ac-families thead th { border-top: 0; font-size: 12px; color: var(--ink2); }
+.rm .ac-families tbody th { font-weight: 600; overflow-wrap: anywhere; }
+.rm .ac-families td { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rm .ac-blockers { margin: var(--space-1) 0 0; padding-left: var(--space-4); }
 .rm .ac-text { margin: 0; padding: var(--space-3); max-height: 260px; overflow: auto; border-radius: 8px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line-soft); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .rm .ac-form { display: flex; flex-direction: column; gap: var(--space-3); }
 .rm .ac-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-3); }

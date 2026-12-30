@@ -1159,8 +1159,6 @@ each profile's total time and tokens.
 ### What still blocks every comparison
 
 - `PROTECTED_EVALUATORS` is empty, so nothing can qualify.
-- An experiment may make 14 calls, which is seven pairs. Twenty templates
-  need at least 40, so `BUDGET_CAPS` has to grow for a qualification run.
 - The review trusts the evaluator on contamination. Tea-ch can't see a
   leaked answer, and it doesn't check whether a split was used before.
 - Nothing authenticates the rows. Someone who can write to the store can
@@ -1315,8 +1313,9 @@ flowchart TB
 
 ### Left out
 
-- The design's **Connect BrewMark…** and **Import results…** have no call:
-  with no protected evaluator, neither could do anything.
+- The design's **Connect BrewMark…** has no call: there is no protected
+  evaluator to connect. **Import results…** came with
+  [TCH-19](#a-real-comparison-tch-19).
 - The design marks a lesson superseded when its replacement is approved. That
   isn't built: the replacement's profile still lists the old lesson, and a
   superseded lesson can't be in a profile that is in use.
@@ -1344,8 +1343,8 @@ says what each state shows; this says what holds it together.
 
 ### What differs from the design
 
-- There is no Connect BrewMark or Import results, as main has no call for
-  them. Import has no Observed or Reported choice, as the engine
+- There is no Connect BrewMark, as main has no call for it. **Import
+  results…** is beside Export…. Importing a quest has no Observed or Reported choice, as the engine
   takes a quest only as observed.
 - A narrow window's foot offers Run again on a finished comparison, and
   Approve stays in the comparison above it.
@@ -1359,6 +1358,69 @@ The practice loop is checked twice: `academy_page.spec.tsx` presses the real
 buttons over the real `academyApi`, and `app/e2e/academy.e2e.ts` does it by
 keyboard in the built app, with its own home folder. It passes on Windows;
 `QUEUE_TEA_SHOTS=<folder>` saves a picture of each step.
+
+## A real comparison (TCH-19)
+
+`mode: 'exam'` in `orchestrate` compares two profiles on an installed model,
+with every answer marked by another program. [tea-ch-pilot.md](tea-ch-pilot.md)
+says how to run one and what the first one found. It has no button: the app
+only reads its results.
+
+| Part | What it does |
+| --- | --- |
+| `data/examiner.ts` | Starts the marking program and speaks one JSON object a line with it: its questions first, then an answer out and `true`, `false` or `null` back. |
+| `data/exam.ts` | Checks that the examiner and policy are the ones the experiment pinned, asks each question, and turns the rows into a receipt and scores through `judge`. |
+| `ollama.ts` `ask` | One question: thinking at medium, the model's own sampling, a fixed seed. It uses the same checks of the pin and the cloud option as a paired pilot. |
+| `domain/academy_file.ts` | The export's format, written and read in one place. |
+| `data/import_results.ts` | Saves one comparison from such a file. |
+
+- **The marking is blind.** The program is never told which profile wrote an
+  answer, and Tea-ch is never told the right one.
+- **An answer that is empty, cut off or too long is a miss.** It took the
+  model's whole allowance and gave nothing usable, which is the profile's
+  doing. A call that ran out of time, or that the examiner can't judge, has no
+  score instead, and the run goes on.
+- **Good numbers are not `qualified`.** `examRecords` writes `inconclusive`
+  with the reason `evaluator-not-protected` until `PROTECTED_EVALUATORS` names
+  the examiner, and `readReceipt` refuses the other word anyway.
+- **The rows are in the checkpoint**, so a crash between questions asks none
+  twice. The answers are in neither the checkpoint nor the records.
+
+### The caps
+
+Twenty kinds of task need at least 40 calls, and a thinking model that is
+stopped at 1,024 tokens is measured on the stop, so `BUDGET_CAPS` grew. An
+experiment still pins its own limits below them.
+
+| Cap | Was | Is |
+| --- | ---: | ---: |
+| Calls | 14 | 200 |
+| Generated tokens a call | 1,024 | 16,384 |
+| Output a call | 8 KiB | 32 KiB |
+| Time a call | 60 s | 300 s, after which Node gives up on a request |
+| Time in all | 20 min | 4 h |
+
+### Import results
+
+**Import results…** reads an Academy's own export. Nothing in the file is
+taken on trust: every record is checked against its hash, every comparison is
+judged again from its rows, and one part that is missing, changed or from
+another realm refuses the whole file. So does a receipt that claims more than
+its rows or its evaluator can show, and text that looks like a password.
+
+- Practice runs and unfinished ones are left out.
+- The same file twice adds nothing. A lesson that was rejected here stays
+  rejected.
+- Lessons get the next free number here. A comparison keeps its name, because
+  its receipt vouches for it, so a different one with that name is refused.
+- **Someone who can write a file can still write a false one** and seal it
+  properly. That is why an import can't lead to an approval while no evaluator
+  is protected.
+
+The result then shows what the verdict rests on: right answers by family, the
+gain with its interval, the kinds of task, the cost of both sides, and every
+reason it can't be approved. They are worked out from the rows each time the
+Academy is read, never stored.
 
 ## First pilot and reviewer rubric
 
@@ -1440,6 +1502,9 @@ known-good controls. These are design counts, not existing protected tasks.
 BrewMark's reviewer owns the actual sibling inputs and answers. Development
 scores are separate from held-out comparison scores. The six evaluation
 pairs are exploratory and cannot qualify a profile, even if all improve.
+
+TCH-19 raised the calls, the output and the time in this table once a real
+comparison needed them; [its section](#a-real-comparison-tch-19) says to what.
 
 | Limit for that later live pilot | Decision |
 | --- | --- |

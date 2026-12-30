@@ -16,6 +16,7 @@ type Props = {
   onCheckModel: () => void
   onCleanUp: () => void
   onStop: () => void
+  onExport: () => void
 }
 
 const Part = ({ mark, children }: { mark?: string | undefined; children: ComponentChildren }) => (
@@ -27,7 +28,7 @@ const Part = ({ mark, children }: { mark?: string | undefined; children: Compone
 
 // What a comparison needs, each part a shape and a sentence: the profile in
 // use, the model, the evaluator, the space, and a comparison running elsewhere.
-export const Strip = ({ view, live, model, isNarrow, isBusy, onRollBack, onCheckModel, onCleanUp, onStop }: Props) => {
+export const Strip = ({ view, live, model, isNarrow, isBusy, onRollBack, onCheckModel, onCleanUp, onStop, onExport }: Props) => {
   const { inUse } = view ?? {}
   const level = view === null ? 'free' : spaceLevel(view.space)
   const again = (
@@ -66,7 +67,12 @@ export const Strip = ({ view, live, model, isNarrow, isBusy, onRollBack, onCheck
       <Part mark="◐">{isNarrow ? t.academy.evaluatorShort : t.academy.evaluator}</Part>
       {view !== null && (
         <Part mark={level === 'free' ? undefined : '⚠'}>
-          {level === 'full' ? t.academy.spaceFull : t.academy.space(megabytes(view.space.used), megabytes(view.space.cap), level === 'nearly')}
+          {level === 'full' ? t.academy.spaceFull : t.academy.space(megabytes(view.space.used), megabytes(view.space.cap), level === 'nearly')}{' '}
+          {view.evidence.length + view.lessons.length > 0 && (
+            <button type="button" class="chip-btn" disabled={isBusy} onClick={onExport}>
+              {t.academy.export}
+            </button>
+          )}
         </Part>
       )}
       {view !== null && view.damaged > 0 && <Part mark="⚠">{t.academy.damaged(view.damaged)}</Part>}

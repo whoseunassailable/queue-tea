@@ -82,6 +82,21 @@ const draftBlock = (e: Evidence, diagnosis: Diagnosis, lessons: readonly Lesson[
   return isFull ? SAYS.full : null
 }
 
+// What deleting a piece of evidence would touch, and whether a comparison holds it now.
+const deletionOf = (records: AcademyRecords, now: AcademyNow, evidence: Evidence): Pick<AcademyEvidenceRow, 'affects' | 'remove'> => {
+  const drawn = records.lessons.filter(l => l.sources.includes(evidence.id)).map(l => l.hash)
+  const runs = records.experiments.filter(e => partsOf(records, e).lessons.some(l => l !== undefined && drawn.includes(l.hash)))
+
+  return {
+    affects: {
+      lessons: currentLessons(records.lessons).filter(l => l.sources.includes(evidence.id) && l.state !== 'rejected').map(l => lessonName(l.id)),
+      results: runs.filter(e => e.state === 'finished').length,
+      isInUse: now.inUse.status === 'active' && now.inUse.profile?.lessons.some(hash => drawn.includes(hash)) === true,
+    },
+    remove: can(!runs.some(e => isUnderWay(now, e)) ? null : now.busy?.kind === 'interrupted' ? SAYS.cleanupFirst : SAYS.inARun),
+  }
+}
+
 export const evidenceRows = (records: AcademyRecords, now: AcademyNow): AcademyEvidenceRow[] => {
   const lessons = currentLessons(records.lessons)
 
@@ -104,6 +119,7 @@ export const evidenceRows = (records: AcademyRecords, now: AcademyNow): AcademyE
         },
         lessons: lessons.filter(l => l.sources.includes(e.id)).map(l => l.id),
         draft: can(draftBlock(e, diagnosis, lessons, now.isFull)),
+        ...deletionOf(records, now, e),
       }
     })
 }
@@ -197,26 +213,30 @@ const busyBlock = (busy: AcademyBusy): string | null => {
   return busy.kind === 'elsewhere' ? SAYS.elsewhere : SAYS.cleanupFirst
 }
 
+// A lesson stands on its evidence, so one whose evidence was deleted, or no longer reads, can't be used or drafted from.
+const isGone = (records: AcademyRecords, lesson: Lesson) => lesson.sources.some(id => !records.evidence.some(e => e.id === id))
+
 const statusOf = (records: AcademyRecords, now: AcademyNow, lesson: Lesson): LessonStatus => {
   if (lesson.state === 'draft' || lesson.state === 'rejected' || lesson.state === 'superseded') return lesson.state
-  const isGone = lesson.sources.some(id => !records.evidence.some(e => e.id === id))
   const isUsed = now.inUse.status !== 'original' && now.inUse.profile?.lessons.includes(lesson.hash) === true
-  if (isGone || (isUsed && now.inUse.status === 'on-hold')) return 'on-hold'
+  if (isGone(records, lesson) || (isUsed && now.inUse.status === 'on-hold')) return 'on-hold'
 
   return isUsed ? 'in-use' : 'reviewed'
 }
+
+// One that is starting is still pinned on disk, and locks its lesson all the same.
+const isUnderWay = (now: AcademyNow, e: Experiment): boolean =>
+  e.state === 'running' || (now.busy?.kind === 'here' && now.busy.live.run === e.id && now.busy.live.key === e.realm)
 
 const RETIRED: readonly LessonStatus[] = ['rejected', 'superseded']
 
 const lessonActions = (records: AcademyRecords, now: AcademyNow, lesson: Lesson, status: LessonStatus): AcademyLesson['can'] => {
   const isRetired = RETIRED.includes(status)
-  // One that is starting is still pinned on disk, and locks its lesson all the same.
-  const isStarting = (e: Experiment) => now.busy?.kind === 'here' && now.busy.live.run === e.id && now.busy.live.key === e.realm
-  const isRunning = records.experiments.some(e => (e.state === 'running' || isStarting(e)) && partsOf(records, e).lessons.some(l => l?.id === lesson.id))
+  const isRunning = records.experiments.some(e => isUnderWay(now, e) && partsOf(records, e).lessons.some(l => l?.id === lesson.id))
   const hasDraft = currentLessons(records.lessons).some(l => l.state === 'draft' && l.sources.some(id => lesson.sources.includes(id)))
   const runs = (): string | null => {
     if (status === 'draft') return SAYS.reviewFirst
-    if (status === 'on-hold') return SAYS.reviewAgain
+    if (status === 'on-hold') return SAYS.sourceGone
     if (isRetired) return SAYS.retired
     if (status === 'in-use') return SAYS.alreadyInUse
     if (lesson.provenance !== 'synthetic') return SAYS.noEvaluator
@@ -226,9 +246,9 @@ const lessonActions = (records: AcademyRecords, now: AcademyNow, lesson: Lesson,
 
   return {
     edit: can(status === 'draft' ? (now.isFull ? SAYS.full : null) : SAYS.notDraft),
-    review: can(status === 'draft' ? null : SAYS.notDraft),
+    review: can(status !== 'draft' ? SAYS.notDraft : isGone(records, lesson) ? SAYS.sourceGone : null),
     reject: can(isRetired ? SAYS.retired : isRunning ? SAYS.locked : now.inUse.status !== 'original' && now.inUse.profile?.lessons.includes(lesson.hash) ? SAYS.inUseReject : null),
-    redraft: can(status === 'draft' ? SAYS.draftsOnly : isRetired ? SAYS.retired : hasDraft ? SAYS.hasRedraft : now.isFull ? SAYS.full : null),
+    redraft: can(status === 'draft' ? SAYS.draftsOnly : isRetired ? SAYS.retired : isGone(records, lesson) ? SAYS.sourceGone : hasDraft ? SAYS.hasRedraft : now.isFull ? SAYS.full : null),
     run: can(runs()),
   }
 }

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -32,7 +32,7 @@ const log = createLogger('dev', () => {})
 const realAcademy = (paceMs = 0, change: Partial<AcademyDeps> = {}): Partial<EngineApi> => {
   api = academyApi({
     host: nodeHost(log, async () => ({ exitCode: 0, stdout: '', stderr: '' })), home, now: Date.now, log, offsetMinutes: () => 0, newId: () => 't-new',
-    terminal: async () => 'terminal', launcher: mac, copy: () => {}, tell: live => act(() => listeners.forEach(one => one(live))), probe: async () => [], paceMs, ...change,
+    terminal: async () => 'terminal', launcher: mac, copy: () => {}, tell: live => act(() => listeners.forEach(one => one(live))), probe: async () => [], chooseSave: async () => join(home, 'out.json'), paceMs, ...change,
   })
   const { isBusy: _, settled: __, ...calls } = api
 
@@ -227,11 +227,57 @@ const lessonOf = (over: Partial<AcademyLesson> = {}): AcademyLesson => ({
   trigger: 'When A', text: 'Do B', counterexample: 'Not C', reviewWhen: 'Look D', can: { edit: free, review: free, reject: free, redraft: free, run: free }, ...over,
 })
 const viewOf = (over: Partial<AcademyView> = {}): AcademyView => ({
-  ...ACADEMY, evidence: [{ id: 'e-1', title: 'The pane went stale', source: 'observed', quest: 't-1', added: '2026-12-19T10:00:00Z', diagnosis: { cause: 'It skipped a step', alternatives: ['It misused a tool'], checks: ['Try once more.'] }, lessons: ['lesson-1-r2'], draft: free }, { id: 'e-2', title: 'Another', source: 'user-reported', quest: null, added: '2026-12-19T10:00:00Z', diagnosis: { cause: null, alternatives: [], checks: ['Run it again.'] }, lessons: [], draft: { blocked: SAYS.unknownCause } }],
+  ...ACADEMY, evidence: [{ id: 'e-1', title: 'The pane went stale', source: 'observed', quest: 't-1', added: '2026-12-19T10:00:00Z', diagnosis: { cause: 'It skipped a step', alternatives: ['It misused a tool'], checks: ['Try once more.'] }, lessons: ['lesson-1-r2'], draft: free, affects: { lessons: ['L-1'], results: 1, isInUse: true }, remove: free }, { id: 'e-2', title: 'Another', source: 'user-reported', quest: null, added: '2026-12-19T10:00:00Z', diagnosis: { cause: null, alternatives: [], checks: ['Run it again.'] }, lessons: [], draft: { blocked: SAYS.unknownCause }, affects: { lessons: [], results: 0, isInUse: false }, remove: free }],
   lessons: [lessonOf()], ...over,
 })
 const reading = (view: AcademyView) => vi.fn(async () => ({ ok: true as const, data: view }))
 const changed = (view: AcademyView) => vi.fn(async () => ({ ok: true as const, data: { view, result: 'x' } }))
+describe('deleting and exporting', () => {
+  it('names what depends on it, deletes only once asked, and moves on to the next row', async () => {
+    const deleteAcademyEvidence = vi.fn(async () => ({ ok: true as const, data: { view: viewOf({ evidence: viewOf().evidence.slice(1), lessons: [lessonOf({ status: 'on-hold' })] }), result: null } }))
+    await show({ readAcademy: reading(viewOf()), deleteAcademyEvidence })
+    await press(/The pane went stale/)
+    await press(t.academy.remove)
+    expect(document.activeElement?.textContent).toBe(t.academy.cancel)
+    expect(dialog().getByText('Lesson L-1 learned from it and goes on hold; 1 result stops counting.')).toBeTruthy()
+    expect(dialog().getByText(t.academy.removeInUse)).toBeTruthy()
+    expect(deleteAcademyEvidence).not.toHaveBeenCalled()
+    await act(async () => void fireEvent.submit(screen.getByRole('dialog')))
+    expect(deleteAcademyEvidence).toHaveBeenCalledWith(KEY, 'e-1')
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelector('[data-row="e-2"]')))
+    expect(screen.queryByText('The pane went stale')).toBeNull()
+  })
+
+  it('a cancelled export says nothing, and one that failed says why', async () => {
+    const exportAcademy = vi.fn().mockResolvedValueOnce({ ok: true, data: null }).mockResolvedValueOnce({ ok: false, error: { message: SAYS.exportFull } })
+    await show({ readAcademy: reading(viewOf()), exportAcademy })
+    await press(t.academy.export)
+    expect(exportAcademy).toHaveBeenCalledWith(KEY)
+    await press(t.academy.export)
+    expect(await screen.findByText(SAYS.exportFull)).toBeTruthy()
+    // By now the cancelled one has answered too.
+    expect(document.body.textContent).not.toContain('Exported')
+  })
+
+  it('over the real store: the text is gone, its lesson can’t be used, and an export holds only what is left', async () => {
+    await show(realAcademy())
+    await toReviewed()
+    await press(/Evidence 1/)
+    await press(/^Practice example/)
+    await press(t.academy.remove)
+    await act(async () => void fireEvent.submit(screen.getByRole('dialog')))
+    await waitFor(() => expect(screen.getByText(t.academy.removed)).toBeTruthy())
+    await waitFor(() => expect(document.activeElement?.textContent).toBe(t.academy.importOpen))
+    await press(/Lessons 1/)
+    await press(/^L-1/)
+    expect(screen.getByText(t.academy.statusLines['on-hold'])).toBeTruthy()
+    expect(screen.getAllByText(SAYS.sourceGone).length).toBeGreaterThan(0)
+    await press(t.academy.export)
+    await waitFor(() => expect(screen.getByText(t.academy.exported('out.json', 1))).toBeTruthy())
+    expect(JSON.parse(await readFile(join(home, 'out.json'), 'utf8'))).toMatchObject({ realm: KEY, records: expect.not.arrayContaining([expect.objectContaining({ kind: 'evidence' })]) })
+  })
+})
+
 const inUse = { status: 'active' as const, role: 'review', lesson: 'L-1', since: '2026-12-20T11:00:00Z', profile: 'sha256:cccccccc22', before: 'sha256:aaaaaaaa11', head: 'act-1' }
 
 describe('approving and rolling back', () => {

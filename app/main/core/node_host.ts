@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { access, mkdir, readdir, readFile, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises'
+import { access, mkdir, open, readdir, readFile, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
 import type { Host, RunResult } from '../../../hooks/core/host/host'
@@ -30,6 +30,18 @@ export const isForbiddenGit = (argv: string[]): boolean => {
   }
 
   return (FORBIDDEN_GIT as readonly string[]).includes(argv[i] ?? '')
+}
+
+// Asks the disk to keep a file's content through a power cut. A file is
+// flushed before it is renamed into place, so the name never points at an
+// empty or half-written one. Windows flushes only a file open for writing.
+export const flushFile = async (path: string): Promise<void> => {
+  const file = await open(path, 'r+')
+  try {
+    await file.sync()
+  } finally {
+    await file.close()
+  }
 }
 
 // The app's Host: the same shape as the mod's, on Node's own calls. It is the

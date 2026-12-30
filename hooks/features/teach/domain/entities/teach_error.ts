@@ -17,6 +17,8 @@ export type TeachError =
   | { code: 'storage_full'; limit: 'bytes' | 'records'; used: number; cap: number }
   // Only a done quest's outcome can be imported; found is its state.
   | { code: 'not_done'; found: string }
+  // A comparison still running learned from it, so it can't be deleted now.
+  | { code: 'in_a_run'; run: string }
   // The comparison checks out but can't be approved; blockers are the review's codes, all of them.
   | { code: 'not_approvable'; blockers: readonly string[] }
 

@@ -1,4 +1,4 @@
-import type { AcademyChange, AcademyLive, AcademyModel, AcademyPreview, AcademyQuest, AcademySeen, AcademyView, LessonFields } from './academy'
+import type { AcademyChange, AcademyExport, AcademyLive, AcademyModel, AcademyPreview, AcademyQuest, AcademySeen, AcademyView, LessonFields } from './academy'
 import type { CommentInput, DesignComment, DesignRead, DesignSave, DesignsView, NextVersion, Scene, VersionView } from './designs'
 import type { NoteAttachment, NoteUpload } from './note_attachments'
 import type { NoteBookmark } from './note_bookmarks'
@@ -550,6 +550,10 @@ export type EngineApi = {
   previewAcademyImport: (key: string, questId: string, leaveOut: string[]) => Promise<Reply<AcademyPreview>>
   importAcademyQuest: (key: string, questId: string, leaveOut: string[]) => Promise<Reply<AcademyChange<string>>>
   addAcademyPractice: (key: string) => Promise<Reply<AcademyChange<string>>>
+  // Deletes its stored text for good. Lessons drawn from it go on hold, and results that rest on it stop counting.
+  deleteAcademyEvidence: (key: string, evidenceId: string) => Promise<Reply<AcademyChange<null>>>
+  // Asks where, then writes everything this realm's Academy holds to that one file. null: cancelled.
+  exportAcademy: (key: string) => Promise<Reply<AcademyExport | null>>
   draftAcademyLesson: (key: string, evidenceId: string) => Promise<Reply<AcademyChange<string>>>
   saveAcademyLesson: (key: string, id: string, version: string, fields: LessonFields) => Promise<Reply<AcademyChange<string>>>
   reviewAcademyLesson: (key: string, id: string, version: string) => Promise<Reply<AcademyChange<string>>>
@@ -713,6 +717,8 @@ export const CHANNELS = {
   previewAcademyImport: 'engine:check-academy-import',
   importAcademyQuest: 'engine:import-academy-quest',
   addAcademyPractice: 'engine:add-academy-practice',
+  deleteAcademyEvidence: 'engine:delete-academy-evidence',
+  exportAcademy: 'engine:export-academy',
   draftAcademyLesson: 'engine:draft-academy-lesson',
   saveAcademyLesson: 'engine:save-academy-lesson',
   reviewAcademyLesson: 'engine:review-academy-lesson',

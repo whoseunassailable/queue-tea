@@ -45,9 +45,17 @@ const checkpointKey = (run: Experiment, tasks: string[], rest: unknown[] = [unde
 // Whether a comparison left a checkpoint behind, and if so whether it belongs to this fixture run.
 export const hasCheckpoint = (d: TeachStoreDeps) => d.host.exists(checkpointFile(d.home))
 export const ownsCheckpoint = async (d: TeachStoreDeps, run: Experiment, tasks: string[]): Promise<boolean> => {
-  const saved = JSON.parse(await d.host.read(checkpointFile(d.home))) as { data?: { key?: unknown } }
+  let saved: { data?: { key?: unknown } } | null
+  try {
+    saved = JSON.parse(await d.host.read(checkpointFile(d.home))) as typeof saved
+  } catch (err) {
+    // It could be any run's, a live one's included, so it is nobody's to clear.
+    d.log.error(`Tea-ch can't read ${checkpointFile(d.home)}`, err)
 
-  return saved.data?.key === checkpointKey(run, tasks)
+    return false
+  }
+
+  return saved?.data?.key === checkpointKey(run, tasks)
 }
 
 async function bounded<T>(work: () => Promise<T>, ms: number, signal?: AbortSignal): Promise<T> {
@@ -101,6 +109,7 @@ export async function orchestrate(d: TeachStoreDeps, pinned: Experiment, source:
       const text = JSON.stringify({ data: cp, checksum: digest(cp) })
       if (Buffer.byteLength(text) > 32768) throw new Error('checkpoint too large')
       await d.host.write(path + '.tmp', text)
+      await d.flush?.(path + '.tmp')
       if ((await d.host.move(path + '.tmp', path)).exitCode) throw new Error('checkpoint failed')
     }
     const clear = async () => {

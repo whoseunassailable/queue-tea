@@ -26,3 +26,10 @@ it.each([
   'app/renderer/features/quests/presentation/pages/quests_page.tsx',
   'The sk-learn import is slow',
 ])('leaves ordinary words alone: %s', text => expect(looksSecret(text)).toBe(false))
+
+// A quest can hold a pasted log, and the app waits while it is checked.
+it.each(['sk-', 'a.', 'eyJ', 'http://a:', 'password '])('a long run of %j is checked at once', bit => {
+  const started = performance.now()
+  looksSecret(bit.repeat(Math.ceil(60_000 / bit.length)))
+  expect(performance.now() - started).toBeLessThan(200)
+})

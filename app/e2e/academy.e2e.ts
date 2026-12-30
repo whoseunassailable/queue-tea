@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -121,6 +121,38 @@ test('narrow, one pane shows at a time and nothing is cut off', async () => {
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: /^L-1/ })).toBeFocused()
   await shot('academy-10-narrow-list')
+})
+
+test('an export goes where it is saved, and deleting evidence takes its text off the disk', async () => {
+  const file = join(home, 'alpha-export.json')
+  // The system's own save window can't be driven from here, so it answers at once.
+  await app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }) }, file)
+  await page.getByRole('button', { name: 'Export…' }).click()
+  await expect(page.getByText(/^Exported \d+ records to alpha-export\.json\.$/)).toBeVisible()
+  const before = await readFile(file, 'utf8')
+  const evidence = (JSON.parse(before) as { records: { kind: string; text: string }[] }).records.filter(r => r.kind === 'evidence')
+  expect(evidence).toHaveLength(1)
+
+  await page.getByRole('button', { name: /^Evidence 1/ }).click()
+  await page.getByRole('button', { name: /^Practice example/ }).click()
+  await page.getByRole('button', { name: 'Delete evidence…' }).click()
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await expect(page.getByRole('dialog').getByText(/Lesson L-1 learned from it and goes on hold; \d+ results? stops? counting\./)).toBeVisible()
+  await fits()
+  await shot('academy-12-delete')
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByText('Deleted.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Import evidence…' })).toBeFocused()
+  const teach = join(home, '.queue-tea/teach')
+  const files = (await readdir(teach, { recursive: true, withFileTypes: true })).filter(f => f.isFile())
+  const kept = await Promise.all(files.map(f => readFile(join(f.parentPath, f.name), 'utf8')))
+  expect(kept.length).toBeGreaterThan(5)
+  expect(kept.filter(text => text.includes(JSON.stringify(evidence[0]!.text).slice(1, 60)))).toEqual([])
+
+  await page.getByRole('button', { name: /^Lessons 1/ }).click()
+  await page.getByRole('button', { name: /^L-1/ }).click()
+  await expect(page.getByText('Evidence this lesson learned from was deleted, so it isn’t used.')).toBeVisible()
+  await shot('academy-13-on-hold')
 })
 
 test('a rejected lesson stays in the record with nothing more to do', async () => {

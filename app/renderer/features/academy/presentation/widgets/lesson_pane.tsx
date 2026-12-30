@@ -119,7 +119,7 @@ export const LessonPane = ({ lesson, evidence, realm, pending, isEditing, next, 
         <div class="ac-actions">
           {lesson.status === 'draft' && !isEditing && <Act label={t.academy.edit} blocked={lesson.can.edit.blocked} onPress={onEdit} onBlocked={onBlocked} />}
           {next}
-          {lesson.status !== 'draft' && <Act label={lesson.status === 'on-hold' ? t.academy.reviewAgain : t.academy.redraft} blocked={lesson.can.redraft.blocked} isBusy={pending === 'redraft'} busyLabel={t.academy.drafting} onPress={onRedraft} onBlocked={onBlocked} />}
+          {lesson.status !== 'draft' && <Act label={t.academy.redraft} blocked={lesson.can.redraft.blocked} isBusy={pending === 'redraft'} busyLabel={t.academy.drafting} onPress={onRedraft} onBlocked={onBlocked} />}
           <Act label={t.academy.reject} blocked={lesson.can.reject.blocked} onPress={onReject} onBlocked={onBlocked} />
         </div>
       )}

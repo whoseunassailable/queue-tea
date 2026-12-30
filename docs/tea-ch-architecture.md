@@ -451,15 +451,77 @@ are not counted. The record cap also bounds the index, which every write
 rewrites whole, and the time a rebuild takes. The live pilot's storage limit
 below also counts previews and logs; Tea-ch keeps neither in its folder yet.
 
+Deleting evidence works at either cap, and is how a person makes room.
+
+### Deleting evidence (TCH-18)
+
+`removeEvidence(id)` deletes one evidence file, its text included. Under the
+Realm's lock it writes an audit entry (`op: "delete"`, the id and hash, no
+text), removes the file, then writes the index.
+
+- **Once the entry is saved, the deletion is finished, never undone.** If
+  Queue-tea stops in between, the next write to that Realm removes the file
+  before it rebuilds the index.
+- **It is refused while a comparison that learned from it runs**
+  (`in_a_run`). Everything else in the Realm can still be deleted.
+- **What depended on it stays, and stops counting.** Nothing is rewritten:
+  each check looks for the evidence again. Its lessons go on hold, its results
+  can't be approved (`evidence-missing`), and a lesson profile in use goes on
+  hold. Roll back still works.
+- Importing exactly the same evidence again gives it the same id, so what was
+  on hold because of it counts again.
+- Only evidence can be deleted. Lessons, results and approvals hold no
+  evidence text and are the record of what was decided.
+- A damaged evidence file isn't listed, so the Academy can't delete it. It is
+  counted as damaged; its file can be deleted by hand.
+
+There is no automatic retention: evidence stays until a person deletes it.
+
+### A full disk and a power cut (TCH-18)
+
+Every record, audit entry, index, checkpoint and export is written to a
+temporary file, flushed to the disk, then renamed. A power cut leaves the old
+file or the new one, never half of one. The rename itself isn't flushed, so the
+last change before a power cut can be missing.
+
+A change is done once its record file is. If only the index can't be written
+after that, the change still counts and the log says so; the next write
+rebuilds the index, and until it can, no further change is begun.
+
+On a full disk nothing already saved is lost, and the Academy says the disk is
+full. A comparison that meets one is left interrupted, and **Check cleanup**
+clears it once there is room.
+
+### What the log holds
+
+Ids, hashes, codes and the system's own error text. Evidence, lessons and
+reasons never reach it, in any build. `academy_api.spec.ts` runs the whole loop
+with marked words, damages a file and fills the disk, and looks for them.
+
+### Checked on each system
+
+| | Windows 11 | macOS |
+| --- | --- | --- |
+| Two processes writing at once, and approving at once | Passed, 2026-12-29 | Not run |
+| A process killed at each step, then restarted | Passed, 2026-12-29 | Not run |
+| A full disk, simulated at each file | Passed, 2026-12-29 | Not run |
+| Cancelling, timeouts and cleanup of a run | Passed, 2026-12-29 | Not run |
+| Realms kept apart | Passed, 2026-12-29 | Not run |
+| The Academy in the built app | Passed, 2026-12-29 | Not run |
+
+**macOS is blocked from live comparisons and from a release that offers them**
+until `npx vitest run main/features/teach main/core` and `npm run e2e` pass on a
+Mac and this table says so. Reading, importing and the practice comparison are
+unaffected. No code enforces this yet, because no build on any system can run
+a live comparison from the Academy: there is no protected evaluator. The quest
+that adds one must keep macOS closed until then.
+
 ### Left to later quests
 
 - TCH-12: the 64 MiB cap per experiment, and experiments left `running` by a
   stop. Recovery rebuilds the index but moves no record. If a save throws
   while `runExperimentUseCase` marks a failed run interrupted, the
   experiment stays `running` and that error replaces the evaluator's.
-- TCH-18: deleting records and retention; power loss, since nothing calls
-  `fsync`, so the renames protect only against the app stopping; and checks
-  of the lock on native Windows.
 
 ## Evidence import (TCH-06)
 
@@ -1134,6 +1196,8 @@ flowchart TB
 | `readAcademyModel` | Whether Ollama answers on this computer, and the first model it has. |
 | `listAcademyQuests`, `previewAcademyImport`, `importAcademyQuest` | The realm's finished quests, exactly what an import would store, and the import. |
 | `addAcademyPractice` | Imports the practice example. |
+| `deleteAcademyEvidence` | Deletes one piece of evidence. Its row says first what depends on it (`affects`). |
+| `exportAcademy` | Asks where, then writes this realm's readable records and reasons to one JSON file. Another realm's never go in. `null` when cancelled. |
 | `draftAcademyLesson`, `saveAcademyLesson`, `reviewAcademyLesson`, `rejectAcademyLesson`, `redraftAcademyLesson` | Move a lesson along. |
 | `runAcademyComparison`, `stopAcademyRun`, `checkAcademyCleanup` | Start a practice comparison, stop the one named, and end one a closed app left behind. |
 | `approveAcademyRun`, `rollBackAcademy` | TCH-14's approval and rollback. |
@@ -1162,6 +1226,10 @@ flowchart TB
 - **Only practice comparisons run.** They use canned answers and three tasks,
   through the same runner, checkpoint and lock as a real one. A lesson from
   real evidence is refused, because no protected evaluator exists.
+- **A damaged file keeps its number.** New runs, lessons and revisions count
+  past every file there is, so a damaged newest one never blocks the next.
+- **An import reads the quest again.** If the finished quest is edited between
+  its preview and the import, the edited words are what is stored.
 - **Text that looks like a credential is never imported**, whatever the window
   asks, and never reaches the window. The patterns are in `domain/secrets.ts`
   and can miss one, so the person still sees every other part first.
@@ -1175,7 +1243,6 @@ flowchart TB
 - The design marks a lesson superseded when its replacement is approved. That
   isn't built: the replacement's profile still lists the old lesson, and a
   superseded lesson can't be in a profile that is in use.
-- Deleting evidence is TCH-18's.
 
 ## The Academy screen (TCH-17)
 
@@ -1200,11 +1267,14 @@ says what each state shows; this says what holds it together.
 
 ### What differs from the design
 
-- There is no Connect BrewMark, Import results or Delete evidence, as main has
-  no call for them. Import has no Observed or Reported choice, as the engine
+- There is no Connect BrewMark or Import results, as main has no call for
+  them. Import has no Observed or Reported choice, as the engine
   takes a quest only as observed.
 - A narrow window's foot offers Run again on a finished comparison, and
   Approve stays in the comparison above it.
+- A lesson on hold has no **Review again**. Its evidence is gone for good, so
+  the screen says to draft a new lesson from other evidence.
+- **Export…** is beside the space used; the design has no place for it.
 - Tea-ch's card doesn't keep "Result ready" until the Academy is opened. A
   toast says it when a comparison ends elsewhere, unless you stopped it.
 
@@ -1348,8 +1418,8 @@ human action restoring the exact prior profile hash with a new audit entry;
 it never rewrites earlier experiments or approval history. Revoked evidence
 invalidates dependent qualifications and blocks use until reviewed.
 
-V1 targets native macOS and Windows. Neither platform has verified Tea-ch
-runtime support yet. The archive README reports a Linux smoke test and
+V1 targets native macOS and Windows. [Checked on each system](#checked-on-each-system)
+says what has been verified. The archive README reports a Linux smoke test and
 explicitly says native Windows is untested; neither is a native Tea-ch
 verification. The reported Mac Ollama installation establishes no Windows
 or RX 9060 XT support. Measure installed-model memory, latency and actual

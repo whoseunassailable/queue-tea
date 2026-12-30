@@ -48,6 +48,10 @@ export const SAYS = {
   changed: "This changed since you opened it. It's been reloaded; look again and retry.",
   gone: "That isn't in this Academy any more, so nothing changed.",
   busyStore: 'Another Queue-tea window is saving to this Academy. Try again in a moment.',
+  doneUnread: 'It was done, but the Academy couldn\'t be read again. Try again in a moment; the log says why.',
+  diskFull: "This computer's disk is full, so it may not have been saved. Make room, then look again.",
+  exportFull: "There isn't enough room there for the export, so nothing was saved.",
+  inARun: "It's part of the running comparison. Stop it first.",
   damaged: "A record this needs is damaged, so nothing changed. The log says which.",
   badValue: "That isn't something the Academy can use, so nothing changed.",
 
@@ -71,7 +75,7 @@ export const SAYS = {
   draftsOnly: 'This is still a draft. Edit it instead.',
 
   reviewFirst: 'Mark the lesson reviewed first.',
-  reviewAgain: 'Review the lesson again first.',
+  sourceGone: 'Evidence behind this lesson was deleted. Draft a new lesson from other evidence.',
   alreadyInUse: 'This lesson is already in use.',
   noEvaluator: "Real comparisons need BrewMark, which can't be connected yet. Practice comparisons still work.",
   running: (realm: string) => `Tea-ch is already comparing in ${realm}. One comparison runs at a time.`,
@@ -85,7 +89,7 @@ export const SAYS = {
 
   practiceResult: "Practice results can't be approved.",
   receiptAside: "BrewMark's receipt was set aside, so this result can't be approved.",
-  evidenceGone: 'Evidence behind this result was deleted. Review the lesson again.',
+  evidenceGone: 'Evidence behind this result was deleted, so it no longer counts.',
   profileMoved: 'The profile in use changed since this ran. Run it again against the current one.',
   original: 'Reviews already use the original profile.',
 

@@ -7,6 +7,7 @@ import { Notice, Spinner } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 import { dayOf } from '../../domain/academy_text'
 import { SourceChip } from './academy_list'
+import { Act } from './act'
 
 type Props = {
   engine: EngineApi
@@ -14,10 +15,12 @@ type Props = {
   row: AcademyEvidenceRow
   lessons: readonly AcademyLesson[]
   next: ComponentChildren
+  onRemove: () => void
+  onBlocked: (reason: string) => void
   onOpenLesson: (id: string) => void
 }
 
-export const EvidencePane = ({ engine, realm, row, lessons, next, onOpenLesson }: Props) => {
+export const EvidencePane = ({ engine, realm, row, lessons, next, onRemove, onBlocked, onOpenLesson }: Props) => {
   const text = useEngineRead(engine, () => engine.readAcademyEvidence(realm, row.id), [realm, row.id])
   const { cause, alternatives, checks } = row.diagnosis
   const drawn = lessons.filter(l => row.lessons.includes(l.id))
@@ -92,6 +95,7 @@ export const EvidencePane = ({ engine, realm, row, lessons, next, onOpenLesson }
           </pre>
         )}
       </section>
+      <Act label={t.academy.remove} blocked={row.remove.blocked} onPress={onRemove} onBlocked={onBlocked} />
     </article>
   )
 }

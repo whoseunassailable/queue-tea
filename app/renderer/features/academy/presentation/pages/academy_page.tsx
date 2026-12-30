@@ -79,7 +79,7 @@ export const AcademyPage = ({ engine, realm, unreadable }: Props) => {
   )
 }
 
-type Asking = { kind: 'import' } | { kind: 'why' } | { kind: 'reject' } | { kind: 'approve'; run: string } | { kind: 'rollBack' }
+type Asking = { kind: 'import' } | { kind: 'why' } | { kind: 'reject' } | { kind: 'approve'; run: string } | { kind: 'rollBack' } | { kind: 'remove' }
 
 const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 // A lesson's id changes with each revision; this is what stays.
@@ -215,6 +215,23 @@ const Workspace = ({ engine, realm, isFirst }: { engine: EngineApi; realm: Acade
     const done = await did(act('rollBack', () => engine.rollBackAcademy(realm.key, head)), true)
     if (done !== null) say(t.academy.rolledBack)
   }
+  // The next row takes the focus, or the way to a first one when none is left.
+  const remove = async () => {
+    if (row === null) return
+    const at = ids.indexOf(row.id)
+    const after = ids[at + 1] ?? ids[at - 1] ?? null
+    const done = await did(act('remove', () => engine.deleteAcademyEvidence(realm.key, row.id)), true)
+    if (done === null) return
+    open('evidence', isNarrow ? null : after)
+    say(t.academy.removed, false)
+    setTimeout(() => (after === null ? document.querySelector<HTMLElement>('.ac-page .ac-actions .btn')?.focus() : focusRow(after)), 0)
+  }
+  const exportAll = async () => {
+    setProblem(null)
+    const answer = await flows.exportAll()
+    if (!answer.ok) setProblem(answer.message)
+    else if (answer.data !== null) say(t.academy.exported(answer.data.file, answer.data.records))
+  }
   const ask = (next: Asking) => {
     setAskProblem(null)
     setAsking(next)
@@ -313,6 +330,7 @@ const Workspace = ({ engine, realm, isFirst }: { engine: EngineApi; realm: Acade
       onCheckModel={() => void flows.checkModel()}
       onCleanUp={() => void cleanUp()}
       onStop={() => void stop()}
+      onExport={() => void exportAll()}
     />
   )
   if (read.load.status !== 'ready') {
@@ -380,7 +398,7 @@ const Workspace = ({ engine, realm, isFirst }: { engine: EngineApi; realm: Acade
   const panes = (
     <>
       <div class="ac-mid" role="group" aria-label={t.academy.pickedLabel}>
-        {row !== null && <EvidencePane key={row.id} engine={engine} realm={realm.key} row={row} lessons={data.lessons} next={isNarrow ? null : nextOfRow} onOpenLesson={id => open('lessons', id)} />}
+        {row !== null && <EvidencePane key={row.id} engine={engine} realm={realm.key} row={row} lessons={data.lessons} next={isNarrow ? null : nextOfRow} onRemove={() => ask({ kind: 'remove' })} onBlocked={tell} onOpenLesson={id => open('lessons', id)} />}
         {lesson !== null && (
           <LessonPane
             key={nameOf(lesson.id)}
@@ -467,6 +485,13 @@ const Workspace = ({ engine, realm, isFirst }: { engine: EngineApi; realm: Acade
       )}
       {asking?.kind === 'import' && <ImportSheet engine={engine} realm={realm} hasPractice={data.hasPractice} isBusy={pending !== null} problem={askProblem} onImport={choice => void importEvidence(choice)} onCancel={closeAsk} />}
       {asking?.kind === 'why' && <WhyDialog isBusy={pending !== null} problem={askProblem} onRun={why => void run(why)} onCancel={closeAsk} />}
+      {asking?.kind === 'remove' && row !== null && (
+        <Confirm title={t.academy.removeTitle} doLabel={t.academy.removeDo} isBusy={pending !== null} problem={askProblem} onDo={() => void remove()} onCancel={closeAsk}>
+          <p>{t.academy.removeLine}</p>
+          {row.affects.lessons.length > 0 && <p>{t.academy.removeAffects(row.affects.lessons, row.affects.results)}</p>}
+          {row.affects.isInUse && <p>{t.academy.removeInUse}</p>}
+        </Confirm>
+      )}
       {asking?.kind === 'reject' && lesson !== null && (
         <Confirm title={t.academy.rejectTitle(lesson.name)} doLabel={t.academy.rejectDo} isBusy={pending !== null} problem={askProblem} onDo={() => void reject()} onCancel={closeAsk}>
           <p>{t.academy.rejectLine}</p>

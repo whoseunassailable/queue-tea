@@ -74,7 +74,16 @@ export const useAcademy = (engine: EngineApi, realm: string) => {
     return answer.ok ? null : answer.message
   }
 
-  return { read, view, live, model, checkModel, pending, act, stop }
+  // Changes nothing, so it hands nothing back to show.
+  const exportAll = async () => {
+    setPending('export')
+    const answer = await ask(engine, () => engine.exportAcademy(realm))
+    if (mounted.current) setPending(null)
+
+    return answer
+  }
+
+  return { read, view, live, model, checkModel, pending, act, stop, exportAll }
 }
 
 export type AcademyFlows = ReturnType<typeof useAcademy>

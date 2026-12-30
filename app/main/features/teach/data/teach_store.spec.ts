@@ -42,7 +42,7 @@ import {
 } from '../../../../../tests/unit/teach/fixtures'
 import { comparison, idsOf, openReview } from '../../../../../tests/unit/teach/comparison'
 import { createLogger } from '../../../core/logger'
-import { nodeHost } from '../../../core/node_host'
+import { flushFile, nodeHost } from '../../../core/node_host'
 import { teachFolder } from '../domain/constants'
 import { pilotEvaluator, type LocalPilot } from './local_pilot'
 import { orchestrate, type Fixture } from './orchestrate'
@@ -171,7 +171,7 @@ const counting = () => {
 }
 
 // Another process writing to this home's store.
-type Plan = { op: 'add' | 'put' | 'approve'; records: unknown[]; expected?: string | null; hangAfter?: string | null }
+type Plan = { op: 'add' | 'put' | 'approve' | 'remove'; records: unknown[]; expected?: string | null; hangAfter?: string | null }
 const startChild = (plan: Plan) => {
   // The app's config, or the child reads the root tsconfig, whose base isn't in a release build's copy.
   const proc = spawn(process.execPath, [VITE_NODE, '--config', 'vitest.config.ts', CHILD, JSON.stringify({ home, realm: REALM, expected: null, hangAfter: null, ...plan })], { cwd: APP })
@@ -1105,6 +1105,164 @@ describe('isolated local pairs', () => {
       expect(report.calls).toHaveLength(0)
     }
     expect(requests.length).toBe(fault === 'cloud' || fault === 'pin' ? 0 : 1)
+  })
+})
+
+describe('deleting evidence', () => {
+  const ROLE = BASELINE.role
+  const parts = comparison()
+  const text = async () => (await Promise.all((await readdir(home, { recursive: true, withFileTypes: true })).filter(f => f.isFile()).map(f => readFile(join(f.parentPath, f.name), 'utf8')))).join('\n')
+
+  it('takes its text off the disk, keeps every other record, and leaves codes only in the audit', async () => {
+    const marked = must(seal<'evidence'>({ ...EV1, id: 'e-marked', text: 'the marker words' }))
+    for (const record of [EV0, marked]) await save(open(), record)
+    expect(await text()).toContain('the marker words')
+    expect(await open().removeEvidence(marked.id)).toEqual({ ok: true, value: null })
+
+    expect(await text()).not.toContain('the marker words')
+    expect(await open().evidence.get(REALM, marked.id)).toBeNull()
+    expect(await open().evidence.get(REALM, EV0.id)).toEqual({ ok: true, value: EV0 })
+    expect(await open().space()).toMatchObject({ records: 1 })
+    expect((await audit()).at(-1)).toEqual({ version: 1, seq: 3, at: expect.any(String), op: 'delete', kind: 'evidence', id: marked.id, hash: marked.hash, state: null, bytes: expect.any(Number) })
+    expect(await indexOnDisk()).toEqual(await rebuilt())
+    await expectAuditInOrder()
+    // Gone is gone: asked again it says so, and the same evidence can be imported anew.
+    expect(await open().removeEvidence(marked.id)).toMatchObject({ ok: false, error: { code: 'stale' } })
+    expect(await open().evidence.add(marked)).toEqual({ ok: true, value: marked })
+  })
+
+  it('works on a full Realm and makes room there', async () => {
+    await save(open(), EV0); await save(open(), EV1)
+    const index = JSON.parse(await readFile(join(folder, 'index.json'), 'utf8')) as { records: Record<string, { bytes: number }> }
+    index.records[`evidence/${EV0.id}`]!.bytes = STORAGE.realmBytes
+    await writeFile(join(folder, 'index.json'), JSON.stringify(index))
+    expect(await open().evidence.add(EV9)).toMatchObject({ ok: false, error: { code: 'storage_full' } })
+    expect((await open().removeEvidence(EV0.id)).ok).toBe(true)
+    expect(await open().evidence.add(EV9)).toEqual({ ok: true, value: EV9 })
+  })
+
+  it('takes a lesson profile out of use, blocks approval of what rested on it, and still rolls back', async () => {
+    const { approve, rollBack, inUse } = activationUseCases(openReview)
+    const using = (store: TeachStore) => ({ store: store.learning, evidence: store.evidence, registry: store.profiles, now: () => NOW })
+    for (const record of [EV1, parts.experiment, parts.policy, parts.baseline, parts.candidate, ...parts.lessons, parts.receipt, parts.scores]) await save(open(), record)
+    const request = { ids: idsOf(parts), seen: { receipt: parts.receipt.hash, scores: parts.scores.hash, head: null } }
+    const one = must(await approve(using(open()), REALM, request))
+    expect((await open().removeEvidence(EV1.id)).ok).toBe(true)
+
+    expect(must(await inUse(using(open()), REALM, ROLE)).status).toBe('on-hold')
+    const two = must(await rollBack(using(open()), REALM, { role: ROLE, head: one.hash }))
+    expect(must(await inUse(using(open()), REALM, ROLE))).toMatchObject({ status: 'original', profile: parts.baseline })
+    expect(await approve(using(open()), REALM, { ...request, seen: { ...request.seen, head: two.hash } })).toMatchObject({ ok: false, error: { code: 'not_approvable', blockers: expect.arrayContaining(['evidence-missing']) } })
+  })
+
+  it('waits for a comparison that learned from it, and only for that one', async () => {
+    const other = must(seal<'evidence'>({ ...EV9, id: 'e-other', text: 'nothing learned from this' }))
+    for (const record of [EV1, other, parts.baseline, parts.candidate, ...parts.lessons]) await save(open(), record)
+    await save(open(), must(seal<'experiment'>({ ...EXPERIMENT, id: 'exp-running', state: 'running', baseline: parts.baseline.hash, candidate: parts.candidate.hash })))
+    expect(await open().removeEvidence(EV1.id)).toEqual({ ok: false, error: { code: 'in_a_run', run: 'exp-running' } })
+    expect(await open().evidence.get(REALM, EV1.id)).toEqual({ ok: true, value: EV1 })
+    expect((await open().removeEvidence(other.id)).ok).toBe(true)
+  })
+
+  it('stays in its own Realm, and refuses an id that is a path', async () => {
+    const elsewhere = openTeachStore({ host: real, home, now: () => NOW, log: createLogger('dev', () => {}) }, OTHER_REALM)
+    const theirs = must(seal<'evidence'>({ ...EVIDENCE, realm: OTHER_REALM }))
+    expect((await elsewhere.evidence.add(theirs)).ok).toBe(true)
+    await save(open(), EV1)
+    expect((await open().removeEvidence(EV1.id)).ok).toBe(true)
+    expect(await elsewhere.evidence.get(OTHER_REALM, EV1.id)).toEqual({ ok: true, value: theirs })
+    const path = `../../${OTHER_REALM}/evidence/${EV1.id}`
+    expect(await open().removeEvidence(path)).toEqual({ ok: false, error: { code: 'invalid_field', field: 'id' } })
+    expect((await elsewhere.evidence.get(OTHER_REALM, EV1.id))?.ok).toBe(true)
+  })
+
+  it('from four processes at once, happens once', async () => {
+    await save(open(), EV0); await save(open(), EV1)
+    const answers = await together([0, 1, 2, 3].map(() => ({ op: 'remove', records: [EV1.id] })))
+    expect(answers.filter(a => a.ok)).toHaveLength(1)
+    expect((await audit()).filter(e => e.op === 'delete')).toHaveLength(1)
+    expect(await open().evidence.get(REALM, EV0.id)).toEqual({ ok: true, value: EV0 })
+    await expectAuditInOrder()
+  })
+
+  const DEATHS: [string, Point, boolean][] = [
+    ['before its audit entry is saved', c => (c.method === 'write' && /\/audit\/[^/]+\.tmp$/.test(c.path) ? 'after' : null), false],
+    ['with only its audit entry saved', c => (c.method === 'move' && /\/audit\/\d{8}\.json$/.test(c.to) ? 'after' : null), true],
+    ['with the file gone', c => (c.method === 'remove' && /\/evidence\/[^/]+\.json$/.test(c.path) ? 'after' : null), true],
+    ['with the index saved', c => (c.method === 'move' && /\/index\.json$/.test(c.to) ? 'after' : null), true],
+  ]
+  // Once the audit says it, the next write finishes it: the person asked for that text to go.
+  describe.each(['kept', 'missing', 'torn'] as const)('a process that dies, with the index %s', index => {
+    it.each(DEATHS)('%s, leaves a deletion that is whole or never began', async (_name, point, begun) => {
+      await save(open(), EV0); await save(open(), EV1)
+      await expect(open(dying(point)).removeEvidence(EV1.id)).rejects.toThrow(DIED)
+      await writeFile(join(folder, 'operation.lock', 'pid'), String(await deadPid()))
+      if (index === 'missing') await rm(join(folder, 'index.json'))
+      if (index === 'torn') await writeFile(join(folder, 'index.json'), '')
+      expect(await open().evidence.add(EV9)).toEqual({ ok: true, value: EV9 })
+
+      expect(await open().evidence.get(REALM, EV1.id)).toEqual(begun ? null : { ok: true, value: EV1 })
+      expect(await open().evidence.get(REALM, EV0.id)).toEqual({ ok: true, value: EV0 })
+      expect(await indexOnDisk()).toEqual(await rebuilt())
+      expect(await strays()).toEqual([])
+      await expectAuditInOrder()
+    })
+  })
+
+  it('an old deletion never takes evidence imported again since', async () => {
+    await save(open(), EV1)
+    expect((await open().removeEvidence(EV1.id)).ok).toBe(true)
+    await save(open(), EV1)
+    await rm(join(folder, 'index.json'))
+    await save(open(), EV9)
+    expect(await open().evidence.get(REALM, EV1.id)).toEqual({ ok: true, value: EV1 })
+  })
+})
+
+describe('a full disk and a power cut', () => {
+  const full = () => Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' })
+
+  it.each(['audit', 'evidence'])('a disk that fills at the %s file loses no record, and saving goes on once there is room', async at => {
+    await save(open(), EV0)
+    const cramped: Host = { ...real, write: async (path, body) => { if (path.includes(`/${at}`)) throw full(); return real.write(path, body) } }
+    await expect(open(cramped).evidence.add(EV1)).rejects.toThrow('ENOSPC')
+    expect(await strays()).toEqual([])
+    expect(await lockFree()).toBe(true)
+    expect(await open().evidence.get(REALM, EV0.id)).toEqual({ ok: true, value: EV0 })
+    expect(await open().evidence.add(EV1)).toEqual({ ok: true, value: EV1 })
+    expect(await indexOnDisk()).toEqual(await rebuilt())
+    await expectAuditInOrder()
+  })
+
+  it('a disk with no room for the index still saves and deletes, and the next write puts the index right', async () => {
+    await save(open(), EV0); await save(open(), EV1)
+    const cramped: Host = { ...real, write: async (path, body) => { if (path.includes('/index')) throw full(); return real.write(path, body) } }
+    expect(await open(cramped).learning.put(DRAFT, null)).toEqual({ ok: true, value: DRAFT })
+    expect(await open().learning.get(REALM, 'lesson', DRAFT.id)).toEqual({ ok: true, value: DRAFT })
+    // While it can't be put right, nothing more is begun.
+    await expect(open(cramped).removeEvidence(EV1.id)).rejects.toThrow('ENOSPC')
+    expect(await open().evidence.get(REALM, EV1.id)).toEqual({ ok: true, value: EV1 })
+    await save(open(), evidence('ev-room', 'Saved once there was room.'))
+    expect(await indexOnDisk()).toEqual(await rebuilt())
+    expect(await open(cramped).removeEvidence(EV1.id)).toEqual({ ok: true, value: null })
+    expect(logged.join('')).toContain('waits for the next write')
+    expect(await open().evidence.get(REALM, EV1.id)).toBeNull()
+    await save(open(), EV9)
+    expect(await indexOnDisk()).toEqual(await rebuilt())
+  })
+
+  it('every file is flushed to the disk before it takes its name, and one that cannot be is not put in place', async () => {
+    const steps: string[] = []
+    const watched: Host = { ...real, move: async (from, to) => { steps.push(`move ${from}`); return real.move(from, to) } }
+    const deps = { host: watched, home, now: () => NOW, log: createLogger('dev', () => {}) }
+    const store = openTeachStore({ ...deps, flush: async path => { await flushFile(path); steps.push(`flush ${path}`) } }, REALM)
+    await save(store, EV1)
+    const moved = steps.filter(s => s.startsWith('move '))
+    expect(moved.length).toBeGreaterThanOrEqual(3)
+    for (const move of moved) expect(steps[steps.indexOf(move) - 1]).toBe(move.replace('move', 'flush'))
+    await expect(openTeachStore({ ...deps, flush: async () => { throw new Error('EIO') } }, REALM).evidence.add(EV9)).rejects.toThrow('EIO')
+    expect(await open().evidence.get(REALM, EV9.id)).toBeNull()
+    expect(await strays()).toEqual([])
   })
 })
 

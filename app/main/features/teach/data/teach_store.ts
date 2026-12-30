@@ -15,13 +15,19 @@ import { withFolderLock } from '../../../core/folder_lock'
 import type { Logger } from '../../../core/logger'
 import { AUDIT_FILE, auditName, LOCK_WAIT_MS, teachFolder } from '../domain/constants'
 
-export type TeachStoreDeps = { host: Host; home: string; now: () => number; log: Logger }
+// flush asks the disk to keep a file through a power cut. The app always passes it.
+export type TeachStoreDeps = { host: Host; home: string; now: () => number; log: Logger; flush?: (path: string) => Promise<void> }
 export type TeachStore = {
   evidence: EvidenceRepo
   learning: LearningStore
   profiles: ProfileRegistry
   // Every record of a kind that reads, in id order, and how many files don't.
   list: <K extends Kind>(kind: K) => Promise<{ records: RecordOf<K>[]; damaged: number }>
+  // Every id a kind's files take, damaged ones included, so a new record never lands on one.
+  ids: (kind: Kind) => Promise<string[]>
+  // Deletes one piece of evidence, its text included. What it was drawn into
+  // stays, and finds its source gone the next time it is checked.
+  removeEvidence: (id: string) => Promise<Result<null>>
   // What the caps count, from the index.
   space: () => Promise<{ records: number; bytes: number }>
 }
@@ -30,7 +36,7 @@ export type TeachStore = {
 type Entry = { hash: string | null; bytes: number }
 type Index = { version: 1; realm: string; next: number; records: Record<string, Entry> }
 // One audit entry: codes and hashes, never a record's text.
-type Change = { op: 'save' | 'move'; kind: Kind; id: string; hash: string; state: string | null; from?: string; bytes: number }
+type Change = { op: 'save' | 'move' | 'delete'; kind: Kind; id: string; hash: string | null; state: string | null; from?: string; bytes: number }
 type Outcome = 'completed' | 'not-written' | 'damaged' | 'unreadable'
 
 const KINDS = Object.keys(SUPPORTED_VERSIONS) as Kind[]
@@ -70,6 +76,7 @@ export const openTeachStore = (d: TeachStoreDeps, realm: string): TeachStore => 
     const temp = `${path}.${randomUUID()}.tmp`
     try {
       await d.host.write(temp, text)
+      await d.flush?.(temp)
       const moved = await d.host.move(temp, path)
       if (moved.exitCode) throw new Error(`saving ${path}: ${moved.stderr}`)
     } catch (err) {
@@ -81,9 +88,15 @@ export const openTeachStore = (d: TeachStoreDeps, realm: string): TeachStore => 
   // A record file as it reads, or null when there is none.
   const load = async <K extends Kind>(kind: K, id: string): Promise<{ bytes: number; result: Result<RecordOf<K>> } | null> => {
     const path = recordPath(kind, id)
-    // Records are only ever replaced by a rename, never removed, so one seen here can be read.
     if (!(await d.host.exists(path))) return null
-    const text = await d.host.read(path)
+    let text: string
+    try {
+      text = await d.host.read(path)
+    } catch (err) {
+      // Deleted between the two steps.
+      if (!(await d.host.exists(path))) return null
+      throw err
+    }
     const bytes = Buffer.byteLength(text)
     let json: unknown
     try {
@@ -119,6 +132,7 @@ export const openTeachStore = (d: TeachStoreDeps, realm: string): TeachStore => 
       // A torn entry is reported in the recovery entry.
       return 'unreadable'
     }
+    if ((await deletionAt(seq)) !== null) return 'completed'
     if (!isObject(change) || (change.op !== 'save' && change.op !== 'move')) return isObject(change) && change.op === 'recovered' ? null : 'unreadable'
     if (!isKind(change.kind) || typeof change.id !== 'string' || !ID_PATTERN.test(change.id)) return 'unreadable'
     const held = await load(change.kind, change.id)
@@ -128,6 +142,24 @@ export const openTeachStore = (d: TeachStoreDeps, realm: string): TeachStore => 
     return held.result.value.hash === change.hash && stateOf(held.result.value) === change.state ? 'completed' : 'not-written'
   }
 
+  const erase = async (id: string) => {
+    const gone = await d.host.remove(recordPath('evidence', id))
+    if (gone.exitCode) throw new Error(`deleting evidence ${id}: ${gone.stderr}`)
+  }
+
+  // The evidence an audit entry says was being deleted, or null for any other entry.
+  const deletionAt = async (seq: number): Promise<string | null> => {
+    let change: unknown
+    try {
+      change = JSON.parse(await d.host.read(auditPath(seq)))
+    } catch {
+      // A torn entry is reported by outcomeOf.
+      return null
+    }
+
+    return isObject(change) && change.op === 'delete' && change.kind === 'evidence' && typeof change.id === 'string' && ID_PATTERN.test(change.id) ? change.id : null
+  }
+
   // Rebuilds the index from the record files and says in the audit what it found.
   // Runs under the lock, so every temporary file is a stray. Running it twice is harmless.
   const recover = async (reason: string, old: Index | null): Promise<Index> => {
@@ -135,6 +167,14 @@ export const openTeachStore = (d: TeachStoreDeps, realm: string): TeachStore => 
     let damaged = 0
     for (const dir of [folder, `${folder}/audit`, ...KINDS.map(kind => `${folder}/${kind}`)]) {
       for (const name of await d.host.list(dir)) if (name.endsWith('.tmp')) await d.host.remove(`${dir}/${name}`)
+    }
+    const seqs = new Set((await d.host.list(`${folder}/audit`)).flatMap(name => AUDIT_FILE.exec(name)?.slice(1).map(Number) ?? []))
+    const last = [...seqs].reduce((a, b) => Math.max(a, b), 0)
+    // A person asked for that text to go, so a deletion that was cut off is finished, not undone.
+    // With no old index only the last entry can be one: any later write would have finished it.
+    for (let seq = old?.next ?? Math.max(1, last); seq <= last; seq += 1) {
+      const id = seqs.has(seq) ? await deletionAt(seq) : null
+      if (id !== null) await erase(id)
     }
     for (const kind of KINDS) {
       for (const name of await d.host.list(`${folder}/${kind}`)) {
@@ -146,8 +186,6 @@ export const openTeachStore = (d: TeachStoreDeps, realm: string): TeachStore => 
         if (!held.result.ok) damaged += 1
       }
     }
-    const seqs = new Set((await d.host.list(`${folder}/audit`)).flatMap(name => AUDIT_FILE.exec(name)?.slice(1).map(Number) ?? []))
-    const last = [...seqs].reduce((a, b) => Math.max(a, b), 0)
     const entries: { seq: number; outcome: Outcome }[] = []
     for (let seq = old?.next ?? last + 1; seq <= last; seq += 1) {
       const outcome = seqs.has(seq) ? await outcomeOf(seq) : null
@@ -193,13 +231,24 @@ export const openTeachStore = (d: TeachStoreDeps, realm: string): TeachStore => 
     return fail(error)
   }
 
+  // The record files are already as they should be, so a change whose index
+  // can't be written is still done. The next write finds its audit entry past
+  // the index and rebuilds it.
+  const settleIndex = async (index: Index, seq: number) => {
+    index.next = seq + 1
+    try {
+      await place(indexPath, JSON.stringify(index))
+    } catch (err) {
+      d.log.warn(`Tea-ch's index for ${realm} waits for the next write: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+
   const commit = async (index: Index, change: Change, text: string) => {
     const seq = index.next
     await place(auditPath(seq), JSON.stringify({ version: 1, seq, at: new Date(d.now()).toISOString(), ...change }))
     await place(recordPath(change.kind, change.id), text)
     index.records[`${change.kind}/${change.id}`] = { hash: change.hash, bytes: change.bytes }
-    index.next = seq + 1
-    await place(indexPath, JSON.stringify(index))
+    await settleIndex(index, seq)
     d.log.debug(`Tea-ch ${change.op} ${change.kind} ${change.id} in ${realm}`)
   }
 
@@ -372,6 +421,31 @@ export const openTeachStore = (d: TeachStoreDeps, realm: string): TeachStore => 
     return { records, damaged: held.filter(h => h !== null && !h.result.ok).length }
   }
 
+  const removeEvidence: TeachStore['removeEvidence'] = async id => {
+    if (typeof id !== 'string' || !ID_PATTERN.test(id)) return fail({ code: 'invalid_field', field: 'id' })
+
+    return withFolderLock(d, folder, LOCK_WAIT_MS, async tookOver => {
+      const index = await indexFor(tookOver)
+      const held = await load('evidence', id)
+      if (held === null) return fail({ code: 'stale', kind: 'evidence', id })
+      // A run that starts just after this still counts for nothing: approval looks for its evidence again.
+      const [runs, own, drawn] = [await list('experiment'), await list('profile'), await list('lesson')]
+      const taught = new Set(drawn.records.filter(l => l.sources.includes(id)).map(l => l.hash))
+      const using = own.records.filter(p => p.lessons.some(hash => taught.has(hash))).map(p => p.hash)
+      const run = runs.records.find(e => e.state === 'running' && (using.includes(e.candidate) || using.includes(e.baseline)))
+      if (run !== undefined) return fail({ code: 'in_a_run', run: run.id })
+      const seq = index.next
+      const change: Change = { op: 'delete', kind: 'evidence', id, hash: held.result.ok ? held.result.value.hash : null, state: null, bytes: held.bytes }
+      await place(auditPath(seq), JSON.stringify({ version: 1, seq, at: new Date(d.now()).toISOString(), ...change }))
+      await erase(id)
+      delete index.records[`evidence/${id}`]
+      await settleIndex(index, seq)
+      d.log.debug(`Tea-ch delete evidence ${id} in ${realm}`)
+
+      return { ok: true, value: null }
+    })
+  }
+
   const space: TeachStore['space'] = async () => {
     const index = await readIndex()
     const entries = typeof index === 'string' ? [] : Object.values(index.records)
@@ -379,5 +453,5 @@ export const openTeachStore = (d: TeachStoreDeps, realm: string): TeachStore => 
     return { records: entries.length, bytes: entries.reduce((sum, e) => sum + e.bytes, 0) }
   }
 
-  return { evidence, learning, profiles, list, space }
+  return { evidence, learning, profiles, list, ids: idsIn, removeEvidence, space }
 }

@@ -15,7 +15,7 @@ import { BUSY_PROBE, GH_CODE_WAIT_MS, GH_LOGIN_WAIT_MS, GH_PATHS, LOG_FILE, proj
 import { appIdOf, flavorOf } from './core/flavor'
 import { createLogger, fileSink } from './core/logger'
 import { MESSAGES, UPDATE_TEXT } from './core/messages'
-import { nodeHost } from './core/node_host'
+import { flushFile, nodeHost } from './core/node_host'
 import { codexConfigArgs, installCodexSkills, linkCompanionSkills } from './features/codex/data/setup'
 import { stopProcesses, streamProcess } from './core/stream_process'
 import { launcher, windowChrome } from './core/platform'
@@ -209,6 +209,14 @@ const teacide = teacideApi({
 const academy = academyApi({
   ...quests,
   probe: () => ollama.probe(),
+  flush: flushFile,
+  chooseSave: async (name: string) => {
+    const window = BrowserWindow.getFocusedWindow()
+    const options = { defaultPath: name, filters: [{ name: 'JSON', extensions: ['json'] }] }
+    const picked = window === null ? await dialog.showSaveDialog(options) : await dialog.showSaveDialog(window, options)
+
+    return picked.canceled || picked.filePath === '' ? null : picked.filePath
+  },
   paceMs: 900,
   tell: live => {
     for (const window of BrowserWindow.getAllWindows()) window.webContents.send(CHANNELS.academyRun, live)
@@ -326,6 +334,8 @@ const serveEngine = () => {
   handle(CHANNELS.previewAcademyImport, (_, key: unknown, questId: unknown, leaveOut: unknown) => academy.previewAcademyImport(key, questId, leaveOut))
   handle(CHANNELS.importAcademyQuest, (_, key: unknown, questId: unknown, leaveOut: unknown) => academy.importAcademyQuest(key, questId, leaveOut))
   handle(CHANNELS.addAcademyPractice, (_, key: unknown) => academy.addAcademyPractice(key))
+  handle(CHANNELS.deleteAcademyEvidence, (_, key: unknown, evidenceId: unknown) => academy.deleteAcademyEvidence(key, evidenceId))
+  handle(CHANNELS.exportAcademy, (_, key: unknown) => academy.exportAcademy(key))
   handle(CHANNELS.draftAcademyLesson, (_, key: unknown, evidenceId: unknown) => academy.draftAcademyLesson(key, evidenceId))
   handle(CHANNELS.saveAcademyLesson, (_, key: unknown, id: unknown, version: unknown, fields: unknown) => academy.saveAcademyLesson(key, id, version, fields))
   handle(CHANNELS.reviewAcademyLesson, (_, key: unknown, id: unknown, version: unknown) => academy.reviewAcademyLesson(key, id, version))

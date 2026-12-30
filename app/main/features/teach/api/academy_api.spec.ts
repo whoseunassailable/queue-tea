@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Host } from '../../../../../hooks/core/host/host'
 import { STORAGE } from '../../../../../hooks/features/teach/domain/constants/limits'
+import type { Experiment } from '../../../../../hooks/features/teach/domain/entities/records'
 import { activationId } from '../../../../../hooks/features/teach/domain/services/activation'
+import { seal } from '../../../../../hooks/features/teach/domain/services/parse'
 import { activationUseCases } from '../../../../../hooks/features/teach/domain/usecases/activation'
 import { emptyRecord } from '../../../../../hooks/shared/records/data/datasources/record_source'
 import { comparison, openReview } from '../../../../../tests/unit/teach/comparison'
@@ -30,7 +32,7 @@ let api: ReturnType<typeof academyApi>
 const make = (change: Partial<AcademyDeps> = {}) =>
   academyApi({
     host, home, now: () => (clock += 1), log: createLogger('dev', line => logged.push(line)), offsetMinutes: () => 0, newId: () => 't-new',
-    terminal: async () => 'terminal', launcher: mac, copy: () => {}, tell: live => told.push(live), probe: async () => [], paceMs: 0, ...change,
+    terminal: async () => 'terminal', launcher: mac, copy: () => {}, tell: live => told.push(live), probe: async () => [], chooseSave: async () => null, paceMs: 0, ...change,
   })
 const data = <T>(answer: Reply<T>): T => { if (!answer.ok) throw new Error(answer.error.message); return answer.data }
 const refused = <T>(answer: Reply<T>): string => { if (answer.ok) throw new Error('expected a refusal'); return answer.error.message }
@@ -272,7 +274,6 @@ describe('importing a finished quest', () => {
 })
 
 describe('stopping', () => {
-  const until = (done: () => boolean) => vi.waitFor(() => { if (!done()) throw new Error('still waiting') }, { timeout: 4000, interval: 5 })
 
   it('stops the run it names, from any realm, and the record says where', async () => {
     api = make({ paceMs: 30 })
@@ -341,6 +342,226 @@ describe('stopping', () => {
     expect(only(view).runs[0]).toMatchObject({ state: 'interrupted', says: SAYS.interrupted(2, 3) })
     expect((await compared(only(view), 'It was interrupted')).runs[0]).toMatchObject({ id: 'run-3', state: 'finished' })
   })
+})
+
+describe('deleting evidence', () => {
+  it('says what it touches, then puts the lesson on hold and stops its result counting', async () => {
+    const lesson = await compared(await reviewed())
+    const [row] = (await read()).evidence
+    expect(row).toMatchObject({ affects: { lessons: ['L-1'], results: 1, isInUse: false }, remove: { blocked: null } })
+    const view = data(await api.deleteAcademyEvidence(KEY, row!.id)).view
+    expect(view).toMatchObject({ evidence: [], hasPractice: false, lessons: [{ id: lesson.id, status: 'on-hold', can: { run: { blocked: SAYS.sourceGone }, redraft: { blocked: SAYS.sourceGone }, reject: { blocked: null } } }] })
+    for (const refusal of [api.runAcademyComparison(KEY, lesson.id, only(view).version, 'again'), api.redraftAcademyLesson(KEY, lesson.id, only(view).version)]) expect(refused(await refusal)).toBe(SAYS.sourceGone)
+    expect(refused(await api.deleteAcademyEvidence(KEY, row!.id))).toBe(SAYS.gone)
+  })
+
+  it('a draft whose evidence is gone can be rejected, never reviewed', async () => {
+    const draft = await drafted()
+    const view = data(await api.deleteAcademyEvidence(KEY, draft.sources[0]!)).view
+    expect(only(view)).toMatchObject({ status: 'draft', can: { review: { blocked: SAYS.sourceGone } } })
+    expect(refused(await api.reviewAcademyLesson(KEY, draft.id, draft.version))).toBe(SAYS.sourceGone)
+    expect((await api.rejectAcademyLesson(KEY, draft.id, draft.version)).ok).toBe(true)
+  })
+
+  it('waits for the comparison that learned from it, from its first moment', async () => {
+    api = make({ paceMs: 30 })
+    const lesson = await reviewed()
+    const started = data(await api.runAcademyComparison(KEY, lesson.id, lesson.version, null)).view
+    expect(started.evidence[0]!.remove.blocked).toBe(SAYS.inARun)
+    const before = lesson.sources[0]!
+    expect(refused(await api.deleteAcademyEvidence(KEY, before))).toBe(SAYS.inARun)
+    data(await api.stopAcademyRun('run-1'))
+    await api.settled()
+    expect((await api.deleteAcademyEvidence(KEY, before)).ok).toBe(true)
+  })
+
+  it('says so when another Queue-tea starts that comparison just before the delete', async () => {
+    const lesson = await compared(await reviewed())
+    const file = join(home, '.queue-tea/teach', KEY, 'experiment', 'run-1.json')
+    const { hash: _hash, ...run } = JSON.parse(await readFile(file, 'utf8')) as Experiment
+    const sealed = seal<'experiment'>({ ...run, state: 'running' })
+    if (!sealed.ok) throw new Error(sealed.error.code)
+    // It lands as the delete takes the realm's lock, after its button was checked.
+    api = make({ host: { ...host, makeDir: async path => { if (path.endsWith(`${KEY}/operation.lock`)) await writeFile(file, JSON.stringify(sealed.value)); return host.makeDir(path) } } })
+    await read()
+    expect(refused(await api.deleteAcademyEvidence(KEY, lesson.sources[0]!))).toBe(SAYS.inARun)
+    expect((await read()).evidence).toHaveLength(1)
+  })
+
+  it('touches only the realm on screen', async () => {
+    await read()
+    const mine = data(await api.addAcademyPractice(KEY)).result
+    await read(OTHER)
+    const theirs = data(await api.addAcademyPractice(OTHER)).result
+    const before = await disk()
+    expect(refused(await api.deleteAcademyEvidence(KEY, mine))).toBe(SAYS.switched('queue-tea'))
+    for (const bad of [null, '../x', { id: theirs }]) expect(refused(await api.deleteAcademyEvidence(OTHER, bad))).toBe(SAYS.gone)
+    expect(await disk()).toEqual(before)
+    data(await api.deleteAcademyEvidence(OTHER, theirs))
+    expect((await read()).evidence).toHaveLength(1)
+  })
+})
+
+describe('when something has gone wrong before', () => {
+  const folder = (kind: string) => join(home, '.queue-tea/teach', KEY, kind)
+
+  it('a change that was saved is never called unsaved, even if the list of records was not', async () => {
+    const broken = { index: false }
+    const gate = activationUseCases(openReview)
+    api = make({ gate, host: { ...host, move: async (from, to) => broken.index && to.endsWith('/index.json') ? { exitCode: 1, stdout: '', stderr: 'EIO' } : host.move(from, to) } })
+    const lesson = await reviewed()
+    broken.index = true
+    const view = data(await api.redraftAcademyLesson(KEY, lesson.id, lesson.version)).view
+    expect(view.lessons.map(l => l.id)).toEqual(['lesson-2-r1', 'lesson-1-r1'])
+    expect(logged.join('')).toContain('waits for the next write')
+    broken.index = false
+    // The next write puts the list right.
+    data(await api.rejectAcademyLesson(KEY, 'lesson-2-r1', view.lessons[0]!.version))
+    const index = JSON.parse(await readFile(join(folder('.'), 'index.json'), 'utf8')) as { records: object }
+    expect(Object.keys(index.records)).toContain('lesson/lesson-2-r1')
+  })
+
+  it('a change that was saved says so when the screen can’t be read again', async () => {
+    const broken = { list: false }
+    api = make({ host: { ...host, list: async path => { if (broken.list) throw new Error('EIO'); return host.list(path) }, move: async (from, to) => { const moved = await host.move(from, to); if (to.endsWith('/index.json') && to.includes('teach')) broken.list = armed; return moved } } })
+    let armed = false
+    const lesson = await reviewed()
+    armed = true
+    expect(refused(await api.redraftAcademyLesson(KEY, lesson.id, lesson.version))).toBe(SAYS.doneUnread)
+    armed = false; broken.list = false
+    expect((await read()).lessons).toHaveLength(2)
+  })
+
+  it('a damaged newest run or lesson never blocks the next one', async () => {
+    const lesson = await reviewed()
+    await mkdir(folder('experiment'), { recursive: true })
+    await writeFile(join(folder('experiment'), 'run-4.json'), '')
+    await writeFile(join(folder('lesson'), 'lesson-2-r1.json'), '')
+    expect((await compared(lesson)).runs[0]).toMatchObject({ id: 'run-5', state: 'finished' })
+    const draft = data(await api.redraftAcademyLesson(KEY, lesson.id, only(await read()).version))
+    expect(draft.result).toBe('lesson-3-r1')
+    await writeFile(join(folder('lesson'), 'lesson-3-r2.json'), '')
+    const now = draft.view.lessons.find(l => l.id === 'lesson-3-r1')!
+    const { trigger, counterexample, reviewWhen } = now
+    expect(data(await api.saveAcademyLesson(KEY, now.id, now.version, { trigger, counterexample, reviewWhen, text: 'Something else to do.' })).result).toBe('lesson-3-r3')
+  })
+})
+
+describe('exporting', () => {
+  const to = () => `${home}/export.json`
+
+  it('writes one realm to the file chosen, whole and readable, and changes nothing else', async () => {
+    let offered = ''
+    api = make({ chooseSave: async name => { offered = name; return to() } })
+    await read(OTHER)
+    data(await api.addAcademyPractice(OTHER))
+    await compared(await compared(await reviewed({ text: 'Select A, then B.' })), 'To compare again')
+    const before = await disk()
+    const done = data(await api.exportAcademy(KEY))!
+    const { [Object.keys(await disk()).find(name => name.endsWith('export.json'))!]: text, ...rest } = await disk()
+    const file = JSON.parse(text!) as { records: { kind: string; realm: string }[] }
+
+    expect(offered).toBe(`${KEY}-academy-2026-12-29.json`)
+    expect(done).toEqual({ file: 'export.json', records: file.records.length })
+    expect(file).toMatchObject({ format: 'queue-tea-academy', version: 1, realm: KEY, name: 'queue-tea', damaged: 0, reasons: { 'run-2': 'To compare again' } })
+    expect(new Set(file.records.map(r => r.kind))).toEqual(new Set(['evidence', 'lesson', 'profile', 'experiment', 'receipt']))
+    expect(file.records.every(r => r.realm === KEY)).toBe(true)
+    // Neither the other realm nor where this computer keeps its files.
+    for (const word of [OTHER, home]) expect(text).not.toContain(word)
+    expect(rest).toEqual(before)
+  })
+
+  it('cancelled, or for another realm than the one on screen, writes nothing', async () => {
+    await read()
+    data(await api.addAcademyPractice(KEY))
+    const before = await disk()
+    expect(data(await api.exportAcademy(KEY))).toBeNull()
+    await read(OTHER)
+    api = make({ chooseSave: async () => to() })
+    await read(OTHER)
+    expect(refused(await api.exportAcademy(KEY))).toBe(SAYS.switched('queue-tea'))
+    expect(await disk()).toEqual(before)
+  })
+
+  it('with no room, says so and leaves an earlier export as it was', async () => {
+    await writeFile(to(), 'an earlier export')
+    api = make({ chooseSave: async () => to(), host: { ...host, write: async (path, text) => { if (!path.includes('export.json')) return host.write(path, text); await host.write(path, text.slice(0, 40)); throw noRoom() } } })
+    await read()
+    data(await api.addAcademyPractice(KEY))
+    expect(refused(await api.exportAcademy(KEY))).toBe(SAYS.exportFull)
+    expect(await readFile(to(), 'utf8')).toBe('an earlier export')
+    expect(Object.keys(await disk()).filter(name => name.endsWith('.tmp'))).toEqual([])
+  })
+})
+
+const until = (done: () => boolean) => vi.waitFor(() => { if (!done()) throw new Error('still waiting') }, { timeout: 4000, interval: 5 })
+const noRoom = () => Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' })
+
+describe('a full disk', () => {
+  const cramped = { isFull: false }
+  const crampedHost = (): Host => ({ ...host, write: async (path, text) => { if (cramped.isFull && !path.endsWith('/pid')) throw noRoom(); return host.write(path, text) } })
+  beforeEach(() => { cramped.isFull = false })
+
+  it('is named in every refusal, and each action works once there is room', async () => {
+    api = make({ host: crampedHost() })
+    const steps: ((view: AcademyView) => Promise<Reply<unknown>>)[] = [
+      () => api.addAcademyPractice(KEY), v => api.draftAcademyLesson(KEY, v.evidence[0]!.id), v => api.reviewAcademyLesson(KEY, only(v).id, only(v).version),
+      v => api.deleteAcademyEvidence(KEY, v.evidence[0]!.id),
+    ]
+    for (const step of steps) {
+      const before = await read()
+      cramped.isFull = true
+      expect(refused(await step(before))).toBe(SAYS.diskFull)
+      cramped.isFull = false
+      expect(await read()).toEqual(before)
+      expect((await step(before)).ok).toBe(true)
+    }
+  })
+
+  it('in the middle of a comparison leaves it interrupted, and cleanup clears the way', async () => {
+    api = make({ host: crampedHost(), paceMs: 20 })
+    const lesson = await reviewed()
+    data(await api.runAcademyComparison(KEY, lesson.id, lesson.version, null))
+    await until(() => told.some(l => l?.phase === 'lesson'))
+    cramped.isFull = true
+    await api.settled()
+    cramped.isFull = false
+    expect(told.at(-1)).toBeNull()
+    const after = await read()
+    expect(after.busy).toEqual({ kind: 'interrupted' })
+    expect(refused(await api.deleteAcademyEvidence(KEY, lesson.sources[0]!))).toBe(SAYS.cleanupFirst)
+    expect(data(await api.checkAcademyCleanup(KEY)).view.busy).toBeNull()
+    expect((await compared(only(await read()), 'The disk was full')).runs[0]).toMatchObject({ id: 'run-2', state: 'finished' })
+  })
+})
+
+it('a checkpoint that no longer reads is nobody\'s to clear, and the log names the file', async () => {
+  await compared(await reviewed())
+  await writeFile(join(home, '.queue-tea/teach/active.json'), '')
+  expect((await read()).busy).toEqual({ kind: 'interrupted' })
+  expect(refused(await api.checkAcademyCleanup(KEY))).toBe(SAYS.notOurs)
+  expect(logged.join('')).toContain('teach/active.json')
+  expect(await readFile(join(home, '.queue-tea/teach/active.json'), 'utf8')).toBe('')
+})
+
+// The dev log writes the most. Ids, hashes and codes are fine there; what a person wrote is not.
+it('no evidence, lesson or reason ever reaches the log, whatever happens to it', async () => {
+  api = make({ paceMs: 10 })
+  const words = { trigger: 'MARKER-WHEN', text: 'MARKER-DO select', counterexample: 'MARKER-NOT', reviewWhen: 'MARKER-LOOK' }
+  const lesson = await compared(await compared(await reviewed(words)), 'MARKER-WHY')
+  data(await api.previewAcademyImport(KEY, 't-done', []))
+  data(await api.importAcademyQuest(KEY, 't-done', []))
+  data(await api.readAcademyEvidence(KEY, lesson.sources[0]!))
+  // A stale edit, a refused one, a damaged file and a full disk.
+  await api.saveAcademyLesson(KEY, lesson.id, 'old', words)
+  await api.saveAcademyLesson(KEY, lesson.id, lesson.version, { ...words, text: 'MARKER-LONG '.repeat(400) })
+  await writeFile(join(home, '.queue-tea/teach', KEY, 'lesson', 'lesson-7-r1.json'), 'MARKER-DAMAGED {')
+  await read()
+  await make({ host: { ...host, write: async () => { throw noRoom() } } }).readAcademy(KEY)
+  data(await api.deleteAcademyEvidence(KEY, lesson.sources[0]!))
+
+  expect(logged.length).toBeGreaterThan(20)
+  for (const word of ['MARKER', 'The pane goes stale', 'Fix the details pane', 'hunter2', 'details without checking']) expect(logged.join('\n')).not.toContain(word)
 })
 
 describe('approving and rolling back', () => {

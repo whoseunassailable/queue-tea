@@ -1987,7 +1987,7 @@ export const t = {
     original: 'Reviews use the original profile.',
     originalShort: 'Original profile',
     active: (lesson: string | null, since: string) => `Reviews use lesson profile ${lesson ?? ''}, since ${since}.`,
-    onHold: (lesson: string | null) => `Lesson profile ${lesson ?? ''} is on hold: evidence it learned from was deleted. Roll back or review it again.`,
+    onHold: (lesson: string | null) => `Lesson profile ${lesson ?? ''} is on hold, so it isn’t used: evidence it learned from was deleted.`,
     rollBack: 'Roll back…',
     checkAgain: 'Check again',
     modelChecking: 'Checking the model…',
@@ -1998,12 +1998,14 @@ export const t = {
     evaluator: 'Practice only: BrewMark can’t be connected yet.',
     evaluatorShort: 'Practice only',
     space: (used: string, cap: string, isNearly: boolean) => `${used} of ${cap} MB${isNearly ? ': nearly full' : ''}`,
-    spaceFull: 'Full: no room for new evidence.',
+    spaceFull: 'Full: delete old evidence to make room.',
     damaged: (count: number) => `${count === 1 ? '1 record doesn’t' : `${count} records don’t`} read. They’re kept, and never used.`,
     busyHere: (realm: string) => `Tea-ch is comparing in ${realm}.`,
     busyElsewhere: 'Tea-ch is comparing in another Queue-tea window.',
     interrupted: 'A comparison was interrupted. Check its cleanup before the next one.',
     cleanUp: 'Check cleanup',
+    export: 'Export…',
+    exported: (file: string, records: number) => `Exported ${records === 1 ? '1 record' : `${records} records`} to ${file}.`,
     cleaned: 'Cleaned up. Comparisons can run again.',
 
     // The list
@@ -2035,6 +2037,7 @@ export const t = {
     draft: 'Draft lesson',
     drafting: 'Drafting…',
     stored: 'What is stored',
+    remove: 'Delete evidence…',
     readingText: 'Reading it…',
 
     // Lessons
@@ -2043,7 +2046,7 @@ export const t = {
       draft: 'A draft. Change it as you like, then mark it reviewed to compare it.',
       reviewed: 'Reviewed and locked. A change means a new draft.',
       'in-use': 'In use for reviews.',
-      'on-hold': 'Evidence this lesson learned from was deleted. It isn’t used until you review it again.',
+      'on-hold': 'Evidence this lesson learned from was deleted, so it isn’t used.',
       rejected: 'Rejected. Kept for the record; Tea-ch won’t use it.',
       superseded: 'Replaced by a newer lesson. Kept for the record; Tea-ch won’t use it.',
     },
@@ -2065,7 +2068,6 @@ export const t = {
     reviewedNow: 'Reviewed. The lesson is locked, and can be compared now.',
     saveFirst: 'Save or cancel your changes first.',
     redraft: 'New draft from this',
-    reviewAgain: 'Review again',
     reject: 'Reject…',
 
     // The comparison
@@ -2127,6 +2129,13 @@ export const t = {
     rejectLine: 'It stays in the record, and Tea-ch won’t use it.',
     rejectDo: 'Reject',
     rejected: 'Rejected. Kept for the record.',
+    removeTitle: 'Delete this evidence?',
+    removeLine: 'Its stored text is deleted for good. The quest it came from doesn’t change.',
+    removeAffects: (lessons: readonly string[], results: number) =>
+      `${lessons.length === 1 ? `Lesson ${lessons[0]}` : `Lessons ${lessons.join(', ')}`} learned from it and ${lessons.length === 1 ? 'goes' : 'go'} on hold${results === 0 ? '' : `; ${results === 1 ? '1 result stops' : `${results} results stop`} counting`}.`,
+    removeInUse: 'Reviews use what it taught now, and will stop.',
+    removeDo: 'Delete',
+    removed: 'Deleted.',
     approveTitle: (lesson: string, realm: string) => `Use lesson ${lesson} for reviews in ${realm}?`,
     profileChange: (now: string, after: string) => `Now: ${now} → After: ${after}`,
     lessonProfile: (lesson: string | null, hash: string) => `lesson profile ${lesson ?? ''} (${hash})`,

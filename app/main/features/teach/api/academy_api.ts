@@ -1,15 +1,17 @@
+import { randomUUID } from 'node:crypto'
+import { basename } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
 import { EVIDENCE_ID_PREFIX, QUEST_PARTS, QUEST_SOURCE_PREFIX } from '../../../../../hooks/features/teach/domain/constants/evidence_text'
-import { BYTES, ID_PATTERN, STORAGE } from '../../../../../hooks/features/teach/domain/constants/limits'
-import type { Experiment, Lesson, ModelPin, Unsealed } from '../../../../../hooks/features/teach/domain/entities/records'
+import { BYTES, ID_PATTERN, STORAGE, SUPPORTED_VERSIONS } from '../../../../../hooks/features/teach/domain/constants/limits'
+import type { Experiment, Kind, ModelPin, Unsealed } from '../../../../../hooks/features/teach/domain/entities/records'
 import type { Result, TeachError } from '../../../../../hooks/features/teach/domain/entities/teach_error'
 import { previewImport, type QuestPart } from '../../../../../hooks/features/teach/domain/services/evidence_import'
 import { seal } from '../../../../../hooks/features/teach/domain/services/parse'
 import { type activationUseCases, approve, inUse, qualificationOf, rollBack } from '../../../../../hooks/features/teach/domain/usecases/activation'
 import { importEvidenceUseCase } from '../../../../../hooks/features/teach/domain/usecases/import_evidence'
 import { changeLesson, draftLesson, saveCandidate } from '../../../../../hooks/features/teach/domain/usecases/lesson_library'
-import type { AcademyBusy, AcademyLive, AcademyModel, AcademyPreview, AcademyQuest, AcademySeen, AcademyView, ImportPart, LessonFields } from '../../../../shared/academy'
+import type { AcademyBusy, AcademyExport, AcademyLive, AcademyModel, AcademyPreview, AcademyQuest, AcademySeen, AcademyView, ImportPart, LessonFields } from '../../../../shared/academy'
 import { LESSON_FIELDS, lessonProblems } from '../../../../shared/academy'
 import type { Reply } from '../../../../shared/engine_api'
 import { projectsFolder } from '../../../core/constants'
@@ -30,6 +32,10 @@ export type AcademyDeps = TasksDeps & {
   // The running comparison each time it moves on, and null once it has ended.
   tell: (live: AcademyLive | null) => void
   probe: () => Promise<ModelPin[]>
+  // Asks where to save an export; null when the person cancels.
+  chooseSave: (name: string) => Promise<string | null>
+  // Keeps each saved file through a power cut.
+  flush?: (path: string) => Promise<void>
   // How long each practice answer takes, so a person can see it run and stop it.
   paceMs: number
   // Main leaves these out. Tests pass the gate without its missing-evaluator blockers, and other canned answers.
@@ -42,8 +48,12 @@ type Read = { records: AcademyRecords; now: AcademyNow; view: AcademyView }
 
 const PARTS: readonly string[] = QUEST_PARTS.map(p => p.part)
 const WHY_MAX = 500
+const EXPORTED = Object.keys(SUPPORTED_VERSIONS) as Kind[]
 const isText = (v: unknown): v is string => typeof v === 'string'
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+// A failed rename comes back as text, so its words count too.
+const isDiskFull = (err: unknown) => err instanceof Error && (/^(ENOSPC|EDQUOT)$/.test((err as NodeJS.ErrnoException).code ?? '') || /\b(ENOSPC|EDQUOT)\b/.test(err.message))
 
 const fieldsOf = (input: unknown): LessonFields => {
   if (!isObject(input) || !LESSON_FIELDS.every(f => isText(input[f]))) throw new Refusal(SAYS.badValue)
@@ -88,6 +98,7 @@ export const academyApi = (d: AcademyDeps) => {
     d.log.warn(`Tea-ch refused: ${JSON.stringify(error)}`)
     if (error.code === 'stale' || error.code === 'illegal_transition') return new Refusal(SAYS.changed)
     if (error.code === 'storage_full') return new Refusal(SAYS.full)
+    if (error.code === 'in_a_run') return new Refusal(SAYS.inARun)
     if (error.code === 'not_done') return new Refusal(SAYS.notDone)
     if (error.code === 'not_approvable') return new Refusal(blockerSays(error.blockers))
 
@@ -174,11 +185,18 @@ export const academyApi = (d: AcademyDeps) => {
         const store = openTeachStore(d, scope.key)
         try {
           const result = await work({ ...(await readAll(scope, store)), scope, store })
+          const { view } = await readAll(scope, store).catch((err: unknown) => {
+            // The change is saved, so its own "nothing changed" would be untrue.
+            d.log.error('Tea-ch could not read the Academy after a change', err)
+            throw new Refusal(SAYS.doneUnread)
+          })
 
-          return { view: (await readAll(scope, store)).view, result }
+          return { view, result }
         } catch (err) {
           if (err instanceof LockBusy) throw new Refusal(SAYS.busyStore)
-          throw err
+          if (!isDiskFull(err)) throw err
+          d.log.error('Tea-ch ran out of disk', err)
+          throw new Refusal(SAYS.diskFull)
         }
       }),
     )
@@ -259,9 +277,51 @@ export const academyApi = (d: AcademyDeps) => {
       return must(held).text
     })
 
+  const deleteAcademyEvidence = (key: unknown, id: unknown) =>
+    change(key, MESSAGES.deleteAcademyEvidence, async ({ store, view }) => {
+      const row = view.evidence.find(e => e.id === id)
+      if (row === undefined) throw new Refusal(SAYS.gone)
+      allowed(row.remove.blocked)
+      must(await store.removeEvidence(row.id))
+
+      return null
+    })
+
+  // One realm's records in one file, one record to a line. It holds what the
+  // imports kept, so a part that was left out then isn't here either.
+  const exportAcademy = (key: unknown): Promise<Reply<AcademyExport | null>> =>
+    reply(d.log, MESSAGES.exportAcademy, async () => {
+      const scope = await scopeOf(d, key)
+      if (scope.key !== shown) throw new Refusal(SAYS.switched(scope.record.project.name))
+      const path = await d.chooseSave(`${scope.key}-academy-${new Date(d.now()).toISOString().slice(0, 10)}.json`)
+      if (path === null) return null
+
+      return inTurn(async () => {
+        const store = openTeachStore(d, scope.key)
+        const kinds = await Promise.all(EXPORTED.map(async kind => ({ kind, ...(await store.list(kind)) })))
+        const about = { format: 'queue-tea-academy', version: 1, realm: scope.key, name: scope.record.project.name, exported: new Date(d.now()).toISOString(), damaged: kinds.reduce((sum, k) => sum + k.damaged, 0), reasons: await whysOf(scope.key) }
+        const records = kinds.flatMap(k => k.records.map(record => JSON.stringify(record)))
+        const text = `${JSON.stringify(about).slice(0, -1)},"records":[\n${records.join(',\n')}\n]}\n`
+        const temp = `${path}.${randomUUID()}.tmp`
+        try {
+          await d.host.write(temp, text)
+          await d.flush?.(temp)
+          const moved = await d.host.move(temp, path)
+          if (moved.exitCode) throw new Error(moved.stderr)
+        } catch (err) {
+          await d.host.remove(temp)
+          if (isDiskFull(err)) throw new Refusal(SAYS.exportFull)
+          throw err
+        }
+
+        return { file: basename(path), records: records.length }
+      })
+    })
+
   // ---- Lessons
 
-  const nextLesson = (lessons: readonly Lesson[]) => Math.max(0, ...lessons.map(l => lessonParts(l.id)?.number ?? 0)) + 1
+  const lessonsTaken = async (store: TeachStore) => (await store.ids('lesson')).flatMap(id => lessonParts(id) ?? [])
+  const nextLesson = async (store: TeachStore) => Math.max(0, ...(await lessonsTaken(store)).map(l => l.number)) + 1
   const newDraft = async (store: TeachStore, realm: string, id: string, from: Pick<Unsealed<'lesson'>, 'provenance' | 'role' | 'sources'>, fields: LessonFields) => {
     const { trigger, text, counterexample, reviewWhen } = fields
     const draft: Unsealed<'lesson'> = {
@@ -273,12 +333,12 @@ export const academyApi = (d: AcademyDeps) => {
   }
 
   const draftAcademyLesson = (key: unknown, evidenceId: unknown) =>
-    change(key, MESSAGES.changeAcademyLesson, async ({ scope, store, view, records }) => {
+    change(key, MESSAGES.changeAcademyLesson, async ({ scope, store, view }) => {
       const row = view.evidence.find(e => e.id === evidenceId)
       if (row === undefined) throw new Refusal(SAYS.gone)
       allowed(row.draft.blocked)
 
-      return newDraft(store, scope.key, lessonId(nextLesson(records.lessons), 1), { provenance: row.source, role: ROLE, sources: [row.id] }, PRACTICE_LESSON)
+      return newDraft(store, scope.key, lessonId(await nextLesson(store), 1), { provenance: row.source, role: ROLE, sources: [row.id] }, PRACTICE_LESSON)
     })
 
   const saveAcademyLesson = (key: unknown, id: unknown, version: unknown, input: unknown) =>
@@ -289,8 +349,9 @@ export const academyApi = (d: AcademyDeps) => {
       if (LESSON_FIELDS.every(f => fields[f] === record[f])) return record.id
       const parts = lessonParts(record.id)
       if (parts === null) throw new Refusal(SAYS.damaged)
+      const revision = Math.max(...(await lessonsTaken(at.store)).filter(l => l.number === parts.number).map(l => l.revision)) + 1
       // The new revision first: if the app stops between the two, the newest one still shows.
-      const saved = await newDraft(at.store, at.scope.key, lessonId(parts.number, parts.revision + 1), record, fields)
+      const saved = await newDraft(at.store, at.scope.key, lessonId(parts.number, revision), record, fields)
       must(await changeLesson(at.store.learning, at.scope.key, record, 'reject'))
 
       return saved
@@ -317,7 +378,7 @@ export const academyApi = (d: AcademyDeps) => {
       const { row, record } = lessonIn(at, id, version)
       allowed(row.can.redraft.blocked)
 
-      return newDraft(at.store, at.scope.key, lessonId(nextLesson(at.records.lessons), 1), record, record)
+      return newDraft(at.store, at.scope.key, lessonId(await nextLesson(at.store), 1), record, record)
     })
 
   // ---- Comparisons
@@ -372,7 +433,7 @@ export const academyApi = (d: AcademyDeps) => {
       if (row.runs.length > 0 && reason === '') throw new Refusal(SAYS.whyAgain)
       if (reason.length > WHY_MAX) throw new Refusal(SAYS.whyLong)
 
-      const { scope, store: { learning }, records } = at
+      const { scope, store, store: { learning }, records } = at
       const envelope = { version: 1, realm: scope.key, provenance: 'synthetic', created: new Date(d.now()).toISOString() } as const
       if (record.state === 'reviewed') must(await changeLesson(learning, scope.key, record, 'admit'))
       const original = records.profiles.find(p => p.id === PRACTICE_PROFILE.id)
@@ -380,7 +441,7 @@ export const academyApi = (d: AcademyDeps) => {
       const candidateId = `practice-${record.id}`
       const candidate = records.profiles.find(p => p.id === candidateId)
         ?? must(await saveCandidate(learning, scope.key, original.id, record.id, { id: candidateId, created: envelope.created })).candidate
-      const number = Math.max(0, ...records.experiments.map(e => Number(/^run-(\d{1,6})$/.exec(e.id)?.[1] ?? 0))) + 1
+      const number = Math.max(0, ...(await store.ids('experiment')).map(id => Number(/^run-(\d{1,6})$/.exec(id)?.[1] ?? 0))) + 1
       const run = must(seal<'experiment'>({
         ...envelope, kind: 'experiment', id: `run-${number}`, state: 'pinned', role: ROLE, baseline: original.hash, candidate: candidate.hash,
         evaluator: { ...PRACTICE_EVALUATOR }, seed: '1', order: 'alternating', budget: { ...PRACTICE_BUDGET },
@@ -465,7 +526,7 @@ export const academyApi = (d: AcademyDeps) => {
 
   return {
     readAcademy, readAcademyModel, readAcademyRun, readAcademyEvidence, listAcademyQuests, previewAcademyImport,
-    importAcademyQuest, addAcademyPractice, draftAcademyLesson, saveAcademyLesson, reviewAcademyLesson, rejectAcademyLesson, redraftAcademyLesson,
+    importAcademyQuest, addAcademyPractice, deleteAcademyEvidence, exportAcademy, draftAcademyLesson, saveAcademyLesson, reviewAcademyLesson, rejectAcademyLesson, redraftAcademyLesson,
     runAcademyComparison, stopAcademyRun, checkAcademyCleanup, approveAcademyRun, rollBackAcademy,
     isBusy: () => live !== null,
     // Resolves once the running comparison has ended, or at once if none is.

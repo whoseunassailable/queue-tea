@@ -24,6 +24,9 @@ export type AcademyEvidenceRow = {
   // The lessons drawn from it, by id.
   lessons: string[]
   draft: AcademyAction
+  // What deleting it would touch: lessons by name, finished results, and whether one of those lessons is in use.
+  affects: { lessons: string[]; results: number; isInUse: boolean }
+  remove: AcademyAction
 }
 
 export const LESSON_FIELDS = ['trigger', 'text', 'counterexample', 'reviewWhen'] as const
@@ -132,6 +135,9 @@ export type ImportPart = {
   value: string | null
 }
 export type AcademyPreview = { parts: ImportPart[]; text: string; bytes: number; maxBytes: number }
+
+// Where an export went, by its file name, and how many records it holds.
+export type AcademyExport = { file: string; records: number }
 
 // What a change answers with: the Academy as it is now, and the id it made or moved.
 export type AcademyChange<T> = { view: AcademyView; result: T }

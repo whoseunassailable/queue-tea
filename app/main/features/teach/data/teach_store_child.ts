@@ -12,7 +12,7 @@ import { createLogger } from '../../../core/logger'
 import { nodeHost } from '../../../core/node_host'
 import { openTeachStore } from './teach_store'
 
-type Plan = { home: string; realm: string; op: 'add' | 'put' | 'approve'; records: unknown[]; expected: string | null; hangAfter: string | null }
+type Plan = { home: string; realm: string; op: 'add' | 'put' | 'approve' | 'remove'; records: unknown[]; expected: string | null; hangAfter: string | null }
 
 const plan = JSON.parse(process.argv[2]!) as Plan
 const log = createLogger('prod', line => process.stderr.write(line))
@@ -34,6 +34,7 @@ const { approve } = activationUseCases(openReview)
 const write = (record: unknown) => {
   if (plan.op === 'add') return store.evidence.add(record as Evidence)
   if (plan.op === 'put') return store.learning.put(record as LearningRecord, plan.expected)
+  if (plan.op === 'remove') return store.removeEvidence(record as string)
 
   return approve({ store: store.learning, evidence: store.evidence, registry: store.profiles, now: Date.now }, plan.realm, record as ApproveRequest)
 }

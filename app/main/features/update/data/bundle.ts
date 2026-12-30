@@ -34,18 +34,6 @@ export const versionOfStaged = (text: string): string | null => {
   return typeof version === 'string' ? version : null
 }
 
-// Waits for this app to end, then runs the waiting installer silently. It
-// installs over the closed app, and --force-run opens the new one after.
-export const windowsRelaunchArgv = (pid: number, setup: string): string[] => [
-  'powershell.exe',
-  '-NoProfile',
-  '-NonInteractive',
-  '-WindowStyle',
-  'Hidden',
-  '-Command',
-  `Wait-Process -Id ${pid} -ErrorAction SilentlyContinue; Start-Process -FilePath '${setup.replace(/'/g, "''")}' -ArgumentList '/S','--force-run'`,
-]
-
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 
 // The file is ours, but it's still read from disk: anything off is ignored and

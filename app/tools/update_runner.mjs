@@ -220,7 +220,7 @@ export const runUpdates = async (folder = updateFolder(), options = {}) => {
           if (await readJson(join(target, 'provenance.json'))) {
             await rm(backup, { recursive: true, force: true })
             await rename(target, backup)
-          }
+          } else await rm(target, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }) // a spent installer an earlier update couldn't clear
           try { await rename(staging, target) } catch (error) {
             if (await readJson(join(backup, 'provenance.json'))) await rename(backup, target)
             throw error

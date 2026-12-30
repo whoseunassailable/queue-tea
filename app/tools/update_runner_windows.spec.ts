@@ -129,6 +129,15 @@ integration('Windows updates after an acknowledged push', () => {
     expect(await readFile(join(target, 'Queue-tea Setup.exe'), 'utf8')).toBe('installer')
   })
 
+  it('takes the place of a spent installer that an earlier update left behind', async () => {
+    const next = await commit('pulled source', '1.6.0')
+    await writeFile(join(state, 'request.json'), JSON.stringify(await request()))
+    await mkdir(target); await writeFile(join(target, 'Queue-tea Setup.exe'), 'spent')
+    await run()
+    expect(await readUpdate(state)).toMatchObject({ phase: 'staged', commit: next })
+    expect(await readFile(join(target, 'Queue-tea Setup.exe'), 'utf8')).toBe('installer')
+  })
+
   it('refuses a package whose source is not the one asked for, and stages nothing', async () => {
     await commit('pulled source', '1.6.0')
     await writeFile(join(state, 'request.json'), JSON.stringify(await request()))

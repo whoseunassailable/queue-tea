@@ -2,6 +2,7 @@ import type { EngineApi } from '../../../../../shared/engine_api'
 import { PageHeader } from '../../../../core/widgets/page_header'
 import { Failed } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
+import { TeachCard } from '../../../academy/presentation/widgets/teach_card'
 import { HELPERS } from '../../domain/helpers'
 import { useHelperJobs } from '../state_management/helper_jobs'
 import { HelperCard } from '../widgets/helper_card'
@@ -13,7 +14,7 @@ export const GuildPage = ({ engine, realm, onCopy }: { engine: EngineApi; realm:
 
   return (
     <main class="page">
-      <PageHeader title={t.guild.title} meta={t.guild.meta(HELPERS.length, realm?.name ?? null)} lede={t.guild.lede} />
+      <PageHeader title={t.guild.title} meta={t.guild.meta(HELPERS.length + 1, realm?.name ?? null)} lede={t.guild.lede} />
       {/* How helpers work, folded just under the header so it's found before the party. */}
       <details class="page-more panel">
         <summary>{t.guild.more}</summary>
@@ -36,6 +37,7 @@ export const GuildPage = ({ engine, realm, onCopy }: { engine: EngineApi; realm:
             onCopy={onCopy}
           />
         ))}
+        <TeachCard engine={engine} realm={realm} />
       </div>
     </main>
   )

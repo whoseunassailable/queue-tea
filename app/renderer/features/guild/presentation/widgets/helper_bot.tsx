@@ -13,7 +13,17 @@ const PIXELS: readonly (readonly ['a' | 'b' | 'j', number, number])[] = [
   ['j', 3, 4], ['j', 3, 5], ['j', 3, 6], ['j', 3, 7],
 ]
 
-const PROPS: Record<HelperId, JSX.Element> = {
+// Tea-ch is no quest helper, but stands in the hall with them, holding a mortarboard.
+export type BotId = HelperId | 'tea-ch'
+
+const PROPS: Record<BotId, JSX.Element> = {
+  'tea-ch': (
+    <g class="prop">
+      <path class="tint" d="M94 76v9q10 6 20 0v-9" />
+      <path class="paper" d="M104 62l17 8-17 8-17-8z" />
+      <path d="M104 70l13 4v10" />
+    </g>
+  ),
   'commit-chai-n': (
     <g class="prop">
       <ellipse cx="97" cy="101" rx="4" ry="6" />
@@ -65,7 +75,7 @@ const PROPS: Record<HelperId, JSX.Element> = {
 // One helper as a little bot with arms, legs and its prop. Its mood (idle, at
 // work, done, stuck, stopped) only sets a class: the theme moves it, and Calm
 // mode or reduced motion keeps it still.
-export const HelperBot = ({ id, mood, size = 120 }: { id: HelperId; mood: string; size?: number }) => (
+export const HelperBot = ({ id, mood, size = 120 }: { id: BotId; mood: string; size?: number }) => (
   <svg class={`bot ${mood}`} viewBox="0 0 120 132" width={size} height={(size * 132) / 120} aria-hidden="true">
     <ellipse class="floor" cx="56" cy="125" rx="30" ry="4" />
     <g class="whole">

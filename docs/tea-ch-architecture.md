@@ -469,7 +469,7 @@ import would store, part by part.
 `usecases/import_evidence.ts` seals exactly the preview's text as an
 evidence record and adds it through `EvidenceRepo`. Main calls
 both through [TCH-16's desktop API](#the-desktop-api-tch-16); the screen is
-TCH-17's.
+[the Academy](#the-academy-screen-tch-17).
 
 A selection is one explicit pick, of one of two kinds:
 
@@ -1176,6 +1176,42 @@ flowchart TB
   isn't built: the replacement's profile still lists the old lesson, and a
   superseded lesson can't be in a profile that is in use.
 - Deleting evidence is TCH-18's.
+
+## The Academy screen (TCH-17)
+
+`app/renderer/features/academy/` draws the Academy at `/guild/academy`, opened
+from Tea-ch's card in the Guild Hall. [academy-design.md](academy-design.md)
+says what each state shows; this says what holds it together.
+
+- **Main decides, the screen shows.** Every action's reason comes with the
+  read, and `Act` draws it: a blocked button keeps its place in the tab order,
+  says why under it, and reads the reason out when pressed.
+- **A change brings back the whole Academy**, so nothing is patched in the
+  window. A refusal reads it again, because it usually means the screen was
+  out of date.
+- **The last step of a run stays up until its result is read.** Main says a
+  run ended before the window has the result, and without the wait a finished
+  run would show as interrupted for a moment.
+- **A lesson is found by its name, not its id**, since each saved revision has
+  a new id. An edit keeps its words when the Academy changes under it, and
+  sends the version it started from.
+- **Focus never falls to the page.** When a press removes its own button, the
+  status line takes the focus and says what happened; Run hands it to Stop.
+
+### What differs from the design
+
+- There is no Connect BrewMark, Import results or Delete evidence, as main has
+  no call for them. Import has no Observed or Reported choice, as the engine
+  takes a quest only as observed.
+- A narrow window's foot offers Run again on a finished comparison, and
+  Approve stays in the comparison above it.
+- Tea-ch's card doesn't keep "Result ready" until the Academy is opened. A
+  toast says it when a comparison ends elsewhere, unless you stopped it.
+
+The practice loop is checked twice: `academy_page.spec.tsx` presses the real
+buttons over the real `academyApi`, and `app/e2e/academy.e2e.ts` does it by
+keyboard in the built app, with its own home folder. It passes on Windows;
+`QUEUE_TEA_SHOTS=<folder>` saves a picture of each step.
 
 ## First pilot and reviewer rubric
 

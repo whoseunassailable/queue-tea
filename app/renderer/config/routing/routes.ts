@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 
 // Every route in the app. A path is lowercase words naming the screen.
-export const ROUTES = { home: '/home', quests: '/quests', plan: '/plan', planBoard: '/plan/board', planCalendar: '/plan/calendar', designs: '/designs', branches: '/branches', chronicle: '/chronicle', notes: '/notes', hoard: '/hoard', guild: '/guild', guildTeacide: '/guild/tea-cide', library: '/library', settings: '/settings' } as const
+export const ROUTES = { home: '/home', quests: '/quests', plan: '/plan', planBoard: '/plan/board', planCalendar: '/plan/calendar', designs: '/designs', branches: '/branches', chronicle: '/chronicle', notes: '/notes', hoard: '/hoard', guild: '/guild', guildTeacide: '/guild/tea-cide', guildAcademy: '/guild/academy', library: '/library', settings: '/settings' } as const
 
 export type Route = (typeof ROUTES)[keyof typeof ROUTES]
 

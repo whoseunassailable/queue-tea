@@ -1,7 +1,8 @@
 # The Academy: entry, states and action rules
 
-Design record for TCH-15 (`t-c0262623`), 2026-12-16. **State:** designed, not
-built. TCH-16 exposes the engine calls it needs and TCH-17 builds it. The
+Design record for TCH-15 (`t-c0262623`), 2026-12-16. **State:** built.
+TCH-16 exposes the engine calls it needs and TCH-17 built the screen; what
+differs is in [the architecture](tea-ch-architecture.md#what-differs-from-the-design). The
 learning rules behind every state come from
 [tea-ch-architecture.md](tea-ch-architecture.md); this record decides only
 where the Academy lives, what it shows in each state, and exactly when each

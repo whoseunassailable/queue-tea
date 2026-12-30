@@ -303,11 +303,11 @@ test("Plan names the realm it left out, and its link opens that realm's record",
   await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Plan' })).toBeVisible()
 })
 
-test('the Guild Hall shows the six helpers with their logos', async () => {
+test('the Guild Hall shows the six helpers and Tea-ch with their logos', async () => {
   await page.getByRole('link', { name: 'Guild Hall' }).click()
 
-  await expect(page.locator('.member')).toHaveCount(6)
-  await expect(page.locator('.portrait svg')).toHaveCount(6)
+  await expect(page.locator('.member')).toHaveCount(7)
+  await expect(page.locator('.portrait svg')).toHaveCount(7)
   await shot('guild')
 
   await page.getByRole('button', { name: 'Copy the @-mention for Tea-DD' }).click()

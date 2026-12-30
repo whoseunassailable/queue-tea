@@ -595,7 +595,7 @@ describe('Guild Hall', () => {
 
     const header = document.querySelector('header.page-h') as HTMLElement
     expect(within(header).getByRole('heading', { level: 1 }).textContent).toBe(t.guild.title)
-    expect(header.querySelector('.page-h-meta')!.textContent).toBe('6 helpers · orders go to a')
+    expect(header.querySelector('.page-h-meta')!.textContent).toBe('7 helpers · orders go to a')
     expect(within(header).getByText(t.guild.lede)).toBeTruthy()
     expect(header.querySelector('img')).toBeNull()
     const more = document.querySelector('details.page-more') as HTMLDetailsElement
@@ -625,7 +625,7 @@ describe('Guild Hall', () => {
     const card = screen.getByRole('article', { name: 'Tea-cide' })
     expect(within(card).getByText(/On a quest, use it to taste-test the design before Tea-DD verifies/)).toBeTruthy()
     expect(within(card).queryByText(t.guild.skills)).toBeNull()
-    expect(document.querySelectorAll('.portrait.idle')).toHaveLength(6)
+    expect(document.querySelectorAll('.portrait.idle')).toHaveLength(7)
   })
 
   it('says where orders go once a realm is picked', async () => {
@@ -638,7 +638,7 @@ describe('Guild Hall', () => {
     await open('/guild', { listProjects: async () => ({ ok: true as const, data: [] }) })
 
     expect(screen.getByText(t.guild.pickRealm)).toBeTruthy()
-    expect(document.querySelector('header.page-h .page-h-meta')!.textContent).toBe(t.guild.meta(6, null))
+    expect(document.querySelector('header.page-h .page-h-meta')!.textContent).toBe(t.guild.meta(7, null))
     expect(screen.queryAllByRole('textbox')).toHaveLength(0)
     expect(screen.queryByRole('button', { name: t.guild.send })).toBeNull()
   })

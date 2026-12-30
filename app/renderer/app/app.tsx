@@ -12,6 +12,8 @@ import { Empty, Failed, Loading } from '../core/widgets/states'
 import { Toasts } from '../core/widgets/toasts'
 import { useWindowKeys } from '../core/widgets/window_keys'
 import { useWindowWidth } from '../core/widgets/window_width'
+import { chipOf } from '../features/academy/domain/academy_text'
+import { AcademyPage } from '../features/academy/presentation/pages/academy_page'
 import { ChroniclePage } from '../features/chronicle/presentation/pages/chronicle_page'
 import { DesignsPage } from '../features/designs/presentation/pages/designs_page'
 import { ConnectDialog } from '../features/github/presentation/widgets/connect_dialog'
@@ -61,7 +63,7 @@ import { t } from '../l10n/en'
 const TABS: readonly { route: Route; label: string }[] = TAB_ORDER.map(tab => ({ route: ROUTES[tab], label: t.nav[tab] }))
 
 // The tab a route belongs to: the quest board and the calendar are Plan's views.
-const tabOf = (route: Route): Route => (route === ROUTES.planBoard || route === ROUTES.planCalendar ? ROUTES.plan : route === ROUTES.guildTeacide ? ROUTES.guild : route)
+const tabOf = (route: Route): Route => (route === ROUTES.planBoard || route === ROUTES.planCalendar ? ROUTES.plan : route === ROUTES.guildTeacide || route === ROUTES.guildAcademy ? ROUTES.guild : route)
 
 const MORE_PAGES: readonly { route: Route; label: string }[] = [
   { route: ROUTES.guild, label: t.nav.guild },
@@ -104,7 +106,7 @@ const Content = ({ state, workspace, engine, route, edits, flows, actionsFor, sh
     window.location.hash = hrefOf(ROUTES.home)
   }
   // These don't belong to a realm, so they don't wait for one to be picked.
-  if (route === ROUTES.guild || route === ROUTES.guildTeacide) {
+  if (route === ROUTES.guild || route === ROUTES.guildTeacide || route === ROUTES.guildAcademy) {
     const row = projects.status === 'ready' ? projects.data.find(p => p.key === selected) : undefined
     const realm = row?.kind === 'readable' ? { key: row.key, name: row.name } : null
     if (route === ROUTES.guildTeacide) {
@@ -122,6 +124,10 @@ const Content = ({ state, workspace, engine, route, edits, flows, actionsFor, sh
           }}
         />
       )
+    }
+
+    if (route === ROUTES.guildAcademy) {
+      return <AcademyPage engine={engine} realm={realm} unreadable={row !== undefined && row.kind !== 'readable' ? { name: row.key, open: () => openRealm(row.key) } : null} />
     }
 
     return <GuildPage engine={engine} realm={realm} onCopy={onCopy} />
@@ -406,6 +412,34 @@ export const App = ({ workspace, engine }: { workspace: Workspace; engine: Engin
     // On Tea-cide's own page the new card in the tray says it; elsewhere a toast does, with the way there.
     if (route !== ROUTES.guildTeacide) workspace.say({ tone: 'success', text: t.teacide.captured(answer.data.label), action: { label: t.teacide.openTray, run: () => go(ROUTES.guildTeacide), isGoing: true } })
   }
+  // A comparison that ends while the Academy isn't showing it says so, with the way there.
+  const comparing = useRef<{ key: string; realm: string; run: string } | null>(null)
+  const academyShown = useRef<string | null>(null)
+  academyShown.current = route === ROUTES.guildAcademy ? state.selected : null
+  useEffect(
+    () =>
+      engine.onAcademyRun(live => {
+        if (live !== null) {
+          comparing.current = live
+
+          return
+        }
+        const ended = comparing.current
+        comparing.current = null
+        if (ended === null || ended.key === academyShown.current) return
+        void ask(engine, () => engine.readAcademy(ended.key)).then(answer => {
+          const run = answer.ok ? answer.data.lessons.flatMap(l => l.runs).find(r => r.id === ended.run) : undefined
+          // One that was stopped was stopped by the person, who knows.
+          if (run?.state === 'cancelled') return
+          workspace.say({
+            tone: 'info',
+            text: t.academy.ended(ended.realm, run === undefined ? null : chipOf(run, false).word),
+            action: { label: t.academy.open, run: () => { void workspace.pick(ended.key); go(ROUTES.guildAcademy) }, isGoing: true },
+          })
+        })
+      }),
+    [engine, workspace],
+  )
   useEffect(() => engine.onMenu(item => latestMenu.current(item)), [engine])
 
   // What brought the app forward, whether it's listening yet or not.

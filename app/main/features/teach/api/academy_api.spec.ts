@@ -8,11 +8,12 @@ import type { Host } from '../../../../../hooks/core/host/host'
 import { STORAGE } from '../../../../../hooks/features/teach/domain/constants/limits'
 import type { Experiment } from '../../../../../hooks/features/teach/domain/entities/records'
 import { activationId } from '../../../../../hooks/features/teach/domain/services/activation'
+import { buildRetrieval } from '../../../../../hooks/features/teach/domain/services/candidate'
 import { seal } from '../../../../../hooks/features/teach/domain/services/parse'
 import { activationUseCases } from '../../../../../hooks/features/teach/domain/usecases/activation'
 import { emptyRecord } from '../../../../../hooks/shared/records/data/datasources/record_source'
 import { comparison, openReview, rowsOf } from '../../../../../tests/unit/teach/comparison'
-import { SEALED_EVIDENCE } from '../../../../../tests/unit/teach/fixtures'
+import { must, SEALED_EVIDENCE } from '../../../../../tests/unit/teach/fixtures'
 import type { AcademyLesson, AcademyLive, AcademyView, LessonFields } from '../../../../shared/academy'
 import type { Reply } from '../../../../shared/engine_api'
 import { createLogger } from '../../../core/logger'
@@ -595,6 +596,21 @@ describe('importing results', () => {
     })])
     expect(refused(await api.approveAcademyRun(KEY, from.experiment.id, lesson.runs[0]!.seen))).toBe(SAYS.goodNumbers)
     expect(view.inUse.status).toBe('original')
+  })
+
+  it('a comparison of picking lessons shows under the lesson it picks, as what it is', async () => {
+    const from = parts()
+    const lesson = from.candidate
+    const picks = must(buildRetrieval(KEY, lesson, { id: 'picks', created: lesson.created }))
+    const { hash: _, ...run } = from.experiment
+    const experiment = must(seal<'experiment'>({ ...run, id: 'picking-1', baseline: lesson.hash, candidate: picks.hash }))
+    const { hash: __, ...claim } = from.receipt
+    const receipt = must(seal<'receipt'>({ ...claim, id: 'picking-1', experiment: 'picking-1', manifest: experiment.hash }))
+    const { hash: ___, ...sheet } = from.scores
+    const scores = must(seal<'scores'>({ ...sheet, id: 'picking-1', experiment: 'picking-1', manifest: experiment.hash, receipt: receipt.hash }))
+    const { view, result } = data(await bring(textOf([...recordsOf(from), picks, experiment, receipt, scores], KEY)))
+    expect(result).toMatchObject({ added: 2 })
+    expect(only(view).runs.map(r => [r.id, r.compares]).sort()).toEqual([[from.experiment.id, 'lesson'], ['picking-1', 'picking']])
   })
 
   it('says why in words when the numbers fall short', async () => {

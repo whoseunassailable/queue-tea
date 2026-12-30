@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto'
-import type { Budget, Experiment, Profile, Receipt, Row, Side } from '../../../../../hooks/features/teach/domain/entities/records'
+import type { Budget, Experiment, Lesson, Profile, Receipt, Row, Side } from '../../../../../hooks/features/teach/domain/entities/records'
 import type { Result } from '../../../../../hooks/features/teach/domain/entities/teach_error'
 import { checkRunLessons } from '../../../../../hooks/features/teach/domain/services/candidate'
 import { parseRecord, seal } from '../../../../../hooks/features/teach/domain/services/parse'
 import { pairsOf } from '../../../../../hooks/features/teach/domain/services/qualify'
 import { readReceipt } from '../../../../../hooks/features/teach/domain/services/receipt'
+import { lessonsFor } from '../../../../../hooks/features/teach/domain/services/retrieval'
 import { withFolderLock } from '../../../core/folder_lock'
 import { type Exam, examRecords, type ExamSource, NO_SCORE } from './exam'
 import { batchA, batchB, pilotEvaluator, PilotFailure, type LocalPilot } from './local_pilot'
@@ -160,13 +161,13 @@ export async function orchestrate(d: TeachStoreDeps, pinned: Experiment, source:
     if (state !== 'pinned' && state !== 'interrupted' || !exists && state !== 'pinned') throw new Error('duplicate')
     if (await store.get(realm, 'receipt', imported?.id ?? id)) throw new Error('receipt conflict')
     const profiles: Profile[] = []
-    const lessons = new Map<string, string>()
+    const lessons = new Map<string, Lesson>()
     if (!exists) await save()
     const start = await store.start(running, records => {
       const checked = checkRunLessons(run, records)
       if (!checked.ok) return checked
       for (const record of records) {
-        if (record.kind === 'lesson') lessons.set(record.hash, record.text)
+        if (record.kind === 'lesson') lessons.set(record.hash, structuredClone(record))
         else profiles.push(structuredClone(record))
       }
       return checked
@@ -218,7 +219,9 @@ export async function orchestrate(d: TeachStoreDeps, pinned: Experiment, source:
       await save()
       for (const hash of order) {
         const profile = profiles.find(p => p.hash === hash)!
-        const input = [profile.prompt, ...profile.lessons.map(h => lessons.get(h)), tasks[i]].join('\n')
+        // The runner names no tags: a question's family is the evaluator's to know.
+        const { picked } = unwrap(lessonsFor(profile.retrieval, { realm, role: run.role, text: tasks[i]! }, profile.lessons.map(h => ({ lesson: lessons.get(h)!, tags: [] }))))
+        const input = [profile.prompt, ...picked.map(p => p.text), tasks[i]].join('\n')
         if (Buffer.byteLength(input) > Math.min(budget.inputBytes, budget.contextTokens - budget.outputTokens)) {
           return interrupt('input budget')
         }

@@ -61,6 +61,18 @@ what both sides cost, and **Why it can't be approved**.
 If the Academy won't open, its files still hold everything: see
 [When something goes wrong](#when-something-goes-wrong).
 
+## Lessons only where they fit
+
+A profile can give every task all its lessons, or each task only those that
+fit. The second compares the task's words with each lesson's **When**: half of
+them, and at least two, must be there. At most three lessons and 4 KB go in. No
+model is asked, and nothing is guessed: a task that says it in other words gets
+no lesson.
+
+It's a change like any other, so it has to be compared first. Such a result
+shows under the lesson, with the columns **Always** and **When it fits**. It can
+only be made outside the app for now ([how](tea-ch-pilot.md#the-plan)).
+
 ## Privacy
 
 - Everything is on this computer, in `.queue-tea/teach` in your home folder,

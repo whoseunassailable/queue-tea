@@ -215,7 +215,7 @@ const approveBlock = (records: AcademyRecords, now: AcademyNow, run: Experiment,
 }
 
 const runRow = (records: AcademyRecords, now: AcademyNow, run: Experiment): AcademyRun => {
-  const { baseline, receipt, scores } = partsOf(records, run)
+  const { baseline, candidate, receipt, scores } = partsOf(records, run)
   const judged = judgedAgain(records, run)
   const says = receipt?.outcome === 'qualified' ? SAYS.qualified : (judged?.says ?? outcomeSays(run, receipt, now.busy))
 
@@ -223,6 +223,7 @@ const runRow = (records: AcademyRecords, now: AcademyNow, run: Experiment): Acad
     id: run.id,
     state: run.state,
     isPractice: run.provenance === 'synthetic',
+    compares: baseline !== undefined && candidate !== undefined && baseline.retrieval !== candidate.retrieval ? 'picking' : 'lesson',
     started: run.created,
     why: now.whys[run.id] ?? null,
     outcome: receipt?.outcome ?? null,

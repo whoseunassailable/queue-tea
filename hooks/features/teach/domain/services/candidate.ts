@@ -35,12 +35,31 @@ export const checkRunLessons = (run: Experiment, records: readonly (Profile | Le
     }
   }
   // A valid seal alone cannot establish how a separately built profile changed.
+  if (candidate.value.retrieval !== baseline.value.retrieval) {
+    const on = buildRetrieval(run.realm, baseline.value, candidate.value)
+    if (!on.ok) return on
+
+    return on.value.hash === run.candidate ? { ok: true, value: true } : fail({ code: 'invalid_field', field: 'candidate' })
+  }
   const added = candidate.value.lessons[baseline.value.lessons.length]
   if (!added) return fail({ code: 'invalid_field', field: 'candidate' })
   const expected = buildCandidate(run.realm, baseline.value, lessons.get(added), candidate.value)
   if (!expected.ok) return expected
   if (expected.value.candidate.hash !== run.candidate) return fail({ code: 'invalid_field', field: 'candidate' })
   return { ok: true, value: true }
+}
+
+// The same profile, giving each task only the lessons that fit it. Turning it
+// off again is a rollback, so there is nothing to build for that.
+export const buildRetrieval = (realm: string, input: unknown, identity: { id: string; created: string }): Result<Profile> => {
+  const baseline = parseRecord(input, realm, 'profile')
+  if (!baseline.ok) return baseline
+  const { hash: _previous, ...profile } = baseline.value
+  if (profile.retrieval !== 'none') return fail({ code: 'invalid_field', field: 'retrieval' })
+  if (profile.lessons.length === 0) return fail({ code: 'invalid_field', field: 'lessons' })
+  if (identity.id === profile.id) return fail({ code: 'invalid_field', field: 'id' })
+
+  return seal<'profile'>({ ...profile, id: identity.id, created: identity.created, model: { ...profile.model }, lessons: [...profile.lessons], retrieval: 'cues-1' })
 }
 
 export const buildCandidate = (

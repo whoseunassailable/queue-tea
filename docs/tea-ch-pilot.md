@@ -41,6 +41,7 @@ the ordinary suites never ask a model anything.
 | `realm`, `realmName` | The realm the results are for |
 | `role`, `model`, `prompt` | The profile without the lesson. `prompt` comes first, then the lesson, then the question |
 | `evidence` | `source`, and `file`: the text the lesson was learned from |
+| `compares` | Leave it out to compare the lesson with none. `picking` compares it in every prompt with it only where it fits |
 | `lesson` | `trigger`, `text`, `counterexample`, `reviewWhen` |
 | `target` | The families of questions the lesson is for |
 | `seed` | The first question's seed. Both sides get the same one |
@@ -122,3 +123,29 @@ gate says no to a good-looking result that doesn't meet its rules.
 It doesn't show that this lesson helps with anything but these puzzles, or that
 lessons in general work. It fills a gap in what the model knows; it doesn't
 teach it a skill.
+
+## Lessons only where they fit
+
+The same day, the same model and lesson, and 62 other new puzzles: the lesson
+in every prompt, against the lesson only where it fits.
+
+**The result: inconclusive.** Two pairs had no score, which left 19 kinds of
+task where 20 are needed, and the marker isn't protected.
+
+| Family | Always | When it fits |
+| --- | ---: | ---: |
+| Other puzzles (what picking is for) | 35 of 38 | 36 of 38 |
+| Legs | 20 of 20 | 20 of 20 |
+| Must-keep sums | 1 of 2 | 2 of 2 |
+
+- **No gain in right answers is shown.** Nothing got worse either.
+- **It's cheaper where the lesson doesn't belong:** 31,271 tokens instead of
+  55,244 on the 38 other puzzles that both sides answered, and 13.0 minutes
+  instead of 20.4.
+- **Legs still got the lesson.** Those answers cost exactly the same on both
+  sides.
+- **Three answers ran into the five-minute limit,** all counting primes, two of
+  them without the lesson. They aren't in the token count.
+
+It was one run with one lesson. Picking among many lessons hasn't been tried on
+a real model.

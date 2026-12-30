@@ -41,6 +41,8 @@ export type AcademyRun = {
   id: string
   state: 'pinned' | 'running' | 'finished' | 'cancelled' | 'interrupted'
   isPractice: boolean
+  // What differs between its two sides: one lesson, or giving the lessons only to tasks they fit.
+  compares: 'lesson' | 'picking'
   started: string
   // Why it was run again; null for a first run.
   why: string | null

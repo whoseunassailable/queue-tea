@@ -9,6 +9,7 @@ import {
   MAX_PAIRS,
   SUPPORTED_VERSIONS,
 } from '../constants/limits'
+import { RETRIEVAL_MODES } from '../constants/retrieval'
 import {
   EXPERIMENT_STATES,
   type Envelope,
@@ -109,7 +110,7 @@ const FIELDS: Record<Kind, Spec> = {
     prompt: text(BYTES.prompt),
     lessons: list(hash, 0),
     tools: oneOf('none'),
-    retrieval: oneOf('none'),
+    retrieval: oneOf(...RETRIEVAL_MODES),
   },
   experiment: {
     state: oneOf(...EXPERIMENT_STATES),

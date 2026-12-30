@@ -43,15 +43,15 @@ const Progress = ({ live }: { live: AcademyLive }) => {
 const costWords = (cost: AcademyCost) => t.academy.costOf(t.academy.minutes(cost.ms), t.academy.tokens(cost.tokens))
 
 // What the verdict rests on, for a real comparison.
-const Details = ({ details }: { details: AcademyDetails }) => (
+const Details = ({ details, compares }: { details: AcademyDetails; compares: AcademyRun['compares'] }) => (
   <>
     <table class="ac-families">
       <caption>{t.academy.byFamily}</caption>
       <thead>
         <tr>
           <th scope="col">{t.academy.familyLabel}</th>
-          <th scope="col">{t.academy.without}</th>
-          <th scope="col">{t.academy.withLesson}</th>
+          <th scope="col">{t.academy.sides[compares].before}</th>
+          <th scope="col">{t.academy.sides[compares].after}</th>
         </tr>
       </thead>
       <tbody>
@@ -59,7 +59,7 @@ const Details = ({ details }: { details: AcademyDetails }) => (
           <tr key={f.name}>
             <th scope="row">
               {f.name}
-              {f.isTarget && <span class="card-note"> · {t.academy.target}</span>}
+              {f.isTarget && <span class="card-note"> · {t.academy.target[compares]}</span>}
               {f.noScore > 0 && <span class="card-note"> · {t.academy.noScore(f.noScore)}</span>}
             </th>
             <td>{t.academy.familyOf(f.before, f.of)}</td>
@@ -68,9 +68,9 @@ const Details = ({ details }: { details: AcademyDetails }) => (
         ))}
       </tbody>
     </table>
-    {details.gain !== null && details.interval !== null && <p>{t.academy.gain(points(details.gain), points(details.interval[0]), points(details.interval[1]))}</p>}
+    {details.gain !== null && details.interval !== null && <p>{t.academy.gain(t.academy.target[compares], points(details.gain), points(details.interval[0]), points(details.interval[1]))}</p>}
     <p class="card-note">{t.academy.kinds(details.kinds, details.kindsNeeded)}</p>
-    <p class="card-note">{t.academy.cost(costWords(details.costs.before), costWords(details.costs.after))}</p>
+    <p class="card-note">{t.academy.cost(t.academy.sides[compares], costWords(details.costs.before), costWords(details.costs.after))}</p>
     {details.blockers.length > 0 && (
       <details>
         <summary>{t.academy.blockers}</summary>
@@ -87,6 +87,7 @@ const Details = ({ details }: { details: AcademyDetails }) => (
 const Result = ({ run }: { run: AcademyRun }) => (
   <>
     {/* A stopped or interrupted run says how far it got; its counts would read as a result. */}
+    {run.compares === 'picking' && <p class="card-note">{t.academy.pickingLine}</p>}
     <p>{run.says}</p>
     {run.why !== null && <p class="card-note">{t.academy.whyLine(run.why)}</p>}
     {run.pairs !== null && (
@@ -102,7 +103,7 @@ const Result = ({ run }: { run: AcademyRun }) => (
     <p class="card-note">
       {t.academy.critical[run.critical ?? 'unknown']} · {t.academy.costUnknown}
     </p>
-    {run.details !== null && <Details details={run.details} />}
+    {run.details !== null && <Details details={run.details} compares={run.compares} />}
     <details>
       <summary>{t.academy.provenance}</summary>
       <dl class="ac-fields">

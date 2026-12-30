@@ -246,8 +246,8 @@ guess.
 | Stopping | "Stopping…" with the spinner; Stop can't be pressed again |
 | Stopped | "You stopped it at pair 3 of 7. Its record is kept, and it won't start again on its own." |
 | Interrupted | "Interrupted at pair 3 of 7: Queue-tea closed while it ran." or "…: the model didn't stop within 5 seconds." Then "No other comparison can start until its cleanup is checked." with **Check cleanup** |
-| Qualified | "Qualified: the lesson helped on enough independent tasks, and broke nothing that must hold." |
-| Regressed | "Worse: the lesson made 2 results worse." or "Worse: it broke a must-keep check: the details must belong to the item picked." The losing result is kept. |
+| Qualified | "Qualified: it helped on enough independent tasks, and broke nothing that must hold." |
+| Regressed | "Worse: it made 2 results worse." or "Worse: it broke a must-keep check: the details must belong to the item picked." The losing result is kept. |
 | Unchanged | "No change: every result came out the same." |
 | Inconclusive | "Inconclusive: too few independent task families to tell." For practice runs: "Practice runs use canned answers, so they show the steps work, not that the lesson helps." For a real exploratory run: "Exploratory: no qualification policy is locked yet." |
 | Invalid | "Didn't count: " and the reason ("the model wasn't available", "it ran past its 20-minute limit", "a receipt couldn't be checked"). No claim about the model is made. |

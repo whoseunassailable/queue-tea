@@ -219,7 +219,7 @@ describe('importing a quest', () => {
 })
 
 const run = (over: Partial<AcademyRun> = {}): AcademyRun => ({
-  id: 'run-1', state: 'finished', isPractice: false, started: '2026-12-20T10:00:00Z', why: null, outcome: 'qualified', says: SAYS.qualified, pairs: { improved: 20, regressed: 0, tied: 0, invalid: 0 }, critical: 'held',
+  id: 'run-1', state: 'finished', isPractice: false, compares: 'lesson', started: '2026-12-20T10:00:00Z', why: null, outcome: 'qualified', says: SAYS.qualified, pairs: { improved: 20, regressed: 0, tied: 0, invalid: 0 }, critical: 'held',
   model: 'gpt-oss:20b', evaluator: 'BrewMark', baseline: 'sha256:aaaaaaaa11', candidate: 'sha256:cccccccc22', approve: { blocked: null }, seen: { receipt: 'r', scores: 's', head: null }, details: null, ...over,
 })
 const free = { blocked: null }
@@ -319,6 +319,18 @@ describe('importing results', () => {
     await press(/^L-1/)
     for (const said of [/1 with no score/, /−7 points\. Allowing for luck, somewhere from −20 points to \+4 points/, /Tried on 1 kind of task; a real answer needs 20/, /1\.5 min, 12,345 tokens → time not all measured, tokens not all measured/]) expect(screen.getByText(said)).toBeTruthy()
     expect(screen.queryByText(t.academy.blockers)).toBeNull()
+    expect(screen.queryByText(t.academy.pickingLine)).toBeNull()
+    cleanup()
+    await show({ readAcademy: reading(viewOf({ lessons: [lessonOf({ runs: [run({ compares: 'picking', details })] })] })) })
+    await press(/Lessons 1/)
+    await press(/^L-1/)
+    expect(screen.getAllByRole('columnheader').map(h => h.textContent)).toEqual(['Family', 'Always', 'When it fits'])
+    expect(screen.getByText(/^Cost, always → when it fits: 1\.5 min/)).toBeTruthy()
+    expect(screen.getByText(t.academy.pickingLine)).toBeTruthy()
+    // Its target is what picking is for, not what the lesson is for.
+    expect(screen.queryByText(/what the lesson is for/i)).toBeNull()
+    expect(screen.getByText(/· what picking is for/)).toBeTruthy()
+    expect(screen.getByText(/^On what picking is for: /)).toBeTruthy()
   })
 })
 

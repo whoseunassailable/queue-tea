@@ -6,6 +6,7 @@ import { expect, it } from 'vitest'
 import { EVIDENCE_ID_PREFIX } from '../../../../../hooks/features/teach/domain/constants/evidence_text'
 import { METHOD, POLICY_FLOOR } from '../../../../../hooks/features/teach/domain/constants/qualification'
 import type { Budget, TeachRecord, Unsealed } from '../../../../../hooks/features/teach/domain/entities/records'
+import { buildRetrieval } from '../../../../../hooks/features/teach/domain/services/candidate'
 import { recordHash } from '../../../../../hooks/features/teach/domain/services/canonical'
 import { seal } from '../../../../../hooks/features/teach/domain/services/parse'
 import { changeLesson, draftLesson, saveCandidate } from '../../../../../hooks/features/teach/domain/usecases/lesson_library'
@@ -24,6 +25,8 @@ import { openTeachStore } from './teach_store'
 // its cloud off: docs/tea-ch-pilot.md says how to start one and what a plan holds.
 type Plan = {
   run: string
+  // Left out, the lesson is compared with none. 'picking' compares it in every prompt with it only where it fits.
+  compares?: 'picking'
   realm: string
   realmName: string
   role: string
@@ -61,11 +64,13 @@ it.skipIf(planFile === undefined)('runs the plan against a real model', async ()
     const lesson = must(await changeLesson(learning, realm, must(await changeLesson(learning, realm, draft, 'review')), 'admit'))
     const baseline = must(await learning.put(must(seal<'profile'>({ ...envelope, kind: 'profile', id: `${plan.run}-original`, role, model: pin, prompt: plan.prompt, lessons: [], tools: 'none', retrieval: 'none' })), null))
     const { candidate } = must(await saveCandidate(learning, realm, baseline.id, lesson.id, { id: `${plan.run}-lesson`, created: envelope.created }))
+    const picks = plan.compares === 'picking' ? must(await learning.put(must(buildRetrieval(realm, candidate, { id: `${plan.run}-picks`, created: envelope.created })), null)) : null
+    const [before, after] = picks === null ? [baseline, candidate] : [candidate, picks]
     // Rohan's own limits, locked with everything else before the first question.
     const policy = must(await learning.put(must(seal<'policy'>({ ...envelope, kind: 'policy', id: `${plan.run}-policy`, method: METHOD, target: plan.target, ...POLICY_FLOOR, seed: plan.seed })), null))
     const { origin, scorer, suite, split, tasks } = examiner
     const pinned = must(await learning.put(must(seal<'experiment'>({
-      ...envelope, kind: 'experiment', id: plan.run, state: 'pinned', role, baseline: baseline.hash, candidate: candidate.hash,
+      ...envelope, kind: 'experiment', id: plan.run, state: 'pinned', role, baseline: before.hash, candidate: after.hash,
       evaluator: { origin, scorer, suite, split, policy: policy.hash }, seed: String(plan.seed), order: 'alternating', budget: { ...plan.budget, calls: tasks.length * 2 },
     })), null))
     log.debug(`pinned ${pinned.hash}: ${tasks.length} questions, lesson ${lesson.hash}`)
@@ -74,7 +79,7 @@ it.skipIf(planFile === undefined)('runs the plan against a real model', async ()
       onProgress: ({ task, arm, calls }) => { if (calls % 10 === 0) log.debug(`question ${task + 1} of ${tasks.length}, ${arm}`) },
     })
     const review = must(await reviewExperimentUseCase(learning, realm, {
-      experiment: pinned.id, policy: policy.id, baseline: baseline.id, candidate: candidate.id, lessons: [lesson.id], receipt: pinned.id, scores: receipt.outcome === 'invalid' ? null : pinned.id,
+      experiment: pinned.id, policy: policy.id, baseline: before.id, candidate: after.id, lessons: [lesson.id], receipt: pinned.id, scores: receipt.outcome === 'invalid' ? null : pinned.id,
     }))
     const kinds = await Promise.all((['evidence', 'lesson', 'profile', 'policy', 'experiment', 'receipt', 'scores'] as const).map(async kind => (await store.list(kind)).records as TeachRecord[]))
     await writeFile(join(home, 'academy.json'), academyText({ realm, name: plan.realmName, exported: new Date(d.now()).toISOString(), damaged: 0, reasons: {} }, kinds.flat()))

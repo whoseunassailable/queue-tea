@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Host } from '../../../../../hooks/core/host/host'
-import type { Evidence, Policy, Scores } from '../../../../../hooks/features/teach/domain/entities/records'
+import type { Evidence, Policy, Profile, Scores } from '../../../../../hooks/features/teach/domain/entities/records'
+import { buildRetrieval } from '../../../../../hooks/features/teach/domain/services/candidate'
 import { seal } from '../../../../../hooks/features/teach/domain/services/parse'
 import { transition } from '../../../../../hooks/features/teach/domain/services/transitions'
 import { reviewExperimentUseCase } from '../../../../../hooks/features/teach/domain/usecases/review_experiment'
@@ -125,6 +126,19 @@ describe('an exam', () => {
     expect(asked.map(a => a.prompt.includes(SEALED_LESSON.text))).toEqual([false, true, true, false, false, true])
     expect(asked.map(a => a.options.seed)).toEqual([42, 42, 43, 43, 44, 44])
     for (const a of asked) expect(a).toMatchObject({ think: 'medium', keep_alive: 0, stream: false, options: { temperature: 1, top_p: 1, top_k: 0, num_predict: 16_384, num_ctx: 32_768 } })
+  })
+
+  it('gives a question the lesson only when it fits, for a profile that picks', async () => {
+    const [fits, ...others] = TASKS
+    const { run, source } = await setup({}, [{ ...fits!, text: 'You are about to say the tests pass. What first?' }, ...others])
+    const { learning } = store()
+    const lesson = must((await learning.get(REALM, 'profile', CANDIDATE.id))!) as Profile
+    const picks = must(await learning.put(must(buildRetrieval(REALM, lesson, { id: 'picks', created: lesson.created })), null))
+    const { hash: _hash, ...fields } = run
+    const second = must(await learning.put(must(seal<'experiment'>({ ...fields, id: 'exp-picks', baseline: lesson.hash, candidate: picks.hash })), null))
+    await orchestrate(deps(), second, source)
+    // Without and with picking: always, then only for the first question.
+    expect(asked.map(a => a.prompt.includes(SEALED_LESSON.text))).toEqual([true, true, false, true, true, false])
   })
 
   it('never says qualified, however good the numbers are', async () => {

@@ -179,7 +179,7 @@ and `hash` (`sha256:` and 64 hex digits).
 | --- | --- |
 | Evidence | `source`, and `text` of at most 32 KiB. |
 | Lesson | `state`, `role`, `trigger`, `text` of at most 2 KiB, `counterexample`, `reviewWhen`, and `sources`: one to 64 ids. |
-| Profile | `role`; `model`, the pin: `name`, then `digest`, `runtime` and `quantization`, where `null` is an explicitly unknown value; `prompt` of at most 32 KiB; `lessons`, an ordered list of up to 64 lesson hashes, empty for a baseline; `tools` and `retrieval`, both `none`. |
+| Profile | `role`; `model`, the pin: `name`, then `digest`, `runtime` and `quantization`, where `null` is an explicitly unknown value; `prompt` of at most 32 KiB; `lessons`, an ordered list of up to 64 lesson hashes, empty for a baseline; `tools`, which is `none`; and `retrieval`, `none` or `cues-1` ([Lessons that fit the task](#lessons-that-fit-the-task-tch-21)). |
 | Experiment | `state`, `role`, the `baseline` and `candidate` profile hashes, which must differ; `evaluator` (`origin`, `scorer`, `suite`, `split`, and a `policy` hash or `null`); `seed` or `null`; `order`, always `alternating`; and `budget`: `calls`, `inputBytes`, `outputBytes`, `outputTokens`, `contextTokens`, `callMs` and `totalMs`, each a whole number from 1 to the live pilot's cap in `BUDGET_CAPS`. |
 | Receipt | `experiment`, an experiment id; `manifest`, that experiment's hash; `outcome`, one of the six in the outcome table below; `reason` or `null`; `pairs` (`improved`, `regressed`, `tied` and `invalid`, each 0 to 1,000); and `critical`: `held`, `regressed` or `unknown`. |
 | Policy | `method`, `target`, `minTemplates`, `minGain`, `maxFamilyLoss`, `maxInvalid` and `seed`; see [Evaluation and qualification (TCH-13)](#evaluation-and-qualification-tch-13). |
@@ -1421,6 +1421,51 @@ The result then shows what the verdict rests on: right answers by family, the
 gain with its interval, the kinds of task, the cost of both sides, and every
 reason it can't be approved. They are worked out from the rows each time the
 Academy is read, never stored.
+
+## Lessons that fit the task (TCH-21)
+
+A profile lists its lessons, and its `retrieval` says how a task is given them.
+`none` gives every task all of them, which gets longer and less to the point
+with each lesson. `cues-1` gives a task only the lessons that fit it.
+
+`lessonsFor` in `services/retrieval.ts` decides, by comparing words. It asks
+no model and stores nothing, so the same task always gets the same lessons,
+each with the words or tags that matched and the evidence it came from.
+
+1. **Only lessons in use.** One for another role, or not `eligible`, is left
+   out. One from another realm is an error, because it can only mean a bug.
+2. **One lesson a moment.** Of two whose triggers share 80% of their words,
+   only the one approved later counts. The other is reported as `replaced`,
+   with what replaced it, even if only its own words fit the task.
+3. **Does it fit?** The task must share half the words of the lesson's
+   `trigger`, and at least two (or the only one). Case, plurals and small words
+   don't count. A tag the task names is enough on its own.
+4. **Closest first, then the caps:** three lessons and 4 KiB of text, about
+   1,000 tokens. One that doesn't fit gives way to a shorter one after it.
+
+`left` lists every lesson that wasn't given and why. The rules are in
+`constants/retrieval.ts`. A result was measured with them, so changing them
+needs a new name in place of `cues-1`.
+
+`retrieveLessons` does this for the profile in use. It checks the approval
+again first, so a lesson that was rolled back, rejected or lost its evidence
+gives nothing. A lesson's tags are the families its own comparison was for.
+
+**Turning it on has to be proven like a lesson.** `buildRetrieval` makes the
+same profile with `cues-1`, and `checkRunLessons` accepts that as the one
+change of a comparison, never together with another. Turning it off is a
+rollback. The Academy shows such a result under the lesson, with its columns
+named **Always** and **When it fits**.
+
+### What it can't do
+
+- It matches words, not meaning. A task that says the same thing in other
+  words gets nothing, and one that shares the words by chance gets a lesson it
+  doesn't need.
+- It doesn't read the lesson's **Not when**. That is for the model.
+- Two lessons that contradict each other under different triggers both arrive.
+- Nothing outside a comparison asks for lessons yet: no helper or review
+  builds its prompt from the profile in use.
 
 ## First pilot and reviewer rubric
 

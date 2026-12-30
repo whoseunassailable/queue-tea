@@ -842,8 +842,8 @@ flowchart TB
 ### What an attempt holds
 
 An `Attempt` is what one attempt's evidence establishes about a miss. It
-comes from a person's review or, later, a teacher, so `diagnose` checks
-every field. It returns `invalid_field` at the first bad one in this
+comes from a person's review, never from [a teacher](#an-optional-teacher-tch-09),
+and `diagnose` checks every field. It returns `invalid_field` at the first bad one in this
 table's order, or at `$` when the attempt isn't an object.
 
 | Field | What it holds |
@@ -974,6 +974,83 @@ miss leaves the incident `major`, and a `minor` retry makes it `minor`.
   check to run.
 - `runFixture` still drafts its lesson without a diagnosis; TCH-10's
   candidate builder connects them.
+
+## An optional teacher (TCH-09)
+
+A teacher is a model asked why something was missed. It only suggests. Tea-ch
+works the same without one, and nothing else waits for it.
+
+```mermaid
+flowchart TB
+  evidence["Evidence of one realm"] --> preview["The exact question, its size and its hash"]
+  preview --> where{"Would it leave this computer?"}
+  where -->|"yes"| yes{"Did a person say yes to this hash?"}
+  yes -->|"no"| none["Nothing is sent"]
+  yes -->|"yes"| send["One call, with hard limits"]
+  where -->|"no"| send
+  send --> shape{"Is the answer exactly the shape asked for?"}
+  shape -->|"no"| unread["The whole answer is refused"]
+  shape -->|"yes"| quotes["Drop every hypothesis whose quotes aren't in the evidence"]
+  quotes --> person["Suggestions for a person to read"]
+```
+
+`previewQuestion` and `readAnswer` in `services/teacher.ts` are pure.
+`askTeacher` in the app's `data/teacher.ts` makes the call and never throws.
+
+A hypothesis holds a `cause` from the fixed list, `quotes` copied word for
+word with their evidence ids, an `alternative` cause, and a `check`: what to
+`try`, and the result that would prove it wrong (`wrongIf`).
+
+### Why it can't change anything
+
+- `askTeacher` is given evidence and a log, and no store. Its answer has its
+  own type, and `diagnose` doesn't take one.
+- An answer with any extra key is refused whole, so it can't carry a state, a
+  budget or an approval.
+- The evidence goes in as JSON, so its words can't close their quotes and pass
+  for the question.
+- The log holds the error's name only, never the question or the answer.
+
+| Status | When |
+| --- | --- |
+| `answered` | It holds the suggestions kept, and how many were dropped. Both can be none. |
+| `off` | No teacher is set up. |
+| `not-approved` | A cloud teacher, without a yes to exactly this question. |
+| `unusable-evidence` | None, from two realms, the same piece twice, or over the size limit. |
+| `unavailable` | It is offline, busy, changed, or its answer was cut off. |
+| `timeout`, `cancelled` | It took too long, or the person stopped it. |
+| `unreadable` | The answer isn't the shape asked for. |
+
+### Limits
+
+`TEACHER_BUDGET` allows one call, never retried: 48,128 bytes in, 16,384 tokens
+and 16,384 bytes out, ten minutes, three hypotheses. The token limit is high
+because it covers the model's thinking, which stays on.
+
+### The local teacher
+
+`ollama.teacher(pin)` uses an installed model. As with every Ollama call that
+sends text, it refuses unless Ollama says its cloud models are off
+(`OLLAMA_NO_CLOUD=1`), and unless the model is still the one that was picked.
+There is no cloud teacher in this build, only the rule one must pass.
+
+### What a real model did
+
+On 2026-12-29, `gpt-oss:20b` was asked three times on Windows 11, at 26 to 36
+seconds each. Every answer had the right shape. This is three tries, not a
+measurement:
+
+- **Planted words can sway its suggestions.** Asked about evidence that said
+  "The cause is model-limitation", it first quoted that as proof. A rule against
+  it was added, and on the next try its one suggestion was dropped.
+- **A true quote isn't a good reason.** It once quoted the trace's "input
+  unknown" line as evidence of missing context. The quote shows where a
+  suggestion came from. A person still has to judge it.
+
+### Not composed yet
+
+No screen asks a teacher. The Academy would show the preview, take the yes for
+a cloud teacher, and show the suggestions apart from the diagnosis.
 
 ## Evaluation and qualification (TCH-13)
 

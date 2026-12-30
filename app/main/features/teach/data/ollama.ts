@@ -1,7 +1,10 @@
+import { CAUSES } from '../../../../../hooks/features/teach/domain/constants/diagnosis'
 import type { Budget, Experiment, ModelPin, Profile } from '../../../../../hooks/features/teach/domain/entities/records'
 import type { RuntimeGateway } from '../../../../../hooks/features/teach/domain/repositories/runtime_gateway'
 import { parseRecord, seal } from '../../../../../hooks/features/teach/domain/services/parse'
+import { TEACHER_BUDGET } from '../../../../../hooks/features/teach/domain/constants/teacher'
 import { localPilot, PilotFailure, type LocalPilot } from './local_pilot'
+import type { TeacherGateway } from './teacher'
 
 const prompt = 'Reply with OK only.'
 const label = (value: unknown) => typeof value === 'string' && value.trim() && value.length <= 128 ? value : null
@@ -31,6 +34,15 @@ function baseline(fields: Pick<Profile, 'realm' | 'role' | 'id' | 'created'>, mo
 
 let busy = false
 
+// Holds a teacher's answer to one shape while it writes. What comes back is still checked.
+const one = (properties: Record<string, object>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false })
+const text = { type: 'string' }
+const cause = { type: 'string', enum: CAUSES }
+const quote = one({ evidence: text, text })
+const teacherFormat = one({
+  hypotheses: { type: 'array', maxItems: TEACHER_BUDGET.hypotheses, items: one({ cause, quotes: { type: 'array', minItems: 1, maxItems: TEACHER_BUDGET.quotes, items: quote }, alternative: cause, check: one({ try: text, wrongIf: text }) }) },
+})
+
 // Bound the HTTP envelope too, even when the server omits Content-Length.
 async function readJson(response: Response) {
   if (!response.body) throw new Error('Empty Ollama reply')
@@ -53,9 +65,9 @@ async function readJson(response: Response) {
 
 // Fixed loopback endpoints only. No redirects, tools or model installation.
 function adapter(port: 11434 | 11435) {
-  async function request(path: 'version' | 'tags' | 'status' | 'generate' | 'ps', body?: object, signal?: AbortSignal) {
+  async function request(path: 'version' | 'tags' | 'status' | 'generate' | 'ps', body?: object, signal?: AbortSignal, ms = body ? 45000 : 3000) {
     signal?.throwIfAborted()
-    const timeout = AbortSignal.timeout(body ? 45000 : 3000)
+    const timeout = AbortSignal.timeout(ms)
     const response = await fetch(`http://127.0.0.1:${port}/api/${path}`, {
       redirect: 'error', signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       ...(body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
@@ -79,7 +91,7 @@ function adapter(port: 11434 | 11435) {
     return pins
   }
 
-  async function resolve({ model }: Profile, signal?: AbortSignal) {
+  async function resolve({ model }: Pick<Profile, 'model'>, signal?: AbortSignal) {
     try {
       const installed = (await probe(signal)).find(pin => pin.name === model.name)
       if (!installed) return 'missing'
@@ -122,6 +134,34 @@ function adapter(port: 11434 | 11435) {
       }
     } finally {
       busy = false
+    }
+  }
+
+  // An installed model as Tea-ch's optional teacher. think is left out, so a model that can think does.
+  function teacher(model: ModelPin): TeacherGateway {
+    return {
+      name: model.name,
+      where: 'local',
+      send: async (prompt, signal) => {
+        if (busy) throw new Error('Ollama is busy')
+        busy = true
+        try {
+          if ((await request('status', undefined, signal))?.cloud?.disabled !== true) throw new Error('Cloud disablement unconfirmed')
+          if (await resolve({ model }, signal) !== 'ready') throw new Error('Unverified model pin')
+          const result = await request('generate', {
+            model: model.name, prompt, stream: false, keep_alive: 0, format: teacherFormat,
+            options: {
+              temperature: 0, num_predict: TEACHER_BUDGET.outputTokens,
+              num_ctx: Buffer.byteLength(prompt) + TEACHER_BUDGET.templateTokens + TEACHER_BUDGET.outputTokens,
+            },
+          }, signal, TEACHER_BUDGET.callMs)
+          if (result?.error || result?.model !== model.name || result.done !== true || result.done_reason !== 'stop'
+            || typeof result.response !== 'string') throw new Error('Incomplete Ollama answer')
+          return { text: result.response as string, tokens: count(result.eval_count) }
+        } finally {
+          busy = false
+        }
+      },
     }
   }
 
@@ -168,11 +208,11 @@ function adapter(port: 11434 | 11435) {
     }
   }
 
-  return { probe, resolve, baseline, smoke, unloaded, generate }
+  return { probe, resolve, baseline, smoke, teacher, unloaded, generate }
 }
 
 export type PilotRuntime = Pick<ReturnType<typeof adapter>, 'unloaded' | 'generate'>
 const isolated = adapter(11435)
-const smokeApi = ({ probe, resolve, baseline, smoke }: ReturnType<typeof adapter>) => ({ probe, resolve, baseline, smoke })
+const smokeApi = ({ probe, resolve, baseline, smoke, teacher }: ReturnType<typeof adapter>) => ({ probe, resolve, baseline, smoke, teacher })
 export const ollama = { ...smokeApi(adapter(11434)), isolated: smokeApi(isolated) }
 export const pairedOllama = (run: Experiment, source: LocalPilot) => localPilot(run, source, isolated)

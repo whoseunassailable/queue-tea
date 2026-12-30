@@ -58,7 +58,7 @@ export type Cluster = {
 const has = (list: readonly unknown[], v: unknown): boolean => list.includes(v)
 const isName = (v: unknown): boolean => typeof v === 'string' && v.trim() !== '' && utf8(v).length <= BYTES.name
 
-// An attempt comes from a person's review or, later, a teacher, so every field is checked.
+// An attempt comes from a person's review, never from a teacher, and every field is checked.
 const CHECKS: Record<Exclude<keyof Attempt, 'causes'>, (v: unknown) => boolean> = {
   evidence: v => typeof v === 'string' && ID_PATTERN.test(v),
   provenance: v => has(PROVENANCES, v),

@@ -129,6 +129,18 @@ const REFUSED: [string, Kind, unknown, TeachError][] = [
   ['scores with a negative time are refused on rows', 'scores', MALFORMED.scoresNegativeTime, { code: 'invalid_field', field: 'rows' }],
   ['scores that name no receipt are refused on receipt', 'scores', MALFORMED.scoresNoReceipt, { code: 'invalid_field', field: 'receipt' }],
 
+  ['an approval with nothing approved is refused', 'activation', MALFORMED.approvalOfNothing, { code: 'invalid_field', field: 'approved' }],
+  ['an approval that undoes something is refused', 'activation', MALFORMED.approvalThatUndoes, { code: 'invalid_field', field: 'undoes' }],
+  ['an approval of the profile already in use is refused', 'activation', MALFORMED.approvalToTheSame, { code: 'invalid_field', field: 'to' }],
+  ['an approval with no scores is refused', 'activation', MALFORMED.approvalNoScores, { code: 'invalid_field', field: 'approved' }],
+  ['an approval with a part it does not know is refused', 'activation', MALFORMED.approvalUnknownPart, { code: 'invalid_field', field: 'approved' }],
+  ['a synthetic approval is refused', 'activation', MALFORMED.approvalSynthetic, { code: 'invalid_field', field: 'provenance' }],
+  ['a first approval that follows another is refused', 'activation', MALFORMED.approvalFirstWithPrevious, { code: 'invalid_field', field: 'previous' }],
+  ['a second approval that follows none is refused', 'activation', MALFORMED.approvalSecondWithout, { code: 'invalid_field', field: 'previous' }],
+  ['an approval under an id that is not its role and number is refused', 'activation', MALFORMED.approvalOtherId, { code: 'invalid_field', field: 'id' }],
+  ['a rollback that approves something is refused', 'activation', MALFORMED.rollbackThatApproves, { code: 'invalid_field', field: 'approved' }],
+  ['a rollback that undoes nothing is refused', 'activation', MALFORMED.rollbackOfNothing, { code: 'invalid_field', field: 'undoes' }],
+
   ['a lesson edited after sealing no longer matches its hash', 'lesson', MALFORMED.lessonEditedAfterSealing, { code: 'hash_mismatch', found: SEALED_LESSON.hash }],
   ['a synthetic receipt relabelled "observed" no longer matches its hash', 'receipt', MALFORMED.syntheticRelabelledObserved, { code: 'hash_mismatch', found: SEALED_SYNTHETIC_RECEIPT.hash }],
 

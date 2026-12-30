@@ -9,6 +9,7 @@ export const SUPPORTED_VERSIONS: Record<Kind, readonly unknown[]> = {
   receipt: [1],
   policy: [1],
   scores: [1],
+  activation: [1],
 }
 
 // Evaluators whose receipts may say qualified. Empty until a protected

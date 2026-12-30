@@ -25,6 +25,7 @@ const MOVES: Record<Kind, Record<string, Move<string>>> = {
   receipt: {},
   policy: {},
   scores: {},
+  activation: {},
 }
 
 // The record after an untrusted action, with the same hash (state isn't hashed).

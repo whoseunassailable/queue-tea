@@ -7,6 +7,7 @@
 
 import { BUDGET_CAPS } from '../../../hooks/features/teach/domain/constants/limits'
 import type {
+  Activation,
   Evidence,
   Experiment,
   Kind,
@@ -19,6 +20,7 @@ import type {
 import { fail } from '../../../hooks/features/teach/domain/entities/teach_error'
 import type { EvaluatorGateway } from '../../../hooks/features/teach/domain/repositories/evaluator_gateway'
 import type { EvidenceRepo } from '../../../hooks/features/teach/domain/repositories/evidence_repo'
+import type { ProfileRegistry } from '../../../hooks/features/teach/domain/repositories/profile_registry'
 import type { LearningStore } from '../../../hooks/features/teach/domain/repositories/learning_store'
 import type { RunResult, RuntimeGateway } from '../../../hooks/features/teach/domain/repositories/runtime_gateway'
 import type { Selection } from '../../../hooks/features/teach/domain/services/evidence_import'
@@ -93,14 +95,15 @@ export const SCENARIOS = {
 } satisfies Record<string, Scenario>
 
 // Holds records as JSON, as a disk would, and reads them back through parseRecord.
-export const memoryStore = (): LearningStore => {
+export type MemoryStore = LearningStore & { records: () => LearningRecord[] }
+export const memoryStore = (): MemoryStore => {
   const saved = new Map<string, string>()
   const key = (realm: string, kind: Kind, id: string) => `${realm}/${kind}/${id}`
 
-  const store: LearningStore = {
+  const store: MemoryStore = {
+    records: () => Array.from(saved.values(), raw => JSON.parse(raw) as LearningRecord),
     start: async (running, check) => {
-      const records = Array.from(saved.values(), raw => JSON.parse(raw) as LearningRecord)
-      const result = check(records.filter(r => r.kind === 'profile' || r.kind === 'lesson'))
+      const result = check(store.records().filter(r => r.kind === 'profile' || r.kind === 'lesson'))
       // No await between the snapshot and the synchronous map write.
       return result.ok ? store.put(running, 'pinned') : result
     },
@@ -122,6 +125,33 @@ export const memoryStore = (): LearningStore => {
     },
   }
   return store
+}
+
+// Approvals and rollbacks beside the store that holds the profiles, one at a time as under a lock.
+export const memoryRegistry = (store: MemoryStore): ProfileRegistry => {
+  const saved: Activation[] = []
+  let turn: Promise<unknown> = Promise.resolve()
+  const history: ProfileRegistry['history'] = async (realm, role) => ({ ok: true, value: saved.filter(a => a.realm === realm && a.role === role) })
+
+  return {
+    history,
+    append: (realm, role, decide) => {
+      const mine = turn.then(async () => {
+        const next = await decide(must(await history(realm, role)))
+        if (next.ok) saved.push(next.value)
+
+        return next
+      })
+      turn = mine.catch(() => null)
+
+      return mine
+    },
+    profile: async (realm, hash) => {
+      const found = store.records().find(r => r.kind === 'profile' && r.hash === hash)
+
+      return found === undefined ? null : parseRecord(found, realm, 'profile')
+    },
+  }
 }
 
 // saved is every record it holds, for tests that count what an import stored.

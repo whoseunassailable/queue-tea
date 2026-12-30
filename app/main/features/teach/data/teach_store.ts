@@ -2,10 +2,12 @@ import { randomUUID } from 'node:crypto'
 
 import type { Host } from '../../../../../hooks/core/host/host'
 import { ID_PATTERN, STORAGE, SUPPORTED_VERSIONS } from '../../../../../hooks/features/teach/domain/constants/limits'
-import type { Kind, RecordOf } from '../../../../../hooks/features/teach/domain/entities/records'
+import type { Activation, Kind, RecordOf } from '../../../../../hooks/features/teach/domain/entities/records'
 import { fail, type Result, type TeachError } from '../../../../../hooks/features/teach/domain/entities/teach_error'
 import type { EvidenceRepo } from '../../../../../hooks/features/teach/domain/repositories/evidence_repo'
 import type { LearningStore } from '../../../../../hooks/features/teach/domain/repositories/learning_store'
+import type { ProfileRegistry } from '../../../../../hooks/features/teach/domain/repositories/profile_registry'
+import { activationPrefix, standing } from '../../../../../hooks/features/teach/domain/services/activation'
 import { canonical } from '../../../../../hooks/features/teach/domain/services/canonical'
 import { parseRecord } from '../../../../../hooks/features/teach/domain/services/parse'
 import { isProjectKey } from '../../../../../hooks/shared/records/domain/services/realm_key'
@@ -14,7 +16,7 @@ import type { Logger } from '../../../core/logger'
 import { AUDIT_FILE, auditName, LOCK_WAIT_MS, teachFolder } from '../domain/constants'
 
 export type TeachStoreDeps = { host: Host; home: string; now: () => number; log: Logger }
-export type TeachStore = { evidence: EvidenceRepo; learning: LearningStore }
+export type TeachStore = { evidence: EvidenceRepo; learning: LearningStore; profiles: ProfileRegistry }
 
 // What the index keeps per record file; hash is null when the file doesn't read.
 type Entry = { hash: string | null; bytes: number }
@@ -242,7 +244,7 @@ export const openTeachStore = (d: TeachStoreDeps, realm: string): TeachStore => 
     },
     put: async (record, expected) => {
       const kind: unknown = (record as { kind?: unknown }).kind
-      if (!isKind(kind) || kind === 'evidence') return fail({ code: 'invalid_field', field: 'kind' })
+      if (!isKind(kind) || kind === 'evidence' || kind === 'activation') return fail({ code: 'invalid_field', field: 'kind' })
       const input = parseRecord(record, realm, kind)
       if (!input.ok) return input
       if (expected !== null && typeof expected !== 'string') return fail({ code: 'invalid_field', field: 'expected' })
@@ -298,5 +300,62 @@ export const openTeachStore = (d: TeachStoreDeps, realm: string): TeachStore => 
     get: (asked, id) => get(asked, 'evidence', id),
   }
 
-  return { evidence, learning }
+  // The ids of a kind's record files, in name order. A folder not made yet has none.
+  const idsIn = async (kind: Kind) =>
+    (await d.host.list(`${folder}/${kind}`)).flatMap(name => (name.endsWith('.json') ? [name.slice(0, -'.json'.length)] : [])).filter(id => ID_PATTERN.test(id)).sort()
+
+  // One damaged entry fails the whole history: the profile in use is never guessed from the rest.
+  const history: ProfileRegistry['history'] = async (asked, role) => {
+    if (asked !== realm) return fail({ code: 'wrong_realm', found: String(asked) })
+    const prefix = activationPrefix(role)
+    // Read before the files: an entry reaches the index last, so one it names that has no file was lost.
+    const index = await readIndex()
+    const ids = (await idsIn('activation')).filter(i => i.startsWith(prefix))
+    const known = typeof index === 'string' ? [] : Object.keys(index.records).filter(key => key.startsWith(`activation/${prefix}`))
+    if (known.some(key => !ids.includes(key.slice('activation/'.length)))) return fail({ code: 'invalid_field', field: 'history' })
+    const entries: Activation[] = []
+    for (const id of ids) {
+      const held = await load('activation', id)
+      if (held === null) return fail({ code: 'invalid_field', field: 'history' })
+      if (!held.result.ok) return held.result
+      entries.push(held.result.value)
+    }
+
+    return { ok: true, value: entries }
+  }
+
+  const profiles: ProfileRegistry = {
+    history,
+    append: async (asked, role, decide) => {
+      if (asked !== realm) return fail({ code: 'wrong_realm', found: String(asked) })
+
+      return withFolderLock(d, folder, LOCK_WAIT_MS, async tookOver => {
+        const index = await indexFor(tookOver)
+        const before = await history(realm, role)
+        if (!before.ok) return before
+        const decided = await decide(before.value)
+        if (!decided.ok) return decided
+        const next = parseRecord(decided.value, realm, 'activation')
+        if (!next.ok) return next
+        const after = standing([...before.value, next.value], role)
+        if (!after.ok) return after
+        const text = JSON.stringify(next.value)
+        // Saved even at the cap: a rollback must never be refused for space.
+        await commit(index, { op: 'save', kind: 'activation', id: next.value.id, hash: next.value.hash, state: null, bytes: Buffer.byteLength(text) }, text)
+
+        return next
+      })
+    },
+    profile: async (asked, hash) => {
+      if (asked !== realm) return fail({ code: 'wrong_realm', found: String(asked) })
+      for (const id of await idsIn('profile')) {
+        const held = await load('profile', id)
+        if (held?.result.ok && held.result.value.hash === hash) return held.result
+      }
+
+      return null
+    },
+  }
+
+  return { evidence, learning, profiles }
 }

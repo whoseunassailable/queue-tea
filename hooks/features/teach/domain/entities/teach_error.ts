@@ -17,6 +17,8 @@ export type TeachError =
   | { code: 'storage_full'; limit: 'bytes' | 'records'; used: number; cap: number }
   // Only a done quest's outcome can be imported; found is its state.
   | { code: 'not_done'; found: string }
+  // The comparison checks out but can't be approved; blockers are the review's codes, all of them.
+  | { code: 'not_approvable'; blockers: readonly string[] }
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: TeachError }
 

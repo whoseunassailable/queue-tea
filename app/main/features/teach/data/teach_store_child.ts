@@ -5,12 +5,14 @@
 // renamed into place and waits there to be killed.
 import type { Host } from '../../../../../hooks/core/host/host'
 import type { Evidence, LearningRecord } from '../../../../../hooks/features/teach/domain/entities/records'
+import { activationUseCases, type ApproveRequest } from '../../../../../hooks/features/teach/domain/usecases/activation'
+import { openReview } from '../../../../../tests/unit/teach/comparison'
 import { LockBusy } from '../../../core/folder_lock'
 import { createLogger } from '../../../core/logger'
 import { nodeHost } from '../../../core/node_host'
 import { openTeachStore } from './teach_store'
 
-type Plan = { home: string; realm: string; op: 'add' | 'put'; records: unknown[]; expected: string | null; hangAfter: string | null }
+type Plan = { home: string; realm: string; op: 'add' | 'put' | 'approve'; records: unknown[]; expected: string | null; hangAfter: string | null }
 
 const plan = JSON.parse(process.argv[2]!) as Plan
 const log = createLogger('prod', line => process.stderr.write(line))
@@ -28,13 +30,20 @@ const host: Host = {
   },
 }
 const store = openTeachStore({ host, home: plan.home, now: Date.now, log }, plan.realm)
+const { approve } = activationUseCases(openReview)
+const write = (record: unknown) => {
+  if (plan.op === 'add') return store.evidence.add(record as Evidence)
+  if (plan.op === 'put') return store.learning.put(record as LearningRecord, plan.expected)
+
+  return approve({ store: store.learning, evidence: store.evidence, registry: store.profiles, now: Date.now }, plan.realm, record as ApproveRequest)
+}
 
 process.stdout.write('ready\n')
 await new Promise(go => process.stdin.once('data', go))
 for (const record of plan.records) {
   for (;;) {
     try {
-      const answer = plan.op === 'add' ? await store.evidence.add(record as Evidence) : await store.learning.put(record as LearningRecord, plan.expected)
+      const answer = await write(record)
       process.stdout.write(`${JSON.stringify(answer)}\n`)
       break
     } catch (err) {

@@ -118,8 +118,8 @@ node built-in or package, and `tools/check_layers.mjs` fails on one. Data and
 presentation depend inward; features never import each other directly.
 TCH-03 defines these ports in `hooks/features/teach/domain/repositories/`.
 TCH-05 implements `EvidenceRepo` and `LearningStore` on disk, in
-[the Tea-ch store](../app/main/features/teach/data/teach_store.ts); nothing
-implements the other three yet:
+[the Tea-ch store](../app/main/features/teach/data/teach_store.ts), and
+TCH-14 adds `ProfileRegistry` there:
 
 | Port | Responsibility |
 | --- | --- |
@@ -127,7 +127,7 @@ implements the other three yet:
 | `LearningStore` | Save and fetch immutable, versioned lessons, profiles, experiments and receipts. A save names the state it read (`null` for a new id) and returns a Result: the record, the store's `stale` error when the stored state differs, or `storage_full` when the Realm is at its cap. The store writes an audit entry for every change, but the port has no call that reads them. |
 | `RuntimeGateway` | Probe installed models and run/cancel bounded inference. Cancel takes the run's id; `unconfirmed` means cleanup wasn't verified, which blocks further heavy work. |
 | `EvaluatorGateway` | Name its configured `origin`, submit a pinned experiment and fetch its receipts. Replies are untrusted values the use case reads with `readReceipt`. |
-| `ProfileRegistry` | Resolve the scoped pointer, activate with approval and restore the exact prior hash. A move names the pointer it read; if the pointer has changed, the move comes back `stale` and changes nothing. |
+| `ProfileRegistry` | Read a role's approvals and rollbacks, add the next one, and find a stored profile by hash. `append` holds the Realm's lock while the caller decides from the history it is given; a refusal saves nothing. |
 
 Existing seams checked in this checkout:
 
@@ -165,7 +165,7 @@ The domain is in `hooks/features/teach/domain/`: the records and errors in
 and the five ports above in `repositories/`. Its use cases are in
 `usecases/` (TCH-04 and TCH-06); it has no data adapters or screens. TCH-04 fakes the ports in memory for the synthetic
 loop; TCH-05 implements evidence and learning storage, TCH-11 the local
-runtime and TCH-14 approval and the pointer. TCH-07 checks receipts against
+runtime and TCH-14 approval and rollback. TCH-07 checks receipts against
 the evaluator's origin and reads BrewMark's results as evidence; nothing
 implements `EvaluatorGateway` outside tests yet.
 
@@ -184,6 +184,7 @@ and `hash` (`sha256:` and 64 hex digits).
 | Receipt | `experiment`, an experiment id; `manifest`, that experiment's hash; `outcome`, one of the six in the outcome table below; `reason` or `null`; `pairs` (`improved`, `regressed`, `tied` and `invalid`, each 0 to 1,000); and `critical`: `held`, `regressed` or `unknown`. |
 | Policy | `method`, `target`, `minTemplates`, `minGain`, `maxFamilyLoss`, `maxInvalid` and `seed`; see [Evaluation and qualification (TCH-13)](#evaluation-and-qualification-tch-13). |
 | Scores | `experiment` and `manifest`, as on a receipt; `receipt`, that receipt's hash; `contaminated`; and `rows`, one to 1,000 scored tasks. |
+| Activation | `action` (`approve` or `rollback`), `role`, `seq`, `previous`, `from`, `to`, `undoes` and `approved`; see [Approval and rollback (TCH-14)](#approval-and-rollback-tch-14). |
 
 Sizes count UTF-8 bytes. Every other text field holds at most 512 bytes,
 except `reason` at 2 KiB, and none may be blank. A `qualified` receipt
@@ -224,7 +225,8 @@ record, or the first error in this order.
 6. A field is missing, malformed or not in the schema: `invalid_field`
    with the first one's dotted path, such as `model.digest`.
 7. A rule across fields fails: `invalid_field` at `candidate`, `outcome`,
-   `critical` or `reason`.
+   `critical` or `reason`, or on an activation at `provenance`, `approved`,
+   `undoes`, `to`, `previous` or `id`.
 8. Not plain JSON: `not_json` with its path. Otherwise, a hash that doesn't
    match: `hash_mismatch`.
 
@@ -252,7 +254,7 @@ new state with the same hash. Only lessons and experiments have actions:
 | Experiment | `cancel` | `pinned`, `running` | `cancelled` |
 | Experiment | `interrupt` | `running` | `interrupted` |
 
-The other kinds have none: activation moves the registry's pointer, and an
+The other kinds have none: an approval or rollback is a new record, and an
 outcome comes from the evaluator. An action missing from the kind's table,
 which is every action on a kind with none, fails as
 `unsupported_action`. An action in the table from a state it doesn't list,
@@ -264,9 +266,6 @@ out of `rejected`, `superseded`, `finished`, `cancelled` or `interrupted`.
 - SHA-256 and its UTF-8 encoding are plain TypeScript in
   `services/sha256.ts`. The domain may not import `node:crypto`, and
   `crypto.subtle` is async, which would make every parse async.
-- `ProfileRegistry.activate` takes a receipt's hash where the approval
-  belongs. TCH-14 replaces it with an approval record bound as the
-  boundary table above requires.
 - Field checks are strict: a key the schema doesn't name fails. A new
   lesson field therefore needs lesson version 2, and this build refuses
   version 2 as `unknown_version` rather than dropping the field.
@@ -458,7 +457,6 @@ below also counts previews and logs; Tea-ch keeps neither in its folder yet.
   stop. Recovery rebuilds the index but moves no record. If a save throws
   while `runExperimentUseCase` marks a failed run interrupted, the
   experiment stays `running` and that error replaces the evaluator's.
-- TCH-14: the active-profile pointer and its approval.
 - TCH-16: composing the store in main, and the words a person reads for
   `stale`, `storage_full`, `not_done`, a busy lock and a damaged record.
   Also reading the chosen quest from its Realm's record in main,
@@ -681,7 +679,7 @@ with no receipt.
   directly. It reads the record with `parseRecord`, which knows nothing of
   origins and only checks that a qualified receipt isn't synthetic and has
   `critical: held`. TCH-13's review checks the receipt again, and
-  TCH-14's approval must call that review.
+  TCH-14's approval runs that review.
 
 ### The BrewMark archive
 
@@ -927,7 +925,8 @@ miss leaves the incident `major`, and a `minor` retry makes it `minor`.
 A comparison counts only when Tea-ch can work its verdict out again. The
 experiment pins a policy before it runs, the evaluator sends a receipt and
 the scored rows behind it, and the review judges the rows itself. Nothing
-in main calls this yet; TCH-14's approval and TCH-16's desktop API will.
+in main calls this yet: TCH-14's approval runs it, and TCH-16's desktop API
+will call both.
 
 ```mermaid
 flowchart TB
@@ -959,8 +958,7 @@ after the run. Shares are from 0 to 1.
 The last column is `POLICY_FLOOR` in `constants/qualification.ts`. A looser
 policy still gives a verdict, for exploring, but blocks approval. Rohan set
 the declared target, the template as the group, and the values for
-`minTemplates`, `minGain` and `maxFamilyLoss` on 2026-12-29. **`maxInvalid`
-is proposed, not decided.**
+`minTemplates`, `minGain`, `maxFamilyLoss` and `maxInvalid` on 2026-12-29.
 
 - **A target is declared** because most lessons help one kind of task.
   Resampled over every family, such a lesson could never show a gain.
@@ -1035,6 +1033,87 @@ each profile's total time and tokens.
   leaked answer, and it doesn't check whether a split was used before.
 - Nothing authenticates the rows. Someone who can write to the store can
   seal a new receipt and matching rows; only a signature would show it.
+
+## Approval and rollback (TCH-14)
+
+A person approves one finished comparison, and its candidate is then the
+profile in use for that Realm and role. Rolling back restores the exact
+profile that was in use before. Nothing in main calls this yet; TCH-16's
+desktop API will.
+
+```mermaid
+flowchart TB
+  ask["A person approves the result they are looking at"] --> lock["Tea-ch takes the Realm's lock"]
+  lock --> same{"Is everything still as they saw it?"}
+  same -->|"no"| stale["Stale: nothing changes"]
+  same -->|"yes"| review{"Does the review still pass?"}
+  review -->|"no"| refuse["Refused, with every reason"]
+  review -->|"yes"| save["One record is saved, and the candidate is in use"]
+  save -->|"a person rolls back"| back["A new record restores the profile before it"]
+```
+
+### One record is the switch and its audit entry
+
+There is no separate pointer file to fall out of step. An `activation`
+record is one approval or rollback, and the newest one's `to` is the
+profile in use. The store writes it with one rename, so a crash leaves the
+whole change or none of it.
+
+| Field | What it holds |
+| --- | --- |
+| `seq`, `previous` | Its number from 1 with no gaps, and the hash of the entry before it. Its `id` is worked out from the role and `seq`. |
+| `from`, `to` | The hashes of the profile in use before and after. |
+| `undoes` | On a rollback, the approval it takes back; otherwise `null`. |
+| `approved` | On an approval, the ids of the comparison's records and the hashes of its manifest, policy, receipt and scores; otherwise `null`. |
+
+`standing` replays a role's entries, oldest first. A missing, damaged,
+repeated or contradictory entry is an error, never a guess at a profile.
+
+### Approving
+
+`approve` takes the comparison's ids and what the person saw: the hashes of
+the receipt, the scores and the newest entry. Under the lock it checks, in
+this order:
+
+1. The newest entry is the one they saw. Each approval or rollback changes
+   it, so an approval sent twice, or again after a rollback, is `stale`.
+2. TCH-13's review passes on the records as stored now, and the receipt and
+   scores are the ones they saw.
+3. The review has no blockers, and all the evidence behind the lessons can
+   still be read. Otherwise it is `not_approvable`, with every blocker.
+4. The comparison was against the profile in use. Before the first approval
+   that must be a profile with no lessons.
+
+### Rolling back
+
+`rollBack` takes the role and the newest entry the person saw. It takes back
+the newest approval still in force, so a second rollback goes one step
+further back, and it stops at the original. It is refused if the profile to
+restore can't be read. It is saved even when the Realm is full.
+
+### What other parts may read
+
+- `inUse` says whether the original or an approved profile is in use. An
+  approved one is checked again on every read and is `on-hold` when its
+  review no longer passes, such as after its evidence is deleted or its
+  lesson rejected. A profile on hold must not be used, and can be rolled
+  back.
+- `qualificationOf` is the receipt for the rest of Queue-tea: the profile,
+  model, task families, evaluator, gain and approval, as codes, hashes and
+  numbers. It is frozen, never saved, and `null` means unknown. It holds for
+  its own Realm, role and families only.
+
+Experiments pin profiles by hash and no approval or rollback writes to an
+experiment or a profile, so a running job keeps its manifest.
+
+### What the approval does not prove
+
+- Nothing can be approved yet, because the review's own blockers still stand:
+  see [What still blocks every comparison](#what-still-blocks-every-comparison).
+- `provenance` says a person approved, but the domain can't check who
+  called it. TCH-16 must accept an approval only from the window.
+- Someone who can write to the store can reseal a whole history. Hashes
+  show damage, not who wrote a record.
 
 ## First pilot and reviewer rubric
 

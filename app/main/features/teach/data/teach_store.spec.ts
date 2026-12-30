@@ -16,6 +16,7 @@ import { previewImport, type Selection } from '../../../../../hooks/features/tea
 import { transition } from '../../../../../hooks/features/teach/domain/services/transitions'
 import { checkRunLessons } from '../../../../../hooks/features/teach/domain/services/candidate'
 import { importEvidenceUseCase } from '../../../../../hooks/features/teach/domain/usecases/import_evidence'
+import { activationUseCases } from '../../../../../hooks/features/teach/domain/usecases/activation'
 import { keepScores, reviewExperimentUseCase } from '../../../../../hooks/features/teach/domain/usecases/review_experiment'
 import {
   BASELINE,
@@ -39,7 +40,7 @@ import {
   SEALED_RECEIPT,
   SEALED_SCORES,
 } from '../../../../../tests/unit/teach/fixtures'
-import { comparison, idsOf } from '../../../../../tests/unit/teach/comparison'
+import { comparison, idsOf, openReview } from '../../../../../tests/unit/teach/comparison'
 import { createLogger } from '../../../core/logger'
 import { nodeHost } from '../../../core/node_host'
 import { teachFolder } from '../domain/constants'
@@ -75,8 +76,13 @@ const save = async (store: TeachStore, record: TeachRecord) => {
   const saved = record.kind === 'evidence' ? await store.evidence.add(record) : await store.learning.put(record as LearningRecord, null)
   if (!saved.ok) throw new Error(`seeding ${record.id} refused: ${JSON.stringify(saved.error)}`)
 }
-const read = (store: TeachStore, kind: Kind, id: string, realm = REALM): Promise<Result<TeachRecord> | null> =>
-  kind === 'evidence' ? store.evidence.get(realm, id) : store.learning.get(realm, kind, id)
+const read = async (store: TeachStore, kind: Kind, id: string, realm = REALM): Promise<Result<TeachRecord> | null> => {
+  if (kind === 'evidence') return store.evidence.get(realm, id)
+  if (kind !== 'activation') return store.learning.get(realm, kind, id)
+  const found = must(await store.profiles.history(realm, BASELINE.role)).find(a => a.id === id)
+
+  return found === undefined ? null : { ok: true, value: found }
+}
 
 const fileOf = (kind: Kind, id: string) => `${folder}/${kind}/${id}.json`
 const place = async (kind: Kind, id: string, text: string) => { await mkdir(join(folder, kind), { recursive: true }); await writeFile(fileOf(kind, id), text) }
@@ -165,7 +171,7 @@ const counting = () => {
 }
 
 // Another process writing to this home's store.
-type Plan = { op: 'add' | 'put'; records: unknown[]; expected?: string | null; hangAfter?: string | null }
+type Plan = { op: 'add' | 'put' | 'approve'; records: unknown[]; expected?: string | null; hangAfter?: string | null }
 const startChild = (plan: Plan) => {
   // The app's config, or the child reads the root tsconfig, whose base isn't in a release build's copy.
   const proc = spawn(process.execPath, [VITE_NODE, '--config', 'vitest.config.ts', CHILD, JSON.stringify({ home, realm: REALM, expected: null, hangAfter: null, ...plan })], { cwd: APP })
@@ -1099,5 +1105,130 @@ describe('isolated local pairs', () => {
       expect(report.calls).toHaveLength(0)
     }
     expect(requests.length).toBe(fault === 'cloud' || fault === 'pin' ? 0 : 1)
+  })
+})
+
+describe('approvals and rollbacks', () => {
+  const ROLE = BASELINE.role
+  const { approve, rollBack, inUse } = activationUseCases(openReview)
+  const parts = comparison()
+  const request = { ids: idsOf(parts), seen: { receipt: parts.receipt.hash, scores: parts.scores.hash, head: null } }
+  const using = (store: TeachStore) => ({ store: store.learning, evidence: store.evidence, registry: store.profiles, now: () => NOW })
+  const seed = async () => {
+    const store = open()
+    for (const record of [EV1, parts.experiment, parts.policy, parts.baseline, parts.candidate, ...parts.lessons, parts.receipt, parts.scores]) await save(store, record)
+  }
+  const history = async () => must(await open().profiles.history(REALM, ROLE))
+  const files = async () => (await readdir(join(folder, 'activation')).catch(() => [] as string[])).sort()
+  const everyFile = async (kinds: Kind[]) =>
+    Object.fromEntries(await Promise.all(kinds.map(async kind => [kind, await Promise.all((await readdir(join(folder, kind))).sort().map(n => readFile(join(folder, kind, n), 'utf8')))] as const)))
+
+  it('survive a restart, restore the exact profile, and leave one audit entry each', async () => {
+    await seed()
+    const one = must(await approve(using(open()), REALM, request))
+    expect(must(await inUse(using(open()), REALM, ROLE))).toMatchObject({ status: 'active', profile: parts.candidate, head: one.hash })
+    const two = must(await rollBack(using(open()), REALM, { role: ROLE, head: one.hash }))
+
+    expect(must(await inUse(using(open()), REALM, ROLE))).toMatchObject({ status: 'original', profile: parts.baseline, head: two.hash })
+    expect(await history()).toEqual([one, two])
+    expect((await audit()).filter(e => e.kind === 'activation')).toEqual([one, two].map(a => expect.objectContaining({ op: 'save', id: a.id, hash: a.hash })))
+    expect(await indexOnDisk()).toEqual(await rebuilt())
+    await expectAuditInOrder()
+  })
+
+  it('leave a running job and both its profiles byte for byte as they were', async () => {
+    await seed()
+    const running = must(seal<'experiment'>({ ...EXPERIMENT, id: 'exp-running', state: 'running', baseline: parts.baseline.hash, candidate: parts.candidate.hash }))
+    await save(open(), running)
+    const before = await everyFile(['experiment', 'profile', 'lesson', 'receipt', 'scores', 'policy'])
+    const one = must(await approve(using(open()), REALM, request))
+    must(await rollBack(using(open()), REALM, { role: ROLE, head: one.hash }))
+
+    expect(await everyFile(['experiment', 'profile', 'lesson', 'receipt', 'scores', 'policy'])).toEqual(before)
+    expect(await open().learning.get(REALM, 'experiment', running.id)).toEqual({ ok: true, value: running })
+  })
+
+  it('sent by four processes at once, twelve copies of one approval count once', async () => {
+    await seed()
+    const answers = await together([0, 1, 2, 3].map(() => ({ op: 'approve', records: [request, request, request] })))
+
+    expect(answers).toHaveLength(12)
+    expect(answers.filter(a => a.ok)).toHaveLength(1)
+    for (const answer of answers.filter(a => !a.ok)) expect(answer).toMatchObject({ error: { code: 'stale', kind: 'activation' } })
+    expect(await history()).toHaveLength(1)
+    await expectAuditInOrder()
+  })
+
+  const DEATHS: [string, Point, boolean][] = [
+    ['with only the audit entry saved', c => (c.method === 'move' && /\/audit\/\d{8}\.json$/.test(c.to) ? 'after' : null), false],
+    ['with the record in its temporary file', c => (c.method === 'write' && /\/activation\/[^/]+\.tmp$/.test(c.path) ? 'after' : null), false],
+    ['with the record saved', c => (c.method === 'move' && /\/activation\/[^/]+\.json$/.test(c.to) ? 'after' : null), true],
+    ['with the index saved', c => (c.method === 'move' && /\/index\.json$/.test(c.to) ? 'after' : null), true],
+  ]
+  describe.each(['approve', 'rollback'] as const)('a process that dies during: %s', action => {
+    it.each(DEATHS)('%s leaves the whole change or none of it', async (_name, point, landed) => {
+      await seed()
+      const first = action === 'rollback' ? must(await approve(using(open()), REALM, request)) : null
+      const act = (store: TeachStore) => (first === null ? approve(using(store), REALM, request) : rollBack(using(store), REALM, { role: ROLE, head: first.hash }))
+      await expect(act(open(dying(point)))).rejects.toThrow(DIED)
+      await writeFile(join(folder, 'operation.lock', 'pid'), String(await deadPid()))
+
+      const isCandidate = (action === 'approve') === landed
+      expect(must(await inUse(using(open()), REALM, ROLE)).status).toBe(isCandidate ? 'active' : 'original')
+      // Asked again, it goes through only if it hadn't.
+      const again = await act(open())
+      if (landed) expect(again).toMatchObject({ ok: false, error: { code: 'stale' } })
+      else expect(again.ok).toBe(true)
+      expect(await history()).toHaveLength(first === null ? 1 : 2)
+      expect(await indexOnDisk()).toEqual(await rebuilt())
+      expect(await strays()).toEqual([])
+      await expectAuditInOrder()
+    })
+  })
+
+  // The newest entry matters most: skipping it would quietly bring the profile before it back.
+  it.each(['first', 'newest'] as const)('stop at a damaged or missing %s entry: no profile is named and nothing more is saved', async which => {
+    await seed()
+    const one = must(await approve(using(open()), REALM, request))
+    const two = must(await rollBack(using(open()), REALM, { role: ROLE, head: one.hash }))
+    const [bad, kept] = which === 'first' ? [one, two] : [two, one]
+    const good = await readFile(fileOf('activation', bad.id), 'utf8')
+    for (const text of ['{', good.replace(parts.candidate.hash, parts.lessons[0]!.hash), null]) {
+      if (text === null) await rm(fileOf('activation', bad.id))
+      else await writeFile(fileOf('activation', bad.id), text)
+      expect((await inUse(using(open()), REALM, ROLE)).ok).toBe(false)
+      for (const head of [one.hash, two.hash]) {
+        expect((await approve(using(open()), REALM, { ...request, seen: { ...request.seen, head } })).ok).toBe(false)
+        expect((await rollBack(using(open()), REALM, { role: ROLE, head })).ok).toBe(false)
+      }
+      expect((await files()).filter(n => n !== `${bad.id}.json`)).toEqual([`${kept.id}.json`])
+    }
+  })
+
+  it('still save when the Realm is full, so a rollback is never refused for space', async () => {
+    await seed()
+    const one = must(await approve(using(open()), REALM, request))
+    const index = await indexOnDisk()
+    for (let i = Object.keys(index.records).length; i < STORAGE.realmRecords; i += 1) index.records[`lesson/filler-${i}`] = { hash: null, bytes: 0 }
+    await writeFile(join(folder, 'index.json'), JSON.stringify(index))
+    expect(await open().evidence.add(EV9)).toMatchObject({ error: { code: 'storage_full' } })
+
+    expect((await rollBack(using(open()), REALM, { role: ROLE, head: one.hash })).ok).toBe(true)
+  })
+
+  it('go through the registry only, for its own Realm, role and next number', async () => {
+    await seed()
+    const store = open()
+    const one = must(await approve(using(store), REALM, request))
+    const never = async () => { throw new Error('decided for another Realm') }
+    expect(await store.learning.put(one as unknown as LearningRecord, null)).toEqual({ ok: false, error: { code: 'invalid_field', field: 'kind' } })
+    expect(await store.profiles.history(OTHER_REALM, ROLE)).toMatchObject({ error: { code: 'wrong_realm' } })
+    expect(await store.profiles.append(OTHER_REALM, ROLE, never)).toMatchObject({ error: { code: 'wrong_realm' } })
+    expect(await store.profiles.profile(OTHER_REALM, parts.baseline.hash)).toMatchObject({ error: { code: 'wrong_realm' } })
+    // An entry that isn't the next one for the role it was asked for is never saved.
+    expect(await store.profiles.append(REALM, ROLE, async () => ({ ok: true, value: one }))).toMatchObject({ error: { code: 'invalid_field', field: 'history' } })
+    expect(await store.profiles.append(REALM, 'review', async () => ({ ok: true, value: one }))).toMatchObject({ error: { code: 'invalid_field', field: 'history' } })
+    expect(await store.profiles.profile(REALM, EV1.hash)).toBeNull()
+    expect(await files()).toEqual([`${one.id}.json`])
   })
 })

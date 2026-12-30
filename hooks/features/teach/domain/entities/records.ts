@@ -6,7 +6,7 @@ export const LESSON_STATES = ['draft', 'reviewed', 'eligible', 'rejected', 'supe
 export const EXPERIMENT_STATES = ['pinned', 'running', 'finished', 'cancelled', 'interrupted'] as const
 export const OUTCOMES = ['qualified', 'regressed', 'unchanged', 'inconclusive', 'invalid', 'contaminated'] as const
 
-export type Kind = 'evidence' | 'lesson' | 'profile' | 'experiment' | 'receipt' | 'policy' | 'scores'
+export type Kind = 'evidence' | 'lesson' | 'profile' | 'experiment' | 'receipt' | 'policy' | 'scores' | 'activation'
 export type Hash = `sha256:${string}`
 export type Provenance = (typeof PROVENANCES)[number]
 
@@ -104,6 +104,30 @@ export type Row = { task: string; family: string; template: string; critical: bo
 // The rows a receipt's totals come from. receipt is that receipt's hash.
 export type Scores = Envelope<'scores'> & { experiment: string; manifest: Hash; receipt: Hash; contaminated: boolean; rows: Row[] }
 
+// One approval or rollback for one role. They form a chain: the newest one
+// says which profile is in use, and each names the one before it, so the
+// switch and its audit entry are one record and no approval counts twice.
+export type Activation = Envelope<'activation'> & {
+  action: 'approve' | 'rollback'
+  role: string
+  // From 1 up, with no gaps.
+  seq: number
+  previous: Hash | null
+  // The profile in use before and after.
+  from: Hash
+  to: Hash
+  // The approval a rollback takes back.
+  undoes: Hash | null
+  // What the person approved: where the records are, and their hashes.
+  approved: {
+    ids: { experiment: string; policy: string; baseline: string; candidate: string; lessons: string[]; receipt: string; scores: string }
+    manifest: Hash
+    policy: Hash
+    receipt: Hash
+    scores: Hash
+  } | null
+}
+
 export type RecordOf<K extends Kind> = {
   evidence: Evidence
   lesson: Lesson
@@ -112,10 +136,12 @@ export type RecordOf<K extends Kind> = {
   receipt: Receipt
   policy: Policy
   scores: Scores
+  activation: Activation
 }[K]
 
 export type TeachRecord = RecordOf<Kind>
-export type LearningKind = Exclude<Kind, 'evidence'>
+// Evidence has its own store, and an activation is only ever added through ProfileRegistry.
+export type LearningKind = Exclude<Kind, 'evidence' | 'activation'>
 export type LearningRecord = RecordOf<LearningKind>
 
 // A record before seal() adds its hash.

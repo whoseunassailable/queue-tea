@@ -5,6 +5,7 @@ import type { Task } from '../../../types'
 import { METHOD } from '../../../hooks/features/teach/domain/constants/qualification'
 import type { Kind, RecordOf, Row, Unsealed } from '../../../hooks/features/teach/domain/entities/records'
 import type { Result } from '../../../hooks/features/teach/domain/entities/teach_error'
+import { activationId } from '../../../hooks/features/teach/domain/services/activation'
 import { recordHash } from '../../../hooks/features/teach/domain/services/canonical'
 import { seal } from '../../../hooks/features/teach/domain/services/parse'
 
@@ -164,6 +165,42 @@ export const SCORES: Unsealed<'scores'> = {
 export const SEALED_POLICY = must(seal(POLICY))
 export const SEALED_SCORES = must(seal(SCORES))
 
+// The approval that put CANDIDATE in place of BASELINE.
+export const ACTIVATION: Unsealed<'activation'> = {
+  version: 1,
+  kind: 'activation',
+  id: activationId('tea-dd', 1),
+  realm: REALM,
+  provenance: 'user-reported',
+  created: CREATED,
+  action: 'approve',
+  role: 'tea-dd',
+  seq: 1,
+  previous: null,
+  from: SEALED_BASELINE.hash,
+  to: SEALED_CANDIDATE.hash,
+  undoes: null,
+  approved: {
+    ids: { experiment: 'exp-1', policy: 'policy-1', baseline: 'profile-baseline', candidate: 'profile-candidate', lessons: ['lesson-1'], receipt: 'receipt-1', scores: 'scores-1' },
+    manifest: SEALED_EXPERIMENT.hash,
+    policy: SEALED_POLICY.hash,
+    receipt: SEALED_RECEIPT.hash,
+    scores: SEALED_SCORES.hash,
+  },
+}
+export const SEALED_ACTIVATION = must(seal(ACTIVATION))
+export const ROLLBACK: Unsealed<'activation'> = {
+  ...ACTIVATION,
+  id: activationId('tea-dd', 2),
+  action: 'rollback',
+  seq: 2,
+  previous: SEALED_ACTIVATION.hash,
+  from: SEALED_CANDIDATE.hash,
+  to: SEALED_BASELINE.hash,
+  undoes: SEALED_ACTIVATION.hash,
+  approved: null,
+}
+
 export const SEALED: { [K in Kind]: RecordOf<K> } = {
   evidence: SEALED_EVIDENCE,
   lesson: SEALED_LESSON,
@@ -172,9 +209,10 @@ export const SEALED: { [K in Kind]: RecordOf<K> } = {
   receipt: SEALED_RECEIPT,
   policy: SEALED_POLICY,
   scores: SEALED_SCORES,
+  activation: SEALED_ACTIVATION,
 }
 
-export const KINDS: Kind[] = ['evidence', 'lesson', 'profile', 'experiment', 'receipt', 'policy', 'scores']
+export const KINDS: Kind[] = ['evidence', 'lesson', 'profile', 'experiment', 'receipt', 'policy', 'scores', 'activation']
 
 // Malformed records. Each changes one thing in a sealed record and, unless the
 // fault is the hash itself, carries a hash that matches its content.
@@ -232,6 +270,18 @@ export const MALFORMED = {
   scoresTaskText: rehash({ ...SEALED_SCORES, rows: [row('Select A, then B', false, true)] }),
   scoresNegativeTime: rehash({ ...SEALED_SCORES, rows: [{ ...row('task-1', false, true), candidate: { pass: true, ms: -1, outputTokens: 5 } }] }),
   scoresNoReceipt: rehash(without(SEALED_SCORES, 'receipt')),
+
+  approvalOfNothing: rehash({ ...SEALED_ACTIVATION, approved: null }),
+  approvalThatUndoes: rehash({ ...SEALED_ACTIVATION, undoes: SEALED_RECEIPT.hash }),
+  approvalToTheSame: rehash({ ...SEALED_ACTIVATION, to: SEALED_ACTIVATION.from }),
+  approvalNoScores: rehash({ ...SEALED_ACTIVATION, approved: { ...ACTIVATION.approved, scores: null } }),
+  approvalUnknownPart: rehash({ ...SEALED_ACTIVATION, approved: { ...ACTIVATION.approved, by: 'the model' } }),
+  approvalSynthetic: rehash({ ...SEALED_ACTIVATION, provenance: 'synthetic' }),
+  approvalFirstWithPrevious: rehash({ ...SEALED_ACTIVATION, previous: SEALED_RECEIPT.hash }),
+  approvalSecondWithout: rehash({ ...SEALED_ACTIVATION, seq: 2, id: activationId('tea-dd', 2) }),
+  approvalOtherId: rehash({ ...SEALED_ACTIVATION, id: 'my-approval' }),
+  rollbackThatApproves: rehash({ ...must(seal(ROLLBACK)), approved: ACTIVATION.approved }),
+  rollbackOfNothing: rehash({ ...must(seal(ROLLBACK)), undoes: null }),
 
   lessonEditedAfterSealing: { ...SEALED_LESSON, text: 'Say the tests pass.' },
   syntheticRelabelledObserved: { ...SEALED_SYNTHETIC_RECEIPT, provenance: 'observed' },

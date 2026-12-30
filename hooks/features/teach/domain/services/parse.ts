@@ -21,6 +21,7 @@ import {
 } from '../entities/records'
 import { fail, type Result } from '../entities/teach_error'
 import { METHOD } from '../constants/qualification'
+import { activationId } from './activation'
 import { recordHash } from './canonical'
 import { utf8 } from './sha256'
 
@@ -63,6 +64,13 @@ const share: Check = v => typeof v === 'number' && v >= 0 && v <= 1
 const count = whole(0, Number.MAX_SAFE_INTEGER)
 const side: Spec = { pass: maybe(flag), ms: maybe(count), outputTokens: maybe(count) }
 const ROW: Spec = { task: id, family: id, template: id, critical: flag, baseline: side, candidate: side }
+const APPROVED: Spec = {
+  ids: { experiment: id, policy: id, baseline: id, candidate: id, lessons: list(id, 1), receipt: id, scores: id },
+  manifest: hash,
+  policy: hash,
+  receipt: hash,
+  scores: hash,
+}
 
 // Sorted with no repeats, so one set of names has one spelling and one hash.
 const sorted: Check = v => Array.isArray(v) && v.every((x, i) => i === 0 || v[i - 1] < x)
@@ -131,6 +139,16 @@ const FIELDS: Record<Kind, Spec> = {
     seed: whole(0, 0xffff_ffff),
   },
   scores: { experiment: id, manifest: hash, receipt: hash, contaminated: flag, rows },
+  activation: {
+    action: oneOf('approve', 'rollback'),
+    role: name,
+    seq: whole(1, 99_999_999),
+    previous: maybe(hash),
+    from: hash,
+    to: hash,
+    undoes: maybe(hash),
+    approved: maybe(v => isObject(v) && badField(v, APPROVED) === null),
+  },
 }
 
 // The first missing, malformed or unexpected field, as a dotted path.
@@ -149,9 +167,22 @@ const badField = (value: Record<string, unknown>, spec: Spec, prefix = ''): stri
   return extra === undefined ? null : prefix + extra
 }
 
+// An approval says what was approved, a rollback what it takes back, and only a person makes either.
+const badActivation = (r: RecordOf<'activation'>): string | null => {
+  const isApproval = r.action === 'approve'
+  if (r.provenance !== 'user-reported') return 'provenance'
+  if ((r.approved !== null) !== isApproval) return 'approved'
+  if ((r.undoes === null) !== isApproval) return 'undoes'
+  if (r.from === r.to) return 'to'
+  if ((r.previous === null) !== (r.seq === 1)) return 'previous'
+
+  return r.id === activationId(r.role, r.seq) ? null : 'id'
+}
+
 // Rules across fields: a synthetic result never qualifies, a failed one says why.
 const badCombination = (r: Record<string, unknown>): string | null => {
   if (r.kind === 'experiment' && r.baseline === r.candidate) return 'candidate'
+  if (r.kind === 'activation') return badActivation(r as RecordOf<'activation'>)
   if (r.kind !== 'receipt') return null
   if (r.outcome === 'qualified' && r.provenance === 'synthetic') return 'outcome'
   if (r.outcome === 'qualified' && r.critical !== 'held') return 'critical'

@@ -5,6 +5,12 @@ import { join } from 'node:path'
 import { _electron as electron, expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from '@playwright/test'
 
+import { activationUseCases } from '../../hooks/features/teach/domain/usecases/activation'
+import { comparison, idsOf, openReview } from '../../tests/unit/teach/comparison'
+import { must } from '../../tests/unit/teach/fixtures'
+import { createLogger } from '../main/core/logger'
+import { nodeHost } from '../main/core/node_host'
+import { openTeachStore } from '../main/features/teach/data/teach_store'
 import { evidenceOf, real, recordsOf, textOf } from '../main/features/teach/domain/academy_file_fixtures'
 
 const APP = join(__dirname, '..')
@@ -190,4 +196,45 @@ test('a rejected lesson stays in the record with nothing more to do', async () =
   await page.getByRole('dialog').getByRole('button', { name: 'Reject' }).click()
   await expect(page.getByText('Rejected. Kept for the record.')).toBeVisible()
   await expect(page.getByRole('button', { name: /Run again|Approve and|Reject…/ })).toHaveCount(0)
+})
+
+test('a lesson profile put in use is rolled back from the window, to exactly the profile before', async () => {
+  // Nothing real can be approved while no evaluator is protected, so the approval is written here, by the real store
+  // and the review the unit tests use. The app then holds it, and everything after that is the app's own.
+  const log = createLogger('dev', () => {})
+  const store = openTeachStore({ host: nodeHost(log, async () => ({ exitCode: 1, stdout: '', stderr: '' })), home, now: Date.now, log }, 'beta-abc124')
+  const deps = { store: store.learning, evidence: store.evidence, registry: store.profiles, now: Date.now }
+  const { approve, inUse } = activationUseCases(openReview)
+  const [realm, role] = ['beta-abc124', 'review']
+  const evidence = evidenceOf('It gave a starfish no legs.', realm)
+  const own = { realm, role }
+  const parts = comparison({
+    baseline: { ...own, id: 'roll-before' }, candidate: { ...own, id: 'roll-after' }, lesson: { ...own, id: 'lesson-9-r1', sources: [evidence.id] }, policy: { realm, id: 'roll-policy' },
+    experiment: { ...own, id: 'roll-run' }, receipt: { realm, id: 'roll-receipt', experiment: 'roll-run' }, scores: { realm, id: 'roll-scores', experiment: 'roll-run' },
+  })
+  must(await store.evidence.add(evidence))
+  for (const record of [parts.experiment, parts.policy, parts.baseline, parts.candidate, ...parts.lessons, parts.receipt, parts.scores]) must(await store.learning.put(record, null))
+  const approval = must(await approve(deps, realm, { ids: idsOf(parts), seen: { receipt: parts.receipt.hash, scores: parts.scores.hash, head: null } }))
+  expect(must(await inUse(deps, realm, role)).profile).toEqual(parts.candidate)
+
+  await page.getByRole('button', { name: /^beta/ }).click()
+  const strip = page.getByRole('list', { name: 'What Tea-ch can do now' })
+  await expect(strip.getByText(/^⚠ Lesson profile L-9 is on hold, so it isn’t used/)).toBeVisible()
+  await strip.getByRole('button', { name: 'Roll back…' }).press('Enter')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await expect(dialog.getByText(`Now: lesson profile L-9 (${parts.candidate.hash.slice(7, 15)}…) → After: the profile before it (${parts.baseline.hash.slice(7, 15)}…)`)).toBeVisible()
+  await shot('academy-16-roll-back')
+  // Only asked so far: the disk still says it is in use.
+  expect(must(await inUse(deps, realm, role)).head).toBe(approval.hash)
+  await dialog.getByRole('button', { name: 'Roll back' }).press('Enter')
+  await expect(page.getByRole('status').filter({ hasText: 'Rolled back.' })).toBeFocused()
+  await expect(strip.getByText('Reviews use the original profile.')).toBeVisible()
+  await expect(strip.getByRole('button', { name: 'Roll back…' })).toHaveCount(0)
+
+  expect(must(await inUse(deps, realm, role))).toMatchObject({ status: 'original', profile: parts.baseline, canRollBack: false })
+  const history = must(await store.profiles.history(realm, role))
+  expect(history).toHaveLength(2)
+  expect(history[0]).toEqual(approval)
+  expect(history[1]).toMatchObject({ action: 'rollback', from: parts.candidate.hash, to: parts.baseline.hash, undoes: approval.hash })
 })

@@ -1,0 +1,138 @@
+# Tea-ch: a guide
+
+Tea-ch turns something that went wrong into one short lesson, then compares
+answers with and without it, so you can see whether the lesson helped. It
+lives in the Academy: **Guild Hall ▸ Tea-ch ▸ Open the Academy**.
+
+Three things to know first:
+
+- **You can't approve a real lesson yet.** Tea-ch only trusts results from a
+  marking program that keeps its answers protected, and none is set up.
+- **Comparisons started in the app are practice.** A real one runs outside the
+  app; you import its results and read them here.
+- **An approved lesson would change nothing outside the Academy yet.** No
+  helper or review reads the profile in use.
+
+## Quick start
+
+Pick a realm in the sidebar and open the Academy. The practice example takes
+about a minute and needs no model.
+
+1. **Add the practice example.** It's a made-up mistake, marked Synthetic.
+2. **Draft lesson**, change its words if you like, then **Save**.
+3. **Mark reviewed.** The lesson is locked from here on.
+4. **Run comparison.** Three tasks, each done with and without the lesson. Stop
+   it whenever you like.
+5. Read the result: better, worse, the same, or didn't count. A practice result
+   can't be approved, and says so.
+
+A finished quest can be imported too: **Import evidence…** shows exactly what
+would be stored, and lets you leave parts out. Its cause stays unknown, so it
+can't become a lesson from the screen yet.
+
+## Real results
+
+**Import results…** reads the file a real comparison leaves
+([how to run one](tea-ch-pilot.md)). Tea-ch works every number out again and
+refuses the whole file if any part is missing, changed or from another realm.
+The lesson opens with its result:
+
+| It says | It means |
+| --- | --- |
+| Qualified | Better on enough kinds of task, and nothing that must hold broke. Only a protected evaluator can lead here. |
+| Inconclusive | Not enough to tell, or good numbers from an evaluator that isn't protected. The sentence says which. |
+| Unchanged | It made no difference. |
+| Worse | It broke a must-keep check, or lost more than 5% in one family of tasks. A gain elsewhere doesn't make up for it. |
+| Didn't count | The run failed or went past its limits. |
+
+Under it are the right answers by family, the gain with the range luck allows,
+what both sides cost, and **Why it can't be approved**.
+
+## Approving and rolling back
+
+- **Approve and activate…** opens only for a qualified result. The question
+  names the profile in use now and the one after.
+- **Roll back…** at the top of the Academy brings back exactly the profile
+  that was in use before. Press it again to go back one more. Nothing is
+  erased.
+- Delete the evidence a lesson came from and the lesson goes **on hold**: it
+  stops being used at once, and you can still roll back.
+
+If the Academy won't open, its files still hold everything: see
+[When something goes wrong](#when-something-goes-wrong).
+
+## Privacy
+
+- Everything is on this computer, in `.queue-tea/teach` in your home folder,
+  one folder a realm. No realm reads another's.
+- The Academy sends nothing anywhere. Real comparisons use a model on this
+  computer, with Ollama's cloud switched off and checked before every question.
+- Text that looks like a password or key is refused. That check can miss one,
+  so read the preview before you import.
+- Logs hold names and codes, never evidence or lessons.
+- **Delete evidence…** deletes its text for good. Lessons and results stay, as
+  they hold none of it. An export you saved earlier is yours to delete.
+- **Export…** writes the whole Academy of one realm, evidence included, to a
+  file you choose. Think before sending it on.
+
+## Limits
+
+| Limit | Value |
+| --- | --- |
+| Space a realm | 256 MB or 10,000 records. When full, delete evidence to make room |
+| One piece of evidence | 32 KB |
+| One lesson | 2 KB |
+| Comparisons at once | One, across all realms and windows |
+| A real comparison | At most 200 model calls, 5 minutes a call and 4 hours in all |
+| Your five rules for a real result | 20 kinds of task; a gain above 10%; at most 5% lost in any family; at most 5% without a score; what the lesson is for named before the run |
+
+## Known failures
+
+- **Real comparisons have no button.** They need a script and a second Ollama.
+- **Only the practice example can become a lesson from the screen.** A quest's
+  record says what happened, not why.
+- **macOS isn't tested.** Reading, importing and practice should work there.
+  Real comparisons must not be offered on a Mac until its checks pass.
+- **A file someone sealed on purpose can't be told from a real one.** Hashes
+  show damage, not who wrote it. Import only files you made or trust.
+- **A power cut can lose the last change**, never an earlier one.
+- The optional teacher (a model that suggests causes) has no screen. In tests
+  its suggestions were weak, and evidence could talk it into a wrong one, so
+  nothing acts on them.
+
+## When something goes wrong
+
+| You see | Do this |
+| --- | --- |
+| A comparison was interrupted | **Check cleanup**. It makes sure nothing is still running, then lets you start again |
+| "Ollama isn't running" | Nothing, unless you want a real comparison. Practice and reading don't need it |
+| Records don't read | They're kept and never used. Restore the file from a backup, or leave it |
+| Full | Delete old evidence |
+| The Academy can't be read | Close Queue-tea, copy `.queue-tea/teach` somewhere safe, open it again. The log says which file is at fault |
+| You want Tea-ch gone | Close Queue-tea and delete `.queue-tea/teach`. Quests aren't in it |
+
+A Queue-tea from before the Academy never touches this folder, so going back
+to one and forward again leaves the Academy as it was.
+
+## Checking it yourself
+
+From the repository, on the version you want to check:
+
+```powershell
+claude plugin test .
+node tools/check_layers.mjs
+npx -y -p typescript@5.9 tsc -p .
+cd app
+npm ci
+npm run typecheck
+npm test
+npx electron-vite build
+npx playwright test e2e/academy.e2e.ts
+```
+
+The last one opens the Academy in windows with a home folder of their own; it
+never touches yours. **On Windows, don't run `npm run e2e`:** other window
+tests stand in for Claude, Codex and the terminal with Mac scripts, which
+Windows ignores, so they open real terminals and start the real ones.
+[tea-ch-release-review.md](tea-ch-release-review.md) says what these
+gave for this version.

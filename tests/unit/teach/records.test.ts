@@ -112,6 +112,23 @@ const REFUSED: [string, Kind, unknown, TeachError][] = [
   ['a contaminated receipt with no reason is refused on reason', 'receipt', MALFORMED.contaminatedNoReason, { code: 'invalid_field', field: 'reason' }],
   ['an inconclusive receipt with no reason is refused on reason', 'receipt', MALFORMED.inconclusiveNoReason, { code: 'invalid_field', field: 'reason' }],
 
+  ['a policy with no target family is refused on target', 'policy', MALFORMED.policyNoTarget, { code: 'invalid_field', field: 'target' }],
+  ['a policy whose target is not in order is refused, so one policy has one hash', 'policy', MALFORMED.policyUnsortedTarget, { code: 'invalid_field', field: 'target' }],
+  ['a policy that names a family twice is refused on target', 'policy', MALFORMED.policyTwiceTarget, { code: 'invalid_field', field: 'target' }],
+  ['a policy asking for one template is refused on minTemplates', 'policy', MALFORMED.policyOneTemplate, { code: 'invalid_field', field: 'minTemplates' }],
+  ['a policy with a negative gain is refused on minGain', 'policy', MALFORMED.policyNegativeGain, { code: 'invalid_field', field: 'minGain' }],
+  ['a policy allowing a loss over 100% is refused on maxFamilyLoss', 'policy', MALFORMED.policyLossOverOne, { code: 'invalid_field', field: 'maxFamilyLoss' }],
+  ['a policy whose maxInvalid is text is refused on it', 'policy', MALFORMED.policyInvalidText, { code: 'invalid_field', field: 'maxInvalid' }],
+  ['a policy with half a seed is refused on seed', 'policy', MALFORMED.policyHalfSeed, { code: 'invalid_field', field: 'seed' }],
+  ['a policy with another method is refused on method', 'policy', MALFORMED.policyOtherMethod, { code: 'invalid_field', field: 'method' }],
+  ['scores with no rows are refused on rows', 'scores', MALFORMED.scoresNoRows, { code: 'invalid_field', field: 'rows' }],
+  ['scores that count one task twice are refused on rows', 'scores', MALFORMED.scoresSameTaskTwice, { code: 'invalid_field', field: 'rows' }],
+  ['scores with 1001 rows are over the pair cap', 'scores', MALFORMED.scores1001Rows, { code: 'invalid_field', field: 'rows' }],
+  ['scores carrying a protected answer are refused on rows', 'scores', MALFORMED.scoresWithAnswer, { code: 'invalid_field', field: 'rows' }],
+  ['scores naming a task by its text are refused on rows', 'scores', MALFORMED.scoresTaskText, { code: 'invalid_field', field: 'rows' }],
+  ['scores with a negative time are refused on rows', 'scores', MALFORMED.scoresNegativeTime, { code: 'invalid_field', field: 'rows' }],
+  ['scores that name no receipt are refused on receipt', 'scores', MALFORMED.scoresNoReceipt, { code: 'invalid_field', field: 'receipt' }],
+
   ['a lesson edited after sealing no longer matches its hash', 'lesson', MALFORMED.lessonEditedAfterSealing, { code: 'hash_mismatch', found: SEALED_LESSON.hash }],
   ['a synthetic receipt relabelled "observed" no longer matches its hash', 'receipt', MALFORMED.syntheticRelabelledObserved, { code: 'hash_mismatch', found: SEALED_SYNTHETIC_RECEIPT.hash }],
 

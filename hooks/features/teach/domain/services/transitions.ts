@@ -3,7 +3,7 @@ import { fail, type Result } from '../entities/teach_error'
 
 type Move<S> = { from: readonly S[]; to: S }
 
-// The only actions a record takes. Evidence, profiles and receipts have none:
+// The only actions a record takes. Every kind but lessons and experiments has none:
 // activation is the registry's pointer, and an outcome comes from the evaluator.
 const LESSON: Record<string, Move<LessonState>> = {
   review: { from: ['draft'], to: 'reviewed' },
@@ -23,6 +23,8 @@ const MOVES: Record<Kind, Record<string, Move<string>>> = {
   profile: {},
   experiment: EXPERIMENT,
   receipt: {},
+  policy: {},
+  scores: {},
 }
 
 // The record after an untrusted action, with the same hash (state isn't hashed).

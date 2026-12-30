@@ -4,7 +4,8 @@ Decision record for TCH-02 (`t-5efab375`), 2026-12-16. Prepared by codex.
 This records the design for TCH-03 onward. Tea-ch's code in this checkout
 is the domain from TCH-03 and TCH-04, the on-disk store from TCH-05, the
 evidence import from TCH-06, TCH-07's receipt checks and BrewMark results
-reader, and TCH-08's diagnosis and ranking; see
+reader, TCH-08's diagnosis and ranking, and TCH-13's scoring policy and
+review; see
 [Records, hashes and ports (TCH-03)](#records-hashes-and-ports-tch-03) and
 the sections after it. This record authorizes no
 model calls, downloads, training, activation or production routing.
@@ -181,6 +182,8 @@ and `hash` (`sha256:` and 64 hex digits).
 | Profile | `role`; `model`, the pin: `name`, then `digest`, `runtime` and `quantization`, where `null` is an explicitly unknown value; `prompt` of at most 32 KiB; `lessons`, an ordered list of up to 64 lesson hashes, empty for a baseline; `tools` and `retrieval`, both `none`. |
 | Experiment | `state`, `role`, the `baseline` and `candidate` profile hashes, which must differ; `evaluator` (`origin`, `scorer`, `suite`, `split`, and a `policy` hash or `null`); `seed` or `null`; `order`, always `alternating`; and `budget`: `calls`, `inputBytes`, `outputBytes`, `outputTokens`, `contextTokens`, `callMs` and `totalMs`, each a whole number from 1 to the live pilot's cap in `BUDGET_CAPS`. |
 | Receipt | `experiment`, an experiment id; `manifest`, that experiment's hash; `outcome`, one of the six in the outcome table below; `reason` or `null`; `pairs` (`improved`, `regressed`, `tied` and `invalid`, each 0 to 1,000); and `critical`: `held`, `regressed` or `unknown`. |
+| Policy | `method`, `target`, `minTemplates`, `minGain`, `maxFamilyLoss`, `maxInvalid` and `seed`; see [Evaluation and qualification (TCH-13)](#evaluation-and-qualification-tch-13). |
+| Scores | `experiment` and `manifest`, as on a receipt; `receipt`, that receipt's hash; `contaminated`; and `rows`, one to 1,000 scored tasks. |
 
 Sizes count UTF-8 bytes. Every other text field holds at most 512 bytes,
 except `reason` at 2 KiB, and none may be blank. A `qualified` receipt
@@ -249,9 +252,9 @@ new state with the same hash. Only lessons and experiments have actions:
 | Experiment | `cancel` | `pinned`, `running` | `cancelled` |
 | Experiment | `interrupt` | `running` | `interrupted` |
 
-Evidence, profiles and receipts have none: activation moves the registry's
-pointer, and an outcome comes from the evaluator. An action missing from
-the kind's table, which is every action on those three, fails as
+The other kinds have none: activation moves the registry's pointer, and an
+outcome comes from the evaluator. An action missing from the kind's table,
+which is every action on a kind with none, fails as
 `unsupported_action`. An action in the table from a state it doesn't list,
 such as `admit` on a draft, fails as `illegal_transition`. No action leads
 out of `rejected`, `superseded`, `finished`, `cancelled` or `interrupted`.
@@ -342,7 +345,7 @@ Each Realm has its own folder, `~/.queue-tea/teach/<realm>/`:
 | Path | What it holds |
 | --- | --- |
 | `index.json` | The Realm key; `next`, the number the next audit entry takes; and for each record, keyed `<kind>/<id>`, its hash and its size in bytes. The hash is `null` for a file that doesn't read. |
-| `evidence/`, `lesson/`, `profile/`, `experiment/`, `receipt/` | One `<id>.json` per record. A move replaces the file; nothing removes one. |
+| `evidence/`, `lesson/`, `profile/`, `experiment/`, `receipt/`, `policy/`, `scores/` | One `<id>.json` per record. A move replaces the file; nothing removes one. |
 | `audit/` | One numbered file per change, from `00000001.json`: `save` or `move`, kind, id, hash, state, `from` for a move, size and time. Never the record's text. |
 | `operation.lock/` | The folder lock while a write holds it, with the owner's pid inside. `recovery.lock/` appears briefly while a dead lock is cleared. |
 
@@ -413,13 +416,13 @@ record saved before a stop reads back before any rebuild.
 ### Immutable records
 
 Both ports check a record with `parseRecord` for the store's Realm before
-they take the lock. `put` takes lessons, profiles, experiments and receipts;
-evidence goes through `add`.
+they take the lock. `put` takes every kind but
+evidence, which goes through `add`.
 
 | Call | Result |
 | --- | --- |
-| `put` of a new id | Saved when `expected` is `null`, otherwise `stale`. A lesson, profile or experiment is checked against the bounds first; a receipt is not. |
-| `put` of an id on disk | The file's own error (`not_json`, `invalid_field` and the like) when it doesn't read. `stale` when `expected` is `null`, the stored state isn't `expected`, or the record differs from the stored one in anything but `state`. So a damaged file is never overwritten, and a profile or receipt never changes once saved. Otherwise a new state is saved as a move, outside the bounds, and the same state writes nothing and returns the record. |
+| `put` of a new id | Saved when `expected` is `null`, otherwise `stale`. It is checked against the bounds first, unless it is a receipt or its scores. |
+| `put` of an id on disk | The file's own error (`not_json`, `invalid_field` and the like) when it doesn't read. `stale` when `expected` is `null`, the stored state isn't `expected`, or the record differs from the stored one in anything but `state`. So a damaged file is never overwritten, and a record with no state, such as a profile, receipt, policy or scores, never changes once saved. Otherwise a new state is saved as a move, outside the bounds, and the same state writes nothing and returns the record. |
 | `add` of a hash the Realm holds | Writes nothing and returns the stored record, or that file's error if it no longer reads. The lookup and the save share the lock, so two imports of the same evidence at once keep one record. |
 | `add` of an id another record holds | `stale`. |
 | Any other `add` | Checked against the bounds, then saved. |
@@ -440,9 +443,9 @@ the disk.
 ### Bounds
 
 `STORAGE` in `constants/limits.ts` caps a Realm at 256 MiB of record files
-or 10,000 records. At either cap, a new evidence, lesson, profile or
-experiment gets `storage_full` with `limit` (`bytes` or `records`), `used`
-and `cap`, and a warning goes to the log. Moves and receipts always save,
+or 10,000 records. At either cap, a new evidence, lesson, profile,
+experiment or policy gets `storage_full` with `limit` (`bytes` or `records`), `used`
+and `cap`, and a warning goes to the log. Moves, receipts and scores always save,
 even past a cap, so work already admitted can finish. The count comes from
 the index and includes damaged files; audit entries and the index itself
 are not counted. The record cap also bounds the index, which every write
@@ -658,7 +661,7 @@ manifest.
 
 `PROTECTED_EVALUATORS` in `constants/limits.ts` is empty, so every
 `qualified` receipt is refused. It stays empty until a protected evaluator
-and TCH-13's hashed policy exist. A refused receipt is not saved: the run
+exists. A refused receipt is not saved: the run
 returns the error, and the experiment keeps the state the run left it in,
 with no receipt.
 
@@ -667,7 +670,8 @@ with no receipt.
 - The hash shows a receipt is intact, not who made it. Anyone with the
   domain can seal one, so a receipt resealed with changed counts, or with an
   outcome other than `qualified`, is accepted when it comes through the
-  configured evaluator's gateway. It can't qualify anything.
+  configured evaluator's gateway. It can't qualify anything: the review
+  compares it with its scores.
 - Nothing authenticates a receipt. A signature from the protected evaluator,
   or something like it, is part of the missing receipt contract.
 - Refused receipts are not quarantined. The boundary table above asks for
@@ -676,8 +680,8 @@ with no receipt.
 - The store's `put` still accepts a `qualified` receipt handed to it
   directly. It reads the record with `parseRecord`, which knows nothing of
   origins and only checks that a qualified receipt isn't synthetic and has
-  `critical: held`. The activation gates in TCH-13 and TCH-14 must check the
-  receipt again.
+  `critical: held`. TCH-13's review checks the receipt again, and
+  TCH-14's approval must call that review.
 
 ### The BrewMark archive
 
@@ -918,6 +922,120 @@ miss leaves the incident `major`, and a `minor` retry makes it `minor`.
 - `runFixture` still drafts its lesson without a diagnosis; TCH-10's
   candidate builder connects them.
 
+## Evaluation and qualification (TCH-13)
+
+A comparison counts only when Tea-ch can work its verdict out again. The
+experiment pins a policy before it runs, the evaluator sends a receipt and
+the scored rows behind it, and the review judges the rows itself. Nothing
+in main calls this yet; TCH-14's approval and TCH-16's desktop API will.
+
+```mermaid
+flowchart TB
+  lock["The rules are locked and the experiment names them"] --> run["Both profiles do the same tasks"]
+  run --> send["The evaluator sends its totals and the scored rows"]
+  send --> check["Tea-ch checks that every record is intact and belongs to this run"]
+  check -->|"one doesn't"| refuse["The comparison is refused"]
+  check --> judge["Tea-ch judges the rows by the locked rules"]
+  judge --> list["It lists the verdict and everything that blocks approval"]
+  list -->|"nothing blocks it"| person["A person may approve it"]
+```
+
+### The policy
+
+A `policy` record holds the rules. Its content hash is what an experiment
+pins as `evaluator.policy`, so it is part of the manifest and can't change
+after the run. Shares are from 0 to 1.
+
+| Field | Meaning | Loosest value that can qualify |
+| --- | --- | --- |
+| `method` | How the interval is worked out: `paired-template-bootstrap-95/1`, 10,000 draws | That one |
+| `target` | The families the lesson is for, sorted, one to 64 | Any |
+| `minTemplates` | Templates of the target families with a valid pair | 20 |
+| `minGain` | What the interval's lower end must be above | 0.10 |
+| `maxFamilyLoss` | How much of its pass rate any one family may lose | 0.05 |
+| `maxInvalid` | Share of pairs that may have no valid score | 0.05 |
+| `seed` | The draw's seed, so anyone gets the same interval | Any |
+
+The last column is `POLICY_FLOOR` in `constants/qualification.ts`. A looser
+policy still gives a verdict, for exploring, but blocks approval. Rohan set
+the declared target, the template as the group, and the values for
+`minTemplates`, `minGain` and `maxFamilyLoss` on 2026-12-29. **`maxInvalid`
+is proposed, not decided.**
+
+- **A target is declared** because most lessons help one kind of task.
+  Resampled over every family, such a lesson could never show a gain.
+- **A template is the group**, not a task or a family. Tasks of one template
+  pass or fail together, so more of them are not more evidence.
+
+### The scores
+
+A `scores` record belongs to one receipt, by hash. Each row is one task:
+its `task`, `family` and `template`, whether it is `critical`, and for each
+profile `pass`, `ms` and `outputTokens`. A `null` pass is no valid score; a
+`null` cost wasn't measured. The three names are ids (lowercase letters,
+digits and dashes) and extra keys are refused, so a row has no room for a
+protected prompt or answer. `keepScores` saves a sheet only when it matches
+the stored experiment and receipt.
+
+### The verdict
+
+`judge` in `services/qualify.ts` returns the first line that applies, with
+its reason, the pair counts, the gain, its interval and the template count.
+
+| Order | When | Outcome | Reason |
+| --- | --- | --- | --- |
+| 1 | The evaluator says protected answers leaked or the split was reused | `contaminated` | `contaminated` |
+| 2 | The candidate broke a critical task | `regressed` | `critical-lost` |
+| 3 | No target family has a valid pair | `invalid` | `no-valid-target-pair` |
+| 4 | Fewer passes, overall or on the target | `regressed` | `fewer-passes` |
+| 5 | A family lost more than `maxFamilyLoss` | `regressed` | `family-lost` |
+| 6 | More invalid pairs than `maxInvalid` | `inconclusive` | `too-many-invalid` |
+| 7 | Every valid pair tied | `unchanged` | none |
+| 8 | A critical task has no score, or no task was critical | `inconclusive` | `critical-not-scored` |
+| 9 | A family has no valid pair, or none outside the target was run | `inconclusive` | `family-not-scored` |
+| 10 | Fewer templates than `minTemplates` | `inconclusive` | `too-few-templates` |
+| 11 | The interval's lower end isn't above `minGain` | `inconclusive` | `gain-not-shown` |
+| 12 | None of these | `qualified` | none |
+
+Lines 8 and 9 mean that harm nobody measured is never read as no harm.
+
+### The review
+
+`reviewComparison` in `services/review.ts` reads the untrusted records
+again, and `reviewExperimentUseCase` does it from the store. Both change
+nothing. A record that is altered, belongs to another run or isn't the one
+the experiment pinned is an error, and so is a candidate that isn't the
+baseline plus one eligible lesson on the same model and prompt. Otherwise
+the review lists every blocker, not only the first:
+
+| Blocker | When |
+| --- | --- |
+| `synthetic` | Any of the records is synthetic. |
+| `not-finished` | The run was cancelled, interrupted or never ended. |
+| `evaluator-not-protected` | The evaluator isn't in `PROTECTED_EVALUATORS`. |
+| `model-unknown`, `seed-unknown` | The model's digest, runtime or quantization, or the seed, is `null`. |
+| `no-policy`, `no-scores` | An exploratory run: there is nothing to judge by, or nothing to judge. |
+| `policy-too-loose` | A threshold is looser than `POLICY_FLOOR`. |
+| `too-many-calls`, `over-budget` | The rows need more calls, time or tokens than the manifest's budget. |
+| `cost-unknown` | A scored call has no time or token count, so its caps can't be checked. |
+| `receipt-disagrees` | The receipt's totals, critical state or outcome aren't what the rows show. Saying `inconclusive` where the rows qualify is allowed. |
+| `not-qualified` | The verdict or the receipt isn't `qualified`. |
+
+An empty list means a person may approve it. `outcome` is what the
+comparison may claim, and is `qualified` only when the list is empty. The
+review also gives the counts and gain of every family and template, and
+each profile's total time and tokens.
+
+### What still blocks every comparison
+
+- `PROTECTED_EVALUATORS` is empty, so nothing can qualify.
+- An experiment may make 14 calls, which is seven pairs. Twenty templates
+  need at least 40, so `BUDGET_CAPS` has to grow for a qualification run.
+- The review trusts the evaluator on contamination. Tea-ch can't see a
+  leaked answer, and it doesn't check whether a split was used before.
+- Nothing authenticates the rows. Someone who can write to the store can
+  seal a new receipt and matching rows; only a signature would show it.
+
 ## First pilot and reviewer rubric
 
 The development fixture is synthetic and text-only. Its invented items are
@@ -1034,14 +1152,13 @@ coverage blocks a favorable decision; a confirmed critical regression still
 rejects the candidate even when other attempts are invalid. Synthetic
 results always carry the synthetic label and remain ineligible.
 
-Before any future qualification, TCH-13 must freeze minimum independent
-families and valid pairs, allowed invalid fraction, minimum worthwhile gain,
-critical zero-regression assertions and latency/resource caps in a reviewed,
-hashed policy. Require the lower bound of a 95% paired interval resampled by
-family to exceed that gain, with no critical regressions and all caps met.
-Insufficient families make the result inconclusive. Until that policy and a
-protected evaluator exist, qualification is disabled. No thresholds may be
-chosen after seeing candidate results.
+TCH-13 fixes how a qualification is judged: a hashed policy, pinned before
+the run, and the lower end of a 95% paired interval, resampled by template,
+above the policy's minimum gain, with no critical regression and every cap
+met. See [Evaluation and qualification
+(TCH-13)](#evaluation-and-qualification-tch-13). Until a protected evaluator
+exists, qualification is disabled. No thresholds may be chosen after seeing
+candidate results.
 
 ## Activation, recovery and native release
 
@@ -1102,6 +1219,10 @@ cancel keeps its receipt and never resumes without user action.
   must show that missing context and an invalid run diagnose differently,
   retries don't add incidents, and an unknown cause routes to a
   verification request.
+- TCH-13 judges a comparison from its rows under the policy it pinned. It
+  must show that a critical regression, tampering, contamination and too few
+  templates each block it with a reason, and that a comparison sound in
+  every other way is still blocked while no evaluator is protected.
 - The real engine gate requires scoped persistence, explicit evidence
   import, bounded runtime, independent evaluation and approval/rollback.
 - V1 requires a reproducible real comparison and native checks for each

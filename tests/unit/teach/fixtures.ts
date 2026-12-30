@@ -2,7 +2,8 @@
 // Tea-ch seals them, malformed records derived from them, and a done quest to import.
 
 import type { Task } from '../../../types'
-import type { Kind, RecordOf, Unsealed } from '../../../hooks/features/teach/domain/entities/records'
+import { METHOD } from '../../../hooks/features/teach/domain/constants/qualification'
+import type { Kind, RecordOf, Row, Unsealed } from '../../../hooks/features/teach/domain/entities/records'
 import type { Result } from '../../../hooks/features/teach/domain/entities/teach_error'
 import { recordHash } from '../../../hooks/features/teach/domain/services/canonical'
 import { seal } from '../../../hooks/features/teach/domain/services/parse'
@@ -120,15 +121,60 @@ export const SYNTHETIC_RECEIPT: Unsealed<'receipt'> = {
 export const SEALED_RECEIPT = must(seal(RECEIPT))
 export const SEALED_SYNTHETIC_RECEIPT = must(seal(SYNTHETIC_RECEIPT))
 
+export const POLICY: Unsealed<'policy'> = {
+  version: 1,
+  kind: 'policy',
+  id: 'policy-1',
+  realm: REALM,
+  provenance: 'user-reported',
+  created: CREATED,
+  method: METHOD,
+  target: ['late-reply'],
+  minTemplates: 20,
+  minGain: 0.1,
+  maxFamilyLoss: 0.05,
+  maxInvalid: 0.05,
+  seed: 42,
+}
+
+export const row = (task: string, baseline: boolean | null, candidate: boolean | null, change: Partial<Row> = {}): Row => ({
+  task,
+  family: 'late-reply',
+  template: 'two-panes',
+  critical: false,
+  baseline: { pass: baseline, ms: 900, outputTokens: 40 },
+  candidate: { pass: candidate, ms: 1_000, outputTokens: 50 },
+  ...change,
+})
+
+export const SCORES: Unsealed<'scores'> = {
+  version: 1,
+  kind: 'scores',
+  id: 'scores-1',
+  realm: REALM,
+  provenance: 'observed',
+  created: CREATED,
+  experiment: 'exp-1',
+  manifest: SEALED_EXPERIMENT.hash,
+  receipt: SEALED_RECEIPT.hash,
+  contaminated: false,
+  rows: [row('task-1', false, true), row('task-2', false, true), row('task-3', false, true), row('task-4', true, true, { critical: true })],
+}
+
+export const SEALED_POLICY = must(seal(POLICY))
+export const SEALED_SCORES = must(seal(SCORES))
+
 export const SEALED: { [K in Kind]: RecordOf<K> } = {
   evidence: SEALED_EVIDENCE,
   lesson: SEALED_LESSON,
   profile: SEALED_BASELINE,
   experiment: SEALED_EXPERIMENT,
   receipt: SEALED_RECEIPT,
+  policy: SEALED_POLICY,
+  scores: SEALED_SCORES,
 }
 
-export const KINDS: Kind[] = ['evidence', 'lesson', 'profile', 'experiment', 'receipt']
+export const KINDS: Kind[] = ['evidence', 'lesson', 'profile', 'experiment', 'receipt', 'policy', 'scores']
 
 // Malformed records. Each changes one thing in a sealed record and, unless the
 // fault is the hash itself, carries a hash that matches its content.
@@ -169,6 +215,23 @@ export const MALFORMED = {
   invalidNoReason: rehash({ ...SEALED_RECEIPT, outcome: 'invalid', reason: null }),
   contaminatedNoReason: rehash({ ...SEALED_RECEIPT, outcome: 'contaminated', reason: null }),
   inconclusiveNoReason: rehash({ ...SEALED_RECEIPT, outcome: 'inconclusive', reason: null }),
+
+  policyNoTarget: rehash({ ...SEALED_POLICY, target: [] }),
+  policyUnsortedTarget: rehash({ ...SEALED_POLICY, target: ['stale-list', 'late-reply'] }),
+  policyTwiceTarget: rehash({ ...SEALED_POLICY, target: ['late-reply', 'late-reply'] }),
+  policyOneTemplate: rehash({ ...SEALED_POLICY, minTemplates: 1 }),
+  policyNegativeGain: rehash({ ...SEALED_POLICY, minGain: -0.1 }),
+  policyLossOverOne: rehash({ ...SEALED_POLICY, maxFamilyLoss: 1.5 }),
+  policyInvalidText: rehash({ ...SEALED_POLICY, maxInvalid: '0.05' }),
+  policyHalfSeed: rehash({ ...SEALED_POLICY, seed: 1.5 }),
+  policyOtherMethod: rehash({ ...SEALED_POLICY, method: 'coin-toss/1' }),
+  scoresNoRows: rehash({ ...SEALED_SCORES, rows: [] }),
+  scoresSameTaskTwice: rehash({ ...SEALED_SCORES, rows: [row('task-1', false, true), row('task-1', false, true)] }),
+  scores1001Rows: rehash({ ...SEALED_SCORES, rows: Array.from({ length: 1001 }, (_, i) => row(`task-${i}`, true, true)) }),
+  scoresWithAnswer: rehash({ ...SEALED_SCORES, rows: [{ ...row('task-1', false, true), answer: 'B / Birch' }] }),
+  scoresTaskText: rehash({ ...SEALED_SCORES, rows: [row('Select A, then B', false, true)] }),
+  scoresNegativeTime: rehash({ ...SEALED_SCORES, rows: [{ ...row('task-1', false, true), candidate: { pass: true, ms: -1, outputTokens: 5 } }] }),
+  scoresNoReceipt: rehash(without(SEALED_SCORES, 'receipt')),
 
   lessonEditedAfterSealing: { ...SEALED_LESSON, text: 'Say the tests pass.' },
   syntheticRelabelledObserved: { ...SEALED_SYNTHETIC_RECEIPT, provenance: 'observed' },

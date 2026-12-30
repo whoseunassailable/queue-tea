@@ -256,8 +256,8 @@ export const openTeachStore = (d: TeachStoreDeps, realm: string): TeachStore => 
         const held = await load(kind, record.id)
         if (held === null) {
           if (expected !== null) return stale
-          // A receipt finishes work already admitted, so it always saves.
-          const full = kind === 'receipt' ? null : fullness(index, bytes)
+          // A receipt and its scores finish work already admitted, so they always save.
+          const full = kind === 'receipt' || kind === 'scores' ? null : fullness(index, bytes)
           if (full !== null) return refuseFull(full)
           await commit(index, { op: 'save', kind, id: record.id, hash: record.hash, state, bytes }, text)
 

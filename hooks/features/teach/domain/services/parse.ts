@@ -20,6 +20,7 @@ import {
   type Unsealed,
 } from '../entities/records'
 import { fail, type Result } from '../entities/teach_error'
+import { METHOD } from '../constants/qualification'
 import { recordHash } from './canonical'
 import { utf8 } from './sha256'
 
@@ -57,6 +58,20 @@ const name = text(BYTES.name)
 const id = like(ID_PATTERN)
 const hash = like(HASH_PATTERN)
 const pairs = whole(0, MAX_PAIRS)
+const flag = oneOf(true, false)
+const share: Check = v => typeof v === 'number' && v >= 0 && v <= 1
+const count = whole(0, Number.MAX_SAFE_INTEGER)
+const side: Spec = { pass: maybe(flag), ms: maybe(count), outputTokens: maybe(count) }
+const ROW: Spec = { task: id, family: id, template: id, critical: flag, baseline: side, candidate: side }
+
+// Sorted with no repeats, so one set of names has one spelling and one hash.
+const sorted: Check = v => Array.isArray(v) && v.every((x, i) => i === 0 || v[i - 1] < x)
+const rows: Check = v =>
+  Array.isArray(v) &&
+  v.length >= 1 &&
+  v.length <= MAX_PAIRS &&
+  v.every(r => isObject(r) && badField(r, ROW) === null) &&
+  new Set(v.map(r => r.task)).size === v.length
 
 // version, kind and realm are checked first, each with its own error.
 const ENVELOPE: Spec = {
@@ -106,6 +121,16 @@ const FIELDS: Record<Kind, Spec> = {
     pairs: { improved: pairs, regressed: pairs, tied: pairs, invalid: pairs },
     critical: oneOf('held', 'regressed', 'unknown'),
   },
+  policy: {
+    method: oneOf(METHOD),
+    target: v => list(id, 1)(v) && sorted(v),
+    minTemplates: whole(2, MAX_PAIRS),
+    minGain: share,
+    maxFamilyLoss: share,
+    maxInvalid: share,
+    seed: whole(0, 0xffff_ffff),
+  },
+  scores: { experiment: id, manifest: hash, receipt: hash, contaminated: flag, rows },
 }
 
 // The first missing, malformed or unexpected field, as a dotted path.

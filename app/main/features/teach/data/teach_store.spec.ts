@@ -16,6 +16,7 @@ import { previewImport, type Selection } from '../../../../../hooks/features/tea
 import { transition } from '../../../../../hooks/features/teach/domain/services/transitions'
 import { checkRunLessons } from '../../../../../hooks/features/teach/domain/services/candidate'
 import { importEvidenceUseCase } from '../../../../../hooks/features/teach/domain/usecases/import_evidence'
+import { keepScores, reviewExperimentUseCase } from '../../../../../hooks/features/teach/domain/usecases/review_experiment'
 import {
   BASELINE,
   CANDIDATE,
@@ -34,8 +35,11 @@ import {
   SEALED_EVIDENCE,
   SEALED_EXPERIMENT,
   SEALED_LESSON,
+  SEALED_POLICY,
   SEALED_RECEIPT,
+  SEALED_SCORES,
 } from '../../../../../tests/unit/teach/fixtures'
+import { comparison, idsOf } from '../../../../../tests/unit/teach/comparison'
 import { createLogger } from '../../../core/logger'
 import { nodeHost } from '../../../core/node_host'
 import { teachFolder } from '../domain/constants'
@@ -624,6 +628,7 @@ describe('the storage bounds', () => {
     ['lesson', DRAFT],
     ['profile', SEALED_BASELINE],
     ['experiment', SEALED_EXPERIMENT],
+    ['policy', SEALED_POLICY],
   ] as const)('refuses a new %s at the record cap', async (_kind, record) => {
     await craft({ count: STORAGE.realmRecords, bytes: 0 })
     expect(await save(open(), record).catch((err: Error) => err.message)).toContain('storage_full')
@@ -633,14 +638,53 @@ describe('the storage bounds', () => {
   it.each([
     ['records', { count: STORAGE.realmRecords, bytes: 0 }],
     ['bytes', { count: 1, bytes: STORAGE.realmBytes }],
-  ] as const)('still saves a lesson move and a receipt when full by %s', async (_limit, filler) => {
+  ] as const)('still saves a lesson move, a receipt and its scores when full by %s', async (_limit, filler) => {
     await save(open(), DRAFT)
     const index = await indexOnDisk()
     await craft(filler, index.records, index.next)
     expect(await open().learning.put(REVIEWED, 'draft')).toEqual({ ok: true, value: REVIEWED })
     expect(await open().learning.put(SEALED_RECEIPT, null)).toEqual({ ok: true, value: SEALED_RECEIPT })
+    expect(await open().learning.put(SEALED_SCORES, null)).toEqual({ ok: true, value: SEALED_SCORES })
     expect(await open().learning.get(REALM, 'lesson', DRAFT.id)).toEqual({ ok: true, value: REVIEWED })
     expect(await open().learning.put(must(seal<'lesson'>({ ...LESSON, id: 'lesson-2' })), null)).toMatchObject({ ok: false, error: { code: 'storage_full' } })
+  })
+})
+
+describe('reviewing a stored comparison', () => {
+  const parts = comparison()
+  const ids = idsOf(parts)
+  const fill = async () => {
+    for (const record of [parts.policy, parts.experiment, parts.baseline, parts.candidate, ...parts.lessons, parts.receipt]) await save(open(), record)
+    must(await keepScores(open().learning, REALM, ids, parts.scores))
+  }
+
+  it('gives the verdict and its blockers from a reopened store, writing nothing', async () => {
+    await fill()
+    const before = await audit()
+    const review = must(await reviewExperimentUseCase(open().learning, REALM, ids))
+    expect(review.verdict).toMatchObject({ outcome: 'qualified', templates: 20 })
+    expect(review.blockers).toEqual(['evaluator-not-protected', 'too-many-calls'])
+    expect(await audit()).toEqual(before)
+  })
+
+  it.each([
+    ['policy', 'policy', parts.policy.id, '"minTemplates":20', '"minTemplates":2'],
+    ['scores', 'scores', parts.scores.id, '"pass":false', '"pass":true'],
+    ['receipt', 'receipt', parts.receipt.id, '"regressed":0', '"regressed":1'],
+  ] as const)('refuses it once the %s file was edited on disk', async (_name, kind, id, from, to) => {
+    await fill()
+    const text = await readFile(fileOf(kind, id), 'utf8')
+    expect(text).toContain(from)
+    await writeFile(fileOf(kind, id), text.replace(from, to))
+    expect(await reviewExperimentUseCase(open().learning, REALM, ids)).toMatchObject({ ok: false, error: { code: 'hash_mismatch' } })
+  })
+
+  it('never replaces a policy or the scores, whatever the new ones say', async () => {
+    await fill()
+    const policy = must(seal<'policy'>({ ...parts.policy, minTemplates: 30 }))
+    const scores = must(seal<'scores'>({ ...parts.scores, contaminated: true }))
+    expect(await open().learning.put(policy, null)).toMatchObject({ ok: false, error: { code: 'stale' } })
+    expect(await keepScores(open().learning, REALM, ids, scores)).toMatchObject({ ok: false, error: { code: 'stale' } })
   })
 })
 

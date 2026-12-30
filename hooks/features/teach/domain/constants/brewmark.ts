@@ -3,7 +3,7 @@
 
 // The results files Tea-ch reads, by the SHA-256 of their bytes, with the
 // source each one's evidence names. Any other file is an unknown version.
-// shortcut: one pin per reviewed file; replace with a protected evaluator's versioned receipts (TCH-13).
+// shortcut: one pin per reviewed file; replace with a protected evaluator's versioned receipts.
 export const BREWMARK_RESULTS: Readonly<Record<string, string>> = {
   'sha256:dfa9f4ff05092ac7e421525c00070fed05a793a673e5a8e2a92fbc9f4dc1e3ab':
     'BrewMark 0.1, protocol brewmark-v1, BrewMark-v0.1.zip sha256:cf91d8ffc1efb79d966e110ba9e61976c3c8b17d6978dc6bc6eecbce38ffeb60',

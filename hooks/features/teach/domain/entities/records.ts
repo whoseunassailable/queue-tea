@@ -6,7 +6,7 @@ export const LESSON_STATES = ['draft', 'reviewed', 'eligible', 'rejected', 'supe
 export const EXPERIMENT_STATES = ['pinned', 'running', 'finished', 'cancelled', 'interrupted'] as const
 export const OUTCOMES = ['qualified', 'regressed', 'unchanged', 'inconclusive', 'invalid', 'contaminated'] as const
 
-export type Kind = 'evidence' | 'lesson' | 'profile' | 'experiment' | 'receipt'
+export type Kind = 'evidence' | 'lesson' | 'profile' | 'experiment' | 'receipt' | 'policy' | 'scores'
 export type Hash = `sha256:${string}`
 export type Provenance = (typeof PROVENANCES)[number]
 
@@ -24,7 +24,7 @@ export type LessonState = (typeof LESSON_STATES)[number]
 export type ExperimentState = (typeof EXPERIMENT_STATES)[number]
 export type Outcome = (typeof OUTCOMES)[number]
 
-// What ran. null is an explicitly unknown pin, which TCH-13 keeps from qualifying.
+// What ran. null is an explicitly unknown pin, which services/review.ts keeps from qualifying.
 export type ModelPin = { name: string; digest: string | null; runtime: string | null; quantization: string | null }
 
 export type Budget = {
@@ -80,12 +80,38 @@ export type Receipt = Envelope<'receipt'> & {
   critical: 'held' | 'regressed' | 'unknown'
 }
 
+// What a comparison is judged by, locked before any result is seen: an
+// experiment pins this record's hash as evaluator.policy. Shares are from 0 to 1.
+export type Policy = Envelope<'policy'> & {
+  method: string
+  // The families the lesson is for, sorted. The gain is measured on these; every other family only has to hold.
+  target: string[]
+  // How many templates of the target families need a valid pair.
+  minTemplates: number
+  minGain: number
+  // How much of any one family's pass rate may be lost.
+  maxFamilyLoss: number
+  maxInvalid: number
+  seed: number
+}
+
+// One profile's try at a task. A null pass is no valid score; a null cost wasn't measured.
+export type Side = { pass: boolean | null; ms: number | null; outputTokens: number | null }
+
+// One task under both profiles. The names are opaque ids: a task's text and answer stay with the evaluator.
+export type Row = { task: string; family: string; template: string; critical: boolean; baseline: Side; candidate: Side }
+
+// The rows a receipt's totals come from. receipt is that receipt's hash.
+export type Scores = Envelope<'scores'> & { experiment: string; manifest: Hash; receipt: Hash; contaminated: boolean; rows: Row[] }
+
 export type RecordOf<K extends Kind> = {
   evidence: Evidence
   lesson: Lesson
   profile: Profile
   experiment: Experiment
   receipt: Receipt
+  policy: Policy
+  scores: Scores
 }[K]
 
 export type TeachRecord = RecordOf<Kind>

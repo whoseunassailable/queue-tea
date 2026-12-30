@@ -35,7 +35,7 @@ These slash commands are registered in Claude Code. Codex uses the equivalent `$
 
 ## Helpers
 
-Six subagents come with Queue-tea, each with a job, the skills for it and a logo of its own: a cup-bot in its colour, with its symbol rising where the steam would be. Ask for one by name ("have Commit Chai-n write the commits") or @-mention it. In the workspace app's Guild Hall you can also type an order on a helper's card and watch it work ([app/README.md](app/README.md)); Tea-cide's card opens its audit workspace instead.
+Six subagents come with Queue-tea, each with a job, the skills for it and a logo of its own: a piece of tea-ware with a face, arms, legs and an outfit from its job, such as Tea-DD's flask in a lab coat. Ask for one by name ("have Commit Chai-n write the commits") or @-mention it. In the workspace app's Guild Hall you can also type an order on a helper's card and watch it work ([app/README.md](app/README.md)); Tea-cide's card opens its audit workspace instead.
 
 | | Helper | Its job | Skills it starts with |
 | --- | --- | --- | --- |

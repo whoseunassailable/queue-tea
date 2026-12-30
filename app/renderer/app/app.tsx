@@ -8,6 +8,7 @@ import type { Route } from '../config/routing/routes'
 import { DETAIL_IS_PAGE_BELOW, PET_MS, SKY_CHECK_MS, TOP_BAR_COMPACT_BELOW } from '../core/constants/constants'
 import { skyOf } from '../core/domain/sky_time'
 import { Sky } from '../core/widgets/art'
+import { CalmContext } from '../core/widgets/calm'
 import { Empty, Failed, Loading } from '../core/widgets/states'
 import { Toasts } from '../core/widgets/toasts'
 import { useWindowKeys } from '../core/widgets/window_keys'
@@ -552,7 +553,9 @@ export const App = ({ workspace, engine }: { workspace: Workspace; engine: Engin
             {state.note}
           </p>
         )}
-        <Content state={state} workspace={workspace} engine={engine} route={route} edits={edits} flows={flows} actionsFor={actionsFor} sheet={sheet} isPaletteOpen={isPaletteOpen} onSheet={setSheet} onCopy={text => void flows.copy(text)} onPet={() => setPetted(true)} realms={realms} onOpenFolder={() => void openFolder()} onConnect={setConnecting} />
+        <CalmContext.Provider value={state.settings.isCalm}>
+          <Content state={state} workspace={workspace} engine={engine} route={route} edits={edits} flows={flows} actionsFor={actionsFor} sheet={sheet} isPaletteOpen={isPaletteOpen} onSheet={setSheet} onCopy={text => void flows.copy(text)} onPet={() => setPetted(true)} realms={realms} onOpenFolder={() => void openFolder()} onConnect={setConnecting} />
+        </CalmContext.Provider>
       </div>
       {/* After the panels, so a button scrolled up behind it can't take its drag
           away, and before the dialogs, which stay pressable over it. */}

@@ -17,7 +17,7 @@ const filesUnder = (folder: string, ending: string): string[] =>
   })
 
 const sheets = filesUnder(RENDERER, '.css').map(path => ({ name: relative(RENDERER, path), text: readFileSync(path, 'utf8') }))
-const components = filesUnder(RENDERER, '.tsx').map(path => readFileSync(path, 'utf8'))
+const components = [...filesUnder(RENDERER, '.tsx'), ...filesUnder(RENDERER, '.ts')].filter(path => !/\.spec\.tsx?$/.test(path)).map(path => readFileSync(path, 'utf8'))
 const tokens = readFileSync(join(__dirname, 'tokens.css'), 'utf8')
 
 const defined = new Set(sheets.flatMap(sheet => [...sheet.text.matchAll(/(--[\w-]+)\s*:/g)].map(match => match[1]!)))
@@ -30,6 +30,21 @@ describe('the design tokens', () => {
     const missing = uses.filter(use => !defined.has(use.name) && !setInline.has(use.name)).map(use => `${use.sheet}: ${use.name}`)
 
     expect([...new Set(missing)]).toEqual([])
+  })
+
+  it('defines every custom property a drawing paints with', () => {
+    const painted = components.flatMap(text => [...text.matchAll(/var\((--[\w-]+)/g)].map(match => match[1]!))
+
+    expect(painted.filter(name => !defined.has(name) && !setInline.has(name))).toEqual([])
+  })
+
+  it('keeps no movement that nothing uses', () => {
+    const styles = sheets.map(sheet => sheet.text.replace(/\/\*[\s\S]*?\*\//g, '')).join('\n')
+    const named = [...styles.matchAll(/@keyframes\s+([\w-]+)/g)].map(match => match[1]!)
+    const played = new Set([...styles.matchAll(/animation(?:-name)?\s*:([^;}]*)/g)].flatMap(match => match[1]!.split(/[\s,]+/)))
+
+    expect(named.length).toBeGreaterThan(0)
+    expect(named.filter(name => !played.has(name))).toEqual([])
   })
 
   it("never hides a token behind a colour of its own, which wouldn't follow the sky", () => {

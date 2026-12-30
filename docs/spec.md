@@ -433,7 +433,23 @@ None of this covers a task on Codex, which runs without the mod: no guard, no me
 
 Subagents that come with the plugin, in `agents/`, one file each. Claude hands one a piece of a task when Rohan names it or the work matches its description; Rohan can also @-mention it, or give it an order in the workspace app's Guild Hall, which runs Claude Code in the background as that helper ([The Guild Hall's helpers](workspace-app.md#the-guild-halls-helpers)). Tea-cide's card takes no order: it opens Tea-cide's audit workspace. Each starts with skills from other plugins or from Queue-tea's own `skills/` (the `skills` field), loaded in full when it is spawned as a subagent; a skill that isn't installed is left out. They are subagents, so the [git guard](#the-git-guard) refuses their commits and pushes too.
 
-Each has a logo in `.claude-plugin/helpers/<name>.svg`, drawn alike so they read as one family with the Queue-tea cup: a dark tile with a faint grid and a neon edge, and a cup-bot with a glowing visor in the helper's colour, its symbol rising where the steam would be. Commit Chai-n is a cyan cutting-chai glass under a git graph; Mocha Mockup a green mug projecting a wireframe screen; Chai-pter an amber cup under an open book; Tea-DD a violet teacup on its saucer under a red-to-green test loop and a tick; Tea-Concile a rose cup under two pixel strands that join into one; Tea-cide a cup-bot under a lens weighing two choices, edged in amber fading to sky blue. The colours match each agent's `color`.
+Each is a piece of tea-ware with a face, arms, legs and an outfit from its job, so they read as one family with the Queue-tea cup:
+
+| Helper | Drawn as |
+| --- | --- |
+| Commit Chai-n | a sturdy mug with a chain-link handle, in overalls and boots, holding a commit tag on a chain |
+| Mocha Mockup | a latte bowl with foam for hair, in a beret, a splashed apron and clogs, holding a pencil |
+| Chai-pter | a chai glass in a knitted cardigan, round glasses and slippers, with a book and a pen |
+| Tea-DD | a flask that flares like a lab coat, in goggles and sneakers, holding a test tube |
+| Tea-Concile | a two-handled cup with two ribbons tied into a heart, in one light shoe and one dark |
+| Tea-cide | an espresso cup in a saucer for a boater hat, a monocle and a waistcoat, with a spoon for a cane |
+| Tea-ch | a lidded cup in a graduation cap, a gown, a shirt and tie and loafers, with a star pointer |
+
+The app draws them live, and shows what each is doing with its pose and face ([the Guild Hall's design](workspace-app-design.md#413-guild-hall-formerly-the-tea-room)). The first six also have a logo, `.claude-plugin/helpers/<name>.svg`: the same drawing without arms or tool, for the quest chips at 20 px and the README at 72 px. Tea-ch has none. The logos are exported from the app's drawing, and a test fails when one no longer matches it. After changing a drawing, export them again from `app/`:
+
+```sh
+npx vitest run renderer/features/guild/presentation/widgets/tea_ware/logo.spec.tsx -u
+```
 
 - **Commit Chai-n** (`queue-tea:commit-chai-n`): reads the state of the branch; names branches by the [Branch](#starting-a-task) rules, never renaming one that exists; splits work into atomic commits and writes their messages; drafts pull requests to a file; checks a merge before it happens. A merge's conflicts go to Tea-Concile. Every command that commits, pushes, merges or pulls goes to Rohan as a line to paste into a terminal, with no leading `!`. It opens a pull request (`gh pr create`) only when asked to in that request, after Rohan pushed.
 - **Mocha Mockup** (`queue-tea:mocha-mockup`): the design stage. The goal and the limits (sizes, old records, the project's rules), two or three options with their trade-offs and a recommendation, mockups at the real size with every state and the keys, interfaces and data flow, acceptance criteria, and open questions each with a suggested answer. It writes no production code.

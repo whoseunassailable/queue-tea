@@ -27,7 +27,7 @@ way Tea-cide's card opens Tea-cide's workspace.
 
 ### Tea-ch's card in the Guild Hall
 
-The card follows the other six: the bot (holding a mortarboard), the name, the
+The card follows the other six: Tea-ch as a lidded cup (in a graduation cap), the name, the
 role chip **Learning**, the state chip, the speech bubble, the summary and the
 link. Its bubble says the most useful thing in the realm, first match wins:
 
@@ -371,11 +371,11 @@ dialog is open, except Esc.
   row in the list, or to the empty state's **Import evidence…** when none is
   left.
 - A realm switch puts focus on the screen's title.
-- With reduced motion or Calm mode the progress bar and the bot stay still;
+- With reduced motion or Calm mode the progress bar and Tea-ch stay still;
   the words carry the state.
 
 ## 6. Out of scope here
 
 The engine calls are TCH-16's; the build, its tests and its screenshots are
 TCH-17's. Retrieval of lessons, workflow lessons, scheduled capture and an
-animated Academy are after V1. Tea-ch's bot drawing is left to the build.
+animated Academy are after V1.

@@ -322,6 +322,77 @@ test('the Guild Hall shows the six helpers and Tea-ch with their logos', async (
   }
 })
 
+// What a helper draws, by its own shapes: the drawing may reach past its box,
+// so the box alone can't say. Shapes cut to the cup are left out, being inside it.
+const covered = () => page.locator('.member').evaluateAll(cards =>
+  cards.flatMap(card => {
+    const shapes = [...card.querySelectorAll('svg.bot :is(path, ellipse, circle, rect)')].filter(shape => shape.closest('defs, [clip-path]') === null).map(shape => shape.getBoundingClientRect())
+    const words = [...card.querySelectorAll('.m-name, .m-class, .m-state, .bubble, button, input, textarea')]
+
+    return words.filter(word => {
+      const box = word.getBoundingClientRect()
+
+      return shapes.some(shape => shape.width > 0 && shape.left < box.right - 1 && shape.right > box.left + 1 && shape.top < box.bottom - 1 && shape.bottom > box.top + 1)
+    }).map(word => `${card.querySelector('.m-name')?.textContent}: ${word.className}`)
+  }))
+
+for (const width of [1440, 900]) {
+  test(`no helper covers its name, state, speech or buttons at ${width} px, and all of them move`, async () => {
+    await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 900), width)
+    await page.evaluate(() => { window.location.hash = '#/guild' })
+    await expect(page.locator('.member svg.bot')).toHaveCount(7)
+
+    expect(await covered()).toEqual([])
+    const first = page.locator('.member svg.bot').first()
+    const before = await first.locator('[data-part="body"]').getAttribute('transform')
+    await expect.poll(() => first.locator('[data-part="body"]').getAttribute('transform')).not.toBe(before)
+    expect(await covered()).toEqual([])
+    await shot(`guild-${width}`)
+  })
+}
+
+// The pointer sweeps the window for most of a second, and this says which
+// helpers drew anything differently meanwhile.
+const movedUnderPointer = async () => {
+  const drawn = () => page.locator('svg.bot').evaluateAll(bots => bots.map(bot => bot.innerHTML))
+  const before = await drawn()
+  const moved = new Set<number>()
+  for (let step = 0; step < 10; step++) {
+    await page.mouse.move(200 + step * 70, 700 - step * 60)
+    await page.waitForTimeout(80)
+    for (const [i, now] of (await drawn()).entries()) if (now !== before[i]) moved.add(i)
+  }
+
+  return moved.size
+}
+
+test("Calm mode stills every helper, and Tea-cide's on its own page, until it is turned off", async () => {
+  const toggle = async (isOn: boolean) => {
+    await page.evaluate(() => { window.location.hash = '#/settings' })
+    await page.getByRole('switch', { name: 'Calm mode' }).click()
+    await expect(page.locator('[data-testid="root"]')).toHaveClass(isOn ? /calm/ : /^(?!.*calm)/)
+  }
+  const at = async (route: string, helpers: number) => {
+    await page.evaluate(to => { window.location.hash = to }, route)
+    await expect(page.locator('svg.bot')).toHaveCount(helpers)
+
+    return movedUnderPointer()
+  }
+
+  // Up to 1100 px Tea-cide's page shows one pane at a time, and not its helper's.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900))
+  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(1440)
+  expect(await at('#/guild/tea-cide', 1)).toBe(1)
+  await toggle(true)
+  try {
+    expect(await at('#/guild', 7)).toBe(0)
+    expect(await at('#/guild/tea-cide', 1)).toBe(0)
+  } finally {
+    await toggle(false)
+  }
+  expect(await at('#/guild', 7)).toBeGreaterThan(0)
+})
+
 // The pages on the one page header: one header named for the page, at most
 // one primary action and that one last, or just before Plan's view switch,
 // which is always last, and nothing past the window's right edge when it's

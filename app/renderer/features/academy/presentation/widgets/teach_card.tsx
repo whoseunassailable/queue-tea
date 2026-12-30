@@ -78,11 +78,6 @@ export const TeachCard = ({ engine, realm }: { engine: EngineApi; realm: { key: 
       <div class="m-top">
         <span class={`portrait ${mood}`}>
           <HelperBot id="tea-ch" mood={mood} />
-          <span class="steam" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
         </span>
         <div>
           <h2 class="m-name" id="tea-ch-name">

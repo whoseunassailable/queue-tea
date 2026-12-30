@@ -1,0 +1,28 @@
+/* The helpers as tea-ware. Their own cloth, leather and paper keep one colour
+   in every sky (widgets/tea_ware/paint.ts); the cup, its edge, the steam and
+   the shadow follow it here. Code moves the body, limbs and eyes
+   (state_management/bot_stage.ts); only the steam, the bubbles and the marks
+   beside the head move from here, so Calm mode's own rule stops them. */
+.rm { --tw-cup: #FAEEDB; --tw-rim: #FFF9EF; --tw-edge: #B48A55; --tw-floor: rgba(42,34,24,.18); --tw-steam: #DDBB88; }
+.rm.t-night { --tw-edge: #CFAF82; --tw-floor: rgba(0,0,0,.4); --tw-steam: #F6DDB9; }
+/* The drawing never takes the pointer from the button or card it stands on. */
+.rm .bot { display: block; overflow: visible; pointer-events: none; }
+.rm .bot.stopped { filter: saturate(.45); opacity: .8; }
+
+.rm .tw-wisp, .rm .tw-bubble { transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes tw-sway { from { transform: skewX(-5deg) scaleY(.94); opacity: .95; } to { transform: skewX(6deg) scaleY(1.05); opacity: .65; } }
+@keyframes tw-rise { 0% { transform: translateY(5px) scale(.5); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-10px) scale(1.1); opacity: 0; } }
+@keyframes tw-bob { 0%, 100% { transform: translateY(1px); } 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .rm .bot .tw-wisp { animation: tw-sway 3.4s ease-in-out infinite alternate; }
+  .rm .bot .tw-wisp:nth-child(2) { animation-duration: 4s; animation-delay: -1.3s; }
+  .rm .bot .tw-wisp:nth-child(3) { animation-delay: -2.4s; }
+  .rm .bot .tw-bubble { animation: tw-rise 2.1s ease-in infinite; }
+  .rm .bot .tw-bubble:nth-child(2) { animation-delay: -.7s; }
+  .rm .bot .tw-bubble:nth-child(3) { animation-delay: -1.4s; }
+  .rm .bot.working :is(.tw-wisp, .tw-bubble) { animation-duration: 1s; }
+  .rm .bot .tw-mark { animation: tw-bob 1.6s ease-in-out infinite; }
+  /* Stuck stands still after its one shake, and stopped never moves. */
+  .rm .bot:is(.failed, .stopped) * { animation: none; }
+  .rm:not(.calm) .bench-bot:active .bot { transform: scale(1.06, .9); transform-origin: 50% 100%; }
+}

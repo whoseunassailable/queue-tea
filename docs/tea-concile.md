@@ -51,7 +51,7 @@ Before 2.29.0, Tea-concile was a skill (`skills/tea-concile/SKILL.md`), not a he
    ````
 
    `recommend` is `target`, `source`, `result` (the combined version it wrote) or `null`. Each field is at most 600 characters.
-5. **Branches shows each choice on its file:** the question, what each side does, and its recommendation, whose button becomes the main one. The bench says how many choices are left, and while any are, the bot tilts and dims where its strands join. A list that doesn't read is logged, and the bench says none could be marked.
+5. **Branches shows each choice on its file:** the question, what each side does, and its recommendation, whose button becomes the main one. The bench says how many choices are left, and while any are, Tea-Concile holds a hand up under a question mark and tilts its head. A list that doesn't read is logged, and the bench says none could be marked.
 6. **Any resolution can go back to its conflict** until the merge is committed. Resolved in this merge lists each resolved file with **Put the conflict back**. Git keeps each resolved file's sides in the merge folder's index until the commit, so the app puts them back (`git update-index --unresolve`) and writes the file again: with its markers when both sides have it, or the side that kept it when the other deleted it. That works for a resolution saved in Branches and one Tea-Concile staged with `git add` or `git rm`.
 7. **Rohan still decides.** The merge needs its checks to pass on the prepared result before approval, and **Abandon preparation** discards the merge folder's edits. Neither changed.
 
@@ -63,7 +63,7 @@ Tea-Concile can't be turned on for a quest's own work. A quest's helpers are the
 | --- | --- |
 | Q08.1 Existing skill audit | Done: this page. |
 | Q08.2 Agent definition | Done: `agents/tea-concile.md`, using the skill, with Commit Chai-n's merging work handed over. |
-| Q08.3 Helper identity | Done: a rose palette, a pixel-art prop of two strands joining into one on the Guild Hall bot, and a logo. Its idle, working, asking, done, failed and stopped states follow the reconciliation. |
+| Q08.3 Helper identity | Done: a rose palette, and a two-handled cup whose two ribbons tie into a heart, in the Guild Hall and in its logo. Its idle, working, asking, done, failed and stopped states follow the reconciliation. |
 | Q08.4 Guild Hall registration | Done: its card, role, idle line and @-mention, and an order from the Guild Hall. |
 | Q08.5 Conflict detection | Done in Review work and on a prepared merge. The Branches board itself doesn't yet badge a branch that would conflict before its review is opened. |
 | Q08.6 Quest context retrieval | Done: both quests and the ones that landed, with criteria and checkpoint decisions. |

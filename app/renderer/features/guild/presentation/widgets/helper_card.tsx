@@ -117,11 +117,6 @@ export const HelperCard = ({ helper, job, isChecking, realm, onSend, onStop, onR
       <div class="m-top">
         <span class={`portrait ${mood}`}>
           <HelperBot id={helper.id} mood={mood} />
-          <span class="steam" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
         </span>
         <div>
           <h2 class="m-name" id={`${helper.id}-name`}>

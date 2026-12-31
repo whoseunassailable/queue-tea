@@ -1,0 +1,220 @@
+/* The terminal dock: a bar that opens over a dark screen, in every sky. */
+.rm .dock {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-1h) var(--space-2h);
+}
+
+.rm .dock.open {
+  flex: 0 1 min(var(--dock-height), 70vh);
+  min-height: 140px;
+  padding-bottom: var(--space-2h);
+}
+
+.rm .dock-grip {
+  position: absolute;
+  z-index: 1;
+  top: -6px;
+  left: 0;
+  right: 0;
+  height: 11px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.rm .dock-grip::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 44px;
+  height: 3px;
+  margin-left: -22px;
+  border-radius: var(--radius-pill);
+  background: var(--line);
+  opacity: 0;
+}
+
+.rm .dock-grip:is(:hover, :focus-visible, .on)::after {
+  opacity: 1;
+}
+
+.rm .dock-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-tab);
+}
+
+.rm .dock-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1h);
+  height: var(--control);
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-title);
+  font-size: var(--text-lead);
+}
+
+.rm .dock-toggle:hover {
+  background: var(--hov);
+}
+
+.rm .dock-tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: var(--space-1);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.rm .dock-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-small);
+  max-width: 260px;
+}
+
+.rm .dock-tab.seen {
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+}
+
+.rm .dock-tab.on {
+  background: var(--sel);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+}
+
+.rm .dock-tab > [role='tab'] {
+  min-width: 0;
+  height: var(--control);
+  padding: 0 var(--space-1) 0 var(--space-2h);
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-small);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rm .dock-tab :focus-visible,
+.rm .dock-toggle:focus-visible {
+  outline-offset: -2px;
+}
+
+.rm .dock-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--space-1h);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.rm .dock-dot:is(.claude, .codex, .local) {
+  background: var(--gold);
+}
+
+.rm .dock-dot.ended {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--ink3);
+}
+
+.rm .dock-ended {
+  color: var(--ink2);
+  font-weight: var(--weight-regular);
+}
+
+.rm .dock-close {
+  flex: none;
+  width: var(--control-small);
+  height: var(--control-small);
+  margin-right: var(--space-half);
+  border: none;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--ink2);
+  font-size: var(--text-lead);
+  line-height: 1;
+}
+
+.rm .dock-close:hover {
+  background: var(--hov);
+  color: var(--ink);
+}
+
+.rm .dock-tools {
+  flex: none;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.rm .dock-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  margin-top: var(--space-1h);
+  border-radius: var(--radius);
+  background: #0f1719;
+  overflow: hidden;
+}
+
+.rm .dock-pane {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  /* A line along the top says which of two has the keyboard. */
+  border-top: 2px solid transparent;
+}
+
+.rm .dock-pane + .dock-pane {
+  border-left: 1px solid var(--line-soft);
+}
+
+.rm .dock-pane.on {
+  border-top-color: var(--accent);
+}
+
+.rm .dock-body > .state,
+.rm .dock-body > .state-notice {
+  margin: var(--space-3);
+}
+
+.rm .term-box,
+.rm .term-screen {
+  position: absolute;
+  inset: 0;
+}
+
+.rm .term-box {
+  inset: var(--space-2) var(--space-1) var(--space-1) var(--space-2h);
+}
+
+.rm .dock-empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  color: #e9e4d6;
+}
+
+.rm .dock-empty p {
+  margin: 0;
+}

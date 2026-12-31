@@ -9,6 +9,7 @@ import type { ProjectRecord, Task } from '../../types'
 import { emptyRecord, projectKey } from '../../hooks/shared/records/data/datasources/record_source'
 import { makeTask } from '../main/features/tasks/api/fixtures'
 import { plantGh } from './fake_gh'
+import { openInMissionControl } from './mission'
 
 const APP = join(__dirname, '..')
 const SHOTS = process.env.QUEUE_TEA_SHOTS
@@ -56,6 +57,7 @@ test.beforeAll(async () => {
   await writeFile(fileOf(secret), JSON.stringify({ ...emptyRecord('private diary', secret), docsLogPath: 'docs/task_log.md', tasks: [makeTask({ id: 's', title: 'Something private' })] } satisfies ProjectRecord))
   await writeFile(fileOf(join(home, 'nothing yet')), JSON.stringify(emptyRecord('nothing yet', join(home, 'nothing yet'))))
 
+  await openInMissionControl(home)
   app = await electron.launch({
     args: [join(APP, 'out/main/main.js')],
     cwd: APP,

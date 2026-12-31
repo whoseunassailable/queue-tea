@@ -115,6 +115,23 @@ describe('settings', () => {
     expect(await saveSettings(deps, { recipeDetail: 'everything' })).toMatchObject({ ok: false })
   })
 
+  it('keeps how each realm’s workspace was left, and leaves out one that doesn\'t read', async () => {
+    const left = { mode: 'developer', isDockOpen: true }
+    await saveSettings(deps, { workspaces: { 'a-000001': left }, workspaceMode: 'companion', dockHeight: 240.6, isAutoSaving: false })
+    expect(await readSettings(deps)).toMatchObject({ data: { workspaces: { 'a-000001': left }, workspaceMode: 'companion', dockHeight: 241, isAutoSaving: false } })
+
+    await writeFile(deps.file, JSON.stringify({ workspaces: { 'a-000001': { ...left, more: 1 }, 'b-000002': { mode: 'party', isDockOpen: true }, 'c-000003': { mode: 'mission' }, 'd-000004': null } }))
+    const read = await readSettings(deps)
+    expect(read.ok && read.data.workspaces).toEqual({ 'a-000001': left })
+  })
+
+  it('refuses a workspace setting it doesn\'t know, or a terminal no screen could hold', async () => {
+    for (const bad of [{ workspaceMode: 'party' }, { dockHeight: 20 }, { dockHeight: 90_000 }, { dockHeight: Number.NaN }, { isAutoSaving: 'yes' }, { workspaces: [] }]) expect(await saveSettings(deps, bad)).toMatchObject({ ok: false })
+    await writeFile(deps.file, JSON.stringify({ sky: 'day', dockHeight: 5, isAutoSaving: 1 }))
+    const read = await readSettings(deps)
+    expect(read.ok && [read.data.sky, read.data.dockHeight, read.data.isAutoSaving]).toEqual(['day', undefined, undefined])
+  })
+
   it('a field with a bad value falls back and the rest are kept', async () => {
     await writeFile(deps.file, JSON.stringify({ sky: 'purple', isCalm: true }))
 

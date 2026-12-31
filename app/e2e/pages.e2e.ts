@@ -8,6 +8,7 @@ import type { ElectronApplication, Page } from '@playwright/test'
 import type { ProjectRecord, Task } from '../../types'
 
 import { drawnFaces } from './rendered_fonts'
+import { openInMissionControl } from './mission'
 
 const APP = join(__dirname, '..')
 const SHOTS = process.env.QUEUE_TEA_SHOTS
@@ -90,6 +91,7 @@ test.beforeAll(async () => {
   await writeFile(join(folder, 'broken-fed321.json'), '{ not json')
   await writeFile(join(home, '.queue-tea/sessions/s-1.json'), JSON.stringify({ id: 's-1', projectPath: '/p/alpha', recordFile: 'x', currentTaskId: 'a3', isTurnRunning: false, cup: { mood: 'idle', line: '' }, allowance: { percent: 62, resetsAt: null }, options: { idleGapMinutes: 15, freshAtTokens: 100000, handoffAtPercent: 90, checkTimeoutSeconds: 10 }, heartbeat: Date.now(), startedAt: Date.now() }))
 
+  await openInMissionControl(home)
   app = await electron.launch({
     args: [join(APP, 'out/main/main.js')],
     cwd: APP,
@@ -500,7 +502,16 @@ test("a longer meta never moves the header's buttons", async () => {
   try {
     await page.evaluate(() => void (window.location.hash = '#/chronicle'))
     const all = page.locator('header.page-h').getByRole('button', { name: 'All realms', exact: true })
-    const before = await all.boundingBox()
+    // The bar above folds its tabs once it has measured them, which moves the page up.
+    let before = await all.boundingBox()
+    let still = 0
+    await expect.poll(async () => {
+      const last = before!.y
+      before = await all.boundingBox()
+      still = before!.y === last ? still + 1 : 0
+
+      return still
+    }, { intervals: [150] }).toBeGreaterThan(5)
     await all.click()
     await expect(page.locator('header.page-h .page-h-meta')).toHaveText('Across all realms')
     const after = await all.boundingBox()

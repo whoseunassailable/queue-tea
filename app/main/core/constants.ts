@@ -30,6 +30,9 @@ export const GH_CODE_WAIT_MS = 20_000
 // As long as GitHub's own one-time code lasts.
 export const GH_LOGIN_WAIT_MS = 15 * 60_000
 
+// How long a closing window gets to save its files before you're asked.
+export const SAVE_ON_LEAVING_MS = 4_000
+
 // How often the app looks for a newer copy of itself on disk.
 export const UPDATE_CHECK_MS = 30_000
 // Left in the settings folder by an update restart, for the new copy to read once.

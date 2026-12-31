@@ -8,6 +8,7 @@ import type { ElectronApplication, Page } from '@playwright/test'
 
 import { emptyRecord } from '../../hooks/shared/records/data/datasources/record_source'
 import { makeTask } from '../main/features/tasks/api/fixtures'
+import { openInMissionControl } from './mission'
 
 // Cards side by side, stacked and in a row: none leaves a hole, and the parts
 // that say the same thing look the same. The realm is a small git repository in
@@ -70,6 +71,7 @@ test.beforeAll(async () => {
   ]
   await writeFile(join(folder, 'demo-abc123.json'), JSON.stringify({ ...emptyRecord('Demo realm', repo), tasks }))
 
+  await openInMissionControl(home)
   app = await electron.launch({ args: [join(APP, 'out/main/main.js')], cwd: APP, env: { ...process.env, HOME: home, QUEUE_TEA_USER_DATA: join(home, 'user-data'), QUEUE_TEA_FLAVOR: 'stage' } })
   page = await app.firstWindow()
   await page.getByRole('navigation', { name: 'Realms' }).getByRole('button', { name: /Demo realm/ }).click()

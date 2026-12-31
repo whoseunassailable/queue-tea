@@ -8,6 +8,7 @@ import { _electron as electron, expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from '@playwright/test'
 
 import type { ProjectRecord, Task } from '../../types'
+import { openInMissionControl } from './mission'
 
 const APP = join(__dirname, '..')
 const KEY = 'demo-abc123'
@@ -88,6 +89,7 @@ test.beforeAll(async () => {
     requests: [],
   }
   await writeFile(file, JSON.stringify(seed, null, 2))
+  await openInMissionControl(home)
   app = await electron.launch({
     args: [join(APP, 'out/main/main.js')],
     cwd: APP,

@@ -1,0 +1,614 @@
+/* The realm's workspace fills the window under the toolbar: its columns
+   scroll by themselves and the terminals stay along the bottom. */
+.rm.on-realm .main {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+  padding-bottom: var(--space-3);
+  gap: var(--space-3);
+}
+
+.rm .rw {
+  /* Kept free over the terminals, which give way in a small window. */
+  --rw-least: 240px;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2h);
+}
+
+.rm .rw-bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.rm .rw-bar > .seg {
+  background: var(--pn-solid);
+}
+
+.rm .rw-running {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1h);
+  height: 28px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--pn-solid);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  font-size: var(--text-small);
+  font-weight: var(--weight-bold);
+  color: var(--ink2);
+}
+
+.rm .rw-running.on {
+  color: var(--ink);
+}
+
+.rm .rw-bar > .chip-btn {
+  margin-left: auto;
+}
+
+.rm .rw-mission {
+  /* Measured by the page once it is drawn. */
+  --ld-room: 60vh;
+  --ld-below: 0px;
+  flex: 1 1 0;
+  min-height: var(--rw-least);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.rm .rw-body {
+  flex: 1 1 0;
+  min-height: var(--rw-least);
+  display: flex;
+  gap: var(--space-3);
+}
+
+/* Helpers. */
+.rm .rw-helpers {
+  flex: 0 0 236px;
+  box-sizing: border-box;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: var(--space-3) var(--space-2h);
+}
+
+.rm :is(.rw-helpers, .rw-block) h2 {
+  margin: 0 0 var(--space-2);
+  padding: 0 var(--space-1);
+  font-family: var(--font-title);
+  font-size: var(--text-section);
+  line-height: var(--leading-section);
+}
+
+.rm :is(.rw-helpers, .rw-block) ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rm .rw-helper {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius);
+}
+
+.rm .rw-helper:hover {
+  background: var(--hov);
+}
+
+.rm .rw-helper:is(.working, .thinking, .talking, .learning) {
+  background: var(--sel);
+}
+
+.rm .rw-call {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2h);
+  padding: var(--space-1h) var(--space-1);
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rm .rw-face {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+}
+
+.rm .rw-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.rm .rw-name :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rm .rw-name small {
+  font-size: var(--text-small);
+  color: var(--ink2);
+}
+
+.rm .rw-helper .rw-name :is(b, small) {
+  white-space: nowrap;
+}
+
+.rm .rw-helper > .chip-btn,
+.rm .rw-helper > :last-child .chip-btn {
+  height: 24px;
+  padding: 0 var(--space-2);
+  border-color: transparent;
+  background: transparent;
+}
+
+.rm .rw-memories {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rm .rw-memories li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.rm .rw-about p {
+  margin: 0 0 var(--space-3);
+}
+
+.rm .rw-mention {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.rm .rw-memories small {
+  color: var(--ink3);
+}
+
+/* The chat and the open quest. */
+.rm .rw-talk {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rm .rw-talk > .panel {
+  flex: 1 1 0;
+}
+
+.rm .rw-notes {
+  min-height: 0;
+  display: flex;
+  padding: var(--space-3);
+}
+
+.rm .rw.developer .rw-talk {
+  flex: 0 0 340px;
+}
+
+.rm .rw-tabs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-half);
+}
+
+.rm .rw-tabs.outer {
+  padding: 0 var(--space-3);
+}
+
+.rm .rw-tabs [role='tab'] {
+  min-width: 0;
+  height: var(--control-tab);
+  padding: 0 var(--space-3);
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--ink2);
+  font: inherit;
+  font-weight: var(--weight-bold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rm .rw-tabs.outer [role='tab'] {
+  border: 1px solid var(--line-soft);
+  border-bottom: none;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--pn-solid);
+}
+
+.rm .rw-tabs [role='tab']:hover {
+  color: var(--ink);
+}
+
+.rm .rw-tabs [role='tab'][aria-selected='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+
+.rm .rw-tabs.outer [role='tab'][aria-selected='true'] {
+  background: var(--sel);
+}
+
+/* Quests in hand and next. */
+.rm .rw-quests {
+  flex: 0 0 290px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.rm .rw-block {
+  padding: var(--space-3);
+}
+
+.rm .rw-block .hint {
+  margin: 0;
+  padding: 0 var(--space-1);
+}
+
+.rm .rw-block li + li {
+  margin-top: var(--space-1h);
+}
+
+.rm .rw-quest,
+.rm .rw-next {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2h);
+  padding: var(--space-2) var(--space-2h);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+
+.rm .rw-quest {
+  cursor: pointer;
+}
+
+.rm .rw-quest:hover {
+  background: var(--hov);
+}
+
+.rm .rw-quest.on {
+  background: var(--sel);
+  border-color: var(--line);
+}
+
+.rm .rw-block > .link-btn {
+  margin: var(--space-2) var(--space-1) 0;
+}
+
+.rm .rw-dot {
+  flex: none;
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ink3);
+}
+
+.rm .rw-dot:is(.working, .codex, .local) {
+  background: var(--success);
+}
+
+.rm .rw-dot.judge {
+  background: var(--accent);
+}
+
+.rm .rw-dot.waiting {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--warning);
+}
+
+.rm .rw-dot.none {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--ink3);
+}
+
+/* One quest while it runs. */
+.rm .rw-run {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3h);
+}
+
+.rm .rw-run-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.rm .rw-run-head h2 {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: var(--text-section);
+  line-height: var(--leading-section);
+  overflow-wrap: anywhere;
+}
+
+.rm .rw-time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Between the title and the box to answer in, which stay where they are. */
+.rm .rw-run-mid {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Under a card that asks something, what the quest did keeps room of its own,
+   and both scroll. */
+.rm .rw-run-mid.asks {
+  overflow-y: auto;
+}
+
+.rm .rw-run-mid.asks > * {
+  flex: none;
+}
+
+.rm .rw-run-mid.asks > .rw-run-body {
+  flex: 1 0 280px;
+}
+
+.rm .rw-run-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.rm .rw-run-body.terminal {
+  overflow: hidden;
+}
+
+.rm .rw-run-body > .term-box {
+  flex: 1 1 0;
+}
+
+.rm .rw-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: var(--space-3) var(--space-5);
+}
+
+.rm .rw-two h3 {
+  margin: 0 0 var(--space-1h);
+  font-size: var(--text-body);
+  font-weight: var(--weight-heavy);
+}
+
+.rm :is(.rw-steps, .rw-events, .rw-files) {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rm .rw-steps li {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+}
+
+.rm .rw-steps .now {
+  color: var(--ink);
+  font-weight: var(--weight-bold);
+}
+
+.rm .rw-step-mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--line-soft);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-heavy);
+}
+
+.rm .rw-steps .done .rw-step-mark {
+  background: var(--success);
+  color: var(--pn-solid);
+  box-shadow: none;
+}
+
+.rm .rw-steps .now .rw-step-mark {
+  box-shadow: inset 0 0 0 5px var(--accent);
+}
+
+.rm .rw-steps .failed .rw-step-mark {
+  background: var(--danger);
+  color: var(--pn-solid);
+  box-shadow: none;
+}
+
+.rm .rw-events li {
+  display: flex;
+  gap: var(--space-2h);
+  padding: var(--space-1) 0;
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
+.rm .rw-events li.failed span {
+  color: var(--danger);
+}
+
+.rm .rw-events time {
+  flex: none;
+  color: var(--ink3);
+  font-variant-numeric: tabular-nums;
+}
+
+.rm .rw-run-body > .rw-changes {
+  flex: 1 0 auto;
+}
+
+.rm .rw-changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+.rm .rw-files li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1h);
+}
+
+.rm .rw-file {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1h);
+  border: none;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-small);
+  text-align: left;
+  cursor: pointer;
+}
+
+.rm .rw-file:hover {
+  background: var(--hov);
+}
+
+.rm .rw-file.on {
+  background: var(--sel);
+}
+
+.rm .rw-kind {
+  flex: none;
+  min-width: 54px;
+  color: var(--ink2);
+}
+
+.rm .rw-kind.added {
+  color: var(--success);
+}
+
+.rm .rw-kind.removed {
+  color: var(--danger);
+}
+
+.rm .rw-path {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.rm .rw-count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.rm .rw-count .plus {
+  color: var(--success);
+}
+
+.rm .rw-count .minus {
+  color: var(--danger);
+}
+
+.rm .rw-tell {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.rm .rw-tell > * {
+  margin: 0;
+}
+
+.rm .rw-tell textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  min-height: 52px;
+  max-height: 200px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+
+.rm .rw-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.rm .rw-buttons .grow {
+  flex: 1;
+}
+
+@media (max-width: 1179px) {
+  .rm .rw-helpers {
+    flex-basis: 196px;
+  }
+
+  .rm .rw-quests {
+    flex-basis: 240px;
+  }
+}
+
+/* One column at a time, picked at the top. */
+.rm .rw.one .rw-body > * {
+  flex: 1 1 0;
+  max-width: none;
+}

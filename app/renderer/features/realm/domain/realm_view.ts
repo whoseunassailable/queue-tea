@@ -1,0 +1,22 @@
+import type { ActiveQuest, Settings, WorkspaceView } from '../../../../shared/engine_api'
+import type { TerminalInfo } from '../../../../shared/terminal'
+
+// A realm not opened yet is shown the way the last one was.
+export const workspaceOf = (settings: Pick<Settings, 'workspaces' | 'workspaceMode'>, realm: string): WorkspaceView => settings.workspaces?.[realm] ?? { mode: settings.workspaceMode ?? 'companion', isDockOpen: false }
+
+// The session a quest has inside Queue-tea: the newest that still runs.
+export const sessionOf = (terminals: readonly TerminalInfo[], realm: string, questId: string): TerminalInfo | null =>
+  terminals.filter(terminal => terminal.realm === realm && terminal.questId === questId && terminal.kind !== 'shell' && terminal.state === 'running').at(-1) ?? null
+
+export type QuestRunState = 'judge' | 'working' | 'waiting' | 'codex' | 'local' | 'none'
+// Codex and a local model tell nothing of their turns, so an open terminal is
+// all that is known of them.
+export const runStateOf = (quest: ActiveQuest, session: TerminalInfo | null): QuestRunState => {
+  if (quest.review !== null || quest.session?.state === 'needsYou') return 'judge'
+  if (quest.session?.state === 'working') return 'working'
+  if (session?.kind === 'local' || session?.kind === 'codex') return session.kind
+  if (quest.session?.state === 'open' || quest.session?.state === 'several' || session !== null) return 'waiting'
+
+  return quest.codexSince === null ? 'none' : 'codex'
+}
+export const isRunning = (state: QuestRunState): boolean => state === 'working' || state === 'codex' || state === 'local'

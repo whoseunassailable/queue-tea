@@ -7,6 +7,7 @@ import type { ElectronApplication, Page } from '@playwright/test'
 
 import { emptyRecord, projectKey } from '../../hooks/shared/records/data/datasources/record_source'
 import { plantGh } from './fake_gh'
+import { openInMissionControl } from './mission'
 
 const APP = join(__dirname, '..')
 const SHOTS = process.env.QUEUE_TEA_SHOTS
@@ -32,6 +33,7 @@ test.beforeAll(async () => {
   await mkdir(folder, { recursive: true })
   await mkdir(realm)
   await plantGh(home)
+  await openInMissionControl(home)
   app = await electron.launch({
     args: [join(APP, 'out/main/main.js')],
     cwd: APP,

@@ -16,7 +16,7 @@ import { escapeInDetails } from '../../../../core/widgets/list_detail'
 import { Spinner } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
 import { t } from '../../../../l10n/en'
-import { brewLineOf, questGroupsOf, folderError, toggleTaskAt, isInPlay, linkLineOf, linkQueryAt, localDay, questLineOf, tagsError, tagsOf, templateChange, titleError, whenOf, withLink, linkPicksOf } from '../../domain/notes_view'
+import { brewLineOf, changeOf, questGroupsOf, folderError, toggleTaskAt, isInPlay, linkLineOf, linkQueryAt, localDay, questLineOf, tagsError, tagsOf, templateChange, titleError, whenOf, withLink, linkPicksOf } from '../../domain/notes_view'
 import type { QuestLine } from '../../domain/notes_view'
 import { followUpOf } from '../../domain/meeting_notes'
 import { MeetingCard } from './meeting_card'
@@ -62,7 +62,6 @@ type Props = { engine: EngineApi; realm: string; realmName: string; note: Note; 
 
 const PICKER_WIDTH = 320
 
-const changeOf = (note: Note): NoteChange => ({ title: note.title, folder: note.folder, type: note.type, isPinned: note.isPinned, tags: note.tags, meeting: note.meeting, body: note.body })
 const isSame = (a: NoteChange, b: NoteChange | null) =>
   b !== null && a.title === b.title && a.folder === b.folder && a.type === b.type && a.isPinned === b.isPinned && a.body === b.body && a.tags.join('\n') === b.tags.join('\n') && sameMeeting(a.meeting, b.meeting)
 

@@ -18,6 +18,10 @@ import { AcademyPage } from '../features/academy/presentation/pages/academy_page
 import { ChroniclePage } from '../features/chronicle/presentation/pages/chronicle_page'
 import { DesignsPage } from '../features/designs/presentation/pages/designs_page'
 import { ConnectDialog } from '../features/github/presentation/widgets/connect_dialog'
+import { benches as makeBenches } from '../features/files/presentation/state_management/bench'
+import type { Benches } from '../features/files/presentation/state_management/bench'
+import { fileStores } from '../features/files/presentation/state_management/file_store'
+import type { FileStores } from '../features/files/presentation/state_management/file_store'
 import { GithubChip } from '../features/github/presentation/widgets/github_chip'
 import { GuildPage } from '../features/guild/presentation/pages/guild_page'
 import { TeacidePage } from '../features/teacide/presentation/pages/teacide_page'
@@ -47,6 +51,10 @@ import { NewQuestSheet } from '../features/quests/presentation/widgets/new_quest
 import { RemoveDialog } from '../features/quests/presentation/widgets/remove_dialog'
 import { SealDialog } from '../features/quests/presentation/widgets/seal_dialog'
 import { VictoryPanel } from '../features/quests/presentation/widgets/victory_panel'
+import { workspaceOf } from '../features/realm/domain/realm_view'
+import { RealmPage } from '../features/realm/presentation/pages/realm_page'
+import { useTerminals } from '../features/terminal/presentation/state_management/use_terminals'
+import type { Terminals } from '../features/terminal/presentation/state_management/use_terminals'
 import { SettingsPage } from '../features/settings/presentation/pages/settings_page'
 import { questAheadOf } from '../features/workspace/domain/momentum'
 import { FailedRecord } from '../features/workspace/presentation/widgets/failed_record'
@@ -91,9 +99,12 @@ const useHour = (): number => {
   return hour
 }
 
-type ContentProps = { state: WorkspaceState; workspace: Workspace; engine: EngineApi; route: Route; edits: QuestEdits; flows: QuestFlows; actionsFor: (view: ReadableView) => QuestActions; sheet: Sheet | null; isPaletteOpen: boolean; onSheet: (sheet: Sheet) => void; onCopy: (text: string) => void; onPet: () => void; realms: RealmFlows; onOpenFolder: () => void; onConnect: (realm: Pick<RealmLine, 'key' | 'name'>) => void }
+// What outlives the page that shows it: the terminals, the files being
+// written with their tabs, and words typed to the helpers but not sent.
+type Desk = { terminals: Terminals; stores: FileStores; benches: Benches; drafts: Map<string, string> }
+type ContentProps = { desk: Desk; state: WorkspaceState; workspace: Workspace; engine: EngineApi; route: Route; edits: QuestEdits; flows: QuestFlows; actionsFor: (view: ReadableView) => QuestActions; sheet: Sheet | null; isPaletteOpen: boolean; onSheet: (sheet: Sheet) => void; onCopy: (text: string) => void; onPet: () => void; realms: RealmFlows; onOpenFolder: () => void; onConnect: (realm: Pick<RealmLine, 'key' | 'name'>) => void }
 
-const Content = ({ state, workspace, engine, route, edits, flows, actionsFor, sheet, isPaletteOpen, onSheet, onCopy, onPet, realms, onOpenFolder, onConnect }: ContentProps) => {
+const Content = ({ desk, state, workspace, engine, route, edits, flows, actionsFor, sheet, isPaletteOpen, onSheet, onCopy, onPet, realms, onOpenFolder, onConnect }: ContentProps) => {
   const branchSelection = useRef<string | null>(null)
   useEffect(() => {
     if (route !== ROUTES.branches && route !== ROUTES.quests) branchSelection.current = null
@@ -247,9 +258,8 @@ const Content = ({ state, workspace, engine, route, edits, flows, actionsFor, sh
     )
   }
 
-  return (
+  const mission = (
     <HomePage
-      key={view.key}
       engine={engine}
       view={view}
       game={game}
@@ -267,6 +277,29 @@ const Content = ({ state, workspace, engine, route, edits, flows, actionsFor, sh
       onPet={onPet}
       onSheet={onSheet}
       onSwitch={branch => flows.switchBranch(view.key, branch)}
+    />
+  )
+
+  return (
+    <RealmPage
+      key={view.key}
+      engine={engine}
+      view={view}
+      settings={state.settings}
+      flow={flow}
+      actions={actions}
+      terminals={desk.terminals}
+      stores={desk.stores}
+      benches={desk.benches}
+      drafts={desk.drafts}
+      mission={mission}
+      onSettings={patch => void workspace.changeSettings(patch)}
+      onSheet={onSheet}
+      onNotes={id => {
+        window.location.hash = hrefOf(ROUTES.notes)
+        if (id !== null) askNotes({ kind: 'open', id })
+      }}
+      onProblem={text => workspace.say({ tone: 'error', text, isLong: true })}
     />
   )
 }
@@ -289,6 +322,22 @@ export const App = ({ workspace, engine }: { workspace: Workspace; engine: Engin
   const edits = useMemo(() => questEdits(engine, workspace), [engine, workspace])
   const flows = useMemo(() => questFlows(engine, workspace), [engine, workspace])
   const realms = useMemo(() => realmFlows(engine, workspace), [engine, workspace])
+  const stores = useMemo(() => fileStores(engine), [engine])
+  useEffect(() => stores.watch(), [stores])
+  const benches = useMemo(makeBenches, [])
+  const drafts = useMemo(() => new Map<string, string>(), [])
+  const terminals = useTerminals(
+    engine,
+    text => workspace.say({ tone: 'error', text, isLong: true }),
+    // A session that opens inside Queue-tea is brought to where it shows.
+    terminal => {
+      const { selected, settings } = workspace.getState()
+      const { mode } = workspaceOf(settings, terminal.realm)
+      if (terminal.questId === null || mode === 'mission') void workspace.changeSettings({ workspaces: { ...settings.workspaces, [terminal.realm]: { mode, isDockOpen: true } } })
+      if (selected !== terminal.realm) void workspace.pick(terminal.realm)
+      window.location.hash = hrefOf(ROUTES.home)
+    },
+  )
   const [adding, setAdding] = useState<{ pick: FolderPick; isDetected: boolean } | null>(null)
   const [connecting, setConnecting] = useState<Pick<RealmLine, 'key' | 'name'> | null>(null)
   const [isPaletteOpen, setPaletteOpen] = useState(false)
@@ -503,7 +552,7 @@ export const App = ({ workspace, engine }: { workspace: Workspace; engine: Engin
     onOpenFolder: () => void openFolder(),
   }
 
-  const classes = ['rm', `t-${skyOf(state.settings.sky, hour)}`, state.won === null ? moodOf(session) : 'm-cheer', isPetted ? 'pet' : '', state.settings.isCalm ? 'calm' : '', isSideOpen ? 'side-open' : ''].filter(c => c !== '')
+  const classes = ['rm', `t-${skyOf(state.settings.sky, hour)}`, state.won === null ? moodOf(session) : 'm-cheer', isPetted ? 'pet' : '', route === ROUTES.home && readable !== null ? 'on-realm' : '', state.settings.isCalm ? 'calm' : '', isSideOpen ? 'side-open' : ''].filter(c => c !== '')
 
   return (
     <div class={classes.join(' ')} style={{ '--title-bar': engine.onMac ? `${TITLE_BAR_PX}px` : 'var(--space-3)' }} data-testid="root">
@@ -554,7 +603,7 @@ export const App = ({ workspace, engine }: { workspace: Workspace; engine: Engin
           </p>
         )}
         <CalmContext.Provider value={state.settings.isCalm}>
-          <Content state={state} workspace={workspace} engine={engine} route={route} edits={edits} flows={flows} actionsFor={actionsFor} sheet={sheet} isPaletteOpen={isPaletteOpen} onSheet={setSheet} onCopy={text => void flows.copy(text)} onPet={() => setPetted(true)} realms={realms} onOpenFolder={() => void openFolder()} onConnect={setConnecting} />
+          <Content desk={{ terminals, stores, benches, drafts }} state={state} workspace={workspace} engine={engine} route={route} edits={edits} flows={flows} actionsFor={actionsFor} sheet={sheet} isPaletteOpen={isPaletteOpen} onSheet={setSheet} onCopy={text => void flows.copy(text)} onPet={() => setPetted(true)} realms={realms} onOpenFolder={() => void openFolder()} onConnect={setConnecting} />
         </CalmContext.Provider>
       </div>
       {/* After the panels, so a button scrolled up behind it can't take its drag

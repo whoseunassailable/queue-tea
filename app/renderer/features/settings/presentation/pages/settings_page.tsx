@@ -15,7 +15,7 @@ import { GithubRow } from '../../../github/presentation/widgets/github_row'
 import { logPathError } from '../../../quests/domain/quest_form'
 
 const SKIES: readonly SkyChoice[] = ['auto', 'morning', 'day', 'evening', 'night']
-const TERMINALS: readonly TerminalChoice[] = ['terminal', 'iterm', 'vscode']
+const TERMINALS: readonly TerminalChoice[] = ['inside', 'terminal', 'iterm', 'vscode']
 const GIT_MODES: readonly GitMode[] = ['manual', 'assisted']
 const CONFIG = '/config'
 

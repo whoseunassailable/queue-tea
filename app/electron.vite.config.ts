@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import preact from '@preact/preset-vite'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import { build as viteBuild } from 'vite'
+import { packPty } from './tools/pack_pty.mjs'
 import { currentProvenance } from './tools/release_guard.mjs'
 
 // Every build gets its compiler options here, so none reads the repo's root
@@ -19,6 +20,7 @@ export default defineConfig({
         const provenance = currentProvenance()
         mkdirSync(resolve(__dirname, 'out'), { recursive: true })
         writeFileSync(resolve(__dirname, 'out/provenance.json'), JSON.stringify(provenance))
+        await packPty(resolve(__dirname, 'node_modules'), resolve(__dirname, 'out/pty'), process.platform)
         // A standalone stdio server, outside app.asar in packaged builds. Bundle
         // its SDK as well so the user's shell needs no npm install.
         await viteBuild({

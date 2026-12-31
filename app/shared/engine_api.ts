@@ -5,6 +5,10 @@ import type { NoteBookmark } from './note_bookmarks'
 import type { CalendarEventInput, CalendarExport, CalendarImport, CalendarImportPreview, CalendarView, ImportItem } from './calendar'
 import type { CanvasSave, CanvasView, NoteCanvas } from './note_canvas'
 import type { BrewDraft, DraftAsk } from './brew_draft'
+import type { ShellChoice, TerminalAsk, TerminalCaught, TerminalClosing, TerminalInfo, TerminalPiece } from './terminal'
+import type { Answering, Brain, ChatHelper, ChatView, HelperMemories, StartOn } from './chat'
+import type { FileRead, FileSave, FileSides, FolderRead, Place, PlaceChanges, PlaceView, SearchAsk, SearchFound, Rewrite, RewriteAsk } from './files'
+import type { KernelInfo, KernelNews, RunAsk } from './kernel'
 import type { Audit, AuditProgress, AuditSetup, Evidence, EvidenceSource, Finding, FindingDecision, TeacideView } from './teacide'
 import type { Note, NoteChange, NoteFiled, NoteInput, NoteSave, NotesExport, NotesRestore, NotesView, NoteVersion, QuestProposal } from './notes'
 import type { PlanChange, PlanRealm, PlanSnapshot, PlanView, SavedPlanView } from './plan'
@@ -242,13 +246,20 @@ export type ManaAllowance = Allowance & { seenAt: number; isStale: boolean }
 export type ManaView = { today: DayTime | null; active: ManaActive | null; allowance: ManaAllowance | null; options: Options; lines: ManaLines | null; realmFailed: string | null }
 
 export type SkyChoice = 'auto' | 'morning' | 'day' | 'evening' | 'night'
-export type TerminalChoice = 'terminal' | 'iterm' | 'vscode'
+// inside is Queue-tea's own terminal, in the realm's workspace.
+export type TerminalChoice = 'inside' | 'terminal' | 'iterm' | 'vscode'
+export type OutsideTerminal = Exclude<TerminalChoice, 'inside'>
 // Folds are the sagas folded, by realm.
 export type ChronicleScope = 'realm' | 'all'
 // Home's quest groups, and what Home remembers of them per realm: the quest
 // picked and the groups folded.
 export type HomeGroup = 'active' | 'ready' | 'sealed'
 export type HomeNav = { open: string | null; folded: HomeGroup[] }
+// How a realm's workspace was left: what it shows, and whether the terminals
+// along its bottom are open.
+export const WORKSPACE_MODES = ['companion', 'developer', 'mission'] as const
+export type WorkspaceMode = (typeof WORKSPACE_MODES)[number]
+export type WorkspaceView = { mode: WorkspaceMode; isDockOpen: boolean }
 // realmAccounts says which GitHub account each realm belongs to, by realm.
 // homeNav is Home's by realm; a settings file from before it has none.
 // planViews are the Plan tab's saved views, and wipLimits each realm's most
@@ -263,6 +274,11 @@ export type Settings = {
   letterKeys: boolean
   realmAccounts: Record<string, string>
   homeNav?: Record<string, HomeNav>
+  workspaces?: Record<string, WorkspaceView>
+  // The way a realm was last looked at, for a realm not opened yet.
+  workspaceMode?: WorkspaceMode
+  dockHeight?: number
+  isAutoSaving?: boolean
   recipeDetail?: RecipeDetail
   planViews?: SavedPlanView[]
   wipLimits?: Record<string, number>
@@ -630,8 +646,9 @@ export type EngineApi = {
   freeFolderSpace: (key: string, paths: string[]) => Promise<Reply<FolderSpace>>
   removeTaskFolder: (key: string, taskId: string) => Promise<Reply<FolderSpace>>
   checkStart: (key: string, taskId: string) => Promise<Reply<StartCheck>>
-  startQuest: (key: string, taskId: string, platform: Platform) => Promise<Reply<StartOutcome>>
-  openClaude: (key: string, taskId?: string) => Promise<Reply<Handover>>
+  startQuest: (key: string, taskId: string, platform: Platform | { local: string }) => Promise<Reply<StartOutcome>>
+  // isInside: in a terminal of Queue-tea's own, whichever one is chosen.
+  openClaude: (key: string, taskId?: string, isInside?: boolean) => Promise<Reply<Handover>>
   continueIn: (key: string, taskId: string, platform: Platform) => Promise<Reply<ContinueOutcome>>
   notYet: (key: string, taskId: string) => Promise<Reply<ProjectView>>
   finishQuest: (key: string, taskId: string, actual: Difficulty, logPath: string | null) => Promise<Reply<FinishOutcome>>
@@ -644,6 +661,64 @@ export type EngineApi = {
   concileMerge: (key: string, helper: HelperId, operationId: string) => Promise<Reply<HelperJob>>
   stopHelper: (helper: HelperId) => Promise<Reply<null>>
   onHelpers: (listener: (jobs: HelperJob[]) => void) => () => void
+  readShells: () => Promise<Reply<ShellChoice[]>>
+  readTerminals: () => Promise<Reply<TerminalInfo[]>>
+  openTerminal: (key: string, ask: TerminalAsk) => Promise<Reply<TerminalInfo>>
+  readTerminal: (id: string, seq: number) => Promise<Reply<TerminalCaught>>
+  typeInTerminal: (id: string, text: string) => Promise<Reply<null>>
+  // An instruction to a Claude Code or Codex session, and stopping its turn.
+  tellSession: (id: string, text: string) => Promise<Reply<null>>
+  pauseSession: (id: string) => Promise<Reply<null>>
+  sizeTerminal: (id: string, columns: number, rows: number) => Promise<Reply<null>>
+  closeTerminal: (id: string, isSure: boolean) => Promise<Reply<TerminalClosing>>
+  readPlace: (place: Place) => Promise<Reply<PlaceView>>
+  readFolder: (place: Place, path: string) => Promise<Reply<FolderRead>>
+  readFile: (place: Place, path: string) => Promise<Reply<FileRead>>
+  // Each file's stamp now, or null once it is gone.
+  readStamps: (place: Place, paths: string[]) => Promise<Reply<(string | null)[]>>
+  // For each list of paths, the first that is a file, or null for none.
+  firstThere: (place: Place, choices: string[][]) => Promise<Reply<(string | null)[]>>
+  saveFile: (place: Place, path: string, text: string, stamp: string | null) => Promise<Reply<FileSave>>
+  // Which open files hold words that aren't on the disk, said whenever that
+  // changes and as the answer to onSaveAll.
+  tellUnsaved: (names: string[], isAnswer: boolean) => Promise<Reply<null>>
+  makeFile: (place: Place, path: string, kind: 'file' | 'folder') => Promise<Reply<null>>
+  moveFile: (place: Place, from: string, to: string) => Promise<Reply<null>>
+  trashFile: (place: Place, path: string) => Promise<Reply<null>>
+  showFile: (place: Place, path: string, how: 'reveal' | 'open') => Promise<Reply<null>>
+  listFiles: (place: Place) => Promise<Reply<{ paths: string[]; isCut: boolean }>>
+  searchFiles: (place: Place, ask: SearchAsk) => Promise<Reply<SearchFound>>
+  // Cells of a notebook, run in the order given. Each call answers once they
+  // are asked for; what they print comes by onKernelNews.
+  runCells: (place: Place, path: string, runs: RunAsk[]) => Promise<Reply<null>>
+  interruptKernel: (place: Place, path: string) => Promise<Reply<null>>
+  // Ends its Python, and with it everything the cells made.
+  stopKernel: (place: Place, path: string) => Promise<Reply<null>>
+  readKernels: () => Promise<Reply<KernelInfo[]>>
+  readChanges: (place: Place) => Promise<Reply<PlaceChanges>>
+  readSides: (place: Place, path: string, from: string | null) => Promise<Reply<FileSides>>
+  rewrite: (key: string, ask: RewriteAsk) => Promise<Reply<Rewrite>>
+  stopRewrite: () => Promise<Reply<null>>
+  readChat: (key: string) => Promise<Reply<ChatView>>
+  pickBrain: (key: string, brain: Brain | null) => Promise<Reply<null>>
+  sayInChat: (key: string, text: string, to: ChatHelper | null) => Promise<Reply<null>>
+  stopAnswer: (key: string) => Promise<Reply<null>>
+  doCard: (key: string, card: string, on: StartOn) => Promise<Reply<null>>
+  dropCard: (key: string, card: string) => Promise<Reply<null>>
+  readMemories: (key: string) => Promise<Reply<HelperMemories>>
+  forgetMemory: (key: string, helper: ChatHelper, id: string) => Promise<Reply<HelperMemories>>
+  clearChat: (key: string) => Promise<Reply<null>>
+  // The realm whose chat changed; the window reads it again.
+  onChat: (listener: (realm: string) => void) => () => void
+  onAnswering: (listener: (realm: string, answering: Answering | null) => void) => () => void
+  // The window is about to close: save every file, or only those that save by
+  // themselves, then answer with tellUnsaved.
+  onSaveAll: (listener: (isEvery: boolean) => void) => () => void
+  onKernels: (listener: (kernels: KernelInfo[]) => void) => () => void
+  onKernelNews: (listener: (news: KernelNews) => void) => () => void
+  onTerminals: (listener: (terminals: TerminalInfo[]) => void) => () => void
+  onTerminalPiece: (listener: (piece: TerminalPiece) => void) => () => void
+  onTerminalShown: (listener: (terminal: TerminalInfo) => void) => () => void
   onChange: (listener: () => void) => () => void
   onMenu: (listener: (item: MenuItem) => void) => () => void
   onOpened: (listener: (opened: Opened) => void) => () => void
@@ -809,6 +884,54 @@ export const CHANNELS = {
   concileMerge: 'engine:concile-merge',
   stopHelper: 'engine:stop-helper',
   helpers: 'engine:helpers',
+  readShells: 'engine:read-shells',
+  readTerminals: 'engine:read-terminals',
+  openTerminal: 'engine:open-terminal',
+  readTerminal: 'engine:read-terminal',
+  typeInTerminal: 'engine:type-in-terminal',
+  tellSession: 'engine:tell-session',
+  pauseSession: 'engine:pause-session',
+  sizeTerminal: 'engine:size-terminal',
+  closeTerminal: 'engine:close-terminal',
+  readPlace: 'engine:read-place',
+  readFolder: 'engine:read-folder',
+  readFile: 'engine:read-file',
+  readStamps: 'engine:read-stamps',
+  firstThere: 'engine:check-first-there',
+  saveFile: 'engine:save-file',
+  makeFile: 'engine:make-file',
+  moveFile: 'engine:move-file',
+  trashFile: 'engine:trash-file',
+  showFile: 'engine:show-file',
+  listFiles: 'engine:list-files',
+  searchFiles: 'engine:read-search',
+  runCells: 'engine:run-cells',
+  interruptKernel: 'engine:interrupt-kernel',
+  stopKernel: 'engine:stop-kernel',
+  readKernels: 'engine:read-kernels',
+  kernels: 'engine:kernels',
+  kernelNews: 'engine:kernel-news',
+  readChanges: 'engine:read-changes',
+  readSides: 'engine:read-sides',
+  readChat: 'engine:read-chat',
+  pickBrain: 'engine:pick-brain',
+  sayInChat: 'engine:say-in-chat',
+  stopAnswer: 'engine:stop-answer',
+  doCard: 'engine:do-card',
+  dropCard: 'engine:drop-card',
+  readMemories: 'engine:read-memories',
+  forgetMemory: 'engine:forget-memory',
+  clearChat: 'engine:clear-chat',
+  chat: 'engine:chat',
+  answering: 'engine:answering',
+  terminals: 'engine:terminals',
+  terminalPiece: 'engine:terminal-piece',
+  terminalShown: 'engine:terminal-shown',
+  tellUnsaved: 'engine:tell-unsaved',
+  saveAll: 'engine:save-all',
+  // Read by name: it only asks a model, so nothing waits for it to end.
+  rewrite: 'engine:read-rewrite',
+  stopRewrite: 'engine:stop-rewrite',
   changed: 'engine:changed',
   menu: 'engine:menu',
   log: 'engine:log',

@@ -165,7 +165,7 @@ const engine: EngineApi = {
   removeTaskFolder: (key, taskId) => ipcRenderer.invoke(CHANNELS.removeTaskFolder, key, taskId),
   checkStart: (key, taskId) => ipcRenderer.invoke(CHANNELS.checkStart, key, taskId),
   startQuest: (key, taskId, platform) => ipcRenderer.invoke(CHANNELS.startQuest, key, taskId, platform),
-  openClaude: (key, taskId) => ipcRenderer.invoke(CHANNELS.openClaude, key, taskId),
+  openClaude: (key, taskId, isInside) => ipcRenderer.invoke(CHANNELS.openClaude, key, taskId, isInside),
   continueIn: (key, taskId, platform) => ipcRenderer.invoke(CHANNELS.continueIn, key, taskId, platform),
   notYet: (key, taskId) => ipcRenderer.invoke(CHANNELS.notYet, key, taskId),
   finishQuest: (key, taskId, actual, logPath) => ipcRenderer.invoke(CHANNELS.finishQuest, key, taskId, actual, logPath),
@@ -182,6 +182,93 @@ const engine: EngineApi = {
     ipcRenderer.on(CHANNELS.helpers, heard)
 
     return () => ipcRenderer.off(CHANNELS.helpers, heard)
+  },
+  readShells: () => ipcRenderer.invoke(CHANNELS.readShells),
+  readTerminals: () => ipcRenderer.invoke(CHANNELS.readTerminals),
+  openTerminal: (key, ask) => ipcRenderer.invoke(CHANNELS.openTerminal, key, ask),
+  readTerminal: (id, seq) => ipcRenderer.invoke(CHANNELS.readTerminal, id, seq),
+  typeInTerminal: (id, text) => ipcRenderer.invoke(CHANNELS.typeInTerminal, id, text),
+  tellSession: (id, text) => ipcRenderer.invoke(CHANNELS.tellSession, id, text),
+  pauseSession: id => ipcRenderer.invoke(CHANNELS.pauseSession, id),
+  sizeTerminal: (id, columns, rows) => ipcRenderer.invoke(CHANNELS.sizeTerminal, id, columns, rows),
+  closeTerminal: (id, isSure) => ipcRenderer.invoke(CHANNELS.closeTerminal, id, isSure),
+  readPlace: place => ipcRenderer.invoke(CHANNELS.readPlace, place),
+  readFolder: (place, path) => ipcRenderer.invoke(CHANNELS.readFolder, place, path),
+  readFile: (place, path) => ipcRenderer.invoke(CHANNELS.readFile, place, path),
+  tellUnsaved: (names, isAnswer) => ipcRenderer.invoke(CHANNELS.tellUnsaved, names, isAnswer),
+  rewrite: (key, ask) => ipcRenderer.invoke(CHANNELS.rewrite, key, ask),
+  stopRewrite: () => ipcRenderer.invoke(CHANNELS.stopRewrite),
+  readStamps: (place, paths) => ipcRenderer.invoke(CHANNELS.readStamps, place, paths),
+  firstThere: (place, choices) => ipcRenderer.invoke(CHANNELS.firstThere, place, choices),
+  saveFile: (place, path, text, stamp) => ipcRenderer.invoke(CHANNELS.saveFile, place, path, text, stamp),
+  makeFile: (place, path, kind) => ipcRenderer.invoke(CHANNELS.makeFile, place, path, kind),
+  moveFile: (place, from, to) => ipcRenderer.invoke(CHANNELS.moveFile, place, from, to),
+  trashFile: (place, path) => ipcRenderer.invoke(CHANNELS.trashFile, place, path),
+  showFile: (place, path, how) => ipcRenderer.invoke(CHANNELS.showFile, place, path, how),
+  listFiles: place => ipcRenderer.invoke(CHANNELS.listFiles, place),
+  runCells: (place, path, runs) => ipcRenderer.invoke(CHANNELS.runCells, place, path, runs),
+  interruptKernel: (place, path) => ipcRenderer.invoke(CHANNELS.interruptKernel, place, path),
+  stopKernel: (place, path) => ipcRenderer.invoke(CHANNELS.stopKernel, place, path),
+  readKernels: () => ipcRenderer.invoke(CHANNELS.readKernels),
+  searchFiles: (place, ask) => ipcRenderer.invoke(CHANNELS.searchFiles, place, ask),
+  readChanges: place => ipcRenderer.invoke(CHANNELS.readChanges, place),
+  readSides: (place, path, from) => ipcRenderer.invoke(CHANNELS.readSides, place, path, from),
+  readChat: key => ipcRenderer.invoke(CHANNELS.readChat, key),
+  pickBrain: (key, brain) => ipcRenderer.invoke(CHANNELS.pickBrain, key, brain),
+  sayInChat: (key, text, to) => ipcRenderer.invoke(CHANNELS.sayInChat, key, text, to),
+  stopAnswer: key => ipcRenderer.invoke(CHANNELS.stopAnswer, key),
+  doCard: (key, card, on) => ipcRenderer.invoke(CHANNELS.doCard, key, card, on),
+  dropCard: (key, card) => ipcRenderer.invoke(CHANNELS.dropCard, key, card),
+  readMemories: key => ipcRenderer.invoke(CHANNELS.readMemories, key),
+  forgetMemory: (key, helper, id) => ipcRenderer.invoke(CHANNELS.forgetMemory, key, helper, id),
+  clearChat: key => ipcRenderer.invoke(CHANNELS.clearChat, key),
+  onChat: listener => {
+    const tell = (_: unknown, realm: string) => listener(realm)
+    ipcRenderer.on(CHANNELS.chat, tell)
+
+    return () => ipcRenderer.removeListener(CHANNELS.chat, tell)
+  },
+  onAnswering: listener => {
+    const tell = (_: unknown, { realm, answering }: { realm: string; answering: Parameters<typeof listener>[1] }) => listener(realm, answering)
+    ipcRenderer.on(CHANNELS.answering, tell)
+
+    return () => ipcRenderer.removeListener(CHANNELS.answering, tell)
+  },
+  onSaveAll: listener => {
+    const heard = (_: unknown, isEvery: boolean) => listener(isEvery)
+    ipcRenderer.on(CHANNELS.saveAll, heard)
+
+    return () => ipcRenderer.off(CHANNELS.saveAll, heard)
+  },
+  onKernels: listener => {
+    const heard = (_: unknown, kernels: Parameters<typeof listener>[0]) => listener(kernels)
+    ipcRenderer.on(CHANNELS.kernels, heard)
+
+    return () => ipcRenderer.off(CHANNELS.kernels, heard)
+  },
+  onKernelNews: listener => {
+    const heard = (_: unknown, news: Parameters<typeof listener>[0]) => listener(news)
+    ipcRenderer.on(CHANNELS.kernelNews, heard)
+
+    return () => ipcRenderer.off(CHANNELS.kernelNews, heard)
+  },
+  onTerminals: listener => {
+    const heard = (_: unknown, terminals: Parameters<typeof listener>[0]) => listener(terminals)
+    ipcRenderer.on(CHANNELS.terminals, heard)
+
+    return () => ipcRenderer.off(CHANNELS.terminals, heard)
+  },
+  onTerminalPiece: listener => {
+    const heard = (_: unknown, piece: Parameters<typeof listener>[0]) => listener(piece)
+    ipcRenderer.on(CHANNELS.terminalPiece, heard)
+
+    return () => ipcRenderer.off(CHANNELS.terminalPiece, heard)
+  },
+  onTerminalShown: listener => {
+    const heard = (_: unknown, terminal: Parameters<typeof listener>[0]) => listener(terminal)
+    ipcRenderer.on(CHANNELS.terminalShown, heard)
+
+    return () => ipcRenderer.off(CHANNELS.terminalShown, heard)
   },
   onChange: listener => {
     const heard = () => listener()

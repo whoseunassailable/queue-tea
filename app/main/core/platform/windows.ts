@@ -1,4 +1,4 @@
-import type { TerminalChoice } from '../../../shared/engine_api'
+import type { OutsideTerminal } from '../../../shared/engine_api'
 import { FORWARD_FOUND, FORWARD_MISSING } from './mac'
 
 // mac.ts's launch lines for Windows: PowerShell in place of the shell and
@@ -60,7 +60,7 @@ const openVsCode = (path: string): string[] =>
 // A new PowerShell window running the line in the project, titled with its
 // path. -NoExit keeps an error on screen, as Terminal does on the Mac. No
 // -WorkingDirectory: it reads [ ] as a wildcard, and the line moves there itself.
-export const openLineArgv = (terminal: TerminalChoice, path: string, shellLine: string): string[] => {
+export const openLineArgv = (terminal: OutsideTerminal, path: string, shellLine: string): string[] => {
   if (terminal === 'vscode') return openVsCode(path)
   const inner = encoded(`$Host.UI.RawUI.WindowTitle = ${literal(path)}; ${shellLine}`)
 
@@ -76,7 +76,7 @@ const automationName = (title: string): string => title.replace(/&(.?)/g, '$1')
 // one process, so a process's main window would show only one of them. Once an
 // exact title is found, AppActivate takes that one first; UI Automation can't
 // focus a Windows Terminal window.
-export const bringForwardArgv = (terminal: TerminalChoice, path: string, _tty: string | null = null): string[] => {
+export const bringForwardArgv = (terminal: OutsideTerminal, path: string, _tty: string | null = null): string[] => {
   if (terminal === 'vscode') return openVsCode(path)
 
   return powershell([

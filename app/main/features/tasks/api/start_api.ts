@@ -14,6 +14,7 @@ import type { GitState } from '../../../../../hooks/shared/git/domain/entities/g
 import { holdReason, slugBranch } from '../../../../../hooks/shared/git/domain/services/branch_rules'
 import { currentTask } from '../../../../../hooks/shared/records/domain/services/queue_rules'
 import type { ContinueOutcome, GitHold, Handover, Reply, StartCheck, StartOutcome, StartStep } from '../../../../shared/engine_api'
+import { isModelName } from '../../../../shared/chat'
 import { COPY_LIMIT } from '../../../core/constants'
 import { inGameWords, MESSAGES } from '../../../core/messages'
 import { Refusal, reply } from '../../../core/reply'
@@ -89,10 +90,20 @@ const handOver = async (d: TasksDeps, scope: Scope, taskId: string, started: Pro
 }
 
 // Codex opens with the brief; no session is asked, since Claude Code isn't on it.
-const toCodex = async (d: TasksDeps, scope: Scope, task: Task): Promise<Handover> => {
+// With a local model Codex talks to Ollama on this computer instead.
+const toCodex = async (d: TasksDeps, scope: Scope, task: Task, model: string | null = null): Promise<Handover> => {
+  await d.localRuns?.keep(scope.ctx.cwd, model)
   const checked = await checkNowUseCase(scope.deps.git, text => d.log.debug(text), task)
 
-  return openCodex(d, scope.ctx.cwd, task.id, codexBrief(task, scope.ctx.cwd, checked, notesFolderOf(scope.ctx), scope.record.tasks))
+  return openCodex(d, scope.ctx.cwd, task.id, codexBrief(task, scope.ctx.cwd, checked, notesFolderOf(scope.ctx), scope.record.tasks), model === null ? 'codex' : 'local')
+}
+
+const localOf = (platform: unknown): string | null => {
+  const model = (platform as { local?: unknown } | null | undefined)?.local
+  if (model === undefined) return null
+  if (typeof model !== 'string' || !isModelName(model)) throw new Refusal(MESSAGES.badPlatform)
+
+  return model
 }
 
 export const startQuest = (d: TasksDeps, key: unknown, taskId: unknown, platform: unknown): Promise<Reply<StartOutcome>> =>
@@ -100,7 +111,8 @@ export const startQuest = (d: TasksDeps, key: unknown, taskId: unknown, platform
     const scope = await scopeOf(d, key)
     await needFolder(d, scope)
     const id = questIdOf(taskId)
-    const on = platformOf(platform)
+    const model = localOf(platform)
+    const on = model === null ? platformOf(platform) : 'codex'
     const result = await startParallelTaskUseCase({ ...scope.deps, worktrees: worktreesRepositoryImpl(d.host, scope.ctx.projectPath) }, scope.ctx, id, on)
     if (result.kind === 'unreadable') throw new Refusal(MESSAGES.unreadableRealm)
     if (result.kind === 'gone') throw new Refusal(goneSentence(scope.record, id))
@@ -113,7 +125,7 @@ export const startQuest = (d: TasksDeps, key: unknown, taskId: unknown, platform
     }
 
     const startedScope = await scopeOf(d, key, id)
-    const { record, handover } = on === 'codex' ? { record: result.record, handover: await toCodex(d, startedScope, result.task) } : await handOver(d, startedScope, id, result.record)
+    const { record, handover } = on === 'codex' ? { record: result.record, handover: await toCodex(d, startedScope, result.task, model) } : await handOver(d, startedScope, id, result.record)
 
     const latest = await scope.deps.records.read()
 
@@ -130,8 +142,10 @@ export const startQuest = (d: TasksDeps, key: unknown, taskId: unknown, platform
 // running from here, and a second one must not start. A quest with a session
 // open brings that session's own tab forward (Open terminal); with none, a
 // new terminal runs claude (Open in Claude Code).
-export const openClaude = (d: TasksDeps, key: unknown, taskId?: unknown): Promise<Reply<Handover>> =>
-  reply(d.log, MESSAGES.openClaude, async () => {
+// isInside: a new one opens in Queue-tea's own terminal, whichever is chosen.
+export const openClaude = (deps: TasksDeps, key: unknown, taskId?: unknown, isInside?: unknown): Promise<Reply<Handover>> =>
+  reply(deps.log, MESSAGES.openClaude, async () => {
+    const d: TasksDeps = isInside === true ? { ...deps, terminal: async () => 'inside' } : deps
     const initial = await scopeOf(d, key)
     const task = taskId === undefined ? currentTask(initial.record.tasks) : initial.record.tasks.find(t => t.id === questIdOf(taskId)) ?? null
     if (taskId !== undefined && task?.state !== 'current') throw new Refusal(MESSAGES.notActiveMove)

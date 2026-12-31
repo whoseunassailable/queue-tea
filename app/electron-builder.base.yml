@@ -3,10 +3,13 @@ directories:
   output: dist
 files:
   - out/**
+  - '!out/{codex,pty}'
   - package.json
 extraResources:
   - from: out/codex
     to: codex
+  - from: out/pty
+    to: pty
   - from: out/provenance.json
     to: provenance.json
   - from: tools

@@ -6,6 +6,7 @@ import { _electron as electron, expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from '@playwright/test'
 
 import type { Task } from '../../types'
+import { openInMissionControl } from './mission'
 
 const APP = join(__dirname, '..')
 const KEY = 'demo-abc123'
@@ -84,6 +85,7 @@ test.beforeAll(async () => {
   )
   await writeFile(join(home, 'settings.json'), '{}')
 
+  await openInMissionControl(home)
   app = await electron.launch({
     args: [join(APP, 'out/main/main.js')],
     cwd: APP,

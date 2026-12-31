@@ -5,7 +5,15 @@ import type { Logger } from '../../../core/logger'
 import type { Launcher } from '../../../core/platform'
 import { FORWARD_MISSING, terminalOfProgram } from '../../../core/platform/mac'
 
-export type ClaudeDeps = { host: Host; home: string; terminal: () => Promise<TerminalChoice>; copy: (text: string) => void; log: Logger; launcher: Launcher; prepareCodex?: (path: string) => Promise<string[]> }
+// Queue-tea's own terminals: one that runs a line and comes to the front, and
+// bringing forward the session already in a folder, false when there is none.
+export type InsideTerminals = { openLine: (ask: { folder: string; line: string; kind: 'claude' | 'codex' | 'local' }) => Promise<unknown>; showSession: (folder: string) => boolean }
+type Agent = 'claude' | 'codex' | 'local'
+
+export type ClaudeDeps = { host: Host; home: string; terminal: () => Promise<TerminalChoice>; copy: (text: string) => void; log: Logger; launcher: Launcher; inside?: InsideTerminals; prepareCodex?: (path: string) => Promise<string[]>; localRuns?: LocalRuns }
+// Which folders Codex works in with a model on this computer, so opening one
+// again never sends its files to another model.
+export type LocalRuns = { modelIn: (folder: string) => Promise<string | null>; keep: (folder: string, model: string | null) => Promise<void> }
 
 const CLAUDE = 'claude'
 
@@ -19,12 +27,39 @@ export type OpenSession = { tty: string | null; terminal: TerminalChoice | null 
 // by its title, in the chosen terminal.
 export const openSessionOf = (file: SessionFile): OpenSession => ({ tty: file.terminal?.tty ?? null, terminal: terminalOfProgram(file.terminal?.program ?? null) })
 
+// The same, in Queue-tea's own terminal; null sends it to look outside.
+const launchInside = async (d: ClaudeDeps, path: string, line: string, session: OpenSession | null, agent: Agent): Promise<Handover | null> => {
+  const failed: Handover = { kind: 'failed', terminal: 'inside', command: line }
+  if (d.inside === undefined) return failed
+  if (session !== null) {
+    if (d.inside.showSession(path)) return { kind: 'opened', terminal: 'inside' }
+
+    return session.terminal === null ? null : { kind: 'notFound', terminal: 'inside' }
+  }
+  try {
+    await d.inside.openLine({ folder: path, line, kind: agent })
+    d.log.debug(`opened ${agent} inside Queue-tea in ${path}`)
+
+    return { kind: 'opened', terminal: 'inside' }
+  } catch (err) {
+    d.log.error('opening a session inside Queue-tea failed', err)
+
+    return failed
+  }
+}
+
 // Opens the chosen terminal on the line, or with a session open only brings
 // that session's terminal forward. It never throws: the quest is safe either
 // way, and failed gives the screen the line to copy. VS Code can't be told to
 // run a line, so it is copied to paste.
-const launch = async (d: ClaudeDeps, path: string, line: string, session: OpenSession | null, pasted: string): Promise<Handover> => {
-  const terminal = session?.terminal ?? (await d.terminal())
+const launch = async (d: ClaudeDeps, path: string, line: string, session: OpenSession | null, pasted: string, agent: Agent): Promise<Handover> => {
+  const chosen = session?.terminal ?? (await d.terminal())
+  if (chosen === 'inside') {
+    const inside = await launchInside(d, path, line, session, agent)
+    if (inside !== null) return inside
+  }
+  // A session with no terminal to its name, started before this one was chosen.
+  const terminal = chosen === 'inside' ? 'terminal' : chosen
   const failed: Handover = { kind: 'failed', terminal, command: line }
   try {
     // From home: osascript has no need of the project, whose folder may be gone.
@@ -53,7 +88,7 @@ const launch = async (d: ClaudeDeps, path: string, line: string, session: OpenSe
 // A session already here only comes forward, because Open in Claude Code must
 // not start a second one: null opens a new one, a session brings its own tab.
 export const openClaudeCode = (d: ClaudeDeps, path: string, session: OpenSession | null): Promise<Handover> =>
-  launch(d, path, d.launcher.claudeLine(path), session, CLAUDE)
+  launch(d, path, d.launcher.claudeLine(path), session, CLAUDE, 'claude')
 
 // Codex writes no session file, so its tab is found by its title in the chosen
 // terminal.
@@ -63,7 +98,7 @@ const CODEX_TAB: OpenSession = { tty: null, terminal: null }
 // with Codex and carries the brief without relying on a file still existing.
 export const focusCodex = async (d: ClaudeDeps, path: string, brief: string): Promise<Handover> => {
   const line = d.launcher.codexPasteLine(path, brief)
-  const focused = await launch(d, path, line, CODEX_TAB, line)
+  const focused = await launch(d, path, line, CODEX_TAB, line, 'codex')
   if (focused.kind === 'opened' || focused.kind === 'session') return focused
 
   // An existing session needs no setup and cannot take new configuration.
@@ -76,7 +111,7 @@ export const focusCodex = async (d: ClaudeDeps, path: string, brief: string): Pr
 
 // Codex gets the brief as its first prompt, written to a file first. A brief
 // that can't be written fails like a terminal that can't open.
-export const openCodex = async (d: ClaudeDeps, path: string, taskId: string, brief: string): Promise<Handover> => {
+export const openCodex = async (d: ClaudeDeps, path: string, taskId: string, brief: string, agent: 'codex' | 'local' = 'codex'): Promise<Handover> => {
   const file = briefFile(d.home, taskId)
   // Preparation failure reaches the API's normal error path. Do not silently
   // open an unconfigured session and claim the integration is available.
@@ -92,5 +127,5 @@ export const openCodex = async (d: ClaudeDeps, path: string, taskId: string, bri
     return { kind: 'failed', terminal: await d.terminal(), command: d.launcher.codexPasteLine(path, brief, args) }
   }
 
-  return launch(d, path, line, null, line)
+  return launch(d, path, line, null, line, agent)
 }

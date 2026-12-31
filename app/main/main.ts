@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { appendFileSync } from 'node:fs'
 import { readdir, stat, writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, protocol, shell } from 'electron'
@@ -28,6 +28,7 @@ import { githubApi } from './features/github/api/github_api'
 import { calendarApi } from './features/calendar/api/calendar_api'
 import { libraryApi } from './features/library/api/library_api'
 import { notesApi } from './features/notes/api/notes_api'
+import { placeFileResponse } from './features/files/api/place_protocol'
 import { noteFileResponse } from './features/notes/api/note_protocol'
 import { designsApi } from './features/designs/api/designs_api'
 import { helpersApi } from './features/helpers/api/helpers_api'
@@ -35,6 +36,25 @@ import { brewquestApi } from './features/brewquest/api/brewquest_api'
 import { academyApi } from './features/teach/api/academy_api'
 import { learningApi } from './features/teach/api/learning_api'
 import { ollama } from './features/teach/data/ollama'
+import { chatApi } from './features/chat/api/chat_api'
+import { rewriteApi } from './features/chat/api/rewrite_api'
+import { chatStore } from './features/chat/data/chat_store'
+import { claudeTalk } from './features/chat/data/claude_talk'
+import { CHAT_TEXT } from './features/chat/domain/chat_text'
+import { localModels } from './features/models/data/local_models'
+import { localTalk } from './features/models/data/local_talk'
+import { localArgs, localRuns } from './features/tasks/data/local_runs'
+import { writeWhole } from './features/files/data/disk'
+import { filesApi } from './features/files/api/files_api'
+import { kernelApi } from './features/notebooks/api/kernel_api'
+import { findPython, startDriver, venvsFor } from './features/notebooks/data/python'
+import { createLeaving } from './features/files/domain/leaving'
+import { terminalApi } from './features/terminal/api/terminal_api'
+import type { LineAsk } from './features/terminal/api/terminal_api'
+import { runningIn } from './features/terminal/data/children'
+import { startPtyFrom } from './features/terminal/data/pty'
+import { shellsOn } from './features/terminal/domain/shells'
+import type { FindProgram } from './features/terminal/domain/shells'
 import { teacideApi } from './features/teacide/api/teacide_api'
 import { judgementWatch } from './features/notify/domain/judgements'
 import type { Asked } from './features/notify/domain/judgements'
@@ -71,6 +91,7 @@ import { sessionsFolder } from '../../hooks/shared/sessions/domain/services/sess
 // stopped sending heartbeats goes stale on screen.
 const SWEEP_MS = 5_000
 const STALE_CHECK_MS = 30_000
+const OLLAMA_PORT = Number(process.env.QUEUE_TEA_OLLAMA_PORT ?? 11434)
 
 // Set by the build: empty for prod and for development.
 declare const QUEUE_TEA_BUILT_FLAVOR: string
@@ -78,7 +99,6 @@ declare const QUEUE_TEA_SOURCE: Provenance
 
 const flavor = flavorOf(process.env.QUEUE_TEA_FLAVOR ?? (QUEUE_TEA_BUILT_FLAVOR || undefined), app.isPackaged)
 protocol.registerSchemesAsPrivileged([{ scheme: NOTE_FILE_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }])
-app.on('before-quit', stopProcesses)
 app.setAppUserModelId(appIdOf(flavor))
 app.setName(flavor === 'prod' ? 'Queue-tea' : `Queue-tea ${flavor}`)
 const userData = process.env.QUEUE_TEA_USER_DATA ?? join(app.getPath('appData'), app.getName())
@@ -104,6 +124,7 @@ const host = nodeHost(log, async url => {
 const projects = { host, home, now: () => Date.now(), log }
 const game = { ...projects, offsetMinutes: () => -new Date().getTimezoneOffset() }
 const settings = { host, file: join(app.getPath('userData'), SETTINGS_FILE), log }
+const localQuests = localRuns({ ...projects, write: writeWhole })
 const quests = {
   ...game,
   newId: () => `t-${randomBytes(4).toString('hex')}`,
@@ -114,6 +135,8 @@ const quests = {
   },
   copy: (text: string) => clipboard.writeText(text),
   launcher,
+  localRuns: localQuests,
+  inside: { openLine: (ask: LineAsk) => terminals.openLine(ask), showSession: (folder: string) => terminals.showSession(folder) },
   prepareCodex: async (path: string) => {
     try {
       const server = app.isPackaged ? join(process.resourcesPath, 'codex/server.cjs') : join(__dirname, '../codex/server.cjs')
@@ -122,13 +145,53 @@ const quests = {
       const companions = await linkCompanionSkills(join(home, '.agents/skills'), home)
       if (companions.missing.length > 0) log.warn(`Codex companion skills unavailable: ${companions.missing.join(', ')}`)
 
-      return codexConfigArgs({ command: process.execPath, server, electron: true }, path)
+      return [...codexConfigArgs({ command: process.execPath, server, electron: true }, path), ...localArgs(await localQuests.modelIn(path))]
     } catch (err) {
       log.error('preparing Queue-tea for Codex failed', err)
       throw err
     }
   },
 }
+
+// Terminals belong to main: a page that closes or reloads ends none of them.
+const everyWindow = (channel: string, value: unknown) => {
+  for (const window of BrowserWindow.getAllWindows()) window.webContents.send(channel, value)
+}
+const findProgram: FindProgram = async name => {
+  if (/[\\/]/.test(name)) return (await host.exists(name)) ? name : null
+  const ran = await host.run([isWindows ? 'where.exe' : 'which', name], home)
+
+  return ran.exitCode === 0 ? (ran.stdout.split(/\r?\n/)[0]?.trim() || null) : null
+}
+let foundShells: ReturnType<typeof shellsOn> | null = null
+const terminals = terminalApi({
+  ...quests,
+  platform: process.platform,
+  env: process.env,
+  // Looked up once: a shell isn't installed while the app runs, as a rule.
+  shells: () => (foundShells ??= shellsOn(process.platform, process.env.SHELL, findProgram)),
+  start: startPtyFrom(app.isPackaged ? join(process.resourcesPath, 'pty') : join(__dirname, '../pty')),
+  runningIn: pid => runningIn(host, log, process.platform, pid, home),
+  newTerminalId: () => `term-${randomBytes(4).toString('hex')}`,
+  tell: list => everyWindow(CHANNELS.terminals, list),
+  print: piece => everyWindow(CHANNELS.terminalPiece, piece),
+  show: terminal => everyWindow(CHANNELS.terminalShown, terminal),
+})
+
+const files = filesApi({
+  ...quests,
+  trash: path => shell.trashItem(path), reveal: path => shell.showItemInFolder(path), openOutside: path => shell.openPath(path),
+  // A notebook's Python follows it to its new name.
+  moved: (place, from, to) => kernels.moved(place, from, to),
+})
+const kernels = kernelApi({
+  log,
+  locate: files.locate,
+  python: ({ full, folder, realmFolder }) => findPython(host, findProgram, home, venvsFor(dirname(full), folder, realmFolder, process.platform)),
+  start: (ask, on) => startDriver({ ...ask, home, env: process.env }, on),
+  tell: list => everyWindow(CHANNELS.kernels, list),
+  say: news => everyWindow(CHANNELS.kernelNews, news),
+})
 
 const branchActions = { ...quests, userGit: nodeUserGit(log), reveal: (path: string) => shell.showItemInFolder(path), published: (repo: string, remote: string, branch: string, commit: string) => updates.published(repo, remote, branch, commit) }
 
@@ -184,7 +247,32 @@ const helpers = helpersApi({
   stream: streamProcess,
   tell: jobs => {
     for (const window of BrowserWindow.getAllWindows()) window.webContents.send(CHANNELS.helpers, jobs)
+    void chat.hearHelpers(jobs)
   },
+})
+// The realm's chat: models on this computer through Ollama, or Claude Code when it was picked.
+const chat = chatApi({
+  ...quests,
+  store: chatStore({ ...projects, write: writeWhole }, CHAT_TEXT.closedMidway),
+  newChatId: () => `c-${randomBytes(6).toString('hex')}`,
+  models: localModels(OLLAMA_PORT, log),
+  talk: localTalk(OLLAMA_PORT),
+  claude: claudeTalk({ stream: streamProcess, log, home }),
+  helpers,
+  files,
+  changed: realm => everyWindow(CHANNELS.chat, realm),
+  answering: (realm, answering) => everyWindow(CHANNELS.answering, { realm, answering }),
+})
+const rewriting = rewriteApi({
+  ...quests,
+  brainFor: async realm => {
+    const view = await chat.readChat(realm)
+
+    return view.ok ? view.data.brain : null
+  },
+  models: localModels(OLLAMA_PORT, log),
+  talk: localTalk(OLLAMA_PORT),
+  claude: claudeTalk({ stream: streamProcess, log, home }),
 })
 // BrewQuest reads a note with Claude Code; each change to what it's reading goes to every window.
 const brewquest = brewquestApi({
@@ -424,7 +512,7 @@ const serveEngine = () => {
   handle(CHANNELS.removeTaskFolder, (_, key, id) => space.removeTaskFolder(quests, key, id))
   handle(CHANNELS.checkStart, (_, key: unknown, taskId: unknown) => setOut.checkStart(quests, key, taskId))
   handle(CHANNELS.startQuest, (_, key: unknown, taskId: unknown, platform: unknown) => setOut.startQuest(quests, key, taskId, platform))
-  handle(CHANNELS.openClaude, (_, key: unknown, taskId?: unknown) => setOut.openClaude(quests, key, taskId))
+  handle(CHANNELS.openClaude, (_, key: unknown, taskId?: unknown, isInside?: unknown) => setOut.openClaude(quests, key, taskId, isInside))
   handle(CHANNELS.continueIn, (_, key: unknown, taskId: unknown, platform: unknown) => setOut.continueIn(quests, key, taskId, platform))
   handle(CHANNELS.notYet, (_, key: unknown, taskId: unknown) => finish.notYet(quests, key, taskId))
   handle(CHANNELS.finishQuest, (_, key: unknown, taskId: unknown, actual: unknown, logPath: unknown) => finish.finishQuest(quests, key, taskId, actual, logPath))
@@ -436,12 +524,117 @@ const serveEngine = () => {
   handle(CHANNELS.sendHelper, (_, key: unknown, helper: unknown, order: unknown) => helpers.sendHelper(key, helper, order))
   handle(CHANNELS.concileMerge, (_, key: unknown, helper: unknown, operationId: unknown) => helpers.concileMerge(key, helper, operationId))
   handle(CHANNELS.stopHelper, (_, helper: unknown) => helpers.stopHelper(helper))
+  handle(CHANNELS.readChat, (_, key: unknown) => chat.readChat(key))
+  handle(CHANNELS.pickBrain, (_, key: unknown, brain: unknown) => chat.pickBrain(key, brain))
+  handle(CHANNELS.sayInChat, (_, key: unknown, text: unknown, to: unknown) => chat.say(key, text, to))
+  handle(CHANNELS.stopAnswer, (_, key: unknown) => chat.stopAnswer(key))
+  handle(CHANNELS.doCard, (_, key: unknown, card: unknown, on: unknown) => chat.doCard(key, card, on))
+  handle(CHANNELS.dropCard, (_, key: unknown, card: unknown) => chat.dropCard(key, card))
+  handle(CHANNELS.readMemories, (_, key: unknown) => chat.readMemories(key))
+  handle(CHANNELS.forgetMemory, (_, key: unknown, helper: unknown, id: unknown) => chat.forgetMemory(key, helper, id))
+  handle(CHANNELS.clearChat, (_, key: unknown) => chat.clearChat(key))
+  handle(CHANNELS.readPlace, (_, place: unknown) => files.readPlace(place))
+  handle(CHANNELS.readFolder, (_, place: unknown, path: unknown) => files.readFolder(place, path))
+  handle(CHANNELS.readFile, (_, place: unknown, path: unknown) => files.readFile(place, path))
+  handle(CHANNELS.tellUnsaved, (_, names: unknown, isAnswer: unknown) => {
+    leaving.heard(Array.isArray(names) ? names.filter(name => typeof name === 'string') : [], isAnswer === true)
+
+    return { ok: true, data: null }
+  })
+  handle(CHANNELS.readStamps, (_, place: unknown, paths: unknown) => files.readStamps(place, paths))
+  handle(CHANNELS.rewrite, (_, key: unknown, ask: unknown) => rewriting.rewrite(key, ask))
+  handle(CHANNELS.stopRewrite, () => rewriting.stopRewrite())
+  handle(CHANNELS.firstThere, (_, place: unknown, choices: unknown) => files.firstThere(place, choices))
+  handle(CHANNELS.saveFile, (_, place: unknown, path: unknown, text: unknown, stamp: unknown) => files.saveFile(place, path, text, stamp))
+  handle(CHANNELS.makeFile, (_, place: unknown, path: unknown, kind: unknown) => files.makeFile(place, path, kind))
+  handle(CHANNELS.moveFile, (_, place: unknown, from: unknown, to: unknown) => files.moveFile(place, from, to))
+  handle(CHANNELS.trashFile, (_, place: unknown, path: unknown) => files.trashFile(place, path))
+  handle(CHANNELS.showFile, (_, place: unknown, path: unknown, how: unknown) => files.showFile(place, path, how))
+  handle(CHANNELS.listFiles, (_, place: unknown) => files.listFiles(place))
+  handle(CHANNELS.searchFiles, (_, place: unknown, ask: unknown) => files.searchFiles(place, ask))
+  handle(CHANNELS.runCells, (_, place: unknown, path: unknown, runs: unknown) => kernels.runCells(place, path, runs))
+  handle(CHANNELS.interruptKernel, (_, place: unknown, path: unknown) => kernels.interruptKernel(place, path))
+  handle(CHANNELS.stopKernel, (_, place: unknown, path: unknown) => kernels.stopKernel(place, path))
+  handle(CHANNELS.readKernels, () => kernels.readKernels())
+  handle(CHANNELS.readChanges, (_, place: unknown) => files.readChanges(place))
+  handle(CHANNELS.readSides, (_, place: unknown, path: unknown, from: unknown) => files.readSides(place, path, from))
+  handle(CHANNELS.readShells, () => terminals.readShells())
+  handle(CHANNELS.readTerminals, () => terminals.readTerminals())
+  handle(CHANNELS.openTerminal, (_, key: unknown, ask: unknown) => terminals.openTerminal(key, ask))
+  handle(CHANNELS.readTerminal, (_, id: unknown, seq: unknown) => terminals.readTerminal(id, seq))
+  handle(CHANNELS.typeInTerminal, (_, id: unknown, text: unknown) => terminals.typeInTerminal(id, text))
+  handle(CHANNELS.tellSession, (_, id: unknown, text: unknown) => terminals.tellSession(id, text))
+  handle(CHANNELS.pauseSession, (_, id: unknown) => terminals.pauseSession(id))
+  handle(CHANNELS.sizeTerminal, (_, id: unknown, columns: unknown, rows: unknown) => terminals.sizeTerminal(id, columns, rows))
+  handle(CHANNELS.closeTerminal, (_, id: unknown, isSure: unknown) => terminals.closeTerminal(id, isSure))
   ipcMain.on(CHANNELS.log, (_, level: unknown, text: unknown) => {
     const line = `window: ${String(text)}`
     if (level === 'warn') log.warn(line)
     else log.error(line)
   })
 }
+
+const askWindow = async (options: Electron.MessageBoxOptions): Promise<number> => {
+  const [window] = BrowserWindow.getAllWindows()
+  const { response } = window === undefined ? await dialog.showMessageBox(options) : await dialog.showMessageBox(window, options)
+
+  return response
+}
+
+const leaving = createLeaving({
+  saveAll: isEvery => everyWindow(CHANNELS.saveAll, isEvery),
+  ask: async names => {
+    const answers = ['save', 'drop', 'stay'] as const
+    const picked = await askWindow({ type: 'warning', message: MESSAGES.unsavedFiles(names.length), detail: MESSAGES.unsavedDetail(names.join(', ')), buttons: [MESSAGES.saveAndGo, MESSAGES.dropAndGo, MESSAGES.keepOpen], defaultId: 0, cancelId: 2 })
+
+    return answers[picked] ?? 'stay'
+  },
+  tellUnsaved: async names => void (await askWindow({ type: 'error', message: MESSAGES.notSaved(names.join(', ')), buttons: [MESSAGES.keepOpen] })),
+})
+
+// Unsaved files are settled first: they go with the window, on every system.
+// Quitting ends every terminal, so one with work in it is asked about next.
+// On a Mac a closed window leaves the app, and its terminals, running.
+let mayLeave = false
+let isAsking = false
+const holdForWork = (event: { preventDefault: () => void }, again: () => void) => {
+  const endsTerminals = isWindows || isLeaving
+  const isHeld = leaving.hasUnsaved() || (endsTerminals && (terminals.hasOpen() || kernels.hasOpen()))
+  if (mayLeave || !isHeld) return
+  event.preventDefault()
+  // A second click on close while the first is being asked about.
+  if (isAsking) return
+  isAsking = true
+  const settle = async () => {
+    if (!(await leaving.mayGo())) {
+      isLeaving = false
+
+      return
+    }
+    const running = endsTerminals ? await terminals.working() : []
+    const cells = endsTerminals ? kernels.working() : []
+    if (running.length + cells.length > 0) {
+      const response = await askWindow({ type: 'warning' as const, message: running.length > 0 ? MESSAGES.quitTerminals(running.length) : MESSAGES.quitNotebooks(cells.length), detail: MESSAGES.quitTerminalsDetail([...new Set([...running, ...cells])].join(', ')), buttons: [MESSAGES.quitAnyway, MESSAGES.keepOpen], defaultId: 1, cancelId: 1 })
+      if (response !== 0) {
+        isLeaving = false
+
+        return
+      }
+    }
+    mayLeave = true
+    if (endsTerminals) {
+      terminals.endAll()
+      kernels.endAll()
+    }
+    again()
+  }
+  settle()
+    .catch(err => log.error('asking what to do with open work failed', err))
+    .finally(() => {
+      isAsking = false
+    })
+}
+let isLeaving = false
 
 // Given after an update restart, so the window comes back where it was, and
 // stays behind what you're using when you weren't using it.
@@ -455,8 +648,12 @@ const openWindow = async (restored?: Restored): Promise<BrowserWindow> => {
     webPreferences: { preload: join(__dirname, '../preload/preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, plugins: true },
   })
   window.once('ready-to-show', () => (restored?.isInFront === false ? window.showInactive() : window.show()))
+  window.on('close', event => holdForWork(event, () => window.close()))
   window.once('closed', () => {
     isWindowListening = false
+    // Its files went with it; the next window is asked about again.
+    leaving.heard([], false)
+    mayLeave = false
   })
   // Nothing inside the app navigates away from it.
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
@@ -527,6 +724,7 @@ const tellWindows = () => {
   for (const window of BrowserWindow.getAllWindows()) window.webContents.send(CHANNELS.changed)
   void checkJudgements()
   void learning.look()
+  void readdir(join(home, '.queue-tea/chat')).then(names => chat.lookAgain(names.filter(name => name.endsWith('.json')).map(name => name.slice(0, -5))), () => {})
 }
 
 const sendMenu = (item: MenuItem) => (BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0])?.webContents.send(CHANNELS.menu, item)
@@ -562,7 +760,7 @@ const askRestart = async (version: string): Promise<boolean> => {
 
 const isUpdateBusy = async () => {
   // A restart would end a helper's order half done.
-  if (callsRunning > 0 || helpers.isBusy() || brewquest.isBusy() || teacide.isBusy() || academy.isBusy()) return true
+  if (leaving.hasUnsaved() || callsRunning > 0 || helpers.isBusy() || brewquest.isBusy() || chat.isBusy() || rewriting.isBusy() || teacide.isBusy() || academy.isBusy() || kernels.working().length > 0 || (terminals.hasOpen() && (await terminals.working()).length > 0)) return true
   const [window] = BrowserWindow.getAllWindows()
 
   return window !== undefined && (await window.webContents.executeJavaScript(BUSY_PROBE)) === true
@@ -612,7 +810,11 @@ const takeRestored = async (): Promise<Restored | undefined> => {
 }
 
 const start = async () => {
-  protocol.handle(NOTE_FILE_SCHEME, request => noteFileResponse(request.url, notes))
+  protocol.handle(NOTE_FILE_SCHEME, request => {
+    const url = URL.parse(request.url)
+
+    return url?.hostname === 'folder' ? placeFileResponse(url, files) : noteFileResponse(request.url, notes)
+  })
   serveEngine()
   Menu.setApplicationMenu(Menu.buildFromTemplate(appMenu(app.getName(), flavor === 'dev', process.platform === 'darwin', sendMenu)))
   const restored = await takeRestored()
@@ -645,7 +847,13 @@ app
   })
 
 // A sign-in doesn't outlive the app.
-app.on('before-quit', () => github.stopGithubLogin())
+app.on('before-quit', event => {
+  isLeaving = true
+  holdForWork(event, () => app.quit())
+  if (event.defaultPrevented) return
+  stopProcesses()
+  github.stopGithubLogin()
+})
 
 app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) openWindow().catch(err => log.error('opening a window failed', err))

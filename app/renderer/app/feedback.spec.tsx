@@ -11,7 +11,7 @@ import { App } from './app'
 const KEY = 'a-000001'
 const BOARD = projectView(KEY, { ready: [{ kind: 'quest', quest: quest({ id: 'first', title: 'Fix the docs', isStar: true, xp: 25 }) }], canStart: 1 })
 const ACCOUNTS: GithubView = { kind: 'ready', accounts: [{ login: 'first-account', isActive: true, isWorking: true }, { login: 'second-account', isActive: false, isWorking: true }] }
-const settings = (over: Partial<Settings>): Reply<Settings> => ({ ok: true, data: { sky: 'day', isCalm: false, lastProject: null, folds: {}, terminal: 'terminal', chronicleScope: 'realm', letterKeys: true, realmAccounts: {}, ...over } })
+const settings = (over: Partial<Settings>): Reply<Settings> => ({ ok: true, data: { sky: 'day', isCalm: false, lastProject: null, folds: {}, terminal: 'terminal', chronicleScope: 'realm', workspaceMode: 'mission', letterKeys: true, realmAccounts: {}, ...over } })
 
 const open = async (route: string, over: Partial<EngineApi> = {}) => {
   window.location.hash = `#${route}`

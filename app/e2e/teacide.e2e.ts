@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 import { _electron as electron, expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from '@playwright/test'
+import { openInMissionControl } from './mission'
 
 const APP = join(__dirname, '..')
 const SHOTS = process.env.QUEUE_TEA_SHOTS
@@ -60,6 +61,7 @@ test.beforeAll(async () => {
   )
   const bin = await plantClaude()
 
+  await openInMissionControl(home)
   app = await electron.launch({
     args: [join(APP, 'out/main/main.js')],
     cwd: APP,

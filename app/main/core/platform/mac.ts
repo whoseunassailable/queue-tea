@@ -1,6 +1,6 @@
 import type { BrowserWindowConstructorOptions } from 'electron'
 
-import type { TerminalChoice } from '../../../shared/engine_api'
+import type { OutsideTerminal, TerminalChoice } from '../../../shared/engine_api'
 import { TITLE_BAR_PX } from '../../../shared/window_chrome'
 
 // The traffic lights are this tall, and sit in the middle of the title strip.
@@ -39,7 +39,7 @@ const script = (...lines: string[]): string[] => ['osascript', ...lines.flatMap(
 const openVsCode = (path: string): string[] => ['open', '-a', 'Visual Studio Code', path]
 
 // A new window running the line in the project.
-export const openLineArgv = (terminal: TerminalChoice, path: string, shellLine: string): string[] => {
+export const openLineArgv = (terminal: OutsideTerminal, path: string, shellLine: string): string[] => {
   const line = appleScriptText(shellLine)
   if (terminal === 'terminal') return script('tell application "Terminal"', `set queueTeaTab to do script ${line}`, `set custom title of queueTeaTab to ${appleScriptText(path)}`, 'activate', 'end tell')
   if (terminal === 'iterm') {
@@ -57,7 +57,7 @@ export const FORWARD_MISSING = 'missing'
 // The terminal a session's TERM_PROGRAM names, or null for one Queue-tea can't
 // bring forward, where the chosen terminal is tried.
 export const terminalOfProgram = (program: string | null): TerminalChoice | null =>
-  program === 'Apple_Terminal' ? 'terminal' : program === 'iTerm.app' ? 'iterm' : program === 'vscode' ? 'vscode' : null
+  program === 'Apple_Terminal' ? 'terminal' : program === 'iTerm.app' ? 'iterm' : program === 'vscode' ? 'vscode' : program === 'queue-tea' ? 'inside' : null
 
 const found = `return "${FORWARD_FOUND}"`
 const missing = `return "${FORWARD_MISSING}"`
@@ -99,7 +99,7 @@ const itermPass = (test: string): string[] => [
 // on its tty, which no title the session sets can hide, then the one named
 // after its folder, as the app names the tabs it opens. When neither is there
 // the script prints missing and brings nothing forward.
-export const bringForwardArgv = (terminal: TerminalChoice, path: string, tty: string | null = null): string[] => {
+export const bringForwardArgv = (terminal: OutsideTerminal, path: string, tty: string | null = null): string[] => {
   const title = appleScriptText(path)
   if (terminal === 'terminal') {
     const byTty = tty === null ? [] : terminalPass(`tty of queueTeaTab is ${appleScriptText(tty)}`)

@@ -7,6 +7,7 @@ import type { ElectronApplication, Page } from '@playwright/test'
 
 import type { Task } from '../../types'
 import { CALENDAR_HOUR_PX, CALENDAR_OPEN_HOUR, PLAN_CALENDAR_FOLDS_BELOW } from '../renderer/core/constants/constants'
+import { openInMissionControl } from './mission'
 
 // Plan's board fits its box: its columns fold to rails by the board's own
 // width, Done first, then Sealed, then Review, so it never scrolls sideways,
@@ -70,6 +71,7 @@ test.beforeAll(async () => {
   await mkdir(notes, { recursive: true })
   const today = new Date().toISOString().slice(0, 10)
   await writeFile(join(notes, 'Calendar.json'), JSON.stringify({ format: 1, events: [{ id: 'e-a', title: 'Clinic call', when: { kind: 'timed', start: `${today}T09:30`, end: `${today}T10:15`, zone: 'UTC' }, place: null, notes: null }] }))
+  await openInMissionControl(home)
   app = await electron.launch({ args: [join(APP, 'out/main/main.js')], cwd: APP, env: { ...process.env, HOME: home, QUEUE_TEA_USER_DATA: join(home, 'user-data'), QUEUE_TEA_FLAVOR: 'stage', TZ: 'UTC' } })
   page = await app.firstWindow()
   await page.getByRole('button', { name: /^Gait feedback/ }).click()

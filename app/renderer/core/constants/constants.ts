@@ -40,6 +40,8 @@ export const XP_BY_DIFFICULTY = { light: 10, medium: 25, hard: 50 } as const
 // The widths the window changes shape at (section 3 of the design).
 export const DETAIL_FLOATS_BELOW = 1_180
 export const DETAIL_IS_PAGE_BELOW = 900
+// A realm's three columns need more room than one page beside its detail.
+export const REALM_IS_ONE_COLUMN_BELOW = 1_080
 // Below this the top bar is compact: the sky dial folds into one button, and
 // the HUD keeps to one row (app.css, at the same width).
 export const TOP_BAR_COMPACT_BELOW = DETAIL_FLOATS_BELOW

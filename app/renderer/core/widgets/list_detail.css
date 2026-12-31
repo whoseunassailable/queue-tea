@@ -30,7 +30,8 @@
   min-width: 0;
   position: sticky;
   top: var(--space-3);
-  max-height: calc(100vh - var(--title-bar) - var(--space-6));
+  /* A page with something under its list, such as the terminals, says how much room is left. */
+  max-height: var(--ld-room, calc(100vh - var(--title-bar) - var(--space-6)));
   overflow-y: auto;
   scrollbar-width: thin;
   display: flex;
@@ -66,7 +67,7 @@
   right: var(--space-4);
   width: var(--width-detail);
   max-width: calc(100vw - var(--space-8));
-  max-height: calc(100vh - var(--ld-float-top) - var(--space-4));
+  max-height: calc(100vh - var(--ld-float-top) - var(--ld-below, 0px) - var(--space-4));
   box-shadow: var(--shadow-float);
   border-radius: var(--radius-panel);
 }

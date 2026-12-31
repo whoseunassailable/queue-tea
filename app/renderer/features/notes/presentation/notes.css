@@ -303,3 +303,17 @@
 .rm .nc-picks { list-style: none; margin: 8px 0 0; padding: 0; max-height: 320px; overflow-y: auto; }
 .rm .nc-pick { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 10px; border: none; border-radius: 6px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .rm .nc-pick:hover, .rm .nc-pick:focus-visible { background: var(--sel); }
+
+/* The notes beside a realm's chat. */
+.rm .np { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.rm .np-head { display: flex; align-items: center; }
+.rm .np-head .grow { flex: 1; }
+.rm .np h2 { margin: 0; font-family: var(--font-title); font-weight: normal; overflow-wrap: anywhere; }
+.rm .np-jot { display: grid; }
+.rm .np-body { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-wrap: anywhere; }
+.rm .np-list { flex: 1 1 0; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; }
+.rm .np-list button { display: grid; gap: 2px; width: 100%; padding: 8px 10px; border: none; border-radius: 6px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.rm .np-list button:hover { background: var(--sel); }
+.rm .np-list b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rm .np-list span { color: var(--ink2); font-size: 12px; }
+.rm .np > .link-btn { align-self: flex-start; }

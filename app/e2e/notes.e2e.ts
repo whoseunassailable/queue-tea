@@ -7,6 +7,7 @@ import type { ElectronApplication, Page } from '@playwright/test'
 
 import { brewQuestDrafts, plantBrewQuest } from './fake_brewquest'
 import { drawnFaces } from './rendered_fonts'
+import { openInMissionControl } from './mission'
 
 // The Notes tab end to end: notes are real Markdown files in the home folder,
 // and BrewQuest files quests into the realm's real record.
@@ -35,6 +36,7 @@ test.beforeAll(async () => {
 
   const bin = await plantBrewQuest(home)
 
+  await openInMissionControl(home)
   app = await electron.launch({
     args: [join(APP, 'out/main/main.js')],
     cwd: APP,

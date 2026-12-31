@@ -19,7 +19,7 @@ const inHand = (quests: ActiveQuest[]): ProjectView => ({ ...BOARD, active: ques
 const MANA = activeQuest({ id: 'mana', title: 'Mana tracking' })
 const RECIPE = activeQuest({ id: 'recipe', title: 'Recipe panel', priority: 'mid' })
 
-const SETTINGS: Settings = { sky: 'day', isCalm: false, lastProject: null, folds: {}, terminal: 'terminal', chronicleScope: 'realm', letterKeys: true, realmAccounts: {} }
+const SETTINGS: Settings = { sky: 'day', isCalm: false, lastProject: null, folds: {}, terminal: 'terminal', chronicleScope: 'realm', workspaceMode: 'mission', letterKeys: true, realmAccounts: {} }
 
 const open = async (view: ProjectView, over: Partial<EngineApi> = {}) => {
   const { engine } = fakeEngine({ readProject: async () => ({ ok: true, data: view }), ...over })

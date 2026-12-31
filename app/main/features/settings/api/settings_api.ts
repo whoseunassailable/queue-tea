@@ -1,5 +1,6 @@
 import type { Host } from '../../../../../hooks/core/host/host'
-import type { ChronicleScope, HomeGroup, HomeNav, RecipeDetail, Reply, Settings, SkyChoice, TerminalChoice } from '../../../../shared/engine_api'
+import { WORKSPACE_MODES } from '../../../../shared/engine_api'
+import type { ChronicleScope, HomeGroup, HomeNav, RecipeDetail, Reply, Settings, SkyChoice, TerminalChoice, WorkspaceMode, WorkspaceView } from '../../../../shared/engine_api'
 import type { Logger } from '../../../core/logger'
 import { MESSAGES } from '../../../core/messages'
 import { reply } from '../../../core/reply'
@@ -11,7 +12,7 @@ export type SettingsDeps = { host: Host; file: string; log: Logger }
 export const DEFAULT_SETTINGS: Settings = { sky: 'auto', isCalm: false, lastProject: null, folds: {}, terminal: 'terminal', chronicleScope: 'realm', letterKeys: true, realmAccounts: {}, homeNav: {}, recipeDetail: 'compact' }
 
 const SKIES: readonly SkyChoice[] = ['auto', 'morning', 'day', 'evening', 'night']
-const TERMINALS: readonly TerminalChoice[] = ['terminal', 'iterm', 'vscode']
+const TERMINALS: readonly TerminalChoice[] = ['inside', 'terminal', 'iterm', 'vscode']
 const HOME_GROUPS: readonly HomeGroup[] = ['active', 'ready', 'sealed']
 const RECIPE_DETAILS: readonly RecipeDetail[] = ['compact', 'detailed', 'technical']
 
@@ -50,6 +51,17 @@ const homeNavOf = (value: unknown): Pick<Settings, 'homeNav'> => {
   return homeNav === undefined ? {} : { homeNav }
 }
 
+const isWorkspaceView = (value: unknown): value is WorkspaceView => isMap(value) && WORKSPACE_MODES.includes(value.mode as WorkspaceMode) && typeof value.isDockOpen === 'boolean'
+const DOCK_HEIGHTS = { least: 100, most: 4_000 } as const
+
+// How each realm's workspace was left; an entry that doesn't read is left out.
+const workspaceSettings = (v: Record<string, unknown>): Partial<Settings> => ({
+  ...(isMap(v.workspaces) ? { workspaces: Object.fromEntries(Object.entries(v.workspaces).filter((entry): entry is [string, WorkspaceView] => isWorkspaceView(entry[1])).map(([key, { mode, isDockOpen }]) => [key, { mode, isDockOpen }])) } : {}),
+  ...(WORKSPACE_MODES.includes(v.workspaceMode as WorkspaceMode) ? { workspaceMode: v.workspaceMode as WorkspaceMode } : {}),
+  ...(typeof v.dockHeight === 'number' && v.dockHeight >= DOCK_HEIGHTS.least && v.dockHeight <= DOCK_HEIGHTS.most ? { dockHeight: Math.round(v.dockHeight) } : {}),
+  ...(typeof v.isAutoSaving === 'boolean' ? { isAutoSaving: v.isAutoSaving } : {}),
+})
+
 // What can be kept from a value read or sent: anything else stays out.
 export const cleanSettings = (value: unknown): Partial<Settings> => {
   const v = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>
@@ -65,6 +77,7 @@ export const cleanSettings = (value: unknown): Partial<Settings> => {
     ...(isRealmAccounts(v.realmAccounts) ? { realmAccounts: v.realmAccounts } : {}),
     ...homeNavOf(v.homeNav),
     ...(isRecipeDetail(v.recipeDetail) ? { recipeDetail: v.recipeDetail } : {}),
+    ...workspaceSettings(v),
     ...planSettings(v),
   }
 }

@@ -3,6 +3,7 @@ import { planView } from './features/plan/test_fixtures'
 import { vi } from 'vitest'
 
 import type { AcademyChange, AcademyLive, AcademyView } from '../shared/academy'
+import type { Answering } from '../shared/chat'
 import type { DesignsView } from '../shared/designs'
 import type { ActiveQuest, BrewProgress, ChronicleView, DayTime, EngineApi, GameView, HelperJob, HoardView, LibraryView, ManaView, MenuItem, ProjectRow, ProjectView, QuestFacts, QuestRow, Reply, SettingsPage, Victory, VictoryLine } from '../shared/engine_api'
 import type { Note, NotesView } from '../shared/notes'
@@ -11,6 +12,7 @@ import type { CanvasSave, CanvasView } from '../shared/note_canvas'
 import { NO_MEETING } from '../shared/meetings'
 import { checklistDraftOf } from '../shared/brew_draft'
 import type { AuditProgress, TeacideView } from '../shared/teacide'
+import type { TerminalAsk, TerminalInfo, TerminalPiece } from '../shared/terminal'
 import { audit, evidence, finding } from './features/teacide/test_fixtures'
 
 export const quest = (over: Partial<QuestRow> & { id: string }): QuestRow => ({
@@ -66,6 +68,8 @@ export const activeQuest = (over: Partial<ActiveQuest> = {}): ActiveQuest => ({
   parentIds: [],
   ...over,
 })
+
+export const terminal = (over: Partial<TerminalInfo> = {}): TerminalInfo => ({ id: 'term-1', realm: 'demo', questId: null, kind: 'shell', name: 'PowerShell 7', folder: '/code/demo', opened: 0, state: 'running', exitCode: null, ...over })
 
 export const VICTORY: Victory = {
   kind: 'quest',
@@ -236,6 +240,11 @@ export const helperJob = (over: Partial<HelperJob> = {}): HelperJob => ({
 export const fakeEngine = (over: Partial<EngineApi> = {}) => {
   const listeners = new Set<() => void>()
   const helperListeners = new Set<(jobs: HelperJob[]) => void>()
+  const chatListeners = new Set<(realm: string) => void>()
+  const answeringListeners = new Set<(realm: string, answering: Answering | null) => void>()
+  const terminalListeners = new Set<(terminals: TerminalInfo[]) => void>()
+  const pieceListeners = new Set<(piece: TerminalPiece) => void>()
+  const shownListeners = new Set<(shown: TerminalInfo) => void>()
   const brewListeners = new Set<(progress: BrewProgress) => void>()
   const academyListeners = new Set<(live: AcademyLive | null) => void>()
   const academyDid = async (): Promise<Reply<AcademyChange<string>>> => ({ ok: true, data: { view: ACADEMY, result: '' } })
@@ -263,8 +272,8 @@ export const fakeEngine = (over: Partial<EngineApi> = {}) => {
     sendDesignComments: vi.fn(async () => ({ ok: true as const, data: null })),
     setDesignApproval: vi.fn(async () => ({ ok: true as const, data: null })),
     showDesigns: vi.fn(async () => ({ ok: true as const, data: null })),
-    readSettings: async () => ({ ok: true, data: { sky: 'day', isCalm: false, lastProject: null, folds: {}, terminal: 'terminal', chronicleScope: 'realm', letterKeys: true, realmAccounts: {} } }),
-    saveSettings: vi.fn(async patch => ({ ok: true as const, data: { sky: 'day' as const, isCalm: false, lastProject: null, folds: {}, terminal: 'terminal' as const, chronicleScope: 'realm' as const, letterKeys: true, realmAccounts: {}, ...patch } })),
+    readSettings: async () => ({ ok: true, data: { sky: 'day', isCalm: false, lastProject: null, folds: {}, terminal: 'terminal', chronicleScope: 'realm', letterKeys: true, realmAccounts: {}, workspaceMode: 'mission' } }),
+    saveSettings: vi.fn(async patch => ({ ok: true as const, data: { sky: 'day' as const, isCalm: false, lastProject: null, folds: {}, terminal: 'terminal' as const, chronicleScope: 'realm' as const, letterKeys: true, realmAccounts: {}, workspaceMode: 'mission' as const, ...patch } })),
     readSettingsPage: async () => ({ ok: true, data: SETTINGS_PAGE }),
     setTaskLog: vi.fn(async () => ({ ok: true as const, data: null })),
     setGitMode: vi.fn(async () => ({ ok: true as const, data: null })),
@@ -418,6 +427,73 @@ export const fakeEngine = (over: Partial<EngineApi> = {}) => {
 
       return () => helperListeners.delete(listener)
     },
+    readShells: async () => ({ ok: true, data: [{ id: 'pwsh', name: 'PowerShell 7' }, { id: 'git-bash', name: 'Git Bash' }] }),
+    readTerminals: async () => ({ ok: true, data: [] }),
+    openTerminal: vi.fn(async (key: string, ask: TerminalAsk) => ({ ok: true as const, data: terminal({ realm: key, questId: ask.questId }) })),
+    readTerminal: vi.fn(async () => ({ ok: true as const, data: { text: '', next: 0, isCut: false } })),
+    typeInTerminal: vi.fn(async () => ({ ok: true as const, data: null })),
+    tellSession: vi.fn(async () => ({ ok: true as const, data: null })),
+    pauseSession: vi.fn(async () => ({ ok: true as const, data: null })),
+    sizeTerminal: vi.fn(async () => ({ ok: true as const, data: null })),
+    closeTerminal: vi.fn(async () => ({ ok: true as const, data: { kind: 'closed' as const } })),
+    readChat: async () => ({ ok: true, data: { messages: [], answering: null, brains: [{ kind: 'claude' }], brain: null } }),
+    pickBrain: vi.fn(async () => ({ ok: true as const, data: null })),
+    sayInChat: vi.fn(async () => ({ ok: true as const, data: null })),
+    stopAnswer: vi.fn(async () => ({ ok: true as const, data: null })),
+    doCard: vi.fn(async () => ({ ok: true as const, data: null })),
+    dropCard: vi.fn(async () => ({ ok: true as const, data: null })),
+    readMemories: async () => ({ ok: true, data: {} }),
+    forgetMemory: vi.fn(async () => ({ ok: true as const, data: {} })),
+    clearChat: vi.fn(async () => ({ ok: true as const, data: null })),
+    onChat: listener => {
+      chatListeners.add(listener)
+
+      return () => chatListeners.delete(listener)
+    },
+    onAnswering: listener => {
+      answeringListeners.add(listener)
+
+      return () => answeringListeners.delete(listener)
+    },
+    readPlace: async place => ({ ok: true, data: { folder: '/code/demo', branch: place.questId === null ? 'main' : 'task/active', isRepo: true, working: null } }),
+    readFolder: vi.fn(async () => ({ ok: true as const, data: { entries: [], isCut: false } })),
+    rewrite: vi.fn(async (_key, ask) => ({ ok: true as const, data: { text: ask.picked.toUpperCase(), by: 'gpt-oss:20b' } })),
+    stopRewrite: vi.fn(async () => ({ ok: true as const, data: null })),
+    firstThere: vi.fn(async (_place, choices) => ({ ok: true as const, data: choices.map(() => null) })),
+    readStamps: vi.fn(async (_place, paths) => ({ ok: true as const, data: paths.map(() => 's1') })),
+    readFile: vi.fn(async () => ({ ok: true as const, data: { kind: 'text' as const, text: 'text\n', stamp: 's1', isReadOnly: false } })),
+    saveFile: vi.fn(async () => ({ ok: true as const, data: { kind: 'saved' as const, stamp: 's2' } })),
+    makeFile: vi.fn(async () => ({ ok: true as const, data: null })),
+    moveFile: vi.fn(async () => ({ ok: true as const, data: null })),
+    trashFile: vi.fn(async () => ({ ok: true as const, data: null })),
+    showFile: vi.fn(async () => ({ ok: true as const, data: null })),
+    listFiles: vi.fn(async () => ({ ok: true as const, data: { paths: [], isCut: false } })),
+    searchFiles: vi.fn(async () => ({ ok: true as const, data: { hits: [], isCut: false } })),
+    readChanges: vi.fn(async () => ({ ok: true as const, data: { branch: 'main', base: 'HEAD', files: [] } })),
+    readSides: vi.fn(async () => ({ ok: true as const, data: { before: null, after: null, isBinary: false } })),
+    runCells: vi.fn(async () => ({ ok: true as const, data: null })),
+    interruptKernel: vi.fn(async () => ({ ok: true as const, data: null })),
+    stopKernel: vi.fn(async () => ({ ok: true as const, data: null })),
+    readKernels: async () => ({ ok: true, data: [] }),
+    onKernels: () => () => {},
+    onKernelNews: () => () => {},
+    onSaveAll: () => () => {},
+    tellUnsaved: vi.fn(async () => ({ ok: true as const, data: null })),
+    onTerminals: listener => {
+      terminalListeners.add(listener)
+
+      return () => terminalListeners.delete(listener)
+    },
+    onTerminalPiece: listener => {
+      pieceListeners.add(listener)
+
+      return () => pieceListeners.delete(listener)
+    },
+    onTerminalShown: listener => {
+      shownListeners.add(listener)
+
+      return () => shownListeners.delete(listener)
+    },
     onChange: listener => {
       listeners.add(listener)
 
@@ -433,5 +509,5 @@ export const fakeEngine = (over: Partial<EngineApi> = {}) => {
     ...over,
   }
 
-  return { engine, fire: () => listeners.forEach(listener => listener()), tellHelpers: (jobs: HelperJob[]) => helperListeners.forEach(listener => listener(jobs)), tellBrewing: (progress: BrewProgress) => brewListeners.forEach(listener => listener(progress)), tellAuditing: (progress: AuditProgress) => auditListeners.forEach(listener => listener(progress)), tellAcademy: (live: AcademyLive | null) => academyListeners.forEach(listener => listener(live)), tellMenu: (item: MenuItem) => menuListeners.forEach(listener => listener(item)) }
+  return { engine, fire: () => listeners.forEach(listener => listener()), tellChat: (realm: string) => chatListeners.forEach(listener => listener(realm)), tellAnswering: (realm: string, answering: Answering | null) => answeringListeners.forEach(listener => listener(realm, answering)), tellTerminals: (terminals: TerminalInfo[]) => terminalListeners.forEach(listener => listener(terminals)), printPiece: (piece: TerminalPiece) => pieceListeners.forEach(listener => listener(piece)), showTerminal: (shown: TerminalInfo) => shownListeners.forEach(listener => listener(shown)), tellHelpers: (jobs: HelperJob[]) => helperListeners.forEach(listener => listener(jobs)), tellBrewing: (progress: BrewProgress) => brewListeners.forEach(listener => listener(progress)), tellAuditing: (progress: AuditProgress) => auditListeners.forEach(listener => listener(progress)), tellAcademy: (live: AcademyLive | null) => academyListeners.forEach(listener => listener(live)), tellMenu: (item: MenuItem) => menuListeners.forEach(listener => listener(item)) }
 }

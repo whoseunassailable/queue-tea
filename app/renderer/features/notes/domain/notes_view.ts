@@ -161,6 +161,9 @@ export const tagsError = (text: string): string | undefined => {
   return undefined
 }
 
+// What a note's editor may change of it.
+export const changeOf = (note: Note): NoteChange => ({ title: note.title, folder: note.folder, type: note.type, isPinned: note.isPinned, tags: note.tags, meeting: note.meeting, body: note.body })
+
 const CAPTURE_TITLE = 80
 
 // A jotted line becomes a note: its first line, cleaned, is the title, and the

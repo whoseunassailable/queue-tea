@@ -882,6 +882,14 @@ body,
 
 /* A sheet sits in the middle of the room below the toolbar, and a tall one
    starts at its top and scrolls (safe), so it never covers the tabs. */
+/* A blurred panel is the frame of everything fixed inside it, so a dialog
+   opened from in there would be held in the panel: it lets go of its blur
+   while the scrim covers it. */
+.rm .panel:has(.scrim) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 .rm .scrim {
   position: fixed;
   z-index: var(--layer-scrim);

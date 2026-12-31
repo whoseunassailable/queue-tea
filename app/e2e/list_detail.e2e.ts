@@ -7,6 +7,7 @@ import type { ElectronApplication, Page } from '@playwright/test'
 
 import type { Task } from '../../types'
 import { DETAIL_FLOATS_BELOW } from '../renderer/core/constants/constants'
+import { openInMissionControl } from './mission'
 
 // Every page on the shared list-and-details layout keeps the picked item's
 // details in view while the list scrolls under them: wide, where they sit
@@ -93,6 +94,7 @@ test.beforeAll(async () => {
   await mkdir(projects, { recursive: true })
   await mkdir(join(home, '.queue-tea/sessions'), { recursive: true })
   await writeFile(join(projects, `${KEY}.json`), JSON.stringify({ version: 1, project: { name: 'Long realm', path: '/p/long' }, docsLogPath: null, playNext: null, feature: null, tasks: TASKS, unassignedMinutesByDay: {} }))
+  await openInMissionControl(home)
   app = await electron.launch({ args: [join(APP, 'out/main/main.js')], cwd: APP, env: { ...process.env, HOME: home, QUEUE_TEA_USER_DATA: join(home, 'user-data'), QUEUE_TEA_FLAVOR: 'stage' } })
   page = await app.firstWindow()
   await page.getByRole('button', { name: /^Long realm/ }).click()
@@ -108,13 +110,16 @@ const sizeTo = async (width: number) => {
   await page.waitForFunction(w => window.innerWidth === w, width)
 }
 
+// Home scrolls between its bar and the terminals; the other pages scroll whole.
+const scroller = () => page.locator('.rm:not(.on-realm) .main, .rw-mission')
+
 // Opens the page at the top of its list and picks a waiting quest near the
 // top, so a scroll carries its row out of sight. Gives back the row and its title.
 const pickSecond = async (hash: string, item: string, title: string | null) => {
   await page.evaluate(h => {
     window.location.hash = h
   }, hash)
-  await page.locator('.main').evaluate(main => main.scrollTo(0, 0))
+  await scroller().evaluate(main => main.scrollTo(0, 0))
   const picked = page.locator(item).nth(1)
   // Without the main quest's ★, which the details show as a tag of their own.
   const name = (await (title === null ? picked : picked.locator(title)).textContent())!.replace('★', '').trim()
@@ -140,7 +145,7 @@ for (const width of [1440, 1100, 900]) {
       await expect(page.locator('.detail').first()).toBeVisible()
       await expect(page.locator('.ld-detail')).toContainText(picked)
 
-      const scrolled = await page.locator('.main').evaluate(main => {
+      const scrolled = await scroller().evaluate(main => {
         main.scrollTo(0, main.scrollHeight)
 
         return main.scrollTop
@@ -172,7 +177,7 @@ for (const width of [1100, 900]) {
       await page.getByRole('button', { name: 'Board', exact: true }).click({ trial: true })
       await page.getByRole('button', { name: 'Filters', exact: true }).click({ trial: true })
 
-      await page.locator('.main').evaluate(main => main.scrollTo(0, main.scrollHeight))
+      await scroller().evaluate(main => main.scrollTo(0, main.scrollHeight))
       const strip = (await page.getByTestId('title-bar').boundingBox())!
       await expect.poll(topOf).toBeLessThan(header.y + header.height)
       expect(await topOf()).toBeGreaterThanOrEqual(strip.y + strip.height)
@@ -257,11 +262,11 @@ const openByKeys = async (hash: string, item: string, title: string | null) => {
   await page.evaluate(h => {
     window.location.hash = h
   }, hash)
-  await page.locator('.main').evaluate(main => main.scrollTo(0, 0))
+  await scroller().evaluate(main => main.scrollTo(0, 0))
   const row = page.locator(item).nth(2)
   const name = (await (title === null ? row : row.locator(title)).textContent())!.replace('★', '').trim()
   await row.focus()
-  const scrolled = () => page.locator('.main').evaluate(main => main.scrollTop)
+  const scrolled = () => scroller().evaluate(main => main.scrollTop)
   const before = await scrolled()
   await page.keyboard.press('Enter')
   // Focus moves without scrolling the page, which would hide the tabs.
@@ -379,10 +384,10 @@ for (const width of [1100, 900]) {
       await page.evaluate(h => {
         window.location.hash = h
       }, hash)
-      await page.locator('.main').evaluate(main => main.scrollTo(0, 0))
+      await scroller().evaluate(main => main.scrollTo(0, 0))
       const picked = page.locator(item).nth(1)
       const quest = (await (title === null ? picked : picked.locator(title)).textContent())!.replace('★', '').trim()
-      const scrolled = () => page.locator('.main').evaluate(main => main.scrollTop)
+      const scrolled = () => scroller().evaluate(main => main.scrollTop)
       // The click scrolls the row into view first; what's measured is after it.
       await picked.scrollIntoViewIfNeeded()
       const before = await scrolled()

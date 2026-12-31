@@ -1,0 +1,749 @@
+/* The workspace's files: a side with the tree, find and changes, and one or
+   two panes of open files over a status line. */
+.rm .fl-bench {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  gap: var(--space-3);
+}
+
+.rm .fl-side {
+  flex: 0 0 256px;
+  box-sizing: border-box;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2h);
+  overflow: hidden;
+}
+
+.rm .fl-place .chip-select {
+  width: 100%;
+}
+
+.rm .fl-side > .seg {
+  flex: none;
+}
+
+.rm .fl-side > .seg button {
+  flex: 1;
+  padding: 0 var(--space-1h);
+}
+
+.rm .fl-side > .rw-changes {
+  overflow-y: auto;
+}
+
+.rm .fl-side > .rw-changes .fl-diff {
+  height: 300px;
+}
+
+.rm :is(.fl-explorer, .fl-search) {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1h);
+}
+
+.rm .fl-tools {
+  flex: none;
+  display: flex;
+  gap: var(--space-1);
+}
+
+.rm .fl-tools .chip-btn {
+  height: 24px;
+  padding: 0 var(--space-2);
+}
+
+.rm .fl-tree {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.rm .fl-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 24px;
+  margin: 0;
+  padding-right: var(--space-2);
+  border-radius: var(--radius-small);
+  font-size: var(--text-small);
+  cursor: pointer;
+  user-select: none;
+}
+
+.rm .fl-row:is(.folder, .file):hover {
+  background: var(--hov);
+}
+
+.rm .fl-row.on {
+  background: var(--sel);
+}
+
+.rm .fl-row.ignored {
+  color: var(--ink3);
+}
+
+.rm .fl-row.note {
+  color: var(--ink3);
+  cursor: default;
+}
+
+.rm .fl-row:focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: -2px;
+}
+
+.rm .fl-mark {
+  flex: none;
+  width: 12px;
+  color: var(--ink2);
+}
+
+.rm .fl-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rm .fl-row.folder .fl-name {
+  font-weight: var(--weight-bold);
+}
+
+.rm .fl-unsaved {
+  color: var(--warning);
+}
+
+.rm .fl-find {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.rm .fl-find .input {
+  flex: 1 1 120px;
+  min-width: 0;
+  height: var(--control);
+}
+
+.rm .fl-toggle {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 var(--space-1);
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--ink2);
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+}
+
+.rm .fl-toggle:hover {
+  background: var(--hov);
+}
+
+.rm .fl-toggle.on {
+  border-color: var(--line);
+  background: var(--sel);
+  color: var(--ink);
+}
+
+.rm .fl-search > .hint {
+  flex: none;
+  margin: 0;
+}
+
+.rm .fl-hits {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.rm .fl-hits h4 {
+  margin: var(--space-2) 0 var(--space-half);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
+.rm .fl-hits h4 small {
+  color: var(--ink3);
+  font-weight: var(--weight-regular);
+}
+
+.rm .fl-hit {
+  width: 100%;
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-half) var(--space-1);
+  border: none;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-small);
+  text-align: left;
+  cursor: pointer;
+}
+
+.rm .fl-hit:hover {
+  background: var(--hov);
+}
+
+.rm .fl-hit span {
+  flex: none;
+  min-width: 28px;
+  text-align: right;
+  color: var(--ink3);
+  font-variant-numeric: tabular-nums;
+}
+
+.rm .fl-hit code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+}
+
+/* Panes. */
+.rm .fl-panes {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1h);
+}
+
+.rm .fl-columns {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  gap: var(--space-1h);
+}
+
+.rm .fl-pane {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.rm .fl-strip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.rm .fl-tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.rm .fl-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  max-width: 220px;
+  border-bottom: 2px solid transparent;
+}
+
+.rm .fl-pane.on .fl-tab.on {
+  border-bottom-color: var(--accent);
+}
+
+.rm .fl-tab.on {
+  background: var(--card);
+}
+
+.rm .fl-tab [role='tab'] {
+  min-width: 0;
+  height: 32px;
+  padding: 0 0 0 var(--space-2h);
+  border: none;
+  background: none;
+  color: var(--ink2);
+  font: inherit;
+  font-size: var(--text-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rm .fl-tab.on [role='tab'] {
+  color: var(--ink);
+}
+
+.rm .fl-tab .preview {
+  font-style: italic;
+}
+
+.rm .fl-close,
+.rm .fl-split {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0 var(--space-half);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--ink2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.rm :is(.fl-close, .fl-split):hover {
+  background: var(--hov);
+  color: var(--ink);
+}
+
+.rm .fl-split span {
+  width: 14px;
+  height: 12px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  background: linear-gradient(currentColor, currentColor) center / 1.5px 100% no-repeat;
+}
+
+.fl-layer {
+  position: relative;
+  z-index: var(--layer-floating);
+}
+
+.rm .fl-looks {
+  flex: none;
+  align-self: flex-end;
+  margin: var(--space-1h) var(--space-2h);
+}
+
+.rm .fl-looks button {
+  height: 22px;
+}
+
+.rm .fl-strip-note {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-1h) var(--space-2h);
+  background: var(--warning-soft);
+  font-size: var(--text-small);
+}
+
+.rm .fl-file {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--pn-solid);
+}
+
+.rm .fl-file > .state {
+  margin: var(--space-4);
+}
+
+.rm .fl-code {
+  flex: 1 1 0;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.rm .fl-code > .state {
+  position: absolute;
+  inset: var(--space-4);
+  height: fit-content;
+}
+
+.rm .fl-monaco {
+  flex: 1 1 0;
+  min-height: 80px;
+}
+
+.rm .fl-rewrite {
+  flex: none;
+  max-height: 60%;
+  overflow: auto;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-top: 1px solid var(--line-soft);
+  background: var(--pn-solid);
+}
+
+.rm .fl-rewrite :is(form, label) {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.rm .fl-rewrite textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.rm .fl-rewrite .fl-diff {
+  height: min(220px, calc(var(--lines, 9) * 20px + 24px));
+}
+
+.rm .fl-rewrite .sheet-actions {
+  align-items: center;
+  margin-top: 0;
+}
+
+.rm .fl-rewrite .grow {
+  flex: 1;
+  margin: 0;
+}
+
+.rm .fl-diff {
+  flex: 1 0 auto;
+  height: 360px;
+  border: 1px solid var(--line-soft);
+}
+
+.rm .fl-empty {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  color: var(--ink2);
+}
+
+.rm .fl-empty p {
+  margin: 0;
+}
+
+.rm .fl-status {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+  min-height: 24px;
+  padding: var(--space-half) var(--space-1h) 0;
+  font-size: var(--text-caption);
+  color: var(--ink2);
+}
+
+.rm .fl-status .mono {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rm .fl-status .grow {
+  flex: 1;
+}
+
+.rm .fl-status .link-btn {
+  font-size: inherit;
+}
+
+.rm .fl-auto {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.rm .fl-found {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.rm .fl-found li {
+  padding: var(--space-1h) var(--space-2);
+  border-radius: var(--radius-small);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.rm .fl-found li:is(.on, :hover) {
+  background: var(--sel);
+}
+
+/* Files with a look of their own. */
+.rm .fl-pad {
+  padding: var(--space-4);
+}
+
+.rm .fl-picture {
+  margin: auto;
+  padding: var(--space-4);
+  max-width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.rm .fl-picture img {
+  max-width: 100%;
+  background: repeating-conic-gradient(#0001 0 25%, #0000 0 50%) 0 0 / 16px 16px;
+}
+
+.rm .fl-picture figcaption {
+  margin-top: var(--space-2);
+  font-size: var(--text-small);
+  color: var(--ink2);
+}
+
+.rm .fl-frame {
+  flex: 1 1 0;
+  width: 100%;
+  border: none;
+}
+
+.rm .fl-frame.paper {
+  background: #fff;
+}
+
+.rm .fl-markdown {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 80ch;
+  margin: 0 auto;
+  padding: var(--space-5);
+}
+
+.rm .fl-bytes {
+  padding: var(--space-3) var(--space-4);
+}
+
+.rm .fl-bytes pre {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  overflow-x: auto;
+}
+
+.rm .fl-more {
+  margin: var(--space-2) var(--space-3);
+  font-size: var(--text-small);
+  color: var(--ink2);
+}
+
+.rm .fl-log > .fl-find {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--space-2) 110px var(--space-2) var(--space-3);
+  background: var(--card);
+}
+
+.rm .fl-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+}
+
+.rm .fl-lines li {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.rm .fl-lines span {
+  flex: none;
+  min-width: 48px;
+  text-align: right;
+  color: var(--ink3);
+}
+
+.rm .fl-lines code {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rm .fl-lines .error code {
+  color: var(--danger);
+}
+
+.rm .fl-lines .warn code {
+  color: var(--warning);
+}
+
+.rm .fl-lines .debug code {
+  color: var(--ink3);
+}
+
+.rm .fl-table {
+  padding-top: 40px;
+}
+
+.rm .fl-table table {
+  border-collapse: collapse;
+  font-size: var(--text-small);
+}
+
+.rm .fl-table th {
+  padding: 0 var(--space-2);
+  color: var(--ink3);
+  font-weight: var(--weight-regular);
+  text-align: right;
+}
+
+.rm .fl-table td {
+  border: 1px solid var(--line-soft);
+  padding: 0;
+}
+
+.rm .fl-table input {
+  width: 100%;
+  min-width: 110px;
+  height: 26px;
+  box-sizing: border-box;
+  padding: 0 var(--space-2);
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+
+.rm .fl-table input:focus {
+  background: var(--sel);
+}
+
+.rm .fl-notebook {
+  padding: var(--space-3) var(--space-4) var(--space-6);
+}
+
+.rm .fl-kernel {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0;
+  background: var(--pn-solid);
+}
+
+.rm .fl-kernel .hint,
+.rm .fl-problem {
+  margin: 0;
+}
+
+.rm .fl-problem {
+  color: var(--danger);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.rm .fl-cell {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.rm .fl-cell > div:last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.rm .fl-count {
+  flex: none;
+  width: 36px;
+  padding-top: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  color: var(--ink3);
+  text-align: right;
+}
+
+.rm .fl-cell:is(.running, .waiting) .fl-count {
+  color: var(--ink);
+}
+
+.rm .fl-cell.running textarea {
+  border-color: var(--accent);
+}
+
+.rm .fl-run {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font-size: var(--text-caption);
+  line-height: 1;
+}
+
+.rm .fl-cell textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: var(--space-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-small);
+  background: var(--pn-solid);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  line-height: 20px;
+}
+
+.rm .fl-out {
+  margin: var(--space-1h) 0 0;
+  max-width: 100%;
+  max-height: 420px;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  white-space: pre-wrap;
+}
+
+.rm .fl-out.error {
+  color: var(--danger);
+}
+
+.rm .fl-cell-tools {
+  margin: var(--space-1) 0 0;
+  display: flex;
+  gap: var(--space-3);
+  font-size: var(--text-caption);
+  opacity: 0;
+}
+
+.rm .fl-cell:is(:hover, :focus-within) .fl-cell-tools {
+  opacity: 1;
+}
+
+.rm .fl-cell-tools .link-btn {
+  font-size: inherit;
+}
+
+@media (max-width: 1179px) {
+  .rm .fl-side {
+    flex-basis: 210px;
+  }
+}

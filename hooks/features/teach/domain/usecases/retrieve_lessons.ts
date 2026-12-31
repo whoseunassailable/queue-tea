@@ -1,7 +1,7 @@
 import type { Hash } from '../entities/records'
 import { fail, type Result } from '../entities/teach_error'
 import { standing } from '../services/activation'
-import { type Cue, lessonsFor, type LessonsFor, type Shelved } from '../services/retrieval'
+import { type Asker, type Cue, lessonsFor, type LessonsFor, type Shelved } from '../services/retrieval'
 import { type ActivationDeps, type activationUseCases, type InUse } from './activation'
 
 // What the profile in use gives this task. The approval is checked again
@@ -9,7 +9,7 @@ import { type ActivationDeps, type activationUseCases, type InUse } from './acti
 // lost its evidence gives nothing. A lesson's tags are the families the
 // comparison that proved it was for.
 export const retrieveLessons = async (
-  gate: Pick<ReturnType<typeof activationUseCases>, 'inUse'>, d: ActivationDeps, cue: Cue,
+  gate: Pick<ReturnType<typeof activationUseCases>, 'inUse'>, d: ActivationDeps, cue: Cue, ask: Asker,
 ): Promise<Result<LessonsFor & { status: InUse['status'] }>> => {
   const now = await gate.inUse(d, cue.realm, cue.role)
   if (!now.ok) return now
@@ -38,7 +38,7 @@ export const retrieveLessons = async (
     if (one === undefined) return fail({ code: 'invalid_field', field: 'lessons' })
     held.push(one)
   }
-  const found = lessonsFor(profile.retrieval, cue, held)
+  const found = await lessonsFor(profile.retrieval, cue, held, ask)
 
   return found.ok ? { ok: true, value: { status, ...found.value } } : found
 }

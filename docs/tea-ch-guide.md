@@ -64,10 +64,11 @@ If the Academy won't open, its files still hold everything: see
 ## Lessons only where they fit
 
 A profile can give every task all its lessons, or each task only those that
-fit. The second compares the task's words with each lesson's **When**: half of
-them, and at least two, must be there. At most three lessons and 4 KB go in. No
-model is asked, and nothing is guessed: a task that says it in other words gets
-no lesson.
+fit. For the second, the profile's own model is first shown the task and each
+lesson's **When** and **Not when**, and names the ones that help. So a good
+**Not when** keeps a lesson out of tasks that only look alike. At most three
+lessons and 4 KB go in. If the model's answer can't be read, the task gets them
+all.
 
 It's a change like any other, so it has to be compared first. Such a result
 shows under the lesson, with the columns **Always** and **When it fits**. It can

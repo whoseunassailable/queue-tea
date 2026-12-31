@@ -56,8 +56,8 @@ export type Profile = Envelope<'profile'> & {
   prompt: string
   lessons: Hash[]
   tools: 'none'
-  // How a task is given the lessons: 'none', every one of them; 'cues-1', those that fit it.
-  retrieval: 'none' | 'cues-1'
+  // How a task is given the lessons: 'none', every one of them; 'asks-1', those the model says it needs.
+  retrieval: 'none' | 'asks-1'
 }
 
 export type Experiment = Envelope<'experiment'> & {

@@ -23,6 +23,8 @@ export type Fixture = {
 }
 type Runner = Pick<Fixture, 'tasks' | 'stop'> & {
   trial: (...request: Parameters<Fixture['trial']>) => Promise<{ output: string; tokens: number; promptTokens?: number; ms?: number; passed: boolean | null }>
+  // Which lessons a question needs, for a profile that picks them. A null output is an answer that was cut off or empty.
+  pick?: (...request: Parameters<Fixture['trial']>) => Promise<{ output: string | null; tokens: number; ms: number }>
 }
 type Source = Fixture | LocalPilot | ExamSource | { mode: 'import'; origin: string; receipt: unknown }
 type Measurement = { task: number; arm: 'baseline' | 'candidate'; ms: number; promptTokens: number; tokens: number; passed: boolean }
@@ -70,6 +72,7 @@ export const ownsCheckpoint = async (d: TeachStoreDeps, run: Experiment, tasks: 
 }
 
 class Late extends Error {}
+class TooLong extends Error {}
 
 async function bounded<T>(work: () => Promise<T>, ms: number, signal?: AbortSignal): Promise<T> {
   if (signal?.aborted || ms <= 0) throw new Error('stopped')
@@ -219,20 +222,32 @@ export async function orchestrate(d: TeachStoreDeps, pinned: Experiment, source:
       await save()
       for (const hash of order) {
         const profile = profiles.find(p => p.hash === hash)!
-        // The runner names no tags: a question's family is the evaluator's to know.
-        const { picked } = unwrap(lessonsFor(profile.retrieval, { realm, role: run.role, text: tasks[i]! }, profile.lessons.map(h => ({ lesson: lessons.get(h)!, tags: [] }))))
-        const input = [profile.prompt, ...picked.map(p => p.text), tasks[i]].join('\n')
-        if (Buffer.byteLength(input) > Math.min(budget.inputBytes, budget.contextTokens - budget.outputTokens)) {
-          return interrupt('input budget')
-        }
         const ms = Math.min(budget.callMs, remaining())
         const before = d.now()
         options.onProgress?.({ task: i, arm: hash === run.baseline ? 'baseline' : 'candidate', calls: i * 2 + scores.size })
         try {
-          const result = await bounded(() => fixture.trial({
-            profile: structuredClone(profile), input, budget: { ...budget, callMs: ms },
-            signal: controller.signal, seed: run.seed, index: i,
-          }), ms, options.signal)
+          const { signal } = controller
+          const sent = (input: string, outputTokens: number) => {
+            if (Buffer.byteLength(input) > Math.min(budget.inputBytes, budget.contextTokens - budget.outputTokens)) throw new TooLong()
+            return { profile: structuredClone(profile), input, budget: { ...budget, callMs: ms, outputTokens }, signal, seed: run.seed, index: i }
+          }
+          const result = await bounded(async () => {
+            // Picking has the same time and tokens as the answer to share, and its cost counts for the side that picks.
+            const spent = { tokens: 0, ms: 0 }
+            const ask = async (question: string) => {
+              if (!fixture.pick) throw new PilotFailure('No model to pick lessons with')
+              const said = await fixture.pick(sent(question, Math.floor(budget.outputTokens / 2)))
+              Object.assign(spent, { tokens: said.tokens, ms: said.ms })
+              return said.output
+            }
+            // The runner names no tags: a question's family is the evaluator's to know.
+            const shelf = profile.lessons.map(h => ({ lesson: lessons.get(h)!, tags: [] }))
+            const { picked } = unwrap(await lessonsFor(profile.retrieval, { realm, role: run.role, text: tasks[i]! }, shelf, ask))
+            const input = [profile.prompt, ...picked.map(p => p.text), tasks[i]].join('\n')
+            signal.throwIfAborted()
+            const answer = await fixture.trial(sent(input, budget.outputTokens - spent.tokens))
+            return { ...answer, tokens: answer.tokens + spent.tokens, ...(answer.ms !== undefined && { ms: answer.ms + spent.ms }) }
+          }, ms, options.signal)
           if (options.signal?.aborted || remaining() <= 0 || d.now() - before >= ms ||
             !(typeof result.passed === 'boolean' || (exam && result.passed === null)) || typeof result.output !== 'string' ||
             Buffer.byteLength(result.output) > budget.outputBytes || !Number.isInteger(result.tokens) ||
@@ -246,6 +261,7 @@ export async function orchestrate(d: TeachStoreDeps, pinned: Experiment, source:
           }
         } catch (error) {
           if (options.signal?.aborted) return interrupt('cancelled')
+          if (error instanceof TooLong) return interrupt('input budget')
           // An exam goes on after a call that ran out of time, once the model has let go. The pair just has no score.
           if (exam && error instanceof Late && remaining() > 0) {
             controller.abort()

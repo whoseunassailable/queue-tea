@@ -22,6 +22,7 @@ export type Exam = {
   sheet: Omit<Row, 'baseline' | 'candidate'>[]
   tasks: string[]
   trial: (request: Asked) => Promise<{ output: string; tokens: number; promptTokens?: number; ms: number; passed: boolean | null }>
+  pick: (request: Asked) => Promise<{ output: string | null; tokens: number; ms: number }>
   stop: () => Promise<'stopped' | 'unconfirmed'>
 }
 
@@ -50,21 +51,29 @@ export const exam = (run: Experiment, source: ExamSource, runtime: Pick<PilotRun
     }
   }
 
+  // Each question has its own seed, the same for both profiles and for picking.
+  const ask = async ({ profile, input, budget, signal, index }: Asked, think: 'low' | 'medium') => {
+    await waitForIdle(signal)
+    const said = await runtime.ask(profile, input, Number(run.seed) + index, budget, signal, think)
+    await waitForIdle(signal)
+
+    return said
+  }
+
   return {
     mode: 'exam',
     policy: rules.value,
     sheet: examiner.tasks.map(({ task, family, template, critical }) => ({ task, family, template, critical })),
     tasks: examiner.tasks.map(t => t.text),
-    async trial({ profile, input, budget, signal, index }) {
-      await waitForIdle(signal)
-      // Each question has its own seed, the same for both profiles.
-      const { output, tokens, promptTokens, ms } = await runtime.ask(profile, input, Number(run.seed) + index, budget, signal)
-      await waitForIdle(signal)
+    async trial(request) {
+      const { output, tokens, promptTokens, ms } = await ask(request, 'medium')
       // An answer cut off at its limit, or with nothing in it, is a miss: the model had its room.
-      const passed = output === null ? false : await examiner.mark(examiner.tasks[index]!.task, output)
+      const passed = output === null ? false : await examiner.mark(examiner.tasks[request.index]!.task, output)
 
       return { output: output ?? '', tokens, promptTokens, ms, passed }
     },
+    // A small step before the answer, so the model thinks less about it.
+    pick: request => ask(request, 'low'),
     async stop() {
       await waitForIdle()
 

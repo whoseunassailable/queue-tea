@@ -147,5 +147,23 @@ task where 20 are needed, and the marker isn't protected.
 - **Three answers ran into the five-minute limit,** all counting primes, two of
   them without the lesson. They aren't in the token count.
 
-It was one run with one lesson. Picking among many lessons hasn't been tried on
-a real model.
+It was one run with one lesson, and it picked by comparing words (`cues-1`).
+That gave the lesson to none of 58 leg questions asked in everyday words, so it
+was replaced.
+
+## Picked by meaning
+
+Later the same day: the model itself now says which lessons fit
+([how](tea-ch-architecture.md#lessons-that-fit-the-task-tch-21)). 24 new
+questions, ten of them about legs in everyday words.
+
+| Family | Always | When it fits |
+| --- | ---: | ---: |
+| Legs, in everyday words | 10 of 10 | 10 of 10 |
+| Sums and near misses (what picking is for) | 12 of 12 | 12 of 12 |
+| Must-keep sums | 2 of 2 | 2 of 2 |
+
+**The result: unchanged.** The lesson reached all ten leg questions, and
+nothing got worse. It took 18% fewer tokens, most of that from one question,
+and 29% more time, as the model was loaded once more for each pick. It's too
+small a run to show more than that.

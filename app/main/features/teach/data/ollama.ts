@@ -214,7 +214,7 @@ function adapter(port: 11434 | 11435) {
   // One exam question. The model thinks, and is sampled the way its maker says:
   // at temperature 0 a thinking model goes round in circles. A null output is
   // an answer that was cut off, came back empty or was longer than allowed.
-  async function ask(profile: Profile, input: string, seed: number, budget: Budget, signal: AbortSignal) {
+  async function ask(profile: Profile, input: string, seed: number, budget: Budget, signal: AbortSignal, think: 'low' | 'medium') {
     if (busy || port !== 11435) throw new PilotFailure('Isolated runtime unavailable')
     busy = true
     try {
@@ -223,7 +223,7 @@ function adapter(port: 11434 | 11435) {
       if ((await request('status', undefined, signal))?.cloud?.disabled !== true) throw new PilotFailure('Cloud disablement unconfirmed')
       const before = performance.now()
       const result = await request('generate', {
-        model: model.name, prompt: input, stream: false, keep_alive: 0, think: 'medium',
+        model: model.name, prompt: input, stream: false, keep_alive: 0, think,
         options: { ...EXAM_SAMPLING, seed, num_ctx: budget.contextTokens, num_predict: budget.outputTokens },
       }, signal, budget.callMs)
       const ms = performance.now() - before

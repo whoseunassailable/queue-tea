@@ -59,7 +59,7 @@ export const buildRetrieval = (realm: string, input: unknown, identity: { id: st
   if (profile.lessons.length === 0) return fail({ code: 'invalid_field', field: 'lessons' })
   if (identity.id === profile.id) return fail({ code: 'invalid_field', field: 'id' })
 
-  return seal<'profile'>({ ...profile, id: identity.id, created: identity.created, model: { ...profile.model }, lessons: [...profile.lessons], retrieval: 'cues-1' })
+  return seal<'profile'>({ ...profile, id: identity.id, created: identity.created, model: { ...profile.model }, lessons: [...profile.lessons], retrieval: 'asks-1' })
 }
 
 export const buildCandidate = (

@@ -179,7 +179,7 @@ and `hash` (`sha256:` and 64 hex digits).
 | --- | --- |
 | Evidence | `source`, and `text` of at most 32 KiB. |
 | Lesson | `state`, `role`, `trigger`, `text` of at most 2 KiB, `counterexample`, `reviewWhen`, and `sources`: one to 64 ids. |
-| Profile | `role`; `model`, the pin: `name`, then `digest`, `runtime` and `quantization`, where `null` is an explicitly unknown value; `prompt` of at most 32 KiB; `lessons`, an ordered list of up to 64 lesson hashes, empty for a baseline; `tools`, which is `none`; and `retrieval`, `none` or `cues-1` ([Lessons that fit the task](#lessons-that-fit-the-task-tch-21)). |
+| Profile | `role`; `model`, the pin: `name`, then `digest`, `runtime` and `quantization`, where `null` is an explicitly unknown value; `prompt` of at most 32 KiB; `lessons`, an ordered list of up to 64 lesson hashes, empty for a baseline; `tools`, which is `none`; and `retrieval`, `none` or `asks-1` ([Lessons that fit the task](#lessons-that-fit-the-task-tch-21)). |
 | Experiment | `state`, `role`, the `baseline` and `candidate` profile hashes, which must differ; `evaluator` (`origin`, `scorer`, `suite`, `split`, and a `policy` hash or `null`); `seed` or `null`; `order`, always `alternating`; and `budget`: `calls`, `inputBytes`, `outputBytes`, `outputTokens`, `contextTokens`, `callMs` and `totalMs`, each a whole number from 1 to the live pilot's cap in `BUDGET_CAPS`. |
 | Receipt | `experiment`, an experiment id; `manifest`, that experiment's hash; `outcome`, one of the six in the outcome table below; `reason` or `null`; `pairs` (`improved`, `regressed`, `tied` and `invalid`, each 0 to 1,000); and `critical`: `held`, `regressed` or `unknown`. |
 | Policy | `method`, `target`, `minTemplates`, `minGain`, `maxFamilyLoss`, `maxInvalid` and `seed`; see [Evaluation and qualification (TCH-13)](#evaluation-and-qualification-tch-13). |
@@ -1426,43 +1426,73 @@ Academy is read, never stored.
 
 A profile lists its lessons, and its `retrieval` says how a task is given them.
 `none` gives every task all of them, which gets longer and less to the point
-with each lesson. `cues-1` gives a task only the lessons that fit it.
+with each lesson. `asks-1` gives a task only the lessons that fit it.
 
-`lessonsFor` in `services/retrieval.ts` decides, by comparing words. It asks
-no model and stores nothing, so the same task always gets the same lessons,
-each with the words or tags that matched and the evidence it came from.
+`lessonsFor` in `services/retrieval.ts` decides. It puts one short question to
+the profile's own model: the task, and each lesson's **When** and **Not when**,
+never what the lesson says. The model answers with the numbers of the ones that
+help. Whoever calls `lessonsFor` hands it the way to ask, so it knows no
+runtime, and a model that fails is that caller's to handle.
 
 1. **Only lessons in use.** One for another role, or not `eligible`, is left
    out. One from another realm is an error, because it can only mean a bug.
 2. **One lesson a moment.** Of two whose triggers share 80% of their words,
-   only the one approved later counts. The other is reported as `replaced`,
-   with what replaced it, even if only its own words fit the task.
-3. **Does it fit?** The task must share half the words of the lesson's
-   `trigger`, and at least two (or the only one). Case, plurals and small words
-   don't count. A tag the task names is enough on its own.
-4. **Closest first, then the caps:** three lessons and 4 KiB of text, about
-   1,000 tokens. One that doesn't fit gives way to a shorter one after it.
+   only the one approved later is offered. The other is reported as `replaced`,
+   with what replaced it.
+3. **Does it fit?** A tag the task names is enough, and comes first. The model
+   says which of the others help, closest first. With none left, nobody is
+   asked.
+4. **An answer that can't be read gives them all:** cut off, empty, or anything
+   but a list of the numbers it was shown. A lesson too many costs some words,
+   and a missing one can cost the answer.
+5. **Then the caps:** three lessons and 4 KiB of text, about 1,000 tokens. One
+   that doesn't fit gives way to a shorter one after it.
 
-`left` lists every lesson that wasn't given and why. The rules are in
-`constants/retrieval.ts`. A result was measured with them, so changing them
-needs a new name in place of `cues-1`.
+Each lesson given says why (`every-task`, `tag`, `fits` or `unsure`), and `left`
+lists every other one with the reason. The question and the caps are in
+`constants/retrieval.ts`. A result was measured with them, so changing them, or
+how an answer is read, needs a new name in place of `asks-1`.
+
+**A task can't talk its way to more than this.** Its words are in the question,
+so they can sway the answer, but the answer can only name lessons that are
+approved for this realm and role.
 
 `retrieveLessons` does this for the profile in use. It checks the approval
 again first, so a lesson that was rolled back, rejected or lost its evidence
 gives nothing. A lesson's tags are the families its own comparison was for.
 
+**In a comparison** the model thinks at `low` to pick and at `medium` to answer,
+with the question's own seed. Both share one time limit and one token limit,
+picking may use at most half the tokens, and what it cost counts for the side
+that picks. The call cap still counts two a question, one for each side. The
+model is loaded once more for picking, which makes that side look slower than
+it would be in use.
+
 **Turning it on has to be proven like a lesson.** `buildRetrieval` makes the
-same profile with `cues-1`, and `checkRunLessons` accepts that as the one
+same profile with `asks-1`, and `checkRunLessons` accepts that as the one
 change of a comparison, never together with another. Turning it off is a
 rollback. The Academy shows such a result under the lesson, with its columns
 named **Always** and **When it fits**.
 
+### Why it asks a model
+
+The first way, `cues-1`, compared words and asked nobody. It found every puzzle
+written like the lesson's trigger, and none of 58 that asked the same thing the
+way people do ("3 crabs and 2 dogs, legs total?"). On 80 new tasks and eight
+lessons it found 0 of the 48 that needed one. `gpt-oss:20b` found 46, for about
+63 tokens a task, and gave one to 9 of the 32 that needed none, all near misses.
+At most 8 had been set as good enough before that test, so it missed that by one.
+
+`cues-1` is gone, and a record that names it is refused. Only the lab's own
+result files hold any.
+
 ### What it can't do
 
-- It matches words, not meaning. A task that says the same thing in other
-  words gets nothing, and one that shares the words by chance gets a lesson it
-  doesn't need.
-- It doesn't read the lesson's **Not when**. That is for the model.
+- It costs one call a task, so with a single short lesson that fits most tasks,
+  giving it always may be cheaper.
+- A near miss can still get a lesson it doesn't need. Lessons keep their **Not
+  when** in the question for that reason.
+- The same task gets the same lessons only with the same model and seed.
 - Two lessons that contradict each other under different triggers both arrive.
 - Nothing outside a comparison asks for lessons yet: no helper or review
   builds its prompt from the profile in use.

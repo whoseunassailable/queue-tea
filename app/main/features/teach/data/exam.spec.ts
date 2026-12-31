@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Host } from '../../../../../hooks/core/host/host'
+import { PICK_ASK } from '../../../../../hooks/features/teach/domain/constants/retrieval'
 import type { Evidence, Policy, Profile, Scores } from '../../../../../hooks/features/teach/domain/entities/records'
 import { buildRetrieval } from '../../../../../hooks/features/teach/domain/services/candidate'
 import { seal } from '../../../../../hooks/features/teach/domain/services/parse'
@@ -128,17 +129,62 @@ describe('an exam', () => {
     for (const a of asked) expect(a).toMatchObject({ think: 'medium', keep_alive: 0, stream: false, options: { temperature: 1, top_p: 1, top_k: 0, num_predict: 16_384, num_ctx: 32_768 } })
   })
 
-  it('gives a question the lesson only when it fits, for a profile that picks', async () => {
-    const [fits, ...others] = TASKS
-    const { run, source } = await setup({}, [{ ...fits!, text: 'You are about to say the tests pass. What first?' }, ...others])
-    const { learning } = store()
-    const lesson = must((await learning.get(REALM, 'profile', CANDIDATE.id))!) as Profile
-    const picks = must(await learning.put(must(buildRetrieval(REALM, lesson, { id: 'picks', created: lesson.created })), null))
-    const { hash: _hash, ...fields } = run
-    const second = must(await learning.put(must(seal<'experiment'>({ ...fields, id: 'exp-picks', baseline: lesson.hash, candidate: picks.hash })), null))
-    await orchestrate(deps(), second, source)
-    // Without and with picking: always, then only for the first question.
-    expect(asked.map(a => a.prompt.includes(SEALED_LESSON.text))).toEqual([true, true, false, true, true, false])
+  describe('for a profile that picks its lessons', () => {
+    const isPick = (prompt: string) => prompt.startsWith(PICK_ASK)
+    // Without picking against with it: the lesson always, then only where the model says it fits.
+    const picking = async (budget: Parameters<typeof setup>[0] = {}) => {
+      const { run, source } = await setup(budget)
+      const { learning } = store()
+      const lesson = must((await learning.get(REALM, 'profile', CANDIDATE.id))!) as Profile
+      const picks = must(await learning.put(must(buildRetrieval(REALM, lesson, { id: 'picks', created: lesson.created })), null))
+      const { hash: _hash, ...fields } = run
+      const second = must(await learning.put(must(seal<'experiment'>({ ...fields, id: 'exp-picks', baseline: lesson.hash, candidate: picks.hash })), null))
+
+      return { run: second, source }
+    }
+    const saying = (pick: (question: string) => Reply) => {
+      reply = (prompt, isTaught) => (isPick(prompt) ? { eval_count: 7, ...pick(prompt) } : { response: isTaught || prompt.includes('one and one') ? 'right' : 'wrong' })
+    }
+
+    it('asks the model first, and gives the question the lesson only when it says so', async () => {
+      const { run, source } = await picking()
+      saying(question => ({ response: question.includes('one crab') ? '1' : '0' }))
+      await orchestrate(deps(), run, source)
+      expect(asked.map(a => (isPick(a.prompt) ? 'pick' : a.prompt.includes(SEALED_LESSON.text)))).toEqual([true, 'pick', true, 'pick', false, true, true, 'pick', false])
+      const [, pick, answer] = asked
+      expect(pick!.prompt).toContain(`For: ${SEALED_LESSON.trigger}`)
+      // The same model and seed; it thinks less about this than about the answer.
+      expect(pick).toMatchObject({ think: 'low', keep_alive: 0, options: { seed: answer!.options.seed, num_predict: 8_192 } })
+      expect(answer).toMatchObject({ think: 'medium', options: { num_predict: 16_384 - 7 } })
+    })
+
+    it('counts what picking cost on the side that picks', async () => {
+      const { run, source } = await picking()
+      saying(() => ({ response: '1' }))
+      await orchestrate(deps(), run, source)
+      expect((await scoresOf(run.id)).rows.map(r => [r.baseline.outputTokens, r.candidate.outputTokens])).toEqual([[50, 57], [50, 57], [50, 57]])
+    })
+
+    it.each([['cut off', { response: '1', done_reason: 'length' }], ['empty', { response: ' ' }], ['no list of numbers', { response: 'It is about crabs.' }]])('gives the lesson when the answer about it is %s', async (_, said) => {
+      const { run, source } = await picking()
+      saying(() => said)
+      expect((await orchestrate(deps(), run, source)).pairs).toEqual({ improved: 0, regressed: 0, tied: 3, invalid: 0 })
+      expect(asked.filter(a => !isPick(a.prompt)).every(a => a.prompt.includes(SEALED_LESSON.text))).toBe(true)
+    })
+
+    it('leaves the pair without a score when picking runs out of time, and goes on', async () => {
+      const { run, source } = await picking({ callMs: 1_500 })
+      saying(question => (question.includes('one starfish') ? { hang: true } : { response: '1' }))
+      expect((await orchestrate(deps(real, Date.now), run, source)).pairs).toEqual({ improved: 0, regressed: 0, tied: 2, invalid: 1 })
+      expect((await scoresOf(run.id)).rows[1]).toMatchObject({ candidate: { pass: null, ms: null, outputTokens: null } })
+    }, 20_000)
+
+    it('stops, asking nothing, when the lessons to choose from are longer than a prompt may be', async () => {
+      const { run, source } = await picking({ inputBytes: 200 })
+      saying(() => ({ response: '0' }))
+      expect(await orchestrate(deps(), run, source)).toMatchObject({ outcome: 'invalid', reason: 'input budget' })
+      expect(asked.filter(a => isPick(a.prompt))).toEqual([])
+    })
   })
 
   it('never says qualified, however good the numbers are', async () => {

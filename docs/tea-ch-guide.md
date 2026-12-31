@@ -81,6 +81,23 @@ when the model, the lesson, the rules or the scorer changes, or after 90 days.
 It only informs. Queue-tea gives out no work by it, and for now every row reads
 unknown, because no evaluator is protected yet.
 
+## Learning from finished quests
+
+**Learning from finished quests**, at the bottom of the Academy, is off until you turn
+it on, for one realm at a time. On, it keeps a few facts about each quest you finish
+from then on: how its checks ended, which helpers ran or failed, how much advice was
+left undone, whether it was harder than expected, and its minutes. It keeps no title,
+message, file name or code. It can't say which model did the quest, because Queue-tea
+doesn't record that.
+
+Once a day, while Queue-tea is open, it sorts the new ones. Those with a bad sign are
+listed under **Worth a look**, where you can **Import…** one as evidence or **Set
+aside**. Nothing is imported or approved by itself, and no model is asked.
+
+**Pause sorting** holds the daily sorting and goes on keeping facts. **Turn off** stops
+both at once. **Everything kept** shows all of it, and deletes one or all. The facts go
+by themselves after 90 days, or when 200 newer ones have come.
+
 ## Lessons only where they fit
 
 A profile can give every task all its lessons, or each task only those that

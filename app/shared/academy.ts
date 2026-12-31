@@ -129,6 +129,25 @@ export type AcademyStanding = {
   until: string | null
 }
 
+// One finished quest's facts, as the screen shows them. title is read from the
+// board each time and never kept; null when the quest is gone.
+export type AcademyKept = { quest: string; title: string | null; finished: string; says: string }
+
+export type AcademyLearning = {
+  isOn: boolean
+  isPaused: boolean
+  // Its file didn't read, so it counts as off.
+  isDamaged: boolean
+  sortedAt: string | null
+  kept: AcademyKept[]
+  // What the daily sorting found worth a look, and why.
+  review: (AcademyKept & { reason: string })[]
+  // Sorted, with nothing to look at.
+  fine: number
+  // Not sorted yet.
+  waiting: number
+}
+
 // The comparison running in this app, wherever it runs.
 export type AcademyLive = {
   key: string

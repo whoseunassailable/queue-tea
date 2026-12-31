@@ -1,4 +1,4 @@
-import type { AcademyChange, AcademyExport, AcademyImported, AcademyLive, AcademyModel, AcademyPreview, AcademyQuest, AcademySeen, AcademyStanding, AcademyView, LessonFields } from './academy'
+import type { AcademyChange, AcademyExport, AcademyImported, AcademyLive, AcademyModel, AcademyPreview, AcademyQuest, AcademyLearning, AcademySeen, AcademyStanding, AcademyView, LessonFields } from './academy'
 import type { CommentInput, DesignComment, DesignRead, DesignSave, DesignsView, NextVersion, Scene, VersionView } from './designs'
 import type { NoteAttachment, NoteUpload } from './note_attachments'
 import type { NoteBookmark } from './note_bookmarks'
@@ -546,6 +546,12 @@ export type EngineApi = {
   readAcademyModel: () => Promise<Reply<AcademyModel>>
   // What each helper is qualified for, checked against the model on this computer now.
   readAcademyStandings: (key: string) => Promise<Reply<AcademyStanding[]>>
+  // Learning from finished quests, off until a realm turns it on. Each change answers with it as it now is.
+  readAcademyLearning: (key: string) => Promise<Reply<AcademyLearning>>
+  setAcademyLearning: (key: string, to: 'on' | 'off' | 'pause' | 'resume') => Promise<Reply<AcademyLearning>>
+  // One quest's facts, or everything with null.
+  deleteAcademyOutcomes: (key: string, quest: string | null) => Promise<Reply<AcademyLearning>>
+  setAsideAcademyOutcome: (key: string, quest: string) => Promise<Reply<AcademyLearning>>
   readAcademyRun: () => Promise<Reply<AcademyLive | null>>
   readAcademyEvidence: (key: string, id: string) => Promise<Reply<string>>
   listAcademyQuests: (key: string) => Promise<Reply<AcademyQuest[]>>
@@ -716,6 +722,10 @@ export const CHANNELS = {
   readAcademy: 'engine:read-academy',
   readAcademyModel: 'engine:read-academy-model',
   readAcademyStandings: 'engine:read-academy-standings',
+  readAcademyLearning: 'engine:read-academy-learning',
+  setAcademyLearning: 'engine:set-academy-learning',
+  deleteAcademyOutcomes: 'engine:delete-academy-outcomes',
+  setAsideAcademyOutcome: 'engine:set-aside-academy-outcome',
   readAcademyRun: 'engine:read-academy-run',
   readAcademyEvidence: 'engine:read-academy-evidence',
   listAcademyQuests: 'engine:list-academy-quests',

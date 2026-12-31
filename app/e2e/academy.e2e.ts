@@ -11,6 +11,7 @@ import { must } from '../../tests/unit/teach/fixtures'
 import { createLogger } from '../main/core/logger'
 import { nodeHost } from '../main/core/node_host'
 import { openTeachStore } from '../main/features/teach/data/teach_store'
+import { makeTask } from '../main/features/tasks/api/fixtures'
 import { evidenceOf, real, recordsOf, textOf } from '../main/features/teach/domain/academy_file_fixtures'
 
 const APP = join(__dirname, '..')
@@ -39,6 +40,11 @@ test.beforeAll(async () => {
     await mkdir(join(home, name))
     await writeFile(join(folder, `${key}.json`), JSON.stringify({ version: 1, project: { name, path: join(home, name) }, docsLogPath: null, playNext: null, feature: null, tasks: [], unassignedMinutesByDay: {}, requests: [] }))
   }
+  await launch()
+  await page.getByRole('button', { name: /^alpha/ }).click()
+  await page.getByRole('link', { name: 'Guild Hall' }).click()
+})
+const launch = async () => {
   app = await electron.launch({
     args: [join(APP, 'out/main/main.js')],
     cwd: APP,
@@ -47,9 +53,7 @@ test.beforeAll(async () => {
   })
   page = await app.firstWindow()
   await width(1440)
-  await page.getByRole('button', { name: /^alpha/ }).click()
-  await page.getByRole('link', { name: 'Guild Hall' }).click()
-})
+}
 test.afterEach(async () => { await width(1440) })
 test.afterAll(async () => {
   await app?.close()
@@ -269,4 +273,73 @@ test('a lesson written as steps, saved and shown with its numbers', async () => 
   await width(900)
   await fits()
   await shot('academy-20-steps-narrow')
+})
+
+test('learning from finished quests: off as it comes, on, sorted at the next start, and off again', async () => {
+  await page.getByRole('button', { name: /^gamma/ }).click()
+  const saved = join(home, '.queue-tea/teach/gamma-abc125/learning/learning.json')
+  const read = async () => JSON.parse(await readFile(saved, 'utf8'))
+  const check = (isOk: boolean) => ({ command: 'npm test -- SECRET-COMMAND', isOk, isTest: true, at: new Date().toISOString(), summary: 'SECRET-SUMMARY' })
+  const quest = (id: string, title: string, ...checks: boolean[]) => ({
+    ...makeTask({ id, title }), state: 'done', finished: new Date().toISOString(), messages: ['SECRET-PROMPT'], minutesByDay: { [new Date().toISOString().slice(0, 10)]: 42 },
+    checkpoint: { written: null, goal: '', acceptance: [], changes: [], decisions: [], rejected: [], remaining: [], blockers: [], nextAction: '', seen: { at: new Date().toISOString(), files: [], commands: checks.map(check), git: null } },
+  })
+  const tasks = [quest('t-before', 'Finished while it was off', false)]
+  const board = () => writeFile(join(home, '.queue-tea/projects/gamma-abc125.json'), JSON.stringify({ version: 1, project: { name: 'gamma', path: join(home, 'gamma') }, docsLogPath: null, playNext: null, feature: null, tasks, unassignedMinutesByDay: {}, requests: [] }))
+  await board()
+
+  let panel = page.locator('details.ac-learning')
+  await panel.locator('summary').first().click()
+  await expect(panel.getByText(/^Never a title, a message, a file name or code\./)).toBeVisible()
+  await panel.scrollIntoViewIfNeeded()
+  await fits()
+  await shot('academy-21-learning-off')
+  await expect(readFile(saved, 'utf8')).rejects.toThrow('ENOENT')
+  await panel.getByRole('button', { name: 'Turn on for gamma' }).press('Enter')
+  await expect(panel.getByRole('status')).toBeFocused()
+  await expect(panel.getByRole('status')).toHaveText('On for gamma, from the next quest you finish.')
+
+  tasks.push(quest('t-late', 'Keep the newest reply on screen', true, false), quest('t-fine', 'Rename the settings page', true))
+  await board()
+  await expect(panel.getByText('Everything kept (2)')).toBeVisible()
+  await expect(panel.getByText('Not sorted yet. 2 waiting to be sorted, 0 with nothing to look at.')).toBeVisible()
+  expect(JSON.stringify(await read())).not.toMatch(/SECRET|newest reply|t-before/)
+
+  // The day's sorting is also made up for at the next start.
+  await app.close()
+  await launch()
+  await page.getByRole('button', { name: /^gamma/ }).click()
+  await page.getByRole('link', { name: 'Guild Hall' }).click()
+  await page.getByRole('article', { name: 'Tea-ch' }).getByRole('link', { name: 'Open the Academy ›' }).click()
+  panel = page.locator('details.ac-learning')
+  await panel.getByText('Learning from finished quests: on · 1 to look at').click()
+  await expect(panel.getByRole('list', { name: 'Worth a look' }).getByRole('listitem')).toHaveCount(1)
+  await expect(panel.getByRole('list', { name: 'Worth a look' })).toContainText('Its last check failed.1 check passed, 1 failed · 42 min')
+  await panel.getByText('Everything kept (2)').click()
+  await shot('academy-22-learning-on')
+  await width(900)
+  await fits()
+  await panel.scrollIntoViewIfNeeded()
+  await shot('academy-23-learning-narrow')
+  await width(1440)
+
+  await panel.getByRole('button', { name: 'Import evidence from Keep the newest reply on screen…' }).click()
+  const sheet = page.getByRole('dialog')
+  await expect(sheet.getByRole('radio', { name: /Keep the newest reply on screen/ })).toBeChecked()
+  await shot('academy-24-learning-import')
+  await page.keyboard.press('Escape')
+
+  await panel.getByRole('button', { name: 'Turn off' }).press('Enter')
+  await expect(panel.getByRole('status')).toContainText('Off. Nothing more is kept or sorted.')
+  const off = await read()
+  expect(off).toMatchObject({ isOn: false, since: null })
+  tasks.push(quest('t-after', 'Finished after it was off', false))
+  await board()
+  // Longer than the app's own sweep of the folder.
+  await page.waitForTimeout(6_000)
+  expect(await read()).toEqual(off)
+  await panel.getByRole('button', { name: 'Delete all…' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(panel.getByText(/^Everything kept/)).toHaveCount(0)
+  expect((await read()).outcomes).toEqual([])
 })

@@ -1,12 +1,13 @@
 import type { Activation, Evidence, Experiment, Lesson, Policy, Profile, Receipt, Scores } from '../../../../../hooks/features/teach/domain/entities/records'
 import { type Diagnosis, diagnose } from '../../../../../hooks/features/teach/domain/services/diagnosis'
 import { reviewComparison } from '../../../../../hooks/features/teach/domain/services/review'
+import type { Learning, Outcome } from '../../../../../hooks/features/teach/domain/services/outcomes'
 import { forFamily, type Qualification } from '../../../../../hooks/features/teach/domain/services/qualification'
 import { taughtText } from '../../../../../hooks/features/teach/domain/services/workflow'
 import type { InUse } from '../../../../../hooks/features/teach/domain/usecases/activation'
 import type { ComparisonIds } from '../../../../../hooks/features/teach/domain/usecases/review_experiment'
-import type { AcademyAction, AcademyBusy, AcademyDetails, AcademyEvidenceRow, AcademyInUse, AcademyLesson, AcademyRun, AcademyStanding, LessonForm, LessonStatus } from '../../../../shared/academy'
-import { BLOCKER_WORDS, CAUSE_WORDS, CHECK_WORDS, SAYS, UNKNOWN_WORDS, WHY_WORDS } from './academy_words'
+import type { AcademyAction, AcademyBusy, AcademyDetails, AcademyEvidenceRow, AcademyInUse, AcademyLesson, AcademyKept, AcademyLearning, AcademyRun, AcademyStanding, LessonForm, LessonStatus } from '../../../../shared/academy'
+import { BLOCKER_WORDS, CAUSE_WORDS, CHECK_WORDS, factsLine, REASON_WORDS, SAYS, UNKNOWN_WORDS, WHY_WORDS } from './academy_words'
 import { PRACTICE_ATTEMPT, PRACTICE_SOURCE, PRACTICE_TITLE, ROLE } from './practice'
 
 // One Realm's records as the store holds them, and what is going on around them.
@@ -330,6 +331,22 @@ export const inUseRow = (records: AcademyRecords, inUse: InUse): AcademyInUse =>
     profile: inUse.profile?.hash ?? null,
     before: inUse.before,
     head: inUse.head,
+  }
+}
+
+// What is kept of finished quests. One that was imported as evidence is no longer waiting for a look.
+export const learningView = (learning: Learning, isDamaged: boolean, titleOf: (quest: string) => string | null, isImported: (quest: string) => boolean): AcademyLearning => {
+  const row = (o: Outcome): AcademyKept => ({ quest: o.quest, title: titleOf(o.quest), finished: o.finished, says: factsLine(o) })
+
+  return {
+    isOn: learning.isOn,
+    isPaused: learning.isPaused,
+    isDamaged,
+    sortedAt: learning.sortedAt,
+    kept: learning.outcomes.map(row),
+    review: learning.outcomes.flatMap(o => (o.state === 'sorted' && o.reason !== null && !isImported(o.quest) ? [{ ...row(o), reason: REASON_WORDS[o.reason] }] : [])),
+    fine: learning.outcomes.filter(o => o.state === 'sorted' && o.reason === null).length,
+    waiting: learning.outcomes.filter(o => o.state === 'new').length,
   }
 }
 

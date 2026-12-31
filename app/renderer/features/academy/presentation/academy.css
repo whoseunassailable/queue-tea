@@ -33,8 +33,12 @@
 .rm .ac-fields dt { font-size: 13px; font-weight: 800; color: var(--ink2); }
 .rm .ac-fields dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .rm .ac-fields ol { margin: 0; padding-left: 22px; }
-.rm .ac-standings { padding: var(--space-3) var(--space-4); font-size: 14px; }
-.rm .ac-standings summary { cursor: pointer; font-weight: 700; }
+.rm .ac-fold { padding: var(--space-3) var(--space-4); font-size: 14px; }
+.rm .ac-fold summary { cursor: pointer; font-weight: 700; }
+.rm .ac-learning[open] > * + * { margin-top: var(--space-3); }
+.rm .ac-learning details[open] > * + * { margin-top: var(--space-2); }
+.rm .ac-learned-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--line-soft); }
+.rm .ac-learned { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); min-width: 0; overflow-wrap: anywhere; }
 .rm .ac-standings .card-note { margin: var(--space-2) 0; }
 .rm .ac-standings td { white-space: normal; overflow-wrap: anywhere; }
 .rm .ac-counts { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }

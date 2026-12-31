@@ -16,6 +16,8 @@ type Props = {
   engine: EngineApi
   realm: { key: string; name: string }
   hasPractice: boolean
+  // The quest it opens on, when one was picked before.
+  first?: string
   isBusy: boolean
   problem: string | null
   onImport: (choice: ImportChoice) => void
@@ -26,9 +28,9 @@ type Preview = { status: 'loading' } | { status: 'failed'; message: string } | {
 
 // Pick one finished quest or the practice example, see exactly what would be
 // stored, and leave out what shouldn't be.
-export const ImportSheet = ({ engine, realm, hasPractice, isBusy, problem, onImport, onCancel }: Props) => {
+export const ImportSheet = ({ engine, realm, hasPractice, first, isBusy, problem, onImport, onCancel }: Props) => {
   const quests = useEngineRead(engine, () => engine.listAcademyQuests(realm.key), [realm.key])
-  const [picked, setPicked] = useState<string | null>(null)
+  const [picked, setPicked] = useState<string | null>(first ?? null)
   const [leaveOut, setLeaveOut] = useState<readonly string[]>([])
   const [preview, setPreview] = useState<Preview>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)

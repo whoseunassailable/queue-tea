@@ -19,6 +19,7 @@ import { Confirm, WhyDialog } from '../widgets/confirm'
 import { EvidencePane } from '../widgets/evidence_pane'
 import { ImportSheet } from '../widgets/import_sheet'
 import type { ImportChoice } from '../widgets/import_sheet'
+import { LearningPanel } from '../widgets/learning_panel'
 import { LessonPane } from '../widgets/lesson_pane'
 import { Standings } from '../widgets/standings'
 import { Strip } from '../widgets/strip'
@@ -80,7 +81,7 @@ export const AcademyPage = ({ engine, realm, unreadable }: Props) => {
   )
 }
 
-type Asking = { kind: 'import' } | { kind: 'why' } | { kind: 'reject' } | { kind: 'approve'; run: string } | { kind: 'rollBack' } | { kind: 'remove' }
+type Asking = { kind: 'import'; quest?: string } | { kind: 'why' } | { kind: 'reject' } | { kind: 'approve'; run: string } | { kind: 'rollBack' } | { kind: 'remove' }
 
 const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 // A lesson's id changes with each revision; this is what stays.
@@ -494,7 +495,8 @@ const Workspace = ({ engine, realm, isFirst }: { engine: EngineApi; realm: Acade
         </div>
       )}
       {!isEmpty && !(isNarrow && isOpen) && <Standings standings={flows.standings} />}
-      {asking?.kind === 'import' && <ImportSheet engine={engine} realm={realm} hasPractice={data.hasPractice} isBusy={pending !== null} problem={askProblem} onImport={choice => void importEvidence(choice)} onCancel={closeAsk} />}
+      {!(isNarrow && isOpen) && <LearningPanel engine={engine} realm={realm} blockedImport={data.importing.blocked} onImport={quest => ask({ kind: 'import', quest })} onBlocked={tell} />}
+      {asking?.kind === 'import' && <ImportSheet engine={engine} realm={realm} hasPractice={data.hasPractice} first={asking.quest} isBusy={pending !== null} problem={askProblem} onImport={choice => void importEvidence(choice)} onCancel={closeAsk} />}
       {asking?.kind === 'why' && <WhyDialog isBusy={pending !== null} problem={askProblem} onRun={why => void run(why)} onCancel={closeAsk} />}
       {asking?.kind === 'remove' && row !== null && (
         <Confirm title={t.academy.removeTitle} doLabel={t.academy.removeDo} isBusy={pending !== null} problem={askProblem} onDo={() => void remove()} onCancel={closeAsk}>

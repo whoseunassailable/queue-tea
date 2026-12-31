@@ -33,6 +33,7 @@ import { designsApi } from './features/designs/api/designs_api'
 import { helpersApi } from './features/helpers/api/helpers_api'
 import { brewquestApi } from './features/brewquest/api/brewquest_api'
 import { academyApi } from './features/teach/api/academy_api'
+import { learningApi } from './features/teach/api/learning_api'
 import { ollama } from './features/teach/data/ollama'
 import { teacideApi } from './features/teacide/api/teacide_api'
 import { judgementWatch } from './features/notify/domain/judgements'
@@ -63,6 +64,7 @@ import { clearStaged, startApart, windowsInstallArgv } from './features/update/d
 import { updateWatch } from './features/update/domain/update_watch'
 import { updateService } from './features/update/data/update_service'
 import type { Provenance } from '../tools/release_guard.mjs'
+import { OUTCOMES } from '../../hooks/features/teach/domain/constants/outcomes'
 import { sessionsFolder } from '../../hooks/shared/sessions/domain/services/session_rules'
 
 // How often the window hears from main with no file event, so a session that
@@ -231,6 +233,9 @@ const academy = academyApi({
     for (const window of BrowserWindow.getAllWindows()) window.webContents.send(CHANNELS.academyRun, live)
   },
 })
+// Tea-ch's learning from finished quests, for realms that turned it on.
+const learning = learningApi({ ...quests, flush: flushFile, changed: () => tellWindows() })
+const lookAndSort = () => void learning.look().then(learning.tick)
 const designs = designsApi({
   ...quests,
   reveal: (path: string) => shell.showItemInFolder(path),
@@ -338,6 +343,10 @@ const serveEngine = () => {
   handle(CHANNELS.readAcademy, (_, key: unknown) => academy.readAcademy(key))
   handle(CHANNELS.readAcademyModel, () => academy.readAcademyModel())
   handle(CHANNELS.readAcademyStandings, (_, key: unknown) => academy.readAcademyStandings(key))
+  handle(CHANNELS.readAcademyLearning, (_, key: unknown) => learning.readAcademyLearning(key))
+  handle(CHANNELS.setAcademyLearning, (_, key: unknown, to: unknown) => learning.setAcademyLearning(key, to))
+  handle(CHANNELS.deleteAcademyOutcomes, (_, key: unknown, quest: unknown) => learning.deleteAcademyOutcomes(key, quest))
+  handle(CHANNELS.setAsideAcademyOutcome, (_, key: unknown, quest: unknown) => learning.setAsideAcademyOutcome(key, quest))
   handle(CHANNELS.readAcademyRun, () => academy.readAcademyRun())
   handle(CHANNELS.readAcademyEvidence, (_, key: unknown, id: unknown) => academy.readAcademyEvidence(key, id))
   handle(CHANNELS.listAcademyQuests, (_, key: unknown) => academy.listAcademyQuests(key))
@@ -517,6 +526,7 @@ const checkJudgements = judgementWatch({ scan: () => scanRecords(host, home, log
 const tellWindows = () => {
   for (const window of BrowserWindow.getAllWindows()) window.webContents.send(CHANNELS.changed)
   void checkJudgements()
+  void learning.look()
 }
 
 const sendMenu = (item: MenuItem) => (BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0])?.webContents.send(CHANNELS.menu, item)
@@ -615,6 +625,8 @@ const start = async () => {
     log.error("watching ~/.queue-tea failed, so changes show when the app is reopened", err)
   }
   setInterval(tellWindows, STALE_CHECK_MS)
+  lookAndSort()
+  setInterval(lookAndSort, OUTCOMES.lookMs)
   // Only a packaged app has a bundle that an install replaces.
   if (app.isPackaged && flavor === 'prod') {
     // Once the waiting installer has put its build in, it's spent.

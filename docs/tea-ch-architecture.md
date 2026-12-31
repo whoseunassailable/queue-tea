@@ -346,6 +346,7 @@ Each Realm has its own folder, `~/.queue-tea/teach/<realm>/`:
 | --- | --- |
 | `index.json` | The Realm key; `next`, the number the next audit entry takes; and for each record, keyed `<kind>/<id>`, its hash and its size in bytes. The hash is `null` for a file that doesn't read. |
 | `evidence/`, `lesson/`, `profile/`, `experiment/`, `receipt/`, `policy/`, `scores/` | One `<id>.json` per record. A move replaces the file; nothing removes one. |
+| `learning/learning.json` | The switch and the facts kept of finished quests, with a lock of its own (TCH-23). It isn't a record: no index entry and no audit. |
 | `audit/` | One numbered file per change, from `00000001.json`: `save` or `move`, kind, id, hash, state, `from` for a move, size and time. Never the record's text. |
 | `operation.lock/` | The folder lock while a write holds it, with the owner's pid inside. `recovery.lock/` appears briefly while a dead lock is cleared. |
 
@@ -1269,6 +1270,8 @@ flowchart TB
 | `readAcademyEvidence` | One piece of evidence's stored text. |
 | `readAcademyModel` | Whether Ollama answers on this computer, and the first model it has. |
 | `readAcademyStandings` | What each helper is qualified for, checked against the model on this computer now. It writes nothing. |
+| `readAcademyLearning` | Whether learning from finished quests is on in this realm, what is kept, and the list to look at. It writes only to let old facts go. |
+| `setAcademyLearning`, `deleteAcademyOutcomes`, `setAsideAcademyOutcome` | The switch (`on`, `off`, `pause`, `resume`), deleting one quest's facts or all, and taking one off the list. |
 | `listAcademyQuests`, `previewAcademyImport`, `importAcademyQuest` | The realm's finished quests, exactly what an import would store, and the import. |
 | `addAcademyPractice` | Imports the practice example. |
 | `deleteAcademyEvidence` | Deletes one piece of evidence. Its row says first what depends on it (`affects`). |
@@ -1565,6 +1568,73 @@ six-step workflow, through the runner of [the pilot](tea-ch-pilot.md):
 more output tokens. It said "gain not shown", which is right: this model isn't weak
 at set forms, so there was little to gain. The questions, the answers and the rules
 set beforehand are in the lab, `research/workflow-1`.
+
+## Learning from finished quests (TCH-23)
+
+Off until a person turns it on, for one realm at a time. While it is on, the app
+keeps a few facts about each quest that finishes there, and once a day it sorts the
+new ones into a list for a person.
+
+### What is kept
+
+One file for each realm, `~/.queue-tea/teach/<realm>/learning/learning.json`: the
+switch, and up to 200 entries. `outcomeOf` in
+`hooks/features/teach/domain/services/outcomes.ts` builds an entry from these and
+nothing else:
+
+| Fact | From |
+| --- | --- |
+| The quest's id and when it finished | The quest |
+| `checks-passed`, `checks-failed` or `no-checks`, with how many passed and failed | The test runs Queue-tea saw, by their outcome only. The last one decides |
+| Which helpers ran, how often one failed, and how many recommendations were answered as not carried out | Helper ids from a fixed list, and counts |
+| Whether it was harder than expected, and its minutes | The quest |
+
+**No text has a place in it.** A title, prompt, handoff, criterion, summary, command,
+branch or file name can't be stored: every field is an id, a number, a time, a yes or
+no, or a word from a fixed list, and `readLearning` refuses a file that holds anything
+more. The list shows titles, read from the board each time. The log names a realm,
+never a quest.
+
+**Which model did the quest isn't kept, because Queue-tea doesn't record it.** The
+quest's record names no model, so nothing here can say that one did better.
+
+### When
+
+`look()` runs when a board changes and reads only boards of realms that are on.
+Quests finished before it was turned on don't count. A quest told twice is the same
+entry: its id and finish time are the key, and an unchanged file isn't written. A
+quest finished again takes the place of its first finish.
+
+Entries go after 90 days, by the finish, or when 200 newer ones have come. `tick()`
+sees to the 90 days every 15 minutes, also where it is paused or off.
+A deleted entry's id stays in `dropped`, so the next look doesn't bring it back.
+
+### The daily sorting
+
+`tick()` runs at the start of the app and every 15 minutes, and does something once a
+local day. Each new entry gets one reason, the worst first: its last check failed, a
+helper failed, advice was left undone, or it was harder than expected. With none it is
+counted as fine. It stops after a minute, keeps what it had, and does the rest the next
+day.
+
+It can't ask a model: nothing it is given can reach one. It writes only its own file,
+so it makes no evidence, no lesson and no approval. **Import…** opens the same sheet as
+always, with the same preview, and a person decides.
+
+### Off means off
+
+- The switch is in the file it protects. Each write takes the folder's lock, reads the
+  file again and does nothing if it is off by then, so another window's switch counts
+  halfway through too.
+- In the same window the sorting is also stopped at the next entry, before the switch
+  waits for the lock.
+- Off, `look()` reads the switch and stops there, and `tick()` only lets old entries go.
+- What was kept stays until it is deleted or old, and it can be deleted while it is off.
+- Pausing holds only the sorting. Finished quests are still kept.
+- A file that doesn't read counts as off, is left as it is, and is replaced only when a
+  person turns it on again.
+
+An export of the Academy doesn't include these facts.
 
 ## First pilot and reviewer rubric
 

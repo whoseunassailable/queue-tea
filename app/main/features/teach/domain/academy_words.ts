@@ -1,4 +1,5 @@
 import type { Blocker } from '../../../../../hooks/features/teach/domain/services/review'
+import type { Facts, Reason } from '../../../../../hooks/features/teach/domain/services/outcomes'
 import type { Unknown } from '../../../../../hooks/features/teach/domain/services/qualification'
 import type { Why } from '../../../../../hooks/features/teach/domain/services/qualify'
 import type { Cause } from '../../../../../hooks/features/teach/domain/services/diagnosis'
@@ -74,6 +75,22 @@ export const UNKNOWN_WORDS: Record<Unknown, string> = {
   'model-changed': 'Unknown: the model on this computer has changed since it was tried.',
   'other-family': "Unknown: it wasn't tried on this kind of task.",
 }
+
+// Why the daily sorting put a finished quest in the list.
+export const REASON_WORDS: Record<Reason, string> = {
+  'checks-failed': 'Its last check failed.',
+  'helper-failed': 'A helper failed during it.',
+  'left-undone': "A helper's advice was left undone.",
+  harder: 'It was harder than expected.',
+}
+
+const counted = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
+export const factsLine = ({ result, passed, failed, helpers, minutes }: Facts): string =>
+  [
+    result === 'no-checks' ? 'No check seen' : `${counted(passed, 'check', 'checks')} passed, ${failed} failed`,
+    ...(helpers.length === 0 ? [] : [`${helpers.join(', ')} helped`]),
+    `${minutes} min`,
+  ].join(' · ')
 
 // Why a results file can't be used. Nothing in it is saved then.
 export const FILE_WORDS: Record<FileProblem, string> = {

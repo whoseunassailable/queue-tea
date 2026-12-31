@@ -9,7 +9,7 @@ export const Standings = ({ standings }: { standings: readonly AcademyStanding[]
   if ('failed' in standings) return <p class="note panel">{words.failed}</p>
 
   return (
-    <details class="panel ac-standings">
+    <details class="panel ac-fold ac-standings">
       <summary>{words.summary(standings.filter(s => s.isQualified).length)}</summary>
       <p class="card-note">{words.line}</p>
       <table class="ac-families">

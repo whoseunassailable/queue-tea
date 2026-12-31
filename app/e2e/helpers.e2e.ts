@@ -35,13 +35,21 @@ ${event({ type: 'result', subtype: 'success', is_error: false, result: 'Added th
   return bin
 }
 
-const card = (name: string) => page.locator('.member', { has: page.getByRole('heading', { name }) })
+const helper = (name: string) => page.locator('.rw-helper', { has: page.getByRole('button', { name: new RegExp(`^Talk to ${name}`) }) })
+const pick = async (name: string, choice: string) => {
+  await page.getByRole('button', { name: `More for ${name}` }).click()
+  await page.getByRole('menuitem', { name: choice }).click()
+}
+const lastLine = () => page.locator('.chat-lines > li').last()
 const shot = async (name: string) => {
   if (SHOTS !== undefined) await page.screenshot({ path: join(SHOTS, `${name}.png`) })
 }
 
+// On Windows this stand-in wouldn't be found, and the real one would start.
+test.skip(process.platform === 'win32', 'its stand-in for claude is a shell script')
+
 test.beforeAll(async () => {
-  home = await mkdtemp(join(tmpdir(), 'queue-tea-guild-'))
+  home = await mkdtemp(join(tmpdir(), 'queue-tea-helpers-'))
   const folder = join(home, '.queue-tea/projects')
   const realm = join(home, 'alpha')
   await mkdir(folder, { recursive: true })
@@ -60,58 +68,44 @@ test.beforeAll(async () => {
   })
   page = await app.firstWindow()
   await page.getByRole('button', { name: /^alpha/ }).click()
-  await page.getByRole('link', { name: 'Guild Hall' }).click()
 })
 
 test.afterAll(async () => {
   await app?.close()
-  await rm(home, { recursive: true, force: true })
-})
-
-test("each helper's name sits inside its card, under the top border", async () => {
-  // Wait for Guild Hall to draw its cards, so an empty page can't pass.
-  await expect(page.locator('.member').first()).toBeVisible()
-  const cards = await page.locator('.member').all()
-  for (const card of cards) {
-    const [box, name] = [(await card.boundingBox())!, (await card.locator('.m-name').boundingBox())!]
-    expect(name.y - box.y).toBeGreaterThanOrEqual(8)
-  }
+  if (home !== undefined) await rm(home, { recursive: true, force: true })
 })
 
 test('an empty order is caught before anything is sent', async () => {
-  await card('Tea-DD').getByRole('button', { name: 'Send' }).click()
+  await pick('Tea-DD', 'Give it an order')
+  await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click()
 
-  await expect(card('Tea-DD').getByText('Order is required.')).toBeVisible()
+  await expect(page.getByText('Order is required.')).toBeVisible()
 })
 
-test('a helper takes an order, shows what it is doing, then answers', async () => {
-  const tea = card('Tea-DD')
-  await expect(tea.getByText('Anything that needs a test?')).toBeVisible()
+test('a helper takes an order, shows what it is doing, then answers in the chat', async () => {
+  await page.getByLabel(/Order for Tea-DD/).fill('Write tests for the timer')
+  await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click()
 
-  await tea.getByLabel(/Order for Tea-DD/).fill('Write tests for the timer')
-  await tea.getByRole('button', { name: 'Send' }).click()
-
-  await expect(tea.getByText('Reading timer.ts…')).toBeVisible()
-  await expect(tea.locator('.portrait.working')).toHaveCount(1)
-  await expect(tea.getByText('At work')).toBeVisible()
-  await shot('guild-working')
+  await expect(helper('Tea-DD').getByText('Reading timer.ts…')).toBeVisible()
+  await shot('helpers-working')
 
   await writeFile(join(home, 'claude-go'), '')
 
-  await expect(tea.getByText('Added three tests.')).toBeVisible()
-  await expect(tea.locator('.portrait.done')).toHaveCount(1)
-  await shot('guild-done')
+  await expect(lastLine()).toContainText('Added three tests.')
+  await expect(helper('Tea-DD').getByText('Done')).toBeVisible()
+  await shot('helpers-done')
   expect(await readFile(join(home, 'claude-calls'), 'utf8')).toBe('-p --agent queue-tea:tea-dd --output-format stream-json --verbose -- Write tests for the timer\n')
 })
 
-test('a helper at work can be stopped', async () => {
-  const chai = card('Chai-pter')
-  await chai.getByLabel(/Order for Chai-pter/).fill('Write up the Guild Hall')
-  await chai.getByRole('button', { name: 'Send' }).click()
-  await expect(chai.getByText('Reading timer.ts…')).toBeVisible()
+test('a helper at work can be stopped, and its order tried again', async () => {
+  await pick('Chai-pter', 'Give it an order')
+  await page.getByLabel(/Order for Chai-pter/).fill('Write up the timer')
+  await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click()
+  await expect(helper('Chai-pter').getByText('Reading timer.ts…')).toBeVisible()
 
-  await chai.getByRole('button', { name: 'Stop' }).click()
+  await pick('Chai-pter', 'Stop its job')
 
-  await expect(chai.getByText('Stopped. Nothing after that step was done.')).toBeVisible()
-  await expect(chai.getByRole('button', { name: 'Try again' })).toBeVisible()
+  await expect(helper('Chai-pter').getByText('Stopped')).toBeVisible()
+  await page.getByRole('button', { name: 'More for Chai-pter' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Try its last order again' })).toBeVisible()
 })

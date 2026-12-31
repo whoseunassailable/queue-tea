@@ -15,7 +15,7 @@ const view = (over: Partial<TeacideView> = {}): TeacideView => ({ tray: [], audi
 const reading = (data: TeacideView) => vi.fn(async () => ({ ok: true as const, data }))
 
 const open = async (over: Partial<EngineApi> = {}) => {
-  window.location.hash = '#/guild/tea-cide'
+  window.location.hash = '#/tea-cide'
   const faked = fakeEngine(over)
   const workspace = createWorkspace(faked.engine)
   await act(async () => {
@@ -32,7 +32,7 @@ afterEach(cleanup)
 
 describe('the Tea-cide workspace', () => {
   it('names itself with a way back while its read is loading or failed', async () => {
-    window.location.hash = '#/guild/tea-cide'
+    window.location.hash = '#/tea-cide'
     const { engine } = fakeEngine({ readTeacide: vi.fn(async () => ({ ok: false as const, error: { message: 'The realm could not be read.' } })) })
     const workspace = createWorkspace(engine)
     await act(async () => {
@@ -42,17 +42,17 @@ describe('the Tea-cide workspace', () => {
 
     const title = await screen.findByRole('heading', { level: 1, name: t.teacide.title })
     const header = title.closest('header')!
-    expect(within(header).getByRole('link', { name: new RegExp(t.teacide.back) }).getAttribute('href')).toBe('#/guild')
+    expect(within(header).getByRole('link', { name: new RegExp(t.nav.home) }).getAttribute('href')).toBe('#/home')
     await screen.findByText('The realm could not be read.')
   })
 
-  it('opens from the Guild Hall, says nothing becomes a quest unasked, and waits for screenshots', async () => {
+  it('opens with a way back Home, says nothing becomes a quest unasked, and waits for screenshots', async () => {
     await open()
 
     expect(screen.getByRole('heading', { level: 1, name: t.teacide.title })).toBeTruthy()
     expect(screen.getByText(/Nothing becomes a quest until you approve it/)).toBeTruthy()
-    const back = within(document.querySelector('header.page-h') as HTMLElement).getByRole('link', { name: t.teacide.back })
-    expect(back.getAttribute('href')).toBe('#/guild')
+    const back = within(document.querySelector('header.page-h') as HTMLElement).getByRole('link', { name: t.nav.home })
+    expect(back.getAttribute('href')).toBe('#/home')
     expect(back.parentElement!.firstElementChild).toBe(back)
     expect(screen.getByText(t.teacide.line('a'))).toBeTruthy()
     expect(document.querySelector('header.page-h .page-h-meta')!.textContent).toBe(`${t.guild.roles['tea-cide']} ${t.guild.states.idle}`)
@@ -176,7 +176,7 @@ describe('the Tea-cide workspace', () => {
     const { engine, tellMenu } = await open()
     await act(async () => tellMenu({ kind: 'captureTeacide' }))
 
-    await waitFor(() => expect(engine.captureTeacide).toHaveBeenCalledWith(REALM, t.teacide.captureLabel(t.nav.guild)))
+    await waitFor(() => expect(engine.captureTeacide).toHaveBeenCalledWith(REALM, t.teacide.captureLabel(t.teacide.title)))
     // On Tea-cide's own page the tray is read again and no toast sits over the panes.
     await waitFor(() => expect(engine.readTeacide).toHaveBeenCalledTimes(2))
     expect(screen.queryByText(t.teacide.captured('Notes page'))).toBeNull()

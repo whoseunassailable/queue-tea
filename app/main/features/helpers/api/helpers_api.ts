@@ -17,7 +17,7 @@ import type { Seen } from '../domain/helper_stream'
 
 export type HelpersDeps = TasksDeps & { stream: typeof streamProcess; tell: (jobs: HelperJob[]) => void }
 
-// The Guild Hall's helpers, each one a headless Claude Code session run as that
+// The realm's helpers, each one a headless Claude Code session run as that
 // helper. It lives in the realm's folder, or the worktree of the quest under way,
 // and the window hears every change to what it is doing.
 // shortcut: jobs live in memory, so a restart forgets the last answers; save them if Rohan wants a history.

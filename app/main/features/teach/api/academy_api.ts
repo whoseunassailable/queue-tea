@@ -578,7 +578,7 @@ export const academyApi = (d: AcademyDeps) => {
       return rows
     })
 
-  // For the guild hall's card and a window opened mid-run.
+  // For the helpers' column and a window opened mid-run.
   const readAcademyRun = (): Promise<Reply<AcademyLive | null>> => reply(d.log, MESSAGES.readAcademy, async () => live?.view ?? null)
 
   return {

@@ -8,5 +8,3 @@ export const orderError = (order: string): string | undefined => {
 
   return text.length > HELPER_ORDER_CHARS ? t.guild.orderLong(HELPER_ORDER_CHARS) : undefined
 }
-
-export const folderName = (path: string): string => path.split('/').filter(Boolean).pop() ?? path

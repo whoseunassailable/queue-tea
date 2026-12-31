@@ -1015,6 +1015,8 @@ BLOCKED… (k), then the feature dialogs: Move (drag or Part of…) and Remove a
 
 ### 4.13 Guild Hall, formerly the Tea Room
 
+> The page went on 2026-12-31: the helpers live beside each realm's chat ([living-realms.md](living-realms.md)). How they are drawn and move stands.
+
 The hall shows the six helpers, and each but Tea-cide takes orders. The first four are on for every new quest, and the quest's test profile picks which of them run; each can be turned off per quest, in the new-task sheet and in the detail panel of a queued quest and of the task in progress. Tea-Concile can't, because Branches sends it to a merge with conflicts. Tea-cide can't either: it works from screenshots, and its card opens its own workspace ([tea-cide-design.md](tea-cide-design.md)). Tea-ch joins them as a seventh card that takes no orders and opens its Academy at `/guild/academy` ([academy-design.md](academy-design.md)).
 
 In the Jade Peaks mockups each helper is a party member: its logo in an 88 px gold ring, its role as a chip in its colour, then what it does, its skills and its @-mention to copy. The built card adds a state chip beside the role (Ready, At work, Done, Stuck, Stopped), a speech bubble under the header and the order box above the @-mention. The drawing below is from before orders. Each helper is drawn as a piece of tea-ware with a face, arms, legs and an outfit from its job, Tea-ch included; [the spec](spec.md#helpers) says what each one wears. It stands on top of its card rather than inside a ring. In Branches, a merge with conflicts shows Tea-Concile on a bench; dragged onto the merge, or pressed, it reconciles the conflicts, one order at a time.

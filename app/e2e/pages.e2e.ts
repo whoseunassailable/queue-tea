@@ -305,18 +305,27 @@ test("Plan names the realm it left out, and its link opens that realm's record",
   await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Plan' })).toBeVisible()
 })
 
-test('the Guild Hall shows the six helpers and Tea-ch with their logos', async () => {
-  await page.getByRole('link', { name: 'Guild Hall' }).click()
+const showHelpers = async () => {
+  await page.evaluate(() => { window.location.hash = '#/home' })
+  await page.getByRole('group', { name: 'What the realm shows' }).getByRole('button', { name: 'Companion' }).click()
+}
 
-  await expect(page.locator('.member')).toHaveCount(7)
-  await expect(page.locator('.portrait svg')).toHaveCount(7)
-  await shot('guild')
+test('the realm shows its helpers, and About copies the way to call one', async () => {
+  await showHelpers()
 
+  await expect(page.locator('.rw-helper')).toHaveCount(8)
+  await expect(page.locator('.rw-face svg')).toHaveCount(8)
+  await shot('helpers')
+
+  await page.getByRole('button', { name: 'More for Tea-DD' }).click()
+  await page.getByRole('menuitem', { name: 'About Tea-DD' }).click()
+  await shot('helpers-about')
   await page.getByRole('button', { name: 'Copy the @-mention for Tea-DD' }).click()
 
   await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe('@queue-tea:tea-dd')
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
   // The helpers' logos are art bundled from outside the app folder; a quest's helper chips draw them.
-  await page.getByRole('link', { name: 'Home', exact: true }).click()
+  await page.getByRole('button', { name: 'Mission Control' }).click()
   const logos = page.locator('.helper-chip img')
   await expect(logos.first()).toBeVisible()
   for (const img of await logos.all()) {
@@ -326,30 +335,31 @@ test('the Guild Hall shows the six helpers and Tea-ch with their logos', async (
 
 // What a helper draws, by its own shapes: the drawing may reach past its box,
 // so the box alone can't say. Shapes cut to the cup are left out, being inside it.
-const covered = () => page.locator('.member').evaluateAll(cards =>
-  cards.flatMap(card => {
-    const shapes = [...card.querySelectorAll('svg.bot :is(path, ellipse, circle, rect)')].filter(shape => shape.closest('defs, [clip-path]') === null).map(shape => shape.getBoundingClientRect())
-    const words = [...card.querySelectorAll('.m-name, .m-class, .m-state, .bubble, button, input, textarea')]
+const covered = () => page.locator('.rw-helper').evaluateAll(rows => {
+  const shapes = rows.flatMap(row => [...row.querySelectorAll('svg.bot :is(path, ellipse, circle, rect)')]).filter(shape => shape.closest('defs, [clip-path]') === null).map(shape => shape.getBoundingClientRect())
+  const words = rows.flatMap(row => [...row.querySelectorAll('.rw-name b, .rw-name small, button:not(.rw-call)')])
 
-    return words.filter(word => {
-      const box = word.getBoundingClientRect()
+  return words.filter(word => {
+    const box = word.getBoundingClientRect()
 
-      return shapes.some(shape => shape.width > 0 && shape.left < box.right - 1 && shape.right > box.left + 1 && shape.top < box.bottom - 1 && shape.bottom > box.top + 1)
-    }).map(word => `${card.querySelector('.m-name')?.textContent}: ${word.className}`)
-  }))
+    return shapes.some(shape => shape.width > 0 && shape.left < box.right - 1 && shape.right > box.left + 1 && shape.top < box.bottom - 1 && shape.bottom > box.top + 1)
+  }).map(word => word.textContent)
+})
 
 for (const width of [1440, 900]) {
-  test(`no helper covers its name, state, speech or buttons at ${width} px, and all of them move`, async () => {
+  test(`no helper covers a name, a state or a button at ${width} px, and they move`, async () => {
     await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 900), width)
-    await page.evaluate(() => { window.location.hash = '#/guild' })
-    await expect(page.locator('.member svg.bot')).toHaveCount(7)
+    await page.waitForFunction(w => window.innerWidth === w, width)
+    await showHelpers()
+    if (width === 900) await page.getByRole('combobox', { name: 'What to show' }).selectOption('helpers')
+    await expect(page.locator('.rw-helper svg.bot')).toHaveCount(7)
 
     expect(await covered()).toEqual([])
-    const first = page.locator('.member svg.bot').first()
+    const first = page.locator('.rw-helper svg.bot').first()
     const before = await first.locator('[data-part="body"]').getAttribute('transform')
     await expect.poll(() => first.locator('[data-part="body"]').getAttribute('transform')).not.toBe(before)
     expect(await covered()).toEqual([])
-    await shot(`guild-${width}`)
+    await shot(`helpers-${width}`)
   })
 }
 
@@ -384,15 +394,16 @@ test("Calm mode stills every helper, and Tea-cide's on its own page, until it is
   // Up to 1100 px Tea-cide's page shows one pane at a time, and not its helper's.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900))
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(1440)
-  expect(await at('#/guild/tea-cide', 1)).toBe(1)
+  expect(await at('#/tea-cide', 1)).toBe(1)
   await toggle(true)
   try {
-    expect(await at('#/guild', 7)).toBe(0)
-    expect(await at('#/guild/tea-cide', 1)).toBe(0)
+    expect(await at('#/home', 7)).toBe(0)
+    expect(await at('#/tea-cide', 1)).toBe(0)
   } finally {
     await toggle(false)
   }
-  expect(await at('#/guild', 7)).toBeGreaterThan(0)
+  expect(await at('#/home', 7)).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'Mission Control' }).click()
 })
 
 // The pages on the one page header: one header named for the page, at most
@@ -411,8 +422,8 @@ const HEADED = [
   ['#/designs', 'Designs'],
   ['#/quests', 'Quests'],
   ['#/branches', 'Branches'],
-  ['#/guild', 'Guild Hall'],
-  ['#/guild/tea-cide', 'Tea-cide'],
+  ['#/academy', 'Academy'],
+  ['#/tea-cide', 'Tea-cide'],
 ] as const
 
 const sizeTo = async (w: number, h: number) => {

@@ -23,7 +23,6 @@ import type { Benches } from '../features/files/presentation/state_management/be
 import { fileStores } from '../features/files/presentation/state_management/file_store'
 import type { FileStores } from '../features/files/presentation/state_management/file_store'
 import { GithubChip } from '../features/github/presentation/widgets/github_chip'
-import { GuildPage } from '../features/guild/presentation/pages/guild_page'
 import { TeacidePage } from '../features/teacide/presentation/pages/teacide_page'
 import { tellTrayChanged } from '../features/teacide/presentation/state_management/tray_news'
 import { ask } from '../core/api/engine_client'
@@ -71,11 +70,11 @@ import { t } from '../l10n/en'
 // The toolbar's tabs, in the order every part of the app numbers them.
 const TABS: readonly { route: Route; label: string }[] = TAB_ORDER.map(tab => ({ route: ROUTES[tab], label: t.nav[tab] }))
 
-// The tab a route belongs to: the quest board and the calendar are Plan's views.
-const tabOf = (route: Route): Route => (route === ROUTES.planBoard || route === ROUTES.planCalendar ? ROUTES.plan : route === ROUTES.guildTeacide || route === ROUTES.guildAcademy ? ROUTES.guild : route)
+// The tab a route belongs to: the quest board and the calendar are Plan's
+// views, and the helpers' own workspaces open from Home.
+const tabOf = (route: Route): Route => (route === ROUTES.planBoard || route === ROUTES.planCalendar ? ROUTES.plan : route === ROUTES.teacide || route === ROUTES.academy ? ROUTES.home : route)
 
 const MORE_PAGES: readonly { route: Route; label: string }[] = [
-  { route: ROUTES.guild, label: t.nav.guild },
   { route: ROUTES.hoard, label: t.nav.hoard },
   { route: ROUTES.library, label: t.nav.library },
   { route: ROUTES.settings, label: t.nav.settings },
@@ -118,10 +117,10 @@ const Content = ({ desk, state, workspace, engine, route, edits, flows, actionsF
     window.location.hash = hrefOf(ROUTES.home)
   }
   // These don't belong to a realm, so they don't wait for one to be picked.
-  if (route === ROUTES.guild || route === ROUTES.guildTeacide || route === ROUTES.guildAcademy) {
+  if (route === ROUTES.teacide || route === ROUTES.academy) {
     const row = projects.status === 'ready' ? projects.data.find(p => p.key === selected) : undefined
     const realm = row?.kind === 'readable' ? { key: row.key, name: row.name } : null
-    if (route === ROUTES.guildTeacide) {
+    if (route === ROUTES.teacide) {
       return (
         <TeacidePage
           engine={engine}
@@ -138,11 +137,7 @@ const Content = ({ desk, state, workspace, engine, route, edits, flows, actionsF
       )
     }
 
-    if (route === ROUTES.guildAcademy) {
-      return <AcademyPage engine={engine} realm={realm} unreadable={row !== undefined && row.kind !== 'readable' ? { name: row.key, open: () => openRealm(row.key) } : null} />
-    }
-
-    return <GuildPage engine={engine} realm={realm} onCopy={onCopy} />
+    return <AcademyPage engine={engine} realm={realm} unreadable={row !== undefined && row.kind !== 'readable' ? { name: row.key, open: () => openRealm(row.key) } : null} />
   }
   if (route === ROUTES.hoard) return <HoardPage engine={engine} onOpenRealm={openRealm} />
   if (route === ROUTES.library) return <LibraryPage engine={engine} />
@@ -451,7 +446,7 @@ export const App = ({ workspace, engine }: { workspace: Workspace; engine: Engin
 
       return
     }
-    const page = [...TABS, ...MORE_PAGES].find(tab => tab.route === tabOf(route))?.label ?? t.teacide.title
+    const page = route === ROUTES.academy ? t.academy.title : ([...TABS, ...MORE_PAGES].find(tab => tab.route === tabOf(route) && route !== ROUTES.teacide)?.label ?? t.teacide.title)
     const answer = await ask(engine, () => engine.captureTeacide(key, t.teacide.captureLabel(page)))
     if (!answer.ok) {
       workspace.say({ tone: 'error', text: answer.message })
@@ -460,12 +455,12 @@ export const App = ({ workspace, engine }: { workspace: Workspace; engine: Engin
     }
     tellTrayChanged(key)
     // On Tea-cide's own page the new card in the tray says it; elsewhere a toast does, with the way there.
-    if (route !== ROUTES.guildTeacide) workspace.say({ tone: 'success', text: t.teacide.captured(answer.data.label), action: { label: t.teacide.openTray, run: () => go(ROUTES.guildTeacide), isGoing: true } })
+    if (route !== ROUTES.teacide) workspace.say({ tone: 'success', text: t.teacide.captured(answer.data.label), action: { label: t.teacide.openTray, run: () => go(ROUTES.teacide), isGoing: true } })
   }
   // A comparison that ends while the Academy isn't showing it says so, with the way there.
   const comparing = useRef<{ key: string; realm: string; run: string } | null>(null)
   const academyShown = useRef<string | null>(null)
-  academyShown.current = route === ROUTES.guildAcademy ? state.selected : null
+  academyShown.current = route === ROUTES.academy ? state.selected : null
   useEffect(
     () =>
       engine.onAcademyRun(live => {
@@ -484,7 +479,7 @@ export const App = ({ workspace, engine }: { workspace: Workspace; engine: Engin
           workspace.say({
             tone: 'info',
             text: t.academy.ended(ended.realm, run === undefined ? null : chipOf(run, false).word),
-            action: { label: t.academy.open, run: () => { void workspace.pick(ended.key); go(ROUTES.guildAcademy) }, isGoing: true },
+            action: { label: t.academy.open, run: () => { void workspace.pick(ended.key); go(ROUTES.academy) }, isGoing: true },
           })
         })
       }),

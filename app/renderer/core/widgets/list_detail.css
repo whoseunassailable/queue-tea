@@ -101,7 +101,7 @@
 }
 
 /* The way back is a chip in the head of the details' first panel, like
-   Tea-cide's "‹ Guild Hall" in its header: it sits in the panel's top left
+   Tea-cide's "‹ Home" in its header: it sits in the panel's top left
    corner, and the margin under it pulls the panel up behind it, so it never
    floats bare on the sky. The panel's first line moves down to make room. */
 .rm .ld.paged .ld-detail > .detail-back {

@@ -37,7 +37,7 @@ Each realm keeps the mode it was left in, and a realm opened for the first time 
 5. **A save never writes over a newer file.** The editor sends what it read; if the file is another by now, it says so and shows both choices. Files save by themselves, except while a session works in the same folder: then they wait for Ctrl+S (⌘S), so the two don't write at once.
 6. **A session outlives its view.** Terminals live in main. Changing mode, page or realm, or reloading the window, ends nothing. Quitting Queue-tea does, and it asks first when something still runs, a notebook's cells included. It also asks about words in files that aren't saved yet.
 7. **Progress is what happened.** Steps come from the quest's record, its checks and its commits. No percentage is guessed, so the picture's progress bar is left out.
-8. **Local by default for talk.** The chat uses a model in Ollama on this computer. A helper that does work is a Claude Code session, as in the Guild Hall. The screen always names which one answers.
+8. **Local by default for talk.** The chat uses a model in Ollama on this computer. A helper that does work is a Claude Code session, as it was in the Guild Hall. The screen always names which one answers.
 
 ## The parts
 
@@ -81,7 +81,7 @@ Each realm keeps the mode it was left in, and a realm opened for the first time 
 | 5 | **Running quest** | Activity, Changes and Terminal; an instruction reaches the session; Pause, Stop and Take over; a quest can start inside Queue-tea, on Claude Code, Codex or a local model |
 | 6 | **Other files** | Markdown and page preview, pictures, PDF, tables, notebooks to read, edit and run, logs, and bytes for the rest |
 | 7 | **Helpers with memory** | Each has a voice, knows the realm, remembers what it is told to, and shows and forgets it on request |
-| 8 | **Clearing up** | The Guild Hall page goes, its links lead to the workspace; docs, window tests, packaging |
+| 8 | **Clearing up** | The Guild Hall page goes, old links to it lead Home, its links lead to the workspace; docs, window tests, packaging |
 
 They come as one change, except that the Guild Hall page's removal is a patch of its own, so it can wait or be refused.
 
@@ -100,7 +100,7 @@ They come as one change, except that the Guild Hall page's removal is a patch of
 
 ## Who writes what
 
-Claude plans, writes the parts that touch the disk, processes or screens, and reviews everything. Small rules with a clear answer go to local models: Tea-DD writes the tests from the contract first, `gpt-oss:20b` writes the code, and it mends what the tests catch. If it is still wrong, it goes on from its best answer, and in the end Claude writes it. Claude reads each file that passes and tries it on odd input, since tests alone let faults through. How each did is in the lab, `research/living-realms`.
+Claude plans, writes the parts that touch the disk, processes or screens, and reviews everything. Small rules with a clear answer go to local models: Tea-DD writes the tests from the contract first, `gpt-oss:20b` writes the code, and it mends what the tests catch. If it is still wrong, the next local model tries, then Claude. How each did is in the lab, `research/living-realms`.
 
 ## Checks
 

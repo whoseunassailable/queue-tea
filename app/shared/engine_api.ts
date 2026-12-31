@@ -453,7 +453,7 @@ export type MenuItem = { kind: 'key'; key: string; isMeta: boolean } | { kind: '
 // The longest order a helper takes, checked by the form and again by main.
 export const HELPER_ORDER_CHARS = 4_000
 
-// A helper at work on an order from the Guild Hall: what it is doing now, then
+// A helper at work on an order: what it is doing now, then
 // what it answered. Main keeps the latest one per helper while the app runs.
 export type HelperDoingKind = 'reading' | 'editing' | 'writing' | 'running' | 'step' | 'searching' | 'browsing' | 'asking' | 'skill' | 'planning' | 'thinking' | 'working'
 export type HelperDoing = { kind: HelperDoingKind; target: string | null }
@@ -465,7 +465,7 @@ export type HelperJob = {
   realm: string
   folder: string
   order: string
-  // The merge it was sent to resolve, or null for an order from the Guild Hall.
+  // The merge it was sent to resolve, or null for any other order.
   merge: string | null
   status: 'working' | 'done' | 'failed' | 'stopped'
   doing: HelperDoing | null

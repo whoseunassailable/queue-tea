@@ -4,7 +4,6 @@ import { join } from 'node:path'
 
 import { _electron as electron, expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from '@playwright/test'
-import { openInMissionControl } from './mission'
 
 const APP = join(__dirname, '..')
 const SHOTS = process.env.QUEUE_TEA_SHOTS
@@ -61,7 +60,6 @@ test.beforeAll(async () => {
   )
   const bin = await plantClaude()
 
-  await openInMissionControl(home)
   app = await electron.launch({
     args: [join(APP, 'out/main/main.js')],
     cwd: APP,
@@ -70,7 +68,6 @@ test.beforeAll(async () => {
   page = await app.firstWindow()
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.getByRole('button', { name: /^alpha/ }).click()
-  await page.getByRole('link', { name: 'Guild Hall' }).click()
 })
 
 // A test that narrows the window puts it back itself, but if it fails or times
@@ -86,12 +83,10 @@ test.afterAll(async () => {
   await rm(home, { recursive: true, force: true })
 })
 
-test('Tea-cide’s card in the Guild Hall opens its workspace', async () => {
-  const card = page.locator('.member', { has: page.getByRole('heading', { name: 'Tea-cide' }) })
-  await card.scrollIntoViewIfNeeded()
-  await expect(card.getByText('Show me a screen, and I’ll say what a person would trip on.')).toBeVisible()
-  await shot('teacide-1-guild-card')
-  await card.getByRole('link', { name: 'Audits without a quest ›' }).click()
+test('Tea-cide’s menu beside the chat opens its workspace', async () => {
+  await page.getByRole('button', { name: 'More for Tea-cide' }).click()
+  await shot('teacide-1-menu')
+  await page.getByRole('menuitem', { name: 'Audits without a quest' }).click()
 
   await expect(page.getByRole('heading', { level: 1, name: 'Tea-cide' })).toBeVisible()
   await expect(page.getByText('Drop pictures here, paste one with ⌘V, or capture any page with ⌥⌘T.')).toBeVisible()
@@ -99,7 +94,7 @@ test('Tea-cide’s card in the Guild Hall opens its workspace', async () => {
   await shot('teacide-2-empty')
 })
 
-test('Tea-cide fits the window: Start in reach, its labels whole, and Guild Hall still lit', async () => {
+test('Tea-cide fits the window: Start in reach, its labels whole, and Home still lit', async () => {
   for (const [width, height] of [[1440, 900], [1280, 800]] as const) {
     await page.setViewportSize({ width, height })
 
@@ -114,8 +109,7 @@ test('Tea-cide fits the window: Start in reach, its labels whole, and Guild Hall
   }
   await page.setViewportSize({ width: 1440, height: 900 })
 
-  await expect(page.locator('a.side-link', { hasText: 'Guild Hall' })).toHaveClass(/\bon\b/)
-  await expect(page.locator('a.side-link', { hasText: 'Guild Hall' })).toHaveAttribute('aria-current', 'true')
+  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page')
 })
 
 test('a run with no screenshot is caught before anything runs', async () => {
@@ -132,8 +126,8 @@ test('the window captures itself into the tray from the View menu', async () => 
   })
 
   await expect(page.locator('.tc-shot')).toHaveCount(1)
-  await expect(page.locator('.tc-shot').getByText('Guild Hall page')).toBeVisible()
-  await expect(page.getByText(/Captured Guild Hall page for Tea-cide/)).toHaveCount(0)
+  await expect(page.locator('.tc-shot').getByText('Tea-cide page')).toBeVisible()
+  await expect(page.getByText(/Captured Tea-cide page for Tea-cide/)).toHaveCount(0)
   await expect(page.locator('.tc-shot img')).toHaveJSProperty('complete', true)
   await shot('teacide-3-tray')
 })

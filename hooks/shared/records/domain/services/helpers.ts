@@ -1,6 +1,6 @@
 import type { HelperId, TaskHelpers } from '../../../../../types'
 
-// One list that the mod, the app's main-process check and the Guild Hall all read.
+// One list that the mod, the app's main-process check and its window all read.
 export const HELPER_IDS: readonly HelperId[] = ['commit-chai-n', 'mocha-mockup', 'chai-pter', 'tea-dd', 'tea-concile', 'tea-cide']
 
 // The helpers a quest can work with. Tea-Concile isn't: it is sent to a merge

@@ -30,7 +30,7 @@ On a quest and in an audit, Tea-cide checks that one pattern behaves the same on
 
 ### Audits without a quest
 
-1. Rohan opens the Guild Hall, picks a realm in the sidebar and opens Tea-cide's audit workspace from its card.
+1. Rohan picks a realm in the sidebar and opens Tea-cide's audit workspace from its **⋯** menu on Home. (The decisions below date from when the helpers had a page of their own, the Guild Hall.)
 2. He adds the screens to look at: image files, a picture pasted from the clipboard, or **View ▸ Capture screen for Tea-cide** (⌥⌘T) on any page of Queue-tea, which captures the window and names the page it was on.
 3. He picks a mode (Quick Audit or Design Critique), writes what to look at, ticks the perspectives to take, and starts the audit.
 4. Tea-cide runs in Claude Code in the realm's folder, with tools that can only read. It reads each screenshot and the realm's docs, and answers with a findings block the app checks field by field. While it works, the page shows what it is doing; Stop ends it.

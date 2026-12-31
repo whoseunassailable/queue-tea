@@ -23,14 +23,14 @@ import { FindingList } from '../widgets/finding_list'
 
 export type TeacideRealm = { key: string; name: string }
 
-// The page's header: back to the Guild Hall, Tea-cide's name, and its role and
-// state as tags, like its card there. Its portrait stays in the stage.
+// The page's header: back Home, Tea-cide's name, and its role and state as
+// tags. Its portrait stays in the stage.
 const Header = ({ realm, isRunning }: { realm: TeacideRealm | null; isRunning: boolean }) => {
   const mood = isRunning ? 'working' : 'idle'
 
   return (
     <PageHeader
-      back={{ href: hrefOf(ROUTES.guild), label: t.teacide.back }}
+      back={{ href: hrefOf(ROUTES.home), label: t.nav.home }}
       title={t.teacide.title}
       meta={
         <>

@@ -39,7 +39,7 @@ const realAcademy = (paceMs = 0, change: Partial<AcademyDeps> = {}): Partial<Eng
 
   return { ...calls, onAcademyRun: listener => { listeners.add(listener); return () => listeners.delete(listener) }, listProjects: async () => ({ ok: true, data: [projectRow(KEY), projectRow(OTHER)] }) }
 }
-const show = async (over: Partial<EngineApi>, hash = '#/guild/academy', width = 1440) => {
+const show = async (over: Partial<EngineApi>, hash = '#/academy', width = 1440) => {
   window.innerWidth = width
   window.location.hash = hash
   const faked = fakeEngine(over)
@@ -447,7 +447,7 @@ describe('keys, focus and a narrow window', () => {
   })
 
   it('narrow, one pane shows: opening moves to its title, Esc goes back to its row, and the foot holds the next step', async () => {
-    await show({ readAcademy: reading(viewOf()) }, '#/guild/academy', 900)
+    await show({ readAcademy: reading(viewOf()) }, '#/academy', 900)
     await press(/^Another/)
     expect(document.querySelector('.ac-left')).toBeNull()
     expect(document.activeElement).toBe(document.getElementById('ac-title'))
@@ -521,22 +521,7 @@ describe('what it says when something is wrong', () => {
 
 const LIVE: AcademyLive = { key: OTHER, realm: 'b', run: 'run-1', lesson: 'L-1', phase: 'lesson', pair: 2, pairs: 3, calls: 3, maxCalls: 6, startedAt: 0, maxMs: 60_000 }
 
-describe('Tea-ch in the Guild Hall', () => {
-  const card = () => within(screen.getByRole('article', { name: 'Tea-ch' }))
-
-  it('says what matters most, links to the Academy, and stops a run from any realm', async () => {
-    const { engine, tellAcademy } = await show({ readAcademy: reading(viewOf({ lessons: [lessonOf({ status: 'draft' })] })) }, '#/guild')
-    expect(await card().findByText(t.academy.card.waiting(1))).toBeTruthy()
-    expect(card().getByRole('link').getAttribute('href')).toBe('#/guild/academy')
-    expect(card().queryByRole('button')).toBeNull()
-    await act(async () => tellAcademy(LIVE))
-    expect(card().getByText(t.academy.busyHere('b'))).toBeTruthy()
-    await act(async () => void fireEvent.click(card().getByRole('button', { name: t.academy.stop })))
-    expect(engine.stopAcademyRun).toHaveBeenCalledWith('run-1')
-    await act(async () => tellAcademy({ ...LIVE, key: KEY }))
-    expect(card().getByText(t.academy.card.comparing(2, 3))).toBeTruthy()
-  })
-
+describe('a comparison seen from elsewhere', () => {
   it('a comparison that ends elsewhere says so with the way there, and one that was stopped stays quiet', async () => {
     let state: Partial<AcademyRun> = {}
     const { workspace, tellAcademy } = await show({ readAcademy: async () => ({ ok: true, data: viewOf({ lessons: [lessonOf({ runs: [run(state)] })] }) }), listProjects: async () => ({ ok: true, data: [projectRow(KEY), projectRow(OTHER)] }) }, '#/home')
@@ -544,7 +529,7 @@ describe('Tea-ch in the Guild Hall', () => {
     await act(async () => tellAcademy(null))
     expect(await screen.findByText(t.academy.ended('b', 'Qualified'))).toBeTruthy()
     await press(t.academy.open)
-    expect(window.location.hash).toBe('#/guild/academy')
+    expect(window.location.hash).toBe('#/academy')
     expect(workspace.getState().selected).toBe(OTHER)
     state = { state: 'cancelled', outcome: null }
     await act(async () => void (await workspace.pick(KEY)))

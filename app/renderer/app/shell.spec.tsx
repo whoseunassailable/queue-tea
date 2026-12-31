@@ -62,7 +62,7 @@ describe('the command palette', () => {
   })
 
   it('⌘K works from a page with no realm', async () => {
-    await open('/guild', projectView(KEY), { listProjects: async () => ({ ok: true, data: [] }) })
+    await open('/hoard', projectView(KEY), { listProjects: async () => ({ ok: true, data: [] }) })
 
     await palette()
 
@@ -312,7 +312,7 @@ describe('notes from any screen through the palette', () => {
   })
 
   it('with no realm, no notes are read and no note can be created', async () => {
-    const { engine } = await open('/guild', BOARD, { listProjects: async () => ({ ok: true, data: [] }) })
+    const { engine } = await open('/hoard', BOARD, { listProjects: async () => ({ ok: true, data: [] }) })
     await palette()
     await type('new note')
     expect(engine.readNotes).not.toHaveBeenCalled()

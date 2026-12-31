@@ -2,7 +2,7 @@
 
 Tea-ch turns something that went wrong into one short lesson, then compares
 answers with and without it, so you can see whether the lesson helped. It
-lives in the Academy: **Guild Hall ▸ Tea-ch ▸ Open the Academy**.
+lives in the Academy: on **Home**, in Tea-ch's **⋯** menu, **Open the Academy**.
 
 Three things to know first:
 

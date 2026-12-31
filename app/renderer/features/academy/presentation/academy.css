@@ -1,7 +1,7 @@
 /* Tea-ch's Academy: a list, what you picked, and its comparison. Colours and
    sizes are the theme's own; --m and --mb are Tea-ch's pair, as each helper has. */
-.rm .member.learn, .rm .ac-page { --m: #6D28D9; --mb: #EFE7FD; }
-.rm.t-night .member.learn, .rm.t-night .ac-page { --m: #C4B5FD; --mb: #2E1F52; }
+.rm .ac-page { --m: #6D28D9; --mb: #EFE7FD; }
+.rm.t-night .ac-page { --m: #C4B5FD; --mb: #2E1F52; }
 .rm .ac-page .card-note { margin: 0; font-size: 13px; color: var(--ink2); }
 .rm .ac-page h3, .rm .ac-page h4 { margin: 0 0 var(--space-1); font-size: 13px; font-weight: 800; color: var(--ink2); }
 .rm .ac-page p { margin: 0; overflow-wrap: anywhere; }

@@ -87,11 +87,11 @@ test('it reads the realm, with its fonts', async () => {
 })
 
 test('the art bundled from outside the app folder is there', async () => {
-  await page.getByRole('link', { name: 'Guild Hall' }).click()
+  const modes = page.getByRole('group', { name: 'What the realm shows' })
+  await modes.getByRole('button', { name: 'Companion' }).click()
 
-  await expect(page.locator('.member')).toHaveCount(4)
-  await expect(page.locator('.portrait svg')).toHaveCount(4)
-  await page.getByRole('link', { name: 'Home', exact: true }).click()
+  await expect(page.locator('.rw-face svg')).toHaveCount(8)
+  await modes.getByRole('button', { name: 'Mission Control' }).click()
 })
 
 test('git works from the PATH the Finder gives it: Start makes the branch', async () => {

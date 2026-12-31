@@ -174,7 +174,7 @@ export const MESSAGES = {
   teacideBadDecision: "That isn't a decision a finding can take.",
   teacideAlreadySent: 'This finding went to BrewQuest already, so its decision is kept.',
   sendTeacide: "Couldn't send the approved findings to BrewQuest. Nothing was sent; try again.",
-  helperTeacideOrder: 'Tea-cide takes no orders. Open its audit workspace from its card in the Guild Hall.',
+  helperTeacideOrder: 'Tea-cide takes no orders. Open its audit workspace from its menu beside the chat.',
   teacideNothingApproved: 'Approve at least one finding to send it to BrewQuest.',
   teacideSentNotMarked: (title: string) => `The note “${title}” is in Notes, but Tea-cide couldn’t mark its findings as sent. Open that note rather than sending again, or the same findings go twice.`,
   badDraftQuest: 'A drafted quest came back changed in a way it can’t be filed. Read the note again.',

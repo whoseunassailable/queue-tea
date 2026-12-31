@@ -35,7 +35,7 @@ const Header = ({ realm, isRunning }: { realm: AcademyRealm | null; isRunning: b
 
   return (
     <PageHeader
-      back={{ href: hrefOf(ROUTES.guild), label: t.academy.back }}
+      back={{ href: hrefOf(ROUTES.home), label: t.nav.home }}
       title={t.academy.title}
       meta={
         <>

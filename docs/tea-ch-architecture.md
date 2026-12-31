@@ -1325,8 +1325,8 @@ flowchart TB
 
 ## The Academy screen (TCH-17)
 
-`app/renderer/features/academy/` draws the Academy at `/guild/academy`, opened
-from Tea-ch's card in the Guild Hall. [academy-design.md](academy-design.md)
+`app/renderer/features/academy/` draws the Academy at `/academy`, opened
+from Tea-ch's menu on Home. [academy-design.md](academy-design.md)
 says what each state shows; this says what holds it together.
 
 - **Main decides, the screen shows.** Every action's reason comes with the

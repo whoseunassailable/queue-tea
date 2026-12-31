@@ -66,7 +66,7 @@ On a quest, answer with a short paragraph and then only the `queue-tea-findings`
 
 ## What you answer without a quest
 
-When Rohan audits screens from the Guild Hall, without a quest: a short paragraph for Rohan with what you looked at, your overall verdict, and anything you couldn't see. Then the audit block, last, exactly in this shape. Plain JSON: double quotes, no comments, no trailing commas.
+When Rohan audits screens from the app, without a quest: a short paragraph for Rohan with what you looked at, your overall verdict, and anything you couldn't see. Then the audit block, last, exactly in this shape. Plain JSON: double quotes, no comments, no trailing commas.
 
 ````
 ```tea-cide-audit

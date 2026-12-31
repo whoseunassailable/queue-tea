@@ -1,5 +1,7 @@
 # The Academy: entry, states and action rules
 
+> Since 2026-12-31 the helpers live beside each realm's chat. Tea-ch's card became its menu on Home, and the Academy is at `/academy`, which the command palette opens too, since no page above it is left. The rest stands.
+
 Design record for TCH-15 (`t-c0262623`), 2026-12-16. **State:** built.
 TCH-16 exposes the engine calls it needs and TCH-17 built the screen; what
 differs is in [the architecture](tea-ch-architecture.md#what-differs-from-the-design). The

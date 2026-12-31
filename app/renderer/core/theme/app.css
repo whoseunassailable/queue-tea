@@ -2186,25 +2186,6 @@ body,
 
 /* The helper stands over its card's top edge, but low enough that its name and
    tags sit inside the card instead of on the border line. */
-.rm .m-top {
-  margin-top: -68px;
-}
 
-/* The Guild Hall: how helpers work, folded under the party. */
-.rm .page-more {
-  padding: var(--space-3) var(--space-4h);
-}
 
-.rm .page-more > summary {
-  cursor: pointer;
-  font-family: var(--font-title);
-  font-size: var(--text-lead);
-  line-height: var(--leading-section);
-  color: var(--ink);
-}
 
-.rm .page-more > p {
-  margin: var(--space-2) 0 0;
-  max-width: 80ch;
-  color: var(--ink2);
-}

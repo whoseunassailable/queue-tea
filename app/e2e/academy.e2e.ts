@@ -42,7 +42,6 @@ test.beforeAll(async () => {
   }
   await launch()
   await page.getByRole('button', { name: /^alpha/ }).click()
-  await page.getByRole('link', { name: 'Guild Hall' }).click()
 })
 const launch = async () => {
   app = await electron.launch({
@@ -60,15 +59,17 @@ test.afterAll(async () => {
   await rm(home, { recursive: true, force: true, maxRetries: 5 })
 })
 
-test('Tea-ch’s card opens the Academy, with the Guild Hall still lit', async () => {
-  const card = page.getByRole('article', { name: 'Tea-ch' })
-  await card.scrollIntoViewIfNeeded()
-  await expect(card.getByText('Nothing to learn from yet.')).toBeVisible()
-  await shot('academy-1-card')
-  await card.getByRole('link', { name: 'Open the Academy ›' }).click()
+const openAcademy = async () => {
+  await page.getByRole('button', { name: 'More for Tea-ch' }).click()
+  await page.getByRole('menuitem', { name: 'Open the Academy' }).click()
+}
+
+test('Tea-ch’s menu opens the Academy, with Home still lit', async () => {
+  await shot('academy-1-menu')
+  await openAcademy()
   await expect(page.getByRole('heading', { level: 1, name: 'Academy' })).toBeVisible()
   await expect(page.getByText('Reviews use the original profile.')).toBeVisible()
-  await expect(page.locator('a.side-link', { hasText: 'Guild Hall' })).toHaveClass(/\bon\b/)
+  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('button', { name: 'Import evidence…' })).toBeFocused()
   await shot('academy-2-empty')
 })
@@ -309,8 +310,7 @@ test('learning from finished quests: off as it comes, on, sorted at the next sta
   await app.close()
   await launch()
   await page.getByRole('button', { name: /^gamma/ }).click()
-  await page.getByRole('link', { name: 'Guild Hall' }).click()
-  await page.getByRole('article', { name: 'Tea-ch' }).getByRole('link', { name: 'Open the Academy ›' }).click()
+  await openAcademy()
   panel = page.locator('details.ac-learning')
   await panel.getByText('Learning from finished quests: on · 1 to look at').click()
   await expect(panel.getByRole('list', { name: 'Worth a look' }).getByRole('listitem')).toHaveCount(1)

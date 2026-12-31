@@ -61,10 +61,10 @@ describe("every page's header", () => {
   })
 
   it('leads with a way back when the page opens from another', () => {
-    render(<PageHeader title="Tea-cide" back={{ href: '#/guild', label: 'Guild Hall' }} />)
+    render(<PageHeader title="Tea-cide" back={{ href: '#/home', label: 'Home' }} />)
 
-    const back = screen.getByRole('link', { name: /Guild Hall/ })
-    expect(back.getAttribute('href')).toBe('#/guild')
+    const back = screen.getByRole('link', { name: /Home/ })
+    expect(back.getAttribute('href')).toBe('#/home')
     expect(header().querySelector('.page-h-row')!.firstElementChild).toBe(back)
   })
 })

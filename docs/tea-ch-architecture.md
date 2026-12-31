@@ -72,7 +72,7 @@ proves the lifecycle without runtime access and is the selected first step.
 Running the archived coding harness would reach dependency setup, commands
 and unreviewed isolation before the bounded text loop exists. Weight
 training would add hardware, privacy and rollback work and would confound
-the lesson-only experiment; it remains TCH-24 research.
+the lesson-only experiment. TCH-24 looked at it and [said no for now](tea-ch-training-decision.md).
 
 ## Composition and trust boundaries
 

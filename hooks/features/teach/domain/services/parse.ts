@@ -25,6 +25,7 @@ import { METHOD } from '../constants/qualification'
 import { activationId } from './activation'
 import { recordHash } from './canonical'
 import { utf8 } from './sha256'
+import { areSteps } from './workflow'
 
 type Check = (v: unknown) => boolean
 type Spec = { [key: string]: Check | Spec }
@@ -152,6 +153,10 @@ const FIELDS: Record<Kind, Spec> = {
   },
 }
 
+// The fields a record of this version has. A version 2 lesson is a workflow.
+const fieldsOf = (kind: Kind, version: unknown): Spec =>
+  kind === 'lesson' && version === 2 ? { form: oneOf('steps'), ...FIELDS.lesson, text: v => text(BYTES.lesson)(v) && areSteps(v as string) } : FIELDS[kind]
+
 // The first missing, malformed or unexpected field, as a dotted path.
 const badField = (value: Record<string, unknown>, spec: Spec, prefix = ''): string | null => {
   for (const [key, check] of Object.entries(spec)) {
@@ -203,7 +208,7 @@ export const parseRecord = <K extends Kind>(input: unknown, realm: string, kind:
   }
   if (!isProjectKey(found)) return fail({ code: 'invalid_field', field: 'realm' })
   if (found !== realm) return fail({ code: 'wrong_realm', found })
-  const field = badField(input, { ...ENVELOPE, ...FIELDS[kind] }) ?? badCombination(input)
+  const field = badField(input, { ...ENVELOPE, ...fieldsOf(kind, input.version) }) ?? badCombination(input)
   if (field !== null) return fail({ code: 'invalid_field', field })
   const sum = recordHash(input)
   if (!sum.ok) return sum

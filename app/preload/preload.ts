@@ -80,6 +80,7 @@ const engine: EngineApi = {
   },
   readAcademy: key => ipcRenderer.invoke(CHANNELS.readAcademy, key),
   readAcademyModel: () => ipcRenderer.invoke(CHANNELS.readAcademyModel),
+  readAcademyStandings: key => ipcRenderer.invoke(CHANNELS.readAcademyStandings, key),
   readAcademyRun: () => ipcRenderer.invoke(CHANNELS.readAcademyRun),
   readAcademyEvidence: (key, id) => ipcRenderer.invoke(CHANNELS.readAcademyEvidence, key, id),
   listAcademyQuests: key => ipcRenderer.invoke(CHANNELS.listAcademyQuests, key),

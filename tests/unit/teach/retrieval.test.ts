@@ -94,6 +94,14 @@ test('of two lessons for the same moment only the newer is offered, and the olde
   expect((await by(shelf(lesson('a', 'when it is'), lesson('b', 'when it was')), '1, 2', 'x')).picked).toHaveLength(2)
 })
 
+test('a workflow and an instruction for the same moment are both offered: one says how to work, the other what to know', async () => {
+  const steps = lesson('steps', LEGS.trigger, { version: 2, form: 'steps', text: 'Count each animal.\nAdd them up.' })
+  const found = await by(shelf(LEGS, steps), '1, 2', LEG_TASK)
+  expect(found.picked.map(p => p.text)).toEqual([LEGS.text, 'Work in these steps, in order:\n1. Count each animal.\n2. Add them up.'])
+  const newer = lesson('steps-2', LEGS.trigger, { version: 2, form: 'steps', text: 'Count each animal.\nCheck the sum.' })
+  expect((await by(shelf(steps, LEGS, newer), '1, 2', LEG_TASK)).left).toEqual([{ id: 'steps', hash: steps.hash, reason: 'replaced', by: 'steps-2' }])
+})
+
 test('stops at its caps, and says what they left out', async () => {
   const big = (id: string, bytes: number) => lesson(id, `red ${id}`, { text: 'x'.repeat(bytes) })
   const many = Array.from({ length: RETRIEVAL.maxLessons + 1 }, (_, n) => big(`n${n}`, 10))

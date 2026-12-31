@@ -337,6 +337,7 @@ const serveEngine = () => {
   handle(CHANNELS.stopNoteDraft, (_, key: unknown) => brewquest.stopNoteDraft(key))
   handle(CHANNELS.readAcademy, (_, key: unknown) => academy.readAcademy(key))
   handle(CHANNELS.readAcademyModel, () => academy.readAcademyModel())
+  handle(CHANNELS.readAcademyStandings, (_, key: unknown) => academy.readAcademyStandings(key))
   handle(CHANNELS.readAcademyRun, () => academy.readAcademyRun())
   handle(CHANNELS.readAcademyEvidence, (_, key: unknown, id: unknown) => academy.readAcademyEvidence(key, id))
   handle(CHANNELS.listAcademyQuests, (_, key: unknown) => academy.listAcademyQuests(key))

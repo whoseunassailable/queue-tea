@@ -61,6 +61,26 @@ what both sides cost, and **Why it can't be approved**.
 If the Academy won't open, its files still hold everything: see
 [When something goes wrong](#when-something-goes-wrong).
 
+## Teaching a way of working
+
+A draft can be **One instruction** or **Steps, in order**: two to eight steps, one
+on each line. The model gets them numbered. Steps are for a way of working, such
+as "count first, then write, then check". They're compared, approved and rolled
+back like any lesson, one change at a time.
+
+Steps are only words. They can't give a helper a tool, another model or more to
+spend, whatever they say.
+
+## What a helper is qualified for
+
+**Qualified for**, at the bottom of the Academy, lists each helper and kind of
+task that a real comparison was for. It says **Qualified**, with its receipt and
+the day it runs out, or **Unknown**, with the reason. It turns to unknown by itself
+when the model, the lesson, the rules or the scorer changes, or after 90 days.
+
+It only informs. Queue-tea gives out no work by it, and for now every row reads
+unknown, because no evaluator is protected yet.
+
 ## Lessons only where they fit
 
 A profile can give every task all its lessons, or each task only those that
@@ -94,9 +114,10 @@ only be made outside the app for now ([how](tea-ch-pilot.md#the-plan)).
 | --- | --- |
 | Space a realm | 256 MB or 10,000 records. When full, delete evidence to make room |
 | One piece of evidence | 32 KB |
-| One lesson | 2 KB |
+| One lesson | 2 KB. Written as steps: 2 to 8, each up to 512 bytes |
 | Comparisons at once | One, across all realms and windows |
 | A real comparison | At most 200 model calls, 5 minutes a call and 4 hours in all |
+| How long a qualification lasts | 90 days from its result |
 | Your five rules for a real result | 20 kinds of task; a gain above 10%; at most 5% lost in any family; at most 5% without a score; what the lesson is for named before the run |
 
 ## Known failures

@@ -1,9 +1,9 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 
-import type { AcademyEvidenceRow, AcademyLesson, LessonField, LessonFields } from '../../../../../shared/academy'
-import { LESSON_FIELDS, lessonProblems } from '../../../../../shared/academy'
-import { Field } from '../../../../core/widgets/field'
+import type { AcademyEvidenceRow, AcademyLesson, LessonField, LessonFields, LessonForm } from '../../../../../shared/academy'
+import { LESSON_FIELDS, LESSON_FORMS, lessonProblems } from '../../../../../shared/academy'
+import { Field, Group, Pick } from '../../../../core/widgets/field'
 import { focusFirstError } from '../../../../core/widgets/modal_focus'
 import { t } from '../../../../l10n/en'
 import { SourceChip } from './academy_list'
@@ -26,7 +26,8 @@ type Props = {
   onOpenEvidence: (id: string) => void
 }
 
-const fieldsOf = ({ trigger, text, counterexample, reviewWhen }: AcademyLesson): LessonFields => ({ trigger, text, counterexample, reviewWhen })
+const fieldsOf = ({ form, trigger, text, counterexample, reviewWhen }: AcademyLesson): LessonFields => ({ form, trigger, text, counterexample, reviewWhen })
+const labelOf = (field: LessonField, form: LessonForm) => (field === 'text' && form === 'steps' ? t.academy.stepsField : t.academy.fields[field])
 
 export const LessonPane = ({ lesson, evidence, realm, pending, isEditing, next, onEdit, onSave, onCancel, onReject, onRedraft, onBlocked, onOpenEvidence }: Props) => {
   // The words being edited and the version they came from. A refused save moves
@@ -68,10 +69,15 @@ export const LessonPane = ({ lesson, evidence, realm, pending, isEditing, next, 
       <p class="card-note">{t.academy.statusLines[lesson.status]}</p>
       {isEditing ? (
         <form ref={form} class="ac-form" aria-label={t.academy.editLabel(lesson.name)} noValidate onSubmit={event => void save(event)}>
+          <Group label={t.academy.formLabel}>
+            {LESSON_FORMS.map(one => (
+              <Pick key={one} name="ac-form" label={t.academy.forms[one].name} detail={t.academy.forms[one].detail} isPicked={draft.fields.form === one} onPick={() => setDraft({ ...draft, fields: { ...draft.fields, form: one } })} />
+            ))}
+          </Group>
           {LESSON_FIELDS.map(field => (
             <Field
               key={field}
-              label={t.academy.fields[field]}
+              label={labelOf(field, draft.fields.form)}
               value={draft.fields[field]}
               error={touched.has(field) ? problems[field] : undefined}
               isRequired
@@ -93,8 +99,8 @@ export const LessonPane = ({ lesson, evidence, realm, pending, isEditing, next, 
         <dl class="ac-fields">
           {LESSON_FIELDS.map(field => (
             <div key={field}>
-              <dt>{t.academy.fields[field]}</dt>
-              <dd>{lesson[field]}</dd>
+              <dt>{field === 'text' && lesson.form === 'steps' ? t.academy.stepsShown : t.academy.fields[field]}</dt>
+              <dd>{field === 'text' && lesson.form === 'steps' ? <ol>{lesson.text.split('\n').map((step, at) => <li key={at}>{step}</li>)}</ol> : lesson[field]}</dd>
             </div>
           ))}
         </dl>
@@ -102,8 +108,8 @@ export const LessonPane = ({ lesson, evidence, realm, pending, isEditing, next, 
       <p class="card-note">{t.academy.scope(realm, lesson.role)}</p>
       <details>
         <summary>{t.academy.whatChanges}</summary>
-        <p class="card-note">{t.academy.whatChangesLine}</p>
-        <pre class="ac-text">+ {lesson.text}</pre>
+        <p class="card-note">{t.academy.whatChangesLine[lesson.form]}</p>
+        <pre class="ac-text">+ {lesson.given}</pre>
       </details>
       <section>
         <h3>{t.academy.cameFrom}</h3>

@@ -320,6 +320,7 @@ export const fakeEngine = (over: Partial<EngineApi> = {}) => {
     readTeacide: vi.fn(async () => ({ ok: true as const, data: teacide })),
     readAcademy: vi.fn(async () => ({ ok: true as const, data: ACADEMY })),
     readAcademyModel: vi.fn(async () => ({ ok: true as const, data: { kind: 'none' as const } })),
+    readAcademyStandings: vi.fn(async () => ({ ok: true as const, data: [] })),
     readAcademyRun: vi.fn(async () => ({ ok: true as const, data: null })),
     readAcademyEvidence: vi.fn(async () => ({ ok: true as const, data: '' })),
     listAcademyQuests: vi.fn(async () => ({ ok: true as const, data: [] })),

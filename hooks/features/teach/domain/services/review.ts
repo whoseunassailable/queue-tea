@@ -1,9 +1,9 @@
-import { PROTECTED_EVALUATORS } from '../constants/limits'
 import { POLICY_FLOOR } from '../constants/qualification'
 import type { Experiment, Lesson, Outcome, Policy, Receipt, Row, Scores } from '../entities/records'
 import { fail, type Result } from '../entities/teach_error'
 import { checkRunLessons } from './candidate'
 import { parseRecord } from './parse'
+import { isProtected } from './qualification'
 import { deltaOf, groupBy, judge, pairsOf, type Verdict } from './qualify'
 import { readScores, receiptOf } from './receipt'
 
@@ -150,7 +150,7 @@ export const reviewComparison = (realm: string, input: Comparison): Result<Revie
   const checks: [Blocker, boolean][] = [
     ['synthetic', [experiment, policy, baseline.value, candidate.value, ...lessons, receipt, scores].some(r => r?.provenance === 'synthetic')],
     ['not-finished', experiment.state !== 'finished'],
-    ['evaluator-not-protected', !PROTECTED_EVALUATORS.includes(experiment.evaluator.origin)],
+    ['evaluator-not-protected', !isProtected(experiment.evaluator)],
     ['model-unknown', [model.digest, model.runtime, model.quantization].includes(null)],
     ['seed-unknown', experiment.seed === null],
     ['no-policy', policy === null],

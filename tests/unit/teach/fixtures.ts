@@ -217,7 +217,7 @@ export const KINDS: Kind[] = ['evidence', 'lesson', 'profile', 'experiment', 're
 // Malformed records. Each changes one thing in a sealed record and, unless the
 // fault is the hash itself, carries a hash that matches its content.
 export const MALFORMED = {
-  lessonVersion2: rehash({ ...SEALED_LESSON, version: 2 }),
+  lessonVersion3: rehash({ ...SEALED_LESSON, version: 3 }),
   receiptVersionString: rehash({ ...SEALED_RECEIPT, version: '1' }),
   profileNoVersion: rehash(without(SEALED_BASELINE, 'version')),
 

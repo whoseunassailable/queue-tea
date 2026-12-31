@@ -13,7 +13,7 @@ import { memoryEvidence, memoryRegistry, memoryStore } from './harness'
 const ROLE = BASELINE.role
 const NOW = Date.parse('2026-12-29T20:00:00Z')
 
-const { approve, rollBack, inUse, qualificationOf } = activationUseCases(openReview)
+const { approve, rollBack, inUse } = activationUseCases(openReview)
 
 const setUp = () => {
   const store = memoryStore()
@@ -203,7 +203,6 @@ test('a profile whose lesson is rejected, or whose evidence is deleted, goes on 
   const one = must(await approve(d, REALM, request))
   const gone = { ...d, evidence: memoryEvidence() }
   expect(must(await inUse(gone, REALM, ROLE))).toMatchObject({ status: 'on-hold', blockers: ['evidence-missing'], error: null, canRollBack: true })
-  expect(await qualificationOf(gone, REALM, ROLE)).toEqual({ ok: true, value: null })
   must(await changeLesson(d.store, REALM, parts.lessons[0], 'reject'))
   expect(must(await inUse(d, REALM, ROLE))).toMatchObject({ status: 'on-hold', profile: parts.candidate, error: { code: 'invalid_field', field: 'lessons' } })
   must(await rollBack(d, REALM, { role: ROLE, head: one.hash }))
@@ -219,7 +218,6 @@ test('a profile goes on hold when the records it was approved from are no longer
   await keep(other.store, comparison({ lesson: { text: 'Another lesson altogether.' } }))
 
   expect(must(await inUse({ ...d, store: other.store }, REALM, ROLE))).toMatchObject({ status: 'on-hold', error: { code: 'invalid_field', field: 'approved' } })
-  expect(await qualificationOf({ ...d, store: other.store }, REALM, ROLE)).toEqual({ ok: true, value: null })
 })
 
 // Scope
@@ -231,22 +229,6 @@ test('one role, and one Realm, never moves another', async () => {
   expect(must(await inUse(d, REALM, 'review'))).toMatchObject({ status: 'original', profile: null })
   expect(await approve(d, OTHER_REALM, request)).toMatchObject({ ok: false })
   expect(must(await d.registry.history(OTHER_REALM, ROLE))).toEqual([])
-})
-
-test('the published qualification says what is qualified and for what, cannot be changed, and ends with a rollback', async () => {
-  const { d, parts, request } = await ready()
-  expect(await qualificationOf(d, REALM, ROLE)).toEqual({ ok: true, value: null })
-  const one = must(await approve(d, REALM, request))
-  const published = must(await qualificationOf(d, REALM, ROLE))!
-
-  expect(published).toEqual({
-    version: 1, realm: REALM, role: ROLE, profile: parts.candidate.hash, model: parts.candidate.model, families: ['late-reply'],
-    evaluator: parts.experiment.evaluator, receipt: parts.receipt.hash, approval: one.hash, approved: one.created, gain: 1, interval: [1, 1], templates: 20,
-  })
-  for (const part of [published, published.model, published.families, published.evaluator, published.interval]) expect(Object.isFrozen(part)).toBe(true)
-  expect(JSON.stringify(published)).not.toContain(LESSON.text)
-  must(await rollBack(d, REALM, { role: ROLE, head: one.hash }))
-  expect(await qualificationOf(d, REALM, ROLE)).toEqual({ ok: true, value: null })
 })
 
 // The chain

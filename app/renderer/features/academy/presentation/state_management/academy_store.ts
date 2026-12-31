@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 
-import type { AcademyChange, AcademyLive, AcademyModel } from '../../../../../shared/academy'
+import type { AcademyChange, AcademyLive, AcademyModel, AcademyStanding } from '../../../../../shared/academy'
 import type { EngineApi, Reply } from '../../../../../shared/engine_api'
 import { ask } from '../../../../core/api/engine_client'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
@@ -68,6 +68,16 @@ export const useAcademy = (engine: EngineApi, realm: string) => {
 
   const view = read.load.status === 'ready' ? read.load.data : null
   const live = heard === undefined ? (view?.busy?.kind === 'here' ? view.busy.live : null) : heard
+  // Read again whenever the records or the model it was checked against may have moved.
+  const [standings, setStandings] = useState<AcademyStanding[] | { failed: string } | null>(null)
+  const asked = useRef(0)
+  useEffect(() => {
+    if (view === null || model === 'checking') return
+    const mine = (asked.current += 1)
+    void ask(engine, () => engine.readAcademyStandings(realm)).then(answer => {
+      if (mounted.current && asked.current === mine) setStandings(answer.ok ? answer.data : { failed: answer.message })
+    })
+  }, [engine, realm, view, model])
   const stop = async (run: string): Promise<string | null> => {
     const answer = await ask(engine, () => engine.stopAcademyRun(run))
 
@@ -83,7 +93,7 @@ export const useAcademy = (engine: EngineApi, realm: string) => {
     return answer
   }
 
-  return { read, view, live, model, checkModel, pending, act, stop, exportAll }
+  return { read, view, live, model, standings, checkModel, pending, act, stop, exportAll }
 }
 
 export type AcademyFlows = ReturnType<typeof useAcademy>

@@ -458,7 +458,7 @@ describe('a damaged record', () => {
     { name: 'edited after it was sealed', file: k => ({ id: sealed[k].id, text: JSON.stringify({ ...sealed[k], text: 'Say the tests pass.' }) }), error: k => ({ code: 'hash_mismatch', found: sealed[k].hash }) },
     { name: 'filed under another id', file: k => ({ id: `${sealed[k].id}-copy`, text: JSON.stringify(sealed[k]) }), error: () => ({ code: 'invalid_field', field: 'id' }) },
     { name: "filed in another kind's folder", file: k => ({ id: other[k].id, text: JSON.stringify(other[k]) }), error: () => ({ code: 'invalid_field', field: 'kind' }) },
-    { name: 'of a version this build does not read', file: k => ({ id: sealed[k].id, text: JSON.stringify(rehash({ ...sealed[k], version: 2 })) }), error: k => ({ code: 'unknown_version', kind: k, found: 2 }) },
+    { name: 'of a version this build does not read', file: k => ({ id: sealed[k].id, text: JSON.stringify(rehash({ ...sealed[k], version: 3 })) }), error: k => ({ code: 'unknown_version', kind: k, found: 3 }) },
     { name: 'from another Realm', file: k => ({ id: sealed[k].id, text: JSON.stringify(must(seal({ ...unsealed[k], realm: OTHER_REALM }))) }), error: () => ({ code: 'wrong_realm', found: OTHER_REALM }) },
   ]
 

@@ -11,8 +11,8 @@ import { seal } from '../../../../../hooks/features/teach/domain/services/parse'
 import { type activationUseCases, approve, inUse, qualificationOf, rollBack } from '../../../../../hooks/features/teach/domain/usecases/activation'
 import { importEvidenceUseCase } from '../../../../../hooks/features/teach/domain/usecases/import_evidence'
 import { changeLesson, draftLesson, saveCandidate } from '../../../../../hooks/features/teach/domain/usecases/lesson_library'
-import type { AcademyBusy, AcademyExport, AcademyImported, AcademyLive, AcademyModel, AcademyPreview, AcademyQuest, AcademySeen, AcademyView, ImportPart, LessonFields } from '../../../../shared/academy'
-import { LESSON_FIELDS, lessonProblems } from '../../../../shared/academy'
+import type { AcademyBusy, AcademyExport, AcademyImported, AcademyLive, AcademyModel, AcademyPreview, AcademyQuest, AcademySeen, AcademyStanding, AcademyView, ImportPart, LessonFields } from '../../../../shared/academy'
+import { LESSON_FIELDS, LESSON_FORMS, lessonProblems, typedSteps } from '../../../../shared/academy'
 import type { Reply } from '../../../../shared/engine_api'
 import { projectsFolder } from '../../../core/constants'
 import { LockBusy, withFolderLock } from '../../../core/folder_lock'
@@ -24,7 +24,7 @@ import { type Kept, keepComparison } from '../data/import_results'
 import { type Fixture, hasCheckpoint, orchestrate, ownsCheckpoint } from '../data/orchestrate'
 import { openTeachStore, type TeachStore } from '../data/teach_store'
 import { academyText, comparisonsIn } from '../domain/academy_file'
-import { type AcademyNow, type AcademyRecords, blockerSays, evidenceRows, idsOf, inUseRow, isPracticeEvidence, lessonId, lessonParts, lessonRows, partsOf } from '../domain/academy_view'
+import { type AcademyNow, type AcademyRecords, blockerSays, evidenceRows, formOf, idsOf, inUseRow, isPracticeEvidence, lessonId, lessonParts, lessonRows, partsOf, rolesOf, standingRows } from '../domain/academy_view'
 import { FILE_WORDS, SAYS } from '../domain/academy_words'
 import { teachFolder } from '../domain/constants'
 import { practiceAnswer, PRACTICE_BUDGET, PRACTICE_EVALUATOR, PRACTICE_LESSON, PRACTICE_PROFILE, PRACTICE_SELECTION, PRACTICE_TASKS, ROLE } from '../domain/practice'
@@ -61,11 +61,13 @@ const isDiskFull = (err: unknown) => err instanceof Error && (/^(ENOSPC|EDQUOT)$
 
 const fieldsOf = (input: unknown): LessonFields => {
   if (!isObject(input) || !LESSON_FIELDS.every(f => isText(input[f]))) throw new Refusal(SAYS.badValue)
-  const fields = Object.fromEntries(LESSON_FIELDS.map(f => [f, (input[f] as string).trim()])) as LessonFields
+  const form = LESSON_FORMS.find(f => f === input.form)
+  if (form === undefined) throw new Refusal(SAYS.badValue)
+  const fields = { ...Object.fromEntries(LESSON_FIELDS.map(f => [f, (input[f] as string).trim()])), form } as LessonFields
   const [problem] = Object.values(lessonProblems(fields))
   if (problem !== undefined) throw new Refusal(problem)
 
-  return fields
+  return form === 'steps' ? { ...fields, text: typedSteps(fields.text).join('\n') } : fields
 }
 
 const leaveOutOf = (input: unknown): QuestPart[] => {
@@ -358,9 +360,9 @@ export const academyApi = (d: AcademyDeps) => {
   const lessonsTaken = async (store: TeachStore) => (await store.ids('lesson')).flatMap(id => lessonParts(id) ?? [])
   const nextLesson = async (store: TeachStore) => Math.max(0, ...(await lessonsTaken(store)).map(l => l.number)) + 1
   const newDraft = async (store: TeachStore, realm: string, id: string, from: Pick<Unsealed<'lesson'>, 'provenance' | 'role' | 'sources'>, fields: LessonFields) => {
-    const { trigger, text, counterexample, reviewWhen } = fields
+    const { form, trigger, text, counterexample, reviewWhen } = fields
     const draft: Unsealed<'lesson'> = {
-      version: 1, kind: 'lesson', id, realm, provenance: from.provenance, created: new Date(d.now()).toISOString(), state: 'draft',
+      ...(form === 'steps' ? { version: 2, form } : { version: 1 }), kind: 'lesson', id, realm, provenance: from.provenance, created: new Date(d.now()).toISOString(), state: 'draft',
       role: from.role, trigger, text, counterexample, reviewWhen, sources: [...from.sources],
     }
 
@@ -373,7 +375,7 @@ export const academyApi = (d: AcademyDeps) => {
       if (row === undefined) throw new Refusal(SAYS.gone)
       allowed(row.draft.blocked)
 
-      return newDraft(store, scope.key, lessonId(await nextLesson(store), 1), { provenance: row.source, role: ROLE, sources: [row.id] }, PRACTICE_LESSON)
+      return newDraft(store, scope.key, lessonId(await nextLesson(store), 1), { provenance: row.source, role: ROLE, sources: [row.id] }, { ...PRACTICE_LESSON, form: 'rule' })
     })
 
   const saveAcademyLesson = (key: unknown, id: unknown, version: unknown, input: unknown) =>
@@ -381,7 +383,7 @@ export const academyApi = (d: AcademyDeps) => {
       const { row, record } = lessonIn(at, id, version)
       allowed(row.can.edit.blocked)
       const fields = fieldsOf(input)
-      if (LESSON_FIELDS.every(f => fields[f] === record[f])) return record.id
+      if (fields.form === formOf(record) && LESSON_FIELDS.every(f => fields[f] === record[f])) return record.id
       const parts = lessonParts(record.id)
       if (parts === null) throw new Refusal(SAYS.damaged)
       const revision = Math.max(...(await lessonsTaken(at.store)).filter(l => l.number === parts.number).map(l => l.revision)) + 1
@@ -413,7 +415,7 @@ export const academyApi = (d: AcademyDeps) => {
       const { row, record } = lessonIn(at, id, version)
       allowed(row.can.redraft.blocked)
 
-      return newDraft(at.store, at.scope.key, lessonId(await nextLesson(at.store), 1), record, record)
+      return newDraft(at.store, at.scope.key, lessonId(await nextLesson(at.store), 1), record, { ...record, form: formOf(record) })
     })
 
   // ---- Comparisons
@@ -556,11 +558,31 @@ export const academyApi = (d: AcademyDeps) => {
       }
     })
 
+  // What each helper is qualified for, against the model that is here now. It
+  // reads and answers; nothing takes a helper or a model from it.
+  const readAcademyStandings = (key: unknown): Promise<Reply<AcademyStanding[]>> =>
+    reply(d.log, MESSAGES.readAcademy, async () => {
+      const scope = await scopeOf(d, key)
+      const store = openTeachStore(d, scope.key)
+      const [{ records }, installed] = await Promise.all([
+        readAll(scope, store),
+        d.probe().catch((err: unknown) => {
+          d.log.debug(`Tea-ch couldn't check the model: ${err instanceof Error ? err.message : String(err)}`)
+
+          return null
+        }),
+      ])
+      const rows: AcademyStanding[] = []
+      for (const [role, families] of rolesOf(records)) rows.push(...standingRows(role, families, must(await gate.qualificationOf(activation(store), scope.key, role, installed))))
+
+      return rows
+    })
+
   // For the guild hall's card and a window opened mid-run.
   const readAcademyRun = (): Promise<Reply<AcademyLive | null>> => reply(d.log, MESSAGES.readAcademy, async () => live?.view ?? null)
 
   return {
-    readAcademy, readAcademyModel, readAcademyRun, readAcademyEvidence, listAcademyQuests, previewAcademyImport,
+    readAcademy, readAcademyModel, readAcademyStandings, readAcademyRun, readAcademyEvidence, listAcademyQuests, previewAcademyImport,
     importAcademyQuest, addAcademyPractice, deleteAcademyEvidence, exportAcademy, importAcademyResults, draftAcademyLesson, saveAcademyLesson, reviewAcademyLesson, rejectAcademyLesson, redraftAcademyLesson,
     runAcademyComparison, stopAcademyRun, checkAcademyCleanup, approveAcademyRun, rollBackAcademy,
     isBusy: () => live !== null,

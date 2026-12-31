@@ -42,7 +42,7 @@ the ordinary suites never ask a model anything.
 | `role`, `model`, `prompt` | The profile without the lesson. `prompt` comes first, then the lesson, then the question |
 | `evidence` | `source`, and `file`: the text the lesson was learned from |
 | `compares` | Leave it out to compare the lesson with none. `picking` compares it in every prompt with it only where it fits |
-| `lesson` | `trigger`, `text`, `counterexample`, `reviewWhen` |
+| `lesson` | `trigger`, `text`, `counterexample`, `reviewWhen`. With `form` as `steps` it is a workflow, and `text` has one step on each line |
 | `target` | The families of questions the lesson is for |
 | `seed` | The first question's seed. Both sides get the same one |
 | `examiner` | `command`, `args` and `folder` |

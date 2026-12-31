@@ -1,4 +1,4 @@
-import type { AcademyChange, AcademyExport, AcademyImported, AcademyLive, AcademyModel, AcademyPreview, AcademyQuest, AcademySeen, AcademyView, LessonFields } from './academy'
+import type { AcademyChange, AcademyExport, AcademyImported, AcademyLive, AcademyModel, AcademyPreview, AcademyQuest, AcademySeen, AcademyStanding, AcademyView, LessonFields } from './academy'
 import type { CommentInput, DesignComment, DesignRead, DesignSave, DesignsView, NextVersion, Scene, VersionView } from './designs'
 import type { NoteAttachment, NoteUpload } from './note_attachments'
 import type { NoteBookmark } from './note_bookmarks'
@@ -544,6 +544,8 @@ export type EngineApi = {
   // Tea-ch's Academy. A change sends back what the person was looking at, and is refused if that has moved on.
   readAcademy: (key: string) => Promise<Reply<AcademyView>>
   readAcademyModel: () => Promise<Reply<AcademyModel>>
+  // What each helper is qualified for, checked against the model on this computer now.
+  readAcademyStandings: (key: string) => Promise<Reply<AcademyStanding[]>>
   readAcademyRun: () => Promise<Reply<AcademyLive | null>>
   readAcademyEvidence: (key: string, id: string) => Promise<Reply<string>>
   listAcademyQuests: (key: string) => Promise<Reply<AcademyQuest[]>>
@@ -713,6 +715,7 @@ export const CHANNELS = {
   brewing: 'engine:brewing',
   readAcademy: 'engine:read-academy',
   readAcademyModel: 'engine:read-academy-model',
+  readAcademyStandings: 'engine:read-academy-standings',
   readAcademyRun: 'engine:read-academy-run',
   readAcademyEvidence: 'engine:read-academy-evidence',
   listAcademyQuests: 'engine:list-academy-quests',

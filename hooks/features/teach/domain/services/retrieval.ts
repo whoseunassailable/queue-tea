@@ -3,6 +3,7 @@ import type { Hash, Lesson, Profile } from '../entities/records'
 import { fail, type Result } from '../entities/teach_error'
 import { parseRecord } from './parse'
 import { utf8 } from './sha256'
+import { taughtText } from './workflow'
 
 // A profile's lesson, and the task families it was proven on.
 export type Shelved = { lesson: Lesson; tags: readonly string[] }
@@ -74,13 +75,13 @@ export const lessonsFor = async (mode: Profile['retrieval'], cue: Cue, shelf: re
     else if (state !== 'eligible') left.push({ id, hash, reason: 'not-in-use' })
     else usable.push({ lesson: read.value, tags })
   }
-  const pick = ({ id, hash, text, sources }: Lesson, why: Picked['why'], tags: string[] = []): Picked => ({ id, hash, text, sources: [...sources], why, tags })
+  const pick = (lesson: Lesson, why: Picked['why'], tags: string[] = []): Picked => ({ id: lesson.id, hash: lesson.hash, text: taughtText(lesson), sources: [...lesson.sources], why, tags })
   if (mode === 'none') return { ok: true, value: { picked: usable.map(s => pick(s.lesson, 'every-task')), left } }
 
   const moments = usable.map(({ lesson, tags }) => ({ lesson, named: tags.filter(tag => cue.tags?.includes(tag) === true), words: wordsOf(lesson.trigger) }))
   // Before anything is asked, so a lesson that is out of date is never offered.
   const current = moments.filter(({ lesson, words }, at) => {
-    const newer = moments.slice(at + 1).findLast(later => isSameMoment(words, later.words))
+    const newer = moments.slice(at + 1).findLast(later => later.lesson.form === lesson.form && isSameMoment(words, later.words))
     if (newer !== undefined) left.push({ id: lesson.id, hash: lesson.hash, reason: 'replaced', by: newer.lesson.id })
 
     return newer === undefined

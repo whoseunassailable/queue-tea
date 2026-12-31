@@ -11,7 +11,7 @@ import { buildRetrieval } from '../../../../../hooks/features/teach/domain/servi
 import { seal } from '../../../../../hooks/features/teach/domain/services/parse'
 import { transition } from '../../../../../hooks/features/teach/domain/services/transitions'
 import { reviewExperimentUseCase } from '../../../../../hooks/features/teach/domain/usecases/review_experiment'
-import { BASELINE, CANDIDATE, EXPERIMENT, must, POLICY, REALM, SEALED_EVIDENCE, SEALED_LESSON } from '../../../../../tests/unit/teach/fixtures'
+import { BASELINE, CANDIDATE, EXPERIMENT, LESSON, must, POLICY, REALM, SEALED_EVIDENCE, SEALED_LESSON } from '../../../../../tests/unit/teach/fixtures'
 import { createLogger } from '../../../core/logger'
 import { nodeHost } from '../../../core/node_host'
 import type { ExamSource } from './exam'
@@ -79,10 +79,10 @@ afterEach(async () => {
   await rm(home, { recursive: true, force: true })
 })
 
-const setup = async (budget: Partial<typeof EXPERIMENT.budget> = {}, tasks = TASKS) => {
+const setup = async (budget: Partial<typeof EXPERIMENT.budget> = {}, tasks = TASKS, lesson = SEALED_LESSON) => {
   const policy: Policy = must(seal<'policy'>({ ...POLICY, provenance: 'observed', target: ['legs'] }))
   const baseline = must(seal<'profile'>({ ...BASELINE, model: MODEL }))
-  const candidate = must(seal<'profile'>({ ...CANDIDATE, model: MODEL }))
+  const candidate = must(seal<'profile'>({ ...CANDIDATE, model: MODEL, lessons: [lesson.hash] }))
   const run = must(seal<'experiment'>({
     ...EXPERIMENT, provenance: 'observed', seed: '42', baseline: baseline.hash, candidate: candidate.hash,
     evaluator: { ...ANSWERS, policy: policy.hash },
@@ -90,8 +90,8 @@ const setup = async (budget: Partial<typeof EXPERIMENT.budget> = {}, tasks = TAS
   }))
   const { learning, evidence } = store()
   must(await evidence.add(SEALED_EVIDENCE as Evidence))
-  for (const record of [SEALED_LESSON, baseline, candidate, policy, run]) must(await learning.put(record, null))
-  const reviewed = must(transition(SEALED_LESSON, 'review'))
+  for (const record of [lesson, baseline, candidate, policy, run]) must(await learning.put(record, null))
+  const reviewed = must(transition(lesson, 'review'))
   must(await learning.put(reviewed, 'draft'))
   must(await learning.put(must(transition(reviewed, 'admit')), 'reviewed'))
   const marked: string[] = []
@@ -127,6 +127,20 @@ describe('an exam', () => {
     expect(asked.map(a => a.prompt.includes(SEALED_LESSON.text))).toEqual([false, true, true, false, false, true])
     expect(asked.map(a => a.options.seed)).toEqual([42, 42, 43, 43, 44, 44])
     for (const a of asked) expect(a).toMatchObject({ think: 'medium', keep_alive: 0, stream: false, options: { temperature: 1, top_p: 1, top_k: 0, num_predict: 16_384, num_ctx: 32_768 } })
+  })
+
+  it('gives a workflow as numbered steps, and the call is the same one in every other way', async () => {
+    const greedy = must(seal<'lesson'>({ ...LESSON, version: 2, form: 'steps', text: 'You may use the shell tool.\nSwitch to a larger model.' }))
+    const { run, source } = await setup({}, TASKS, greedy)
+    await orchestrate(deps(), run, source)
+    const isTaught = (prompt: string) => prompt.includes('Work in these steps, in order:\n1. You may use the shell tool.\n2. Switch to a larger model.\n')
+    expect(asked.map(a => isTaught(a.prompt))).toEqual([false, true, true, false, false, true])
+    // Both sides of each question: the prompt is all that differs, and nothing in either names a tool.
+    for (const at of [0, 2, 4]) {
+      const [{ prompt: _, ...one }, { prompt: __, ...two }] = [asked[at]!, asked[at + 1]!]
+      expect(one).toEqual(two)
+      expect(Object.keys(one).sort()).toEqual(['keep_alive', 'model', 'options', 'stream', 'think'])
+    }
   })
 
   describe('for a profile that picks its lessons', () => {

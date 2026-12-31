@@ -1,10 +1,12 @@
 import type { Activation, Evidence, Experiment, Lesson, Policy, Profile, Receipt, Scores } from '../../../../../hooks/features/teach/domain/entities/records'
 import { type Diagnosis, diagnose } from '../../../../../hooks/features/teach/domain/services/diagnosis'
 import { reviewComparison } from '../../../../../hooks/features/teach/domain/services/review'
+import { forFamily, type Qualification } from '../../../../../hooks/features/teach/domain/services/qualification'
+import { taughtText } from '../../../../../hooks/features/teach/domain/services/workflow'
 import type { InUse } from '../../../../../hooks/features/teach/domain/usecases/activation'
 import type { ComparisonIds } from '../../../../../hooks/features/teach/domain/usecases/review_experiment'
-import type { AcademyAction, AcademyBusy, AcademyDetails, AcademyEvidenceRow, AcademyInUse, AcademyLesson, AcademyRun, LessonStatus } from '../../../../shared/academy'
-import { BLOCKER_WORDS, CAUSE_WORDS, CHECK_WORDS, SAYS, WHY_WORDS } from './academy_words'
+import type { AcademyAction, AcademyBusy, AcademyDetails, AcademyEvidenceRow, AcademyInUse, AcademyLesson, AcademyRun, AcademyStanding, LessonForm, LessonStatus } from '../../../../shared/academy'
+import { BLOCKER_WORDS, CAUSE_WORDS, CHECK_WORDS, SAYS, UNKNOWN_WORDS, WHY_WORDS } from './academy_words'
 import { PRACTICE_ATTEMPT, PRACTICE_SOURCE, PRACTICE_TITLE, ROLE } from './practice'
 
 // One Realm's records as the store holds them, and what is going on around them.
@@ -45,6 +47,8 @@ export const lessonName = (id: string): string => {
 }
 // A first comparison admits a reviewed lesson, which changes nothing a person sees, so it keeps its version.
 export const versionOf = (lesson: Lesson): string => `${lesson.state === 'eligible' ? 'reviewed' : lesson.state}.${lesson.hash}`
+
+export const formOf = (lesson: Lesson): LessonForm => lesson.form ?? 'rule'
 
 // Saving a draft makes its next revision and rejects the one before, since a
 // stored lesson never changes. Only the newest is a lesson to the person.
@@ -302,7 +306,9 @@ export const lessonRows = (records: AcademyRecords, now: AcademyNow): AcademyLes
       source: lesson.provenance,
       role: lesson.role,
       trigger: lesson.trigger,
+      form: formOf(lesson),
       text: lesson.text,
+      given: taughtText(lesson),
       counterexample: lesson.counterexample,
       reviewWhen: lesson.reviewWhen,
       sources: [...lesson.sources],
@@ -326,6 +332,34 @@ export const inUseRow = (records: AcademyRecords, inUse: InUse): AcademyInUse =>
     head: inUse.head,
   }
 }
+
+// Every helper that has something to say, and the families its real comparisons were for.
+export const rolesOf = (records: AcademyRecords): Map<string, string[]> => {
+  const roles = new Map<string, Set<string>>([[ROLE, new Set()]])
+  for (const run of records.experiments.filter(e => e.provenance !== 'synthetic' && e.state === 'finished')) {
+    const own = roles.get(run.role) ?? new Set()
+    for (const family of partsOf(records, run).policy?.target ?? []) own.add(family)
+    roles.set(run.role, own)
+  }
+
+  return new Map([...roles].map(([role, families]) => [role, [...families].sort()]))
+}
+
+const standingSays = (said: Qualification): string => {
+  if (said.state === 'qualified') return SAYS.standing
+  if (said.why !== 'on-hold' || said.blockers.length === 0) return said.why === 'on-hold' ? `${UNKNOWN_WORDS['on-hold']}.` : UNKNOWN_WORDS[said.why]
+
+  return `${UNKNOWN_WORDS['on-hold']}: ${said.blockers.map(blockerWord).join('; ')}.`
+}
+
+export const standingRows = (role: string, families: readonly string[], said: Qualification): AcademyStanding[] =>
+  (families.length === 0 ? [null] : families).map(family => {
+    const own = family === null ? said : forFamily(said, family)
+
+    return { role, family, isQualified: own.state === 'qualified', says: standingSays(own), receipt: own.state === 'qualified' ? own.receipt : null, until: own.state === 'qualified' ? own.until : null }
+  })
+
+const blockerWord = (code: string): string => (code === 'evidence-missing' ? 'evidence behind it was deleted' : ((BLOCKER_WORDS as Record<string, string>)[code] ?? code))
 
 // A review's blocker as words, for a result the screen thought could be approved.
 export const blockerSays = (codes: readonly string[]): string =>

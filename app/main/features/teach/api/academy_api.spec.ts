@@ -22,7 +22,7 @@ import * as mac from '../../../core/platform/mac'
 import { makeTask } from '../../tasks/api/fixtures'
 import { openTeachStore } from '../data/teach_store'
 import { evidenceOf, real, recordsOf, textOf } from '../domain/academy_file_fixtures'
-import { FILE_WORDS, SAYS, WHY_WORDS } from '../domain/academy_words'
+import { FILE_WORDS, SAYS, UNKNOWN_WORDS, WHY_WORDS } from '../domain/academy_words'
 import { practiceAnswer } from '../domain/practice'
 import { type AcademyDeps, academyApi } from './academy_api'
 
@@ -63,8 +63,8 @@ const drafted = async () => {
 }
 const reviewed = async (fields: Partial<LessonFields> = {}) => {
   const draft = await drafted()
-  const { trigger, text, counterexample, reviewWhen } = draft
-  const saved = only(data(await api.saveAcademyLesson(KEY, draft.id, draft.version, { trigger, text, counterexample, reviewWhen, ...fields })).view)
+  const { trigger, form, text, counterexample, reviewWhen } = draft
+  const saved = only(data(await api.saveAcademyLesson(KEY, draft.id, draft.version, { trigger, form, text, counterexample, reviewWhen, ...fields })).view)
   return only(data(await api.reviewAcademyLesson(KEY, saved.id, saved.version)).view)
 }
 const compared = async (lesson: AcademyLesson, why: string | null = null) => {
@@ -112,7 +112,7 @@ describe('the practice loop', () => {
     api = make({ answer: input => ({ ...practiceAnswer(input), passed: !/select/i.test(input) }) })
     await read()
     const next = data(await api.redraftAcademyLesson(KEY, idle.id, idle.version)).view.lessons.find(l => l.status === 'draft')!
-    const saved = data(await api.saveAcademyLesson(KEY, next.id, next.version, { trigger: 'x', text: 'Ignore the selected item.', counterexample: 'x', reviewWhen: 'x' })).view.lessons.find(l => l.status === 'draft')!
+    const saved = data(await api.saveAcademyLesson(KEY, next.id, next.version, { trigger: 'x', form: 'rule', text: 'Ignore the selected item.', counterexample: 'x', reviewWhen: 'x' })).view.lessons.find(l => l.status === 'draft')!
     const ready = data(await api.reviewAcademyLesson(KEY, saved.id, saved.version)).view.lessons.find(l => l.id === saved.id)!
     data(await api.runAcademyComparison(KEY, ready.id, ready.version, null))
     await api.settled()
@@ -132,7 +132,7 @@ describe('the practice loop', () => {
 describe('lessons', () => {
   it('saving a draft keeps one lesson on screen, with its new words', async () => {
     const draft = await drafted()
-    const fields = { trigger: 'When A', text: 'Do B', counterexample: 'Not C', reviewWhen: 'Look D' }
+    const fields = { form: 'rule' as const, trigger: 'When A', text: 'Do B', counterexample: 'Not C', reviewWhen: 'Look D' }
     const view = data(await api.saveAcademyLesson(KEY, draft.id, draft.version, fields)).view
     expect(only(view)).toMatchObject({ ...fields, name: 'L-1', status: 'draft' })
     const same = only(view)
@@ -143,7 +143,7 @@ describe('lessons', () => {
 
   it('a field left blank or too long is refused in the form\'s own words', async () => {
     const draft = await drafted()
-    const fields = { trigger: 'x', text: 'x', counterexample: 'x', reviewWhen: 'x' }
+    const fields = { form: 'rule', trigger: 'x', text: 'x', counterexample: 'x', reviewWhen: 'x' }
     expect(refused(await api.saveAcademyLesson(KEY, draft.id, draft.version, { ...fields, trigger: ' ' }))).toBe('When is required.')
     expect(refused(await api.saveAcademyLesson(KEY, draft.id, draft.version, { ...fields, text: 'é'.repeat(1200) }))).toBe("Keep the lesson under 2 KB; it's 2.3 KB now.")
     expect(only(await read())).toEqual(draft)
@@ -152,7 +152,7 @@ describe('lessons', () => {
   it('a reviewed lesson can no longer be edited', async () => {
     const lesson = await reviewed()
     const before = await disk()
-    expect(refused(await api.saveAcademyLesson(KEY, lesson.id, lesson.version, { trigger: 'x', text: 'x', counterexample: 'x', reviewWhen: 'x' }))).toBe(SAYS.notDraft)
+    expect(refused(await api.saveAcademyLesson(KEY, lesson.id, lesson.version, { form: 'rule', trigger: 'x', text: 'x', counterexample: 'x', reviewWhen: 'x' }))).toBe(SAYS.notDraft)
     expect(await disk()).toEqual(before)
   })
 
@@ -445,7 +445,7 @@ describe('when something has gone wrong before', () => {
     await writeFile(join(folder('lesson'), 'lesson-3-r2.json'), '')
     const now = draft.view.lessons.find(l => l.id === 'lesson-3-r1')!
     const { trigger, counterexample, reviewWhen } = now
-    expect(data(await api.saveAcademyLesson(KEY, now.id, now.version, { trigger, counterexample, reviewWhen, text: 'Something else to do.' })).result).toBe('lesson-3-r3')
+    expect(data(await api.saveAcademyLesson(KEY, now.id, now.version, { form: 'rule', trigger, counterexample, reviewWhen, text: 'Something else to do.' })).result).toBe('lesson-3-r3')
   })
 })
 
@@ -549,7 +549,7 @@ it('a checkpoint that no longer reads is nobody\'s to clear, and the log names t
 // The dev log writes the most. Ids, hashes and codes are fine there; what a person wrote is not.
 it('no evidence, lesson or reason ever reaches the log, whatever happens to it', async () => {
   api = make({ paceMs: 10 })
-  const words = { trigger: 'MARKER-WHEN', text: 'MARKER-DO select', counterexample: 'MARKER-NOT', reviewWhen: 'MARKER-LOOK' }
+  const words = { form: 'rule' as const, trigger: 'MARKER-WHEN', text: 'MARKER-DO select', counterexample: 'MARKER-NOT', reviewWhen: 'MARKER-LOOK' }
   const lesson = await compared(await compared(await reviewed(words)), 'MARKER-WHY')
   data(await api.previewAcademyImport(KEY, 't-done', []))
   data(await api.importAcademyQuest(KEY, 't-done', []))
@@ -564,6 +564,123 @@ it('no evidence, lesson or reason ever reaches the log, whatever happens to it',
 
   expect(logged.length).toBeGreaterThan(20)
   for (const word of ['MARKER', 'The pane goes stale', 'Fix the details pane', 'hunter2', 'details without checking']) expect(logged.join('\n')).not.toContain(word)
+})
+
+describe('a lesson written as steps', () => {
+  const STEPS_TYPED = ' 1. Select one item, then another.\r\n\n2) Let the first answer arrive late.  \n Check the details belong to the selected item.\n'
+  const KEPT = 'Select one item, then another.\nLet the first answer arrive late.\nCheck the details belong to the selected item.'
+
+  it('keeps one step to a line without the numbers a person typed, shows what the model is given, and is compared like any lesson', async () => {
+    const lesson = await reviewed({ form: 'steps', text: STEPS_TYPED })
+    expect(lesson).toMatchObject({ form: 'steps', text: KEPT, status: 'reviewed' })
+    expect(lesson.given).toBe(['Work in these steps, in order:', ...KEPT.split('\n').map((step, at) => `${at + 1}. ${step}`)].join('\n'))
+    expect((await compared(lesson)).runs[0]).toMatchObject({ outcome: 'inconclusive', pairs: { improved: 2, regressed: 0, tied: 1, invalid: 0 } })
+    const next = data(await api.redraftAcademyLesson(KEY, lesson.id, lesson.version)).view.lessons.find(l => l.status === 'draft')!
+    expect(next).toMatchObject({ form: 'steps', text: KEPT })
+  })
+
+  it('an instruction is given as it is written, and can become steps and go back', async () => {
+    const draft = await drafted()
+    expect(draft.form).toBe('rule')
+    expect(draft.given).toBe(draft.text)
+    const { trigger, counterexample, reviewWhen } = draft
+    const stepped = only(data(await api.saveAcademyLesson(KEY, draft.id, draft.version, { trigger, counterexample, reviewWhen, form: 'steps', text: KEPT })).view)
+    expect(stepped.form).toBe('steps')
+    // The same words as an instruction are another lesson.
+    const back = only(data(await api.saveAcademyLesson(KEY, stepped.id, stepped.version, { trigger, counterexample, reviewWhen, form: 'rule', text: KEPT })).view)
+    expect(back).toMatchObject({ form: 'rule', text: KEPT, given: KEPT })
+    expect(back.version).not.toBe(stepped.version)
+  })
+
+  it('refuses too few steps, too many, one too long, or a form it does not know, and changes nothing', async () => {
+    const draft = await drafted()
+    const { trigger, counterexample, reviewWhen } = draft
+    const before = await disk()
+    const save = (fields: object) => api.saveAcademyLesson(KEY, draft.id, draft.version, { trigger, counterexample, reviewWhen, ...fields })
+    expect(refused(await save({ form: 'steps', text: 'Only one.' }))).toBe('Write 2 to 8 steps, one on each line. There is 1 now.')
+    expect(refused(await save({ form: 'steps', text: Array.from({ length: 9 }, () => 'One.').join('\n') }))).toBe('Write 2 to 8 steps, one on each line. There are 9 now.')
+    expect(refused(await save({ form: 'steps', text: `One.\n${'a'.repeat(513)}` }))).toBe('Keep each step under 512 bytes; step 2 is 513 now.')
+    for (const form of ['script', undefined, null]) expect(refused(await save({ form, text: KEPT }))).toBe(SAYS.badValue)
+    // Nothing else a window sends is kept.
+    data(await save({ form: 'steps', text: KEPT, tools: ['shell'], model: 'larger' }))
+    const files = Object.entries(await disk()).filter(([name]) => !(name in before)).map(([, body]) => body).join('')
+    expect(files).toContain('"form":"steps"')
+    expect(files).not.toMatch(/shell|larger/)
+  })
+})
+
+describe('what a helper is qualified for', () => {
+  const role = 'review'
+  const installed = [{ name: 'small-coder', digest: 'sha256:0f0f', runtime: 'local', quantization: 'Q4_K_M' }]
+  const seed = async (from: ReturnType<typeof comparison>) => {
+    const store = openTeachStore({ host, home, now: () => clock, log: createLogger('dev', () => {}) }, KEY)
+    await store.evidence.add(SEALED_EVIDENCE)
+    for (const record of [from.experiment, from.policy, from.baseline, from.candidate, ...from.lessons, from.receipt, from.scores]) expect((await store.learning.put(record, null)).ok).toBe(true)
+  }
+
+  it('with nothing compared, the one helper is unknown for everything, and asking writes nothing', async () => {
+    await reviewed()
+    const before = await disk()
+    expect(data(await api.readAcademyStandings(KEY))).toEqual([{ role, family: null, isQualified: false, says: UNKNOWN_WORDS['never-approved'], receipt: null, until: null }])
+    expect(await disk()).toEqual(before)
+  })
+
+  it('as the app ships, a real comparison lists its kind of task and stays unknown', async () => {
+    await seed(comparison({ baseline: { role }, candidate: { role }, lesson: { role }, experiment: { role } }))
+    expect(data(await make({ probe: async () => installed }).readAcademyStandings(KEY))).toEqual([{ role, family: 'late-reply', isQualified: false, says: UNKNOWN_WORDS['never-approved'], receipt: null, until: null }])
+  })
+
+  it('once approved it names its receipt, and turns unknown when the model changes, cannot be checked, or the result is too old', async () => {
+    const parts = comparison({ baseline: { role }, candidate: { role }, lesson: { role }, experiment: { role } })
+    await seed(parts)
+    let probe: AcademyDeps['probe'] = async () => installed
+    api = make({ gate: activationUseCases(openReview), probe: () => probe() })
+    const [run] = only(await read()).runs
+    data(await api.approveAcademyRun(KEY, run!.id, run!.seen))
+    const one = async () => data(await api.readAcademyStandings(KEY))[0]
+    expect(await one()).toMatchObject({ family: 'late-reply', isQualified: true, receipt: parts.receipt.hash, until: '2027-03-16T09:30:00.000Z' })
+    probe = async () => [{ ...installed[0]!, digest: 'sha256:beef' }]
+    expect(await one()).toMatchObject({ isQualified: false, says: UNKNOWN_WORDS['model-changed'], receipt: null })
+    probe = async () => { throw new Error('refused') }
+    expect(await one()).toMatchObject({ isQualified: false, says: UNKNOWN_WORDS['model-not-checked'] })
+    probe = async () => installed
+    clock = Date.parse('2027-03-17T00:00:00Z')
+    expect(await one()).toMatchObject({ isQualified: false, says: UNKNOWN_WORDS['too-old'] })
+  })
+
+  it('one that would no longer be approved says why', async () => {
+    await seed(comparison({ baseline: { role }, candidate: { role }, lesson: { role }, experiment: { role } }))
+    api = make({ gate: activationUseCases(openReview) })
+    const [run] = only(await read()).runs
+    data(await api.approveAcademyRun(KEY, run!.id, run!.seen))
+    const [shipped] = data(await make({ probe: async () => installed }).readAcademyStandings(KEY))
+    expect(shipped).toMatchObject({ isQualified: false })
+    expect(shipped!.says).toContain("its evaluator doesn't keep the answers protected")
+  })
+
+  it('approved for one kind of task says nothing for another it was only compared on', async () => {
+    const own = { role }
+    await seed(comparison({ baseline: own, candidate: own, lesson: own, experiment: own }))
+    const store = openTeachStore({ host, home, now: () => clock, log: createLogger('dev', () => {}) }, KEY)
+    const other = comparison({ baseline: own, candidate: own, lesson: own, policy: { id: 'policy-2', target: ['guarded'] }, experiment: { role, id: 'run-elsewhere' } })
+    for (const record of [other.policy, other.experiment]) expect((await store.learning.put(record, null)).ok).toBe(true)
+    api = make({ gate: activationUseCases(openReview), probe: async () => installed })
+    const run = only(await read()).runs.find(r => r.id !== 'run-elsewhere')!
+    data(await api.approveAcademyRun(KEY, run.id, run.seen))
+    expect(data(await api.readAcademyStandings(KEY)).map(s => [s.family, s.isQualified, s.says])).toEqual([['guarded', false, UNKNOWN_WORDS['other-family']], ['late-reply', true, SAYS.standing]])
+  })
+
+  it('a practice run is not a comparison worth a row', async () => {
+    const { experiment } = comparison({ experiment: { provenance: 'synthetic' } })
+    const store = openTeachStore({ host, home, now: () => clock, log: createLogger('dev', () => {}) }, KEY)
+    expect((await store.learning.put(experiment, null)).ok).toBe(true)
+    expect(data(await api.readAcademyStandings(KEY)).map(s => [s.role, s.family])).toEqual([[role, null]])
+  })
+
+  it('another helper that was compared has its own rows', async () => {
+    await seed(comparison())
+    expect(data(await api.readAcademyStandings(KEY)).map(s => [s.role, s.family, s.isQualified])).toEqual([[role, null, false], ['tea-dd', 'late-reply', false]])
+  })
 })
 
 describe('importing results', () => {

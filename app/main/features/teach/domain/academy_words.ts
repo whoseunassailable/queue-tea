@@ -1,4 +1,5 @@
 import type { Blocker } from '../../../../../hooks/features/teach/domain/services/review'
+import type { Unknown } from '../../../../../hooks/features/teach/domain/services/qualification'
 import type { Why } from '../../../../../hooks/features/teach/domain/services/qualify'
 import type { Cause } from '../../../../../hooks/features/teach/domain/services/diagnosis'
 
@@ -60,6 +61,20 @@ export const WHY_WORDS: Record<Why, (kinds: number, needed: number) => string> =
   'gain-not-shown': () => "Inconclusive: the gain isn't clear enough to rule out luck.",
 }
 
+// Why a helper isn't qualified for a kind of task.
+export const UNKNOWN_WORDS: Record<Unknown, string> = {
+  'never-approved': 'Unknown: no result has been approved for it.',
+  'rolled-back': 'Unknown: its approval was rolled back.',
+  'records-changed': 'Unknown: a record it rests on is missing or was changed.',
+  'on-hold': "Unknown: its result wouldn't be approved now",
+  'too-old': 'Unknown: its result is over 90 days old.',
+  'bad-date': "Unknown: its result has a date that can't be right.",
+  'model-not-checked': "Unknown: the model on this computer couldn't be checked. Is Ollama running?",
+  'model-missing': "Unknown: the model it was tried with isn't on this computer.",
+  'model-changed': 'Unknown: the model on this computer has changed since it was tried.',
+  'other-family': "Unknown: it wasn't tried on this kind of task.",
+}
+
 // Why a results file can't be used. Nothing in it is saved then.
 export const FILE_WORDS: Record<FileProblem, string> = {
   'not-academy': "That isn't an Academy file, so nothing was imported.",
@@ -112,6 +127,8 @@ export const SAYS = {
   ended: 'That comparison has already ended.',
   notOurs: "Queue-tea can't tell which comparison was interrupted, so it left everything as it is. The log says more.",
   stillRunning: 'The model is still running. Quit Ollama, then check again.',
+
+  standing: 'Qualified.',
 
   practiceResult: "Practice results can't be approved.",
   receiptAside: "BrewMark's receipt was set aside, so this result can't be approved.",

@@ -169,7 +169,8 @@ runtime and TCH-14 approval and rollback. TCH-07 checks receipts against
 the evaluator's origin and reads BrewMark's results as evidence; nothing
 implements `EvaluatorGateway` outside tests yet.
 
-Every record has the same envelope: `version` (1 for every kind), `kind`,
+Every record has the same envelope: `version` (1 for every kind, and 2 for a
+lesson that is a [workflow](#workflows-and-what-a-helper-is-qualified-for-tch-22)), `kind`,
 `id` (lowercase letters, digits and dashes, at most 64 characters, not
 starting with a dash), `realm`, `provenance` (`synthetic`, `observed` or
 `user-reported`), `created` (a UTC time such as `2026-12-16T09:30:00Z`)
@@ -178,7 +179,7 @@ and `hash` (`sha256:` and 64 hex digits).
 | Kind | Its own fields |
 | --- | --- |
 | Evidence | `source`, and `text` of at most 32 KiB. |
-| Lesson | `state`, `role`, `trigger`, `text` of at most 2 KiB, `counterexample`, `reviewWhen`, and `sources`: one to 64 ids. |
+| Lesson | `state`, `role`, `trigger`, `text` of at most 2 KiB, `counterexample`, `reviewWhen`, and `sources`: one to 64 ids. Version 2 also has `form`, which is `steps`: its `text` holds two to eight steps, one a line, each of at most 512 bytes. |
 | Profile | `role`; `model`, the pin: `name`, then `digest`, `runtime` and `quantization`, where `null` is an explicitly unknown value; `prompt` of at most 32 KiB; `lessons`, an ordered list of up to 64 lesson hashes, empty for a baseline; `tools`, which is `none`; and `retrieval`, `none` or `asks-1` ([Lessons that fit the task](#lessons-that-fit-the-task-tch-21)). |
 | Experiment | `state`, `role`, the `baseline` and `candidate` profile hashes, which must differ; `evaluator` (`origin`, `scorer`, `suite`, `split`, and a `policy` hash or `null`); `seed` or `null`; `order`, always `alternating`; and `budget`: `calls`, `inputBytes`, `outputBytes`, `outputTokens`, `contextTokens`, `callMs` and `totalMs`, each a whole number from 1 to the live pilot's cap in `BUDGET_CAPS`. |
 | Receipt | `experiment`, an experiment id; `manifest`, that experiment's hash; `outcome`, one of the six in the outcome table below; `reason` or `null`; `pairs` (`improved`, `regressed`, `tied` and `invalid`, each 0 to 1,000); and `critical`: `held`, `regressed` or `unknown`. |
@@ -705,7 +706,7 @@ the run and returns the first refusal in this order:
 | The receipt names the experiment's id | `invalid_field` at `experiment` |
 | Its `manifest` is the experiment's hash | `invalid_field` at `manifest` |
 | A synthetic experiment's receipt is synthetic | `invalid_field` at `provenance` |
-| A `qualified` receipt is for a `finished` run whose origin is in `PROTECTED_EVALUATORS` | `invalid_field` at `outcome` |
+| A `qualified` receipt is for a `finished` run whose origin and scorer are both in `PROTECTED_EVALUATORS` | `invalid_field` at `outcome` |
 
 The manifest is the experiment's content hash, so it covers both profile
 hashes and the whole evaluator pin: `origin`, `scorer`, `suite`, `split` and
@@ -1228,10 +1229,8 @@ restore can't be read. It is saved even when the Realm is full.
   review no longer passes, such as after its evidence is deleted or its
   lesson rejected. A profile on hold must not be used, and can be rolled
   back.
-- `qualificationOf` is the receipt for the rest of Queue-tea: the profile,
-  model, task families, evaluator, gain and approval, as codes, hashes and
-  numbers. It is frozen, never saved, and `null` means unknown. It holds for
-  its own Realm, role and families only.
+- `qualificationOf` says what a role is qualified for, or why that is unknown:
+  see [What a helper is qualified for](#what-a-helper-is-qualified-for).
 
 Experiments pin profiles by hash and no approval or rollback writes to an
 experiment or a profile, so a running job keeps its manifest.
@@ -1269,6 +1268,7 @@ flowchart TB
 | `readAcademy` | Everything the screen shows for one realm. Every action carries `blocked`: the reason it can't run, or `null`. |
 | `readAcademyEvidence` | One piece of evidence's stored text. |
 | `readAcademyModel` | Whether Ollama answers on this computer, and the first model it has. |
+| `readAcademyStandings` | What each helper is qualified for, checked against the model on this computer now. It writes nothing. |
 | `listAcademyQuests`, `previewAcademyImport`, `importAcademyQuest` | The realm's finished quests, exactly what an import would store, and the import. |
 | `addAcademyPractice` | Imports the practice example. |
 | `deleteAcademyEvidence` | Deletes one piece of evidence. Its row says first what depends on it (`affects`). |
@@ -1437,7 +1437,8 @@ runtime, and a model that fails is that caller's to handle.
 1. **Only lessons in use.** One for another role, or not `eligible`, is left
    out. One from another realm is an error, because it can only mean a bug.
 2. **One lesson a moment.** Of two whose triggers share 80% of their words,
-   only the one approved later is offered. The other is reported as `replaced`,
+   only the one approved later is offered. A workflow and an instruction can both
+   be offered: one says how to work, the other what to know. The other is reported as `replaced`,
    with what replaced it.
 3. **Does it fit?** A tag the task names is enough, and comes first. The model
    says which of the others help, closest first. With none left, nobody is
@@ -1496,6 +1497,74 @@ result files hold any.
 - Two lessons that contradict each other under different triggers both arrive.
 - Nothing outside a comparison asks for lessons yet: no helper or review
   builds its prompt from the profile in use.
+
+## Workflows and what a helper is qualified for (TCH-22)
+
+### A workflow is a lesson with steps
+
+A lesson can say what to know, or how to work. The second is a workflow: a
+lesson of version 2 whose `form` is `steps`, with one step on each line of its
+`text`. Everything else is the same: its evidence, its states, its review, its
+hash, its export and its comparison. `taughtText` in `services/workflow.ts` is
+what the model is given: "Work in these steps, in order:" and the numbered
+steps.
+
+- **One change at a time.** `checkRunLessons` accepts one more lesson hash in the
+  candidate and nothing else, so a comparison changes one lesson or one workflow,
+  never both.
+- **It can't grant anything.** The record has no field for a tool, a model, a
+  permission or a budget, and one with such a field is refused. A step is only
+  words. "Use the shell" stays a sentence in the prompt: the profile's `tools` is
+  `none`, the approval and rollback copy it unchanged, and the request to the
+  model never names a tool.
+- **Old lessons are untouched.** Version 1 keeps its fields and its hashes. A
+  Queue-tea from before this refuses version 2 as `unknown_version`, keeps the
+  file and doesn't use it.
+
+### What a helper is qualified for
+
+`qualificationOf` answers for one role in one Realm. It is worked out on every
+read, frozen and never saved.
+
+| Field | What it holds |
+| --- | --- |
+| `state` | `qualified`, or `unknown` with `why`, and `blockers` when its result is on hold |
+| `model`, `families`, `gain` | The exact model, the kinds of task its policy named before the run, and the gain with its interval |
+| `profile`, `approval`, `receipt` | The hashes it rests on |
+| `until` | 90 days after the result (`QUALIFIED_DAYS`), when it turns unknown by itself |
+
+It is `unknown` in every other case, and never an old answer:
+
+| `why` | When |
+| --- | --- |
+| `never-approved`, `rolled-back` | Nothing approved is in use |
+| `records-changed` | A record it rests on is gone or no longer matches its hash |
+| `on-hold` | The review wouldn't pass now: a lesson or workflow was rejected, evidence was deleted, or the rules or the scorer are no longer the ones it was judged by |
+| `too-old`, `bad-date` | The result is over 90 days old, or its date can't be right |
+| `model-not-checked`, `model-missing`, `model-changed` | Ollama didn't answer, the model isn't here, or its digest, runtime or quantization differ |
+| `other-family` | Asked about a kind of task it wasn't tried on (`forFamily`) |
+
+`isProtected` compares both the origin and the scorer, so a new scorer under an
+old name counts for nothing until it is named too.
+
+The Academy shows this under **Qualified for**, one row for each helper and kind
+of task that a real comparison was for. While `PROTECTED_EVALUATORS` is empty,
+every row reads unknown.
+
+### Tea-ch gives out no work
+
+The table has no button, and nothing reads `qualificationOf` but the Academy.
+A later router may read it. It would have to treat `unknown` as "don't", and the
+choice of helper, model and permission would be its own, never Tea-ch's.
+
+### The first one compared
+
+`gpt-oss:20b` on 24 new tasks that ask for a set form, without and with a
+six-step workflow, through the runner of [the pilot](tea-ch-pilot.md):
+21 of 24 right without it and 21 of 24 with it, two better and two worse, and 28%
+more output tokens. It said "gain not shown", which is right: this model isn't weak
+at set forms, so there was little to gain. The questions, the answers and the rules
+set beforehand are in the lab, `research/workflow-1`.
 
 ## First pilot and reviewer rubric
 

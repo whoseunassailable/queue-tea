@@ -75,7 +75,7 @@ test('a receipt from another Realm parses in that Realm', () => {
 // Malformed records, each with the error it must get
 
 const REFUSED: [string, Kind, unknown, TeachError][] = [
-  ['a lesson with version 2 is an unknown version', 'lesson', MALFORMED.lessonVersion2, { code: 'unknown_version', kind: 'lesson', found: 2 }],
+  ['a lesson with version 3 is an unknown version', 'lesson', MALFORMED.lessonVersion3, { code: 'unknown_version', kind: 'lesson', found: 3 }],
   ['a receipt with version "1" (a string) is an unknown version', 'receipt', MALFORMED.receiptVersionString, { code: 'unknown_version', kind: 'receipt', found: '1' }],
   ['a profile with no version is an unknown version', 'profile', MALFORMED.profileNoVersion, { code: 'unknown_version', kind: 'profile', found: undefined }],
 
@@ -172,11 +172,11 @@ test('seal refuses what parse refuses', () => {
 // The order of the checks: the first fault found is the one reported
 
 test('the kind is checked before the version', () => {
-  expect(refusal({ ...MALFORMED.lessonVersion2, kind: 'approval' }, 'lesson')).toEqual({ code: 'invalid_field', field: 'kind' })
+  expect(refusal({ ...MALFORMED.lessonVersion3, kind: 'approval' }, 'lesson')).toEqual({ code: 'invalid_field', field: 'kind' })
 })
 
 test('the version is checked before the Realm', () => {
-  expect(refusal({ ...MALFORMED.lessonVersion2, realm: null }, 'lesson')?.code).toBe('unknown_version')
+  expect(refusal({ ...MALFORMED.lessonVersion3, realm: null }, 'lesson')?.code).toBe('unknown_version')
 })
 
 test('the Realm is checked before the fields', () => {

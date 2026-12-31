@@ -39,7 +39,12 @@ export type Budget = {
 
 export type Evidence = Envelope<'evidence'> & { source: string; text: string }
 
-export type Lesson = Envelope<'lesson'> & {
+// Version 1 is an instruction. Version 2 is a workflow: form is 'steps' and
+// text is its steps, one to a line. Neither has a field that could name a tool,
+// a model or a permission, and a record with any other field is refused.
+export type Lesson = Omit<Envelope<'lesson'>, 'version'> & {
+  version: 1 | 2
+  form?: 'steps'
   state: LessonState
   role: string
   trigger: string

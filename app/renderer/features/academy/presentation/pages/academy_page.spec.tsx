@@ -225,7 +225,7 @@ const run = (over: Partial<AcademyRun> = {}): AcademyRun => ({
 const free = { blocked: null }
 const lessonOf = (over: Partial<AcademyLesson> = {}): AcademyLesson => ({
   id: 'lesson-1-r2', name: 'L-1', version: 'v2', status: 'reviewed', source: 'observed', role: 'review', sources: ['e-1'], created: '2026-12-19T10:00:00Z', runs: [run()],
-  trigger: 'When A', text: 'Do B', counterexample: 'Not C', reviewWhen: 'Look D', can: { edit: free, review: free, reject: free, redraft: free, run: free }, ...over,
+  form: 'rule', trigger: 'When A', text: 'Do B', given: 'Do B', counterexample: 'Not C', reviewWhen: 'Look D', can: { edit: free, review: free, reject: free, redraft: free, run: free }, ...over,
 })
 const viewOf = (over: Partial<AcademyView> = {}): AcademyView => ({
   ...ACADEMY, evidence: [{ id: 'e-1', title: 'The pane went stale', source: 'observed', quest: 't-1', added: '2026-12-19T10:00:00Z', diagnosis: { cause: 'It skipped a step', alternatives: ['It misused a tool'], checks: ['Try once more.'] }, lessons: ['lesson-1-r2'], draft: free, affects: { lessons: ['L-1'], results: 1, isInUse: true }, remove: free }, { id: 'e-2', title: 'Another', source: 'user-reported', quest: null, added: '2026-12-19T10:00:00Z', diagnosis: { cause: null, alternatives: [], checks: ['Run it again.'] }, lessons: [], draft: { blocked: SAYS.unknownCause }, affects: { lessons: [], results: 0, isInUse: false }, remove: free }],
@@ -233,6 +233,56 @@ const viewOf = (over: Partial<AcademyView> = {}): AcademyView => ({
 })
 const reading = (view: AcademyView) => vi.fn(async () => ({ ok: true as const, data: view }))
 const changed = (view: AcademyView) => vi.fn(async () => ({ ok: true as const, data: { view, result: 'x' } }))
+describe('a lesson as steps, and what it is qualified for', () => {
+  it('a draft can be written as steps: too few are refused under the field, and the saved lesson shows them numbered', async () => {
+    await show(realAcademy())
+    await press(t.academy.addPractice)
+    await press(t.academy.draft)
+    const form = await screen.findByRole('form', { name: t.academy.editLabel('L-1') })
+    await waitFor(() => expect(document.activeElement).toBe(within(form).getByLabelText('When *')))
+    expect((within(form).getByLabelText(/^One instruction/) as HTMLInputElement).checked).toBe(true)
+    await act(async () => void fireEvent.click(within(form).getByLabelText(/^Steps, in order/)))
+    const steps = within(form).getByLabelText(`${t.academy.stepsField} *`)
+    fireEvent.input(steps, { target: { value: '1. Select one item.' } })
+    await press(t.academy.save)
+    expect(within(form).getByText('Write 2 to 8 steps, one on each line. There is 1 now.')).toBeTruthy()
+    fireEvent.input(steps, { target: { value: '1. Select one item.\n2. Check the details are its own.\n' } })
+    await press(t.academy.save)
+    await statusSays(t.academy.saved)
+    expect(within(document.querySelector<HTMLElement>('.ac-fields')!).getAllByRole('listitem').map(li => li.textContent)).toEqual(['Select one item.', 'Check the details are its own.'])
+    expect(document.querySelector('pre.ac-text')!.textContent).toBe('+ Work in these steps, in order:\n1. Select one item.\n2. Check the details are its own.')
+    expect(screen.getByText(t.academy.whatChangesLine.steps)).toBeTruthy()
+    // Changing it again starts from steps.
+    await press(t.academy.edit)
+    expect((screen.getByLabelText(/^Steps, in order/) as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('lists each helper and kind of task as qualified with its receipt, or unknown with the reason, and offers nothing to press', async () => {
+    const readAcademyStandings = vi.fn(async () => ({ ok: true as const, data: [
+      { role: 'review', family: 'legs', isQualified: true, says: 'Qualified.', receipt: 'sha256:0123456789', until: '2027-03-16T09:30:00Z' },
+      { role: 'review', family: 'sets', isQualified: false, says: 'Unknown: it is old.', receipt: null, until: null },
+      { role: 'tea-dd', family: null, isQualified: false, says: 'Unknown: no result.', receipt: null, until: null },
+    ] }))
+    await show({ readAcademy: reading(viewOf()), readAcademyStandings })
+    const summary = await screen.findByText(t.academy.standings.summary(1))
+    const box = summary.closest('details')!
+    expect(within(box).getAllByRole('row').map(r => r.textContent)).toEqual([
+      'HelperKind of taskStanding', 'reviewlegs● Qualified. Receipt 01234567…, good until 16 Mar.', 'reviewsets○ Unknown: it is old.', 'tea-ddAnything○ Unknown: no result.',
+    ])
+    expect(box.querySelectorAll('button, a, input, select')).toHaveLength(0)
+    expect(readAcademyStandings).toHaveBeenCalledWith(KEY)
+  })
+
+  it('reads it again when the model is checked again, and says unknown when it can’t be read', async () => {
+    const readAcademyStandings = vi.fn(async () => ({ ok: false as const, error: { message: 'busy' } }))
+    await show({ readAcademy: reading(viewOf()), readAcademyStandings })
+    expect(await screen.findByText(t.academy.standings.failed)).toBeTruthy()
+    const before = readAcademyStandings.mock.calls.length
+    await press(t.academy.checkAgain)
+    await waitFor(() => expect(readAcademyStandings.mock.calls.length).toBe(before + 1))
+  })
+})
+
 describe('deleting and exporting', () => {
   it('names what depends on it, deletes only once asked, and moves on to the next row', async () => {
     const deleteAcademyEvidence = vi.fn(async () => ({ ok: true as const, data: { view: viewOf({ evidence: viewOf().evidence.slice(1), lessons: [lessonOf({ status: 'on-hold' })] }), result: null } }))
@@ -324,7 +374,7 @@ describe('importing results', () => {
     await show({ readAcademy: reading(viewOf({ lessons: [lessonOf({ runs: [run({ compares: 'picking', details })] })] })) })
     await press(/Lessons 1/)
     await press(/^L-1/)
-    expect(screen.getAllByRole('columnheader').map(h => h.textContent)).toEqual(['Family', 'Always', 'When it fits'])
+    expect(within(pane(t.academy.comparison)).getAllByRole('columnheader').map(h => h.textContent)).toEqual(['Family', 'Always', 'When it fits'])
     expect(screen.getByText(/^Cost, always → when it fits: 1\.5 min/)).toBeTruthy()
     expect(screen.getByText(t.academy.pickingLine)).toBeTruthy()
     // Its target is what picking is for, not what the lesson is for.

@@ -32,6 +32,11 @@
 .rm .ac-fields { margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .rm .ac-fields dt { font-size: 13px; font-weight: 800; color: var(--ink2); }
 .rm .ac-fields dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.rm .ac-fields ol { margin: 0; padding-left: 22px; }
+.rm .ac-standings { padding: var(--space-3) var(--space-4); font-size: 14px; }
+.rm .ac-standings summary { cursor: pointer; font-weight: 700; }
+.rm .ac-standings .card-note { margin: var(--space-2) 0; }
+.rm .ac-standings td { white-space: normal; overflow-wrap: anywhere; }
 .rm .ac-counts { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
 .rm .ac-counts div { display: flex; flex-direction: column-reverse; }
 .rm .ac-counts dt { font-size: 12px; color: var(--ink2); }

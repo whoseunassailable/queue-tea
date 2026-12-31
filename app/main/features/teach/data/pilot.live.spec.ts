@@ -34,7 +34,7 @@ type Plan = {
   // The baseline's whole prompt; the lesson and the question follow it.
   prompt: string
   evidence: { source: string; file: string }
-  lesson: Pick<Unsealed<'lesson'>, 'trigger' | 'text' | 'counterexample' | 'reviewWhen'>
+  lesson: Pick<Unsealed<'lesson'>, 'form' | 'trigger' | 'text' | 'counterexample' | 'reviewWhen'>
   target: string[]
   seed: number
   examiner: { command: string; args: string[]; folder: string }
@@ -60,7 +60,7 @@ it.skipIf(planFile === undefined)('runs the plan against a real model', async ()
 
     const words = { ...envelope, kind: 'evidence', source: plan.evidence.source, text: (await readFile(plan.evidence.file, 'utf8')).replaceAll('\r\n', '\n') } as const
     const evidence = must(await store.evidence.add(must(seal<'evidence'>({ ...words, id: idOf(EVIDENCE_ID_PREFIX, must(recordHash(words))) }))))
-    const draft = must(await draftLesson(learning, realm, { ...envelope, kind: 'lesson', id: 'lesson-1-r1', state: 'draft', role, ...plan.lesson, sources: [evidence.id] }))
+    const draft = must(await draftLesson(learning, realm, { ...envelope, version: plan.lesson.form === undefined ? 1 : 2, kind: 'lesson', id: 'lesson-1-r1', state: 'draft', role, ...plan.lesson, sources: [evidence.id] }))
     const lesson = must(await changeLesson(learning, realm, must(await changeLesson(learning, realm, draft, 'review')), 'admit'))
     const baseline = must(await learning.put(must(seal<'profile'>({ ...envelope, kind: 'profile', id: `${plan.run}-original`, role, model: pin, prompt: plan.prompt, lessons: [], tools: 'none', retrieval: 'none' })), null))
     const { candidate } = must(await saveCandidate(learning, realm, baseline.id, lesson.id, { id: `${plan.run}-lesson`, created: envelope.created }))

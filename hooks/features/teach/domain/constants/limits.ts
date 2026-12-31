@@ -3,7 +3,7 @@ import type { Kind } from '../entities/records'
 // The schema versions this build reads, per kind. Anything else is refused.
 export const SUPPORTED_VERSIONS: Record<Kind, readonly unknown[]> = {
   evidence: [1],
-  lesson: [1],
+  lesson: [1, 2],
   profile: [1],
   experiment: [1],
   receipt: [1],
@@ -12,9 +12,9 @@ export const SUPPORTED_VERSIONS: Record<Kind, readonly unknown[]> = {
   activation: [1],
 }
 
-// Evaluators whose receipts may say qualified. Empty until a protected
-// evaluator exists, so for now no receipt qualifies.
-export const PROTECTED_EVALUATORS: readonly string[] = []
+// Evaluators whose receipts may say qualified, each with the one scorer it was
+// checked with. Empty until a protected evaluator exists, so for now no receipt qualifies.
+export const PROTECTED_EVALUATORS: readonly { origin: string; scorer: string }[] = []
 
 // Left out of a record's hash, so a transition, a re-import or a new id keeps it.
 export const UNHASHED_KEYS: readonly string[] = ['hash', 'id', 'created', 'state']
@@ -26,6 +26,8 @@ export const LONE_SURROGATE = /[\uD800-\uDFFF]/u
 
 // Sizes in UTF-8 bytes.
 export const BYTES = { name: 512, lesson: 2048, reason: 2048, evidence: 32_768, prompt: 32_768 }
+// A workflow's steps: how many, and the bytes of each. All of them together keep to a lesson's own size.
+export const STEPS = { min: 2, max: 8, bytes: 512 }
 export const MAX_DEPTH = 32
 export const MAX_LIST = 64
 export const MAX_PAIRS = 1_000

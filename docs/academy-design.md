@@ -377,5 +377,9 @@ dialog is open, except Esc.
 ## 6. Out of scope here
 
 The engine calls are TCH-16's; the build, its tests and its screenshots are
-TCH-17's. Retrieval of lessons, workflow lessons, scheduled capture and an
-animated Academy are after V1.
+TCH-17's. Scheduled capture and an animated Academy are after V1.
+
+TCH-22 added two things to these screens. A draft chooses **One instruction** or
+**Steps, in order** above its fields. **Qualified for** is a closed panel under
+the panes: a table of helper, kind of task and standing, in words with ● or ○
+beside them, and nothing to press.

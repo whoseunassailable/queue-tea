@@ -20,6 +20,7 @@ import { EvidencePane } from '../widgets/evidence_pane'
 import { ImportSheet } from '../widgets/import_sheet'
 import type { ImportChoice } from '../widgets/import_sheet'
 import { LessonPane } from '../widgets/lesson_pane'
+import { Standings } from '../widgets/standings'
 import { Strip } from '../widgets/strip'
 import '../academy.css'
 
@@ -492,6 +493,7 @@ const Workspace = ({ engine, realm, isFirst }: { engine: EngineApi; realm: Acade
           {panes}
         </div>
       )}
+      {!isEmpty && !(isNarrow && isOpen) && <Standings standings={flows.standings} />}
       {asking?.kind === 'import' && <ImportSheet engine={engine} realm={realm} hasPractice={data.hasPractice} isBusy={pending !== null} problem={askProblem} onImport={choice => void importEvidence(choice)} onCancel={closeAsk} />}
       {asking?.kind === 'why' && <WhyDialog isBusy={pending !== null} problem={askProblem} onRun={why => void run(why)} onCancel={closeAsk} />}
       {asking?.kind === 'remove' && row !== null && (

@@ -1,10 +1,11 @@
-import type { Activation, Experiment, Hash, ModelPin, Profile, Unsealed } from '../entities/records'
+import type { Activation, Hash, ModelPin, Profile, Unsealed } from '../entities/records'
 import { fail, type Result, type TeachError } from '../entities/teach_error'
 import type { EvidenceRepo } from '../repositories/evidence_repo'
 import type { LearningStore } from '../repositories/learning_store'
 import type { ProfileRegistry } from '../repositories/profile_registry'
 import { activationId, type Standing, standing } from '../services/activation'
 import { seal } from '../services/parse'
+import { ageProblem, modelProblem, notKnown, type Qualification, runsOutAt, type Unknown } from '../services/qualification'
 import { type Review, reviewComparison } from '../services/review'
 import { type ComparisonIds, loadComparison, type Stored } from './review_experiment'
 
@@ -31,25 +32,6 @@ export type InUse = {
   blockers: string[]
   error: TeachError | null
 }
-
-// What another part of Queue-tea may read about a role: codes, hashes and
-// numbers, never a lesson's text or a task. Missing means unknown.
-export type Qualification = Readonly<{
-  version: 1
-  realm: string
-  role: string
-  profile: Hash
-  model: Readonly<ModelPin>
-  // The task families it is qualified for, and no others.
-  families: readonly string[]
-  evaluator: Readonly<Experiment['evaluator']>
-  receipt: Hash
-  approval: Hash
-  approved: string
-  gain: number | null
-  interval: readonly [number, number] | null
-  templates: number
-}>
 
 type Checked = { stored: Stored; review: Review; blockers: string[] }
 
@@ -173,21 +155,27 @@ export const activationUseCases = (review: typeof reviewComparison) => {
   }
 
   // Worked out from the records each time and never saved, so it can't go
-  // stale: null with the original in use, after a rollback, or on hold.
-  const qualificationOf = async (d: ActivationDeps, realm: string, role: string): Promise<Result<Qualification | null>> => {
+  // stale. installed is what is on this computer now, null when that couldn't be read.
+  const qualificationOf = async (d: ActivationDeps, realm: string, role: string, installed: readonly ModelPin[] | null): Promise<Result<Qualification>> => {
     const found = await look(d, realm, role)
     if (!found.ok) return found
-    const { last, checked } = found.value
-    if (last === null || checked === null || !checked.ok || checked.value.blockers.length > 0) return { ok: true, value: null }
-    const { stored, review: { verdict } } = checked.value
-    if (stored.policy === null || verdict === null) return { ok: true, value: null }
+    const { at, last, checked } = found.value
+    const unknown = (why: Unknown, blockers?: readonly string[]) => ({ ok: true, value: notKnown(realm, role, why, blockers) }) as const
+    if (last === null || checked === null) return unknown(at.head === null ? 'never-approved' : 'rolled-back')
+    if (!checked.ok) return unknown('records-changed')
+    const { stored, review: { verdict }, blockers } = checked.value
+    if (blockers.length > 0 || stored.policy === null || verdict === null) return unknown('on-hold', blockers)
+    const runsOut = runsOutAt(stored.experiment, stored.receipt)
+    const problem = ageProblem(runsOut, d.now()) ?? modelProblem(stored.candidate.model, installed)
+    if (problem !== null) return unknown(problem)
 
     return {
       ok: true,
       value: Object.freeze({
-        version: 1,
+        version: 2,
         realm,
         role,
+        state: 'qualified',
         profile: last.to,
         model: Object.freeze({ ...stored.candidate.model }),
         families: Object.freeze([...stored.policy.target]),
@@ -195,6 +183,7 @@ export const activationUseCases = (review: typeof reviewComparison) => {
         receipt: stored.receipt.hash,
         approval: last.hash,
         approved: last.created,
+        until: new Date(runsOut).toISOString(),
         gain: verdict.gain,
         interval: verdict.interval === null ? null : Object.freeze([...verdict.interval] as const),
         templates: verdict.templates,

@@ -31,7 +31,10 @@ export type AcademyEvidenceRow = {
 
 export const LESSON_FIELDS = ['trigger', 'text', 'counterexample', 'reviewWhen'] as const
 export type LessonField = (typeof LESSON_FIELDS)[number]
-export type LessonFields = Record<LessonField, string>
+// rule: one instruction. steps: a workflow, its text one step to a line.
+export const LESSON_FORMS = ['rule', 'steps'] as const
+export type LessonForm = (typeof LESSON_FORMS)[number]
+export type LessonFields = Record<LessonField, string> & { form: LessonForm }
 
 export type LessonStatus = 'draft' | 'reviewed' | 'in-use' | 'on-hold' | 'rejected' | 'superseded'
 
@@ -89,6 +92,8 @@ export type AcademyLesson = LessonFields & {
   status: LessonStatus
   source: AcademySource
   role: string
+  // The words the model is given: the instruction, or the steps with their numbers.
+  given: string
   // The evidence it was drawn from, by id.
   sources: string[]
   created: string
@@ -108,6 +113,20 @@ export type AcademyInUse = {
   before: string | null
   // The newest approval or rollback, which a rollback sends back.
   head: string | null
+}
+
+// What one helper is qualified for, one kind of task at a time. It only says
+// what has been shown: nothing in Queue-tea gives out work by it.
+export type AcademyStanding = {
+  role: string
+  // The family of tasks, as its comparison names it; null when none was ever compared.
+  family: string | null
+  isQualified: boolean
+  // The standing in a sentence. Anything missing or out of date reads as unknown, with the reason.
+  says: string
+  // The result it rests on and the day it runs out; null when unknown.
+  receipt: string | null
+  until: string | null
 }
 
 // The comparison running in this app, wherever it runs.
@@ -165,7 +184,9 @@ export type AcademyImported = { file: string; lesson: string; added: number; alr
 // What a change answers with: the Academy as it is now, and the id it made or moved.
 export type AcademyChange<T> = { view: AcademyView; result: T }
 
-export const LESSON_LIMITS = { all: 2048, name: 512 } as const
+export const LESSON_LIMITS = { all: 2048, name: 512, minSteps: 2, maxSteps: 8, step: 512 } as const
+// The steps in what a person typed: a line each, without blank lines or numbers of their own.
+export const typedSteps = (text: string): string[] => text.split('\n').map(line => line.trim().replace(/^\d{1,2}[.)]\s+/, '')).filter(line => line !== '')
 const LABELS: Record<LessonField, string> = { trigger: 'When', text: 'Do', counterexample: 'Not when', reviewWhen: 'Look again when' }
 const bytesOf = (text: string) => new TextEncoder().encode(text).length
 const kb = (bytes: number) => `${(bytes / 1024).toFixed(1).replace(/\.0$/, '')} KB`
@@ -176,6 +197,13 @@ export const lessonProblems = (fields: LessonFields): Partial<Record<LessonField
   for (const field of LESSON_FIELDS) {
     if (fields[field].trim() === '') problems[field] = `${LABELS[field]} is required.`
     else if (field !== 'text' && bytesOf(fields[field]) > LESSON_LIMITS.name) problems[field] = `Keep this under ${LESSON_LIMITS.name} bytes; it's ${bytesOf(fields[field])} now.`
+  }
+  if (fields.form === 'steps' && problems.text === undefined) {
+    const steps = typedSteps(fields.text)
+    const long = steps.findIndex(step => bytesOf(step) > LESSON_LIMITS.step)
+    if (steps.length < LESSON_LIMITS.minSteps || steps.length > LESSON_LIMITS.maxSteps) {
+      problems.text = `Write ${LESSON_LIMITS.minSteps} to ${LESSON_LIMITS.maxSteps} steps, one on each line. There ${steps.length === 1 ? 'is' : 'are'} ${steps.length} now.`
+    } else if (long !== -1) problems.text = `Keep each step under ${LESSON_LIMITS.step} bytes; step ${long + 1} is ${bytesOf(steps[long]!)} now.`
   }
   const all = LESSON_FIELDS.reduce((sum, field) => sum + bytesOf(fields[field]), 0)
   if (all > LESSON_LIMITS.all) problems.reviewWhen ??= `Keep the lesson under ${kb(LESSON_LIMITS.all)}; it's ${kb(all)} now.`

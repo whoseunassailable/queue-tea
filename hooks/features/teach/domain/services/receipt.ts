@@ -1,7 +1,7 @@
-import { PROTECTED_EVALUATORS } from '../constants/limits'
 import type { Experiment, Receipt, Scores } from '../entities/records'
 import { fail, type Result } from '../entities/teach_error'
 import { parseRecord } from './parse'
+import { isProtected } from './qualification'
 
 // Reads an untrusted reply as the receipt of this experiment. A receipt that
 // names another run or relabels a synthetic one is refused. Whether a
@@ -31,7 +31,7 @@ export const readReceipt = (reply: unknown, experiment: Experiment, origin: stri
   if (origin !== experiment.evaluator.origin) return fail({ code: 'invalid_field', field: 'evaluator.origin' })
   const read = receiptOf(reply, experiment)
   if (!read.ok) return read
-  if (read.value.outcome === 'qualified' && (experiment.state !== 'finished' || !PROTECTED_EVALUATORS.includes(origin))) {
+  if (read.value.outcome === 'qualified' && (experiment.state !== 'finished' || !isProtected(experiment.evaluator))) {
     return fail({ code: 'invalid_field', field: 'outcome' })
   }
 

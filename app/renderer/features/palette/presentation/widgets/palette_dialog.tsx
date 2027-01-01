@@ -109,7 +109,7 @@ export const PaletteDialog = ({ engine, input, onClose }: Props) => {
                   role="option"
                   aria-selected={i === index}
                   aria-disabled={!canRun(item)}
-                  onMouseEnter={() => setAt(i)}
+                  onMouseMove={() => setAt(i)}
                   onClick={() => run(item)}
                 >
                   {item.isBusy && <Spinner />}

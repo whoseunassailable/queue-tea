@@ -44,6 +44,25 @@
   flex: none;
 }
 
+/* Where the details go on below, their panel would end without its frame.
+   This draws it there, and lies on the panel's own edge at the end. */
+.rm .ld:not(.paged) .ld-detail::after {
+  --edge: 12px;
+  content: '';
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  flex: none;
+  box-sizing: border-box;
+  height: var(--edge);
+  margin-top: calc(0px - var(--edge) - var(--space-3h));
+  border: 1px solid var(--line);
+  border-top: none;
+  border-radius: 0 0 var(--radius-panel) var(--radius-panel);
+  box-shadow: inset 0 -3px 0 var(--pn-solid), inset 0 -4px 0 var(--line-soft);
+  pointer-events: none;
+}
+
 /* 900 to 1,179 px: the list takes the width and the details float over it. */
 .rm .ld.floating {
   position: relative;

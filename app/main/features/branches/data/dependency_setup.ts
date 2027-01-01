@@ -13,6 +13,9 @@ type Package = { version?: string; resolved?: string; integrity?: string; link?:
 type Lock = { lockfileVersion?: number; packages?: Record<string, Package> }
 const inside = (root: string, path: string) => path === root || path.startsWith(root + sep)
 const quote = (text: string) => "'" + text.replaceAll("'", "'\\''") + "'"
+// One command on Windows: cmd, PowerShell 5.1 and Git Bash join two in ways of
+// their own. A folder's name there can't hold a double quote.
+const setupCommand = (folder: string) => process.platform === 'win32' ? `npm ci --offline --prefix "${folder}"` : `cd ${quote(folder)} && npm ci --offline`
 const dependencyKinds = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'] as const
 const sameDependencies = (a: Package, b: Package) => dependencyKinds.every(kind => {
   const left = Object.entries(a[kind] ?? {}).sort(); const right = Object.entries(b[kind] ?? {}).sort()
@@ -26,7 +29,7 @@ export const inspectDependencies = async (d: TasksDeps, folder: string, subfolde
   const setup = (reason: string): never => {
     const blockedReasons: readonly string[] = [BRANCH_TEXT.dependencyUnsafe, BRANCH_TEXT.dependencyLockMissing, BRANCH_TEXT.dependencyLockUnsupported]
     const blocked = blockedReasons.includes(reason)
-    throw new DependencySetupRequired(BRANCH_TEXT.dependencySetup(reason, work, blocked ? null : `cd ${quote(install)} && npm ci --offline`))
+    throw new DependencySetupRequired(BRANCH_TEXT.dependencySetup(reason, work, blocked ? null : setupCommand(install)))
   }
   const read = async <T>(path: string): Promise<T> => {
     active()

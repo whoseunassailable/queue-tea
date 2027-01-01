@@ -10,6 +10,7 @@
 
 .rm .chat-head {
   flex: none;
+  min-height: 28px;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -21,22 +22,6 @@
   font-size: var(--text-section);
   line-height: var(--leading-section);
   white-space: nowrap;
-}
-
-.rm .chat-brain {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  white-space: nowrap;
-  font-size: var(--text-small);
-  color: var(--ink2);
-}
-
-.rm .chat-brain .chip-select {
-  flex: 1 1 auto;
-  min-width: 0;
-  max-width: 190px;
 }
 
 .rm .chat-scroll {
@@ -237,9 +222,57 @@
   margin: var(--space-2) 0 0;
 }
 
-.rm .chat-files .chip-btn {
+.rm .chat-files .chip-btn:not(.note) {
   font-family: var(--font-mono);
   font-weight: var(--weight-regular);
+}
+
+/* Answers to press, when a helper asks something back. */
+.rm .chat-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.rm .chat-choices > p {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.rm .chat-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-button);
+  font-weight: var(--weight-bold);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.rm .chat-choice:hover:not(:disabled) {
+  background: var(--hov);
+}
+
+.rm .chat-choice .spinner {
+  width: 14px;
+  height: 14px;
+}
+
+.rm .chat-chosen {
+  display: inline-block;
+  margin: var(--space-2) 0 0;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--sel);
+  font-weight: var(--weight-bold);
 }
 
 .rm .chat-card {
@@ -313,6 +346,7 @@
 
 .rm .chat-card-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: var(--space-2h);
 }
@@ -335,6 +369,7 @@
 
 .rm .chat-empty h3 {
   margin: 0;
+  text-wrap: balance;
   font-family: var(--font-title);
   font-size: var(--text-title);
   line-height: var(--leading-title);
@@ -414,6 +449,279 @@
 
 .rm .chat-mentions li:is(.on, :hover) {
   background: var(--hov);
+}
+
+/* Who answers, over the box. Its menu opens upward. */
+.rm .minds {
+  position: relative;
+  margin-left: auto;
+}
+
+.rm .minds-btn {
+  min-height: 28px;
+  max-width: 100%;
+  padding: 0 var(--space-2h);
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  color: var(--ink2);
+  font: inherit;
+  font-size: var(--text-small);
+  font-weight: var(--weight-bold);
+}
+
+/* In a narrow chat it is only read out, so the line under it stays one line. */
+@container (max-width: 340px) {
+  .rm .minds-by {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.rm .minds-btn:is(:hover, [aria-expanded='true']) {
+  background: var(--hov);
+  color: var(--ink);
+}
+
+.rm .minds-menu {
+  position: absolute;
+  z-index: var(--layer-menu);
+  bottom: calc(100% + var(--space-1));
+  right: 0;
+  box-sizing: border-box;
+  width: min(308px, calc(100vw - 2 * var(--space-5)));
+  max-height: min(60vh, 460px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: var(--space-1h);
+  border-radius: var(--radius);
+  background: var(--pn-solid);
+  box-shadow: var(--shadow-menu);
+  color: var(--ink);
+}
+
+.rm .minds-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  margin: 0;
+  padding: var(--space-1h) var(--space-2) var(--space-half);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-heavy);
+  color: var(--ink2);
+}
+
+.rm .minds-head :is(small, span) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: inherit;
+  font-weight: var(--weight-regular);
+}
+
+.rm .minds-head .spinner {
+  width: 12px;
+  height: 12px;
+}
+
+.rm .minds-menu > div + div {
+  margin-top: var(--space-1h);
+  padding-top: var(--space-1h);
+  border-top: 1px solid var(--line-soft);
+}
+
+.rm .mind > button[role='menuitemradio'] {
+  display: block;
+  width: 100%;
+  padding: var(--space-1h) var(--space-2);
+  border: none;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+
+.rm .mind > button[role='menuitemradio']:is(:hover, :focus-visible) {
+  background: var(--hov);
+}
+
+.rm .mind > button[role='menuitemradio']:focus-visible {
+  outline-offset: -2px;
+}
+
+.rm .mind b {
+  font-size: var(--text-button);
+}
+
+.rm .mind small {
+  display: block;
+  font-size: var(--text-small);
+  color: var(--ink2);
+}
+
+.rm .mind-on {
+  float: right;
+  color: var(--success);
+}
+
+.rm .mind.out b {
+  color: var(--ink2);
+}
+
+.rm .mind.out > button[role='menuitemradio'] {
+  cursor: default;
+}
+
+.rm .mind.out > p {
+  margin: 0;
+  padding: var(--space-1h) var(--space-2) var(--space-1);
+  font-size: var(--text-small);
+}
+
+.rm .mind > .chip-btn {
+  margin: 0 var(--space-2) var(--space-1h);
+}
+
+/* What a card offers, drawn as what it will become. */
+.rm .offer-goal {
+  margin: var(--space-1h) 0 0;
+}
+
+.rm .offer-steps {
+  list-style: none;
+  margin: var(--space-2) 0;
+  padding: 0;
+}
+
+.rm .offer-steps > li {
+  border-top: 1px solid var(--line-soft);
+}
+
+.rm .offer-steps summary {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-1h) 0;
+  list-style: none;
+  cursor: pointer;
+}
+
+.rm .offer-steps summary::-webkit-details-marker {
+  display: none;
+}
+
+.rm .offer-steps summary::after {
+  content: '▸';
+  flex: none;
+  color: var(--ink3);
+}
+
+.rm .offer-steps details[open] > summary::after {
+  content: '▾';
+}
+
+.rm .offer-at {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--hov);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-heavy);
+  line-height: 20px;
+  text-align: center;
+}
+
+.rm .offer-step {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+}
+
+.rm .offer-title {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rm .offer-title small {
+  display: block;
+  font-size: var(--text-small);
+  color: var(--ink2);
+}
+
+.rm .offer-title small.free {
+  color: var(--success);
+}
+
+.rm .offer-facts {
+  flex: none;
+  font-size: var(--text-small);
+  color: var(--ink2);
+}
+
+.rm .offer-steps details > :is(p, ul) {
+  margin: 0 0 var(--space-1h) 28px;
+  overflow-wrap: anywhere;
+}
+
+.rm .offer-steps details > ul {
+  padding-left: var(--space-4);
+}
+
+.rm .offer-steps details > .offer-done {
+  margin-bottom: 0;
+  font-size: var(--text-small);
+  color: var(--ink2);
+}
+
+.rm .offer-note {
+  margin-top: var(--space-1);
+}
+
+.rm .offer-note.cut {
+  max-height: 9.5em;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+
+.rm .offer-event {
+  display: flex;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.rm .offer-event p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rm .offer-day {
+  flex: none;
+  width: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: var(--radius-small);
+  background: var(--hov);
+  font-size: var(--text-caption);
+  line-height: 16px;
+}
+
+.rm .offer-day b {
+  font-family: var(--font-title);
+  font-size: 22px;
+  line-height: 24px;
 }
 
 /* Markdown, in the chat and in a file's preview. */
@@ -521,6 +829,7 @@
   color: var(--ink2);
 }
 
+.rm .chat-work > .hint,
 .rm .chat-work .chat-doing,
 .rm .chat-doing + .chat-steps {
   margin-top: var(--space-1h);
@@ -551,6 +860,11 @@
   margin: var(--space-2) 0 0;
 }
 
+.rm .chat-rest summary,
+.rm .chat-card-was summary {
+  cursor: pointer;
+}
+
 .rm .chat-line.waiting .chat-typed {
   color: var(--ink2);
 }
@@ -561,6 +875,7 @@
 }
 
 .rm .chat-to {
+  container-type: inline-size;
   flex: 1 1 100%;
   display: flex;
   flex-wrap: wrap;

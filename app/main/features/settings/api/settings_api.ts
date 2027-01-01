@@ -103,6 +103,10 @@ const load = async ({ host, file, log }: SettingsDeps): Promise<Settings> => {
 
 export const readSettings = (d: SettingsDeps): Promise<Reply<Settings>> => reply(d.log, MESSAGES.readSettings, () => load(d))
 
+// One save after the other: two at once would both begin from the same file, and
+// the second would write the first one's change away.
+let saving: Promise<unknown> = Promise.resolve()
+
 export const saveSettings = async (d: SettingsDeps, patch: unknown): Promise<Reply<Settings>> => {
   const clean = cleanSettings(patch)
   if (Object.keys(clean).length === 0) {
@@ -111,10 +115,14 @@ export const saveSettings = async (d: SettingsDeps, patch: unknown): Promise<Rep
     return { ok: false, error: { message: MESSAGES.badSetting } }
   }
 
-  return reply(d.log, MESSAGES.saveSettings, async () => {
+  const mine = saving.then(() => reply(d.log, MESSAGES.saveSettings, async () => {
     const saved = { ...(await load(d)), ...clean }
     await d.host.write(d.file, JSON.stringify(saved, null, 2))
 
     return saved
-  })
+  }))
+  // A reply never throws: a failed save is an answer too.
+  saving = mine
+
+  return mine
 }

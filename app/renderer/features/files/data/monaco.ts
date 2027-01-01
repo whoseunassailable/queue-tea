@@ -208,7 +208,14 @@ export const learnFile = (place: Place, path: string, text: string, language: st
     monaco.editor.getModel(monaco.Uri.parse(old))?.dispose()
   }
 }
-export const forgetFile = (place: Place, path: string): void => monaco.editor.getModel(uriOf(place, path))?.dispose()
+// Where each open file was left, for the editor that shows it next: one goes
+// away with its page, or while the file is looked at another way.
+const leftAt = new Map<string, monaco.editor.ICodeEditorViewState>()
+export const forgetFile = (place: Place, path: string): void => {
+  const uri = uriOf(place, path)
+  leftAt.delete(uri.toString())
+  monaco.editor.getModel(uri)?.dispose()
+}
 
 // Every place a name is used, asked of the editor's own TypeScript once the
 // files that say it are there. It knows them by their text, open or not.
@@ -295,6 +302,10 @@ export const makeEditor = (box: HTMLElement, place: Place, on: EditorEvents): Ed
   })
   const views = new Map<string, monaco.editor.ICodeEditorViewState>()
   let path: string | null = null
+  const keepPlace = () => {
+    const state = editor.saveViewState()
+    if (path !== null && state !== null) views.set(path, state)
+  }
   const linesAt = (model: monaco.editor.ITextModel, from: number, to: number): monaco.Range =>
     to < model.getLineCount() ? new monaco.Range(from, 1, to + 1, 1) : new monaco.Range(from, 1, to, model.getLineMaxColumn(to))
   const LF = monaco.editor.EndOfLinePreference.LF
@@ -350,16 +361,16 @@ export const makeEditor = (box: HTMLElement, place: Place, on: EditorEvents): Ed
     show: doc => {
       const model = modelOf(place, doc)
       if (editor.getModel() !== model) {
-        const state = editor.saveViewState()
-        if (path !== null && state !== null) views.set(path, state)
+        keepPlace()
         path = doc.path
         editor.setModel(model)
-        editor.restoreViewState(views.get(doc.path) ?? null)
+        editor.restoreViewState(views.get(doc.path) ?? leftAt.get(uriOf(place, doc.path).toString()) ?? null)
         // A file that comes to the front moves no cursor, so it is said here.
         const at = editor.getPosition()
         if (at !== null) on.onCursor(at.lineNumber, at.column)
       }
-      editor.updateOptions({ readOnly: doc.isReadOnly })
+      // Prose is read whole. A line of code keeps its shape.
+      editor.updateOptions({ readOnly: doc.isReadOnly, wordWrap: doc.language === 'markdown' || doc.language === 'plaintext' ? 'on' : 'off' })
     },
     reveal: (line, column) => {
       editor.setPosition({ lineNumber: line, column })
@@ -384,6 +395,12 @@ export const makeEditor = (box: HTMLElement, place: Place, on: EditorEvents): Ed
     },
     focus: () => editor.focus(),
     dispose: () => {
+      keepPlace()
+      for (const [one, state] of views) {
+        const uri = uriOf(place, one)
+        // One that was closed meanwhile starts anew.
+        if (monaco.editor.getModel(uri) !== null) leftAt.set(uri.toString(), state)
+      }
       watch.disconnect()
       askers.delete(asker)
       stops.forEach(stop => stop.dispose())

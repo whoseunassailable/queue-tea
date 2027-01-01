@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 
-import type { Place } from '../../../../../shared/files'
+import type { Place, SearchAsk } from '../../../../../shared/files'
 import { NO_TABS } from '../../domain/editor_tabs'
 import type { Tabs } from '../../domain/editor_tabs'
 import type { Look } from '../widgets/file_view'
@@ -11,13 +11,21 @@ export type Side = 'files' | 'search' | 'changes'
 export type Bench = { tabs: Tabs; open: ReadonlySet<string>; side: Side; recent: readonly string[]; looks: Readonly<Record<string, Look>> }
 const FIRST: Bench = { tabs: NO_TABS, open: new Set(), side: 'files', recent: [], looks: {} }
 export const RECENT_KEPT = 30
+const FIRST_SEARCH: SearchAsk = { text: '', isRegex: false, isCaseSensitive: false, isWholeWord: false }
 
 // Kept by the app beside the files, so leaving the page and coming back finds
-// the same tabs.
+// the same tabs. What is searched for is the realm's: it is looked for in
+// whichever of its folders is picked.
 export const benches = () => {
   const all = new Map<string, Bench>()
+  const searches = new Map<string, SearchAsk>()
 
-  return { of: (place: Place): Bench => all.get(keyOfPlace(place)) ?? FIRST, keep: (place: Place, bench: Bench) => void all.set(keyOfPlace(place), bench) }
+  return {
+    of: (place: Place): Bench => all.get(keyOfPlace(place)) ?? FIRST,
+    keep: (place: Place, bench: Bench) => void all.set(keyOfPlace(place), bench),
+    searchIn: (realm: string): SearchAsk => searches.get(realm) ?? FIRST_SEARCH,
+    keepSearch: (realm: string, wanted: SearchAsk) => void searches.set(realm, wanted),
+  }
 }
 export type Benches = ReturnType<typeof benches>
 

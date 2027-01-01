@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { filesNamed, holdsSecrets } from './file_names'
+import { holdsSecrets } from '../../files/domain/secret_files'
+import { filesNamed } from './file_names'
 
 const PATHS = ['src/parser.ts', 'src/old/parser.ts', 'src/parser.spec.ts', 'parser.ts', 'docs/Parser notes.md', 'src/word.ts']
 

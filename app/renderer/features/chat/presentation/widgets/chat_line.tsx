@@ -3,8 +3,10 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Brain, ChatMessage, QuestLine, StartOn } from '../../../../../shared/chat'
 import { clockTime } from '../../../../core/domain/clock'
 import { MarkdownText } from '../../../../core/widgets/markdown_text'
+import { Spinner } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 import { HelperFace } from '../../../realm/presentation/widgets/helper_face'
+import { modelName } from '../../domain/brain_names'
 import { CHAT_NAMES } from '../../domain/chat_people'
 import { ChatCardView } from './chat_card'
 import { WorkDone } from './chat_work'
@@ -28,11 +30,16 @@ type Props = {
   // folder is where the file lies, when that isn't the realm's own.
   onOpenFile: (path: string, folder: string | null) => void
   onWeb: (url: string) => void
+  onOpenNote: (id: string) => void
+  // Words for the box: what should be different in the plan.
+  onChange: () => void
+  // Says one of the answers it asked for; null once something was said after it.
+  onChoose: ((words: string) => Promise<string | null>) | null
+  // What was said after it, which is the answer that was chosen.
+  chosen: string | null
 }
 
 const FEW = 8
-// Over a card that waits for a yes, so its buttons are in view.
-const FEW_WITH_CARD = 3
 
 // The quests an answer is about. A long list is folded, unless only one more
 // would be hidden.
@@ -67,8 +74,28 @@ const QuestList = ({ quests, few, onUnfold, onOpenQuest }: { quests: readonly Qu
   )
 }
 
-export const ChatLine = ({ message, isFollowing, brains, onDo, onDrop, onPick, onUnfold, onAgain, onGoOn, onOpenQuest, onOpenFile, onWeb }: Props) => {
-  const { from, text, files, card, job } = message
+// What it asks back, with answers to press. Your own words in the box do too.
+const Choices = ({ choices, chosen, onChoose }: { choices: readonly string[]; chosen: string | null; onChoose: Props['onChoose'] }) => {
+  const [sent, setSent] = useState<string | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  if (onChoose === null) return chosen !== null && choices.includes(chosen) ? <p class="chat-chosen"><span aria-hidden="true">✓ {chosen}</span><span class="sr">{t.chat.chose(chosen)}</span></p> : null
+  const choose = async (words: string) => {
+    setSent(words)
+    setProblem(await onChoose(words))
+    setSent(null)
+  }
+
+  return (
+    <div class="chat-choices">
+      {choices.map(words => <button key={words} type="button" class="chat-choice" disabled={sent !== null} onClick={() => void choose(words)}>{sent === words && <Spinner />}{words}</button>)}
+      <p class="card-note">{t.chat.orType}</p>
+      {problem !== null && <p class="field-error" role="alert">{problem}</p>}
+    </div>
+  )
+}
+
+export const ChatLine = ({ message, isFollowing, brains, onDo, onDrop, onPick, onUnfold, onAgain, onGoOn, onOpenQuest, onOpenFile, onOpenNote, onWeb, onChange, onChoose, chosen }: Props) => {
+  const { from, text, files, notes, choices, card, job } = message
   // The card names what it would start: the list is for the rest.
   const named = card?.action.kind === 'start' ? card.action.questIds : []
   const quests = message.quests?.filter(quest => !named.includes(quest.id))
@@ -87,18 +114,22 @@ export const ChatLine = ({ message, isFollowing, brains, onDo, onDrop, onPick, o
       <div class="chat-say">
         <p class={isFollowing ? 'sr' : 'chat-who'}>
           <b>{CHAT_NAMES[from]}</b> <time dateTime={new Date(message.at).toISOString()}>{clockTime(message.at)}</time>
-          {message.by !== undefined && <span class="chat-by" title={t.chat.byTitle(message.by)}>{message.by}</span>}
+          {message.by !== undefined && <span class="chat-by" title={t.chat.byTitle(message.by)}>{modelName(message.by)}</span>}
         </p>
         {text !== '' && <MarkdownText text={text} onWeb={onWeb} onLink={path => onOpenFile(path, job?.folder ?? null)} />}
-        {card !== undefined && quests !== undefined && quests.length > 0 && <p class="chat-rest">{t.chat.notInCard}</p>}
-        {quests !== undefined && quests.length > 0 && (
-          <QuestList quests={quests} few={card === undefined ? FEW : FEW_WITH_CARD} onUnfold={onUnfold} onOpenQuest={onOpenQuest} />
-        )}
-        {/* Last, so its buttons are in view at the end of the talk. */}
-        {card !== undefined && <ChatCardView card={card} brains={brains} onDo={on => onDo(card.id, on)} onDrop={() => onDrop(card.id)} onPick={on => onPick(card.id, on)} />}
-        {files !== undefined && files.length > 0 && (
+        {choices !== undefined && choices.length > 0 && <Choices choices={choices} chosen={chosen} onChoose={onChoose} />}
+        {/* Right under the words that lead to it: they are about the card. */}
+        {card !== undefined && <ChatCardView card={card} brains={brains} onDo={on => onDo(card.id, on)} onDrop={() => onDrop(card.id)} onPick={on => onPick(card.id, on)} onWeb={onWeb} onChange={onChange} />}
+        {quests !== undefined && quests.length > 0 && (card === undefined ? <QuestList quests={quests} few={FEW} onUnfold={onUnfold} onOpenQuest={onOpenQuest} /> : (
+          <details class="chat-rest">
+            <summary>{card.action.kind === 'start' ? t.chat.alsoReady(quests.filter(one => one.state === 'ready').length, quests.filter(one => one.state !== 'ready').length) : t.chat.alsoThere(quests.length)}</summary>
+            <QuestList quests={quests} few={FEW} onUnfold={onUnfold} onOpenQuest={onOpenQuest} />
+          </details>
+        ))}
+        {((files?.length ?? 0) > 0 || (notes?.length ?? 0) > 0) && (
           <p class="chat-files">
-            {files.map(path => <button key={path} type="button" class="chip-btn" title={path} onClick={() => onOpenFile(path, null)}>{path.slice(path.lastIndexOf('/') + 1)}</button>)}
+            {(notes ?? []).map(note => <button key={note.id} type="button" class="chip-btn note" aria-label={t.chat.openNote(note.title)} onClick={() => onOpenNote(note.id)}>{note.title}</button>)}
+            {(files ?? []).map(path => <button key={path} type="button" class="chip-btn" title={path} onClick={() => onOpenFile(path, null)}>{path.slice(path.lastIndexOf('/') + 1)}</button>)}
           </p>
         )}
         {onAgain !== null && <button type="button" class="chip-btn chat-more" onClick={onAgain}>{t.chat.again}</button>}

@@ -13,7 +13,8 @@ import { nodeHost } from '../../../core/node_host'
 import * as mac from '../../../core/platform/mac'
 import { ModelQuiet } from '../../models/data/local_talk'
 import type { Talk } from '../../models/data/local_talk'
-import type { ClaudeTalk } from '../data/claude_talk'
+import { CloudProblem } from '../data/cloud_talk'
+import type { CloudTalk } from '../data/cloud_talk'
 import { CHAT_TEXT } from '../domain/chat_text'
 import { REWRITE } from '../domain/rewrite'
 import { rewriteApi } from './rewrite_api'
@@ -25,7 +26,8 @@ const refused = <T>(answer: Reply<T>): string => (answer.ok ? 'was not refused' 
 let home: string
 let brain: Brain | null
 let talk: ReturnType<typeof vi.fn<Talk>>
-let claude: ReturnType<typeof vi.fn<ClaudeTalk>>
+let claude: ReturnType<typeof vi.fn<CloudTalk>>
+let chatgpt: ReturnType<typeof vi.fn<CloudTalk>>
 let api: ReturnType<typeof rewriteApi>
 
 beforeEach(async () => {
@@ -35,11 +37,12 @@ beforeEach(async () => {
   await writeFile(join(home, '.queue-tea/projects', `${KEY}.json`), JSON.stringify(emptyRecord('demo', join(home, 'repo'))))
   brain = { kind: 'local', model: 'gpt-oss:20b' }
   talk = vi.fn<Talk>(async () => ({ text: '```ts\nfour\n```', thinking: '', calls: [], isCut: false }))
-  claude = vi.fn<ClaudeTalk>(async () => '```\nfrom claude\n```')
+  claude = vi.fn<CloudTalk>(async () => '```\nfrom claude\n```')
+  chatgpt = vi.fn<CloudTalk>(async () => '```\nfrom chatgpt\n```')
   const log = createLogger('dev', () => {})
   api = rewriteApi({
     host: nodeHost(log, async () => ({ exitCode: 0, stdout: '', stderr: '' })), home, log, now: () => 1, offsetMinutes: () => 0, newId: () => 't', terminal: async () => 'terminal', launcher: mac, copy: () => {},
-    brainFor: async () => brain, models: async () => [{ name: 'gpt-oss:20b', knowsTools: true }], talk, claude,
+    brainFor: async () => brain, models: async () => [{ name: 'gpt-oss:20b', knowsTools: true }], talk, cloud: { claude, chatgpt },
   })
 })
 afterEach(() => rm(home, { recursive: true, force: true, maxRetries: 5 }))
@@ -59,6 +62,14 @@ describe('changing picked lines by words', () => {
     expect(talk).not.toHaveBeenCalled()
   })
 
+  it('goes to ChatGPT only when ChatGPT was picked, and says why when it can’t', async () => {
+    brain = { kind: 'chatgpt' }
+    expect(await api.rewrite(KEY, ASK)).toEqual({ ok: true, data: { text: 'from chatgpt\n', by: 'ChatGPT' } })
+    expect(claude).not.toHaveBeenCalled()
+    chatgpt.mockRejectedValueOnce(new CloudProblem('signedOut', 'no login'))
+    expect(refused(await api.rewrite(KEY, ASK))).toBe(CHAT_TEXT.cloud.chatgpt.signedOut)
+  })
+
   it('refuses before any model is asked', async () => {
     const cases: [unknown, string][] = [
       [null, MESSAGES.badValue], [{ ...ASK, picked: 1 }, MESSAGES.badValue],
@@ -69,7 +80,7 @@ describe('changing picked lines by words', () => {
     ]
     for (const [ask, message] of cases) expect(refused(await api.rewrite(KEY, ask))).toBe(message)
     brain = null
-    expect(refused(await api.rewrite(KEY, ASK))).toBe(CHAT_TEXT.ollamaGone)
+    expect(refused(await api.rewrite(KEY, ASK))).toBe(MESSAGES.rewriteNobody)
     brain = { kind: 'local', model: 'gone:1b' }
     expect(refused(await api.rewrite(KEY, ASK))).toBe(CHAT_TEXT.ollamaGone)
     expect(talk).not.toHaveBeenCalled()

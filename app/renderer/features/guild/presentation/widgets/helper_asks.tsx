@@ -17,16 +17,18 @@ type Props = {
 // A press meant for one thing never lands on what takes its place.
 const SETTLE_MS = 600
 
+const isOnlyBackground = (also: string): boolean => /^\{\s*"run_in_background":\s*true\s*\}$/.test(also)
+
 const Permission = ({ ask, isSending, onAnswer }: { ask: Extract<HelperAsk, { kind: 'permission' }>; isSending: boolean; onAnswer: (answer: HelperAnswer) => void }) => (
   <>
     <p class="hask-wants">{t.guild.wants(ask.tool)}</p>
     <pre class="hask-what" tabIndex={0}>{ask.what}</pre>
-    {ask.also !== null && (
+    {ask.also !== null && (isOnlyBackground(ask.also) ? <p class="hask-why">{t.guild.inBackground}</p> : (
       <>
         <p class="hask-wants">{t.guild.alongWith}</p>
         <pre class="hask-also" tabIndex={0}>{ask.also}</pre>
       </>
-    )}
+    ))}
     {ask.why !== null && <p class="hask-why"><span>{t.guild.itSays}</span> <span>{ask.why}</span></p>}
     {ask.detail !== null && (
       <details class="hask-detail">

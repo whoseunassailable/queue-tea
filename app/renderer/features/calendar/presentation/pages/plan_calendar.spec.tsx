@@ -123,6 +123,19 @@ describe('the week and the agenda', () => {
     expect(within(screen.getByRole('group', { name: c.allDayRow })).getByRole('button', { name: c.openQuest('Ship the parser', c.states.waiting) })).toBeTruthy()
   })
 
+  it('goes to today’s week from today’s month, however you came back to it', async () => {
+    await open()
+    await screen.findByRole('heading', { name: 'November 2026' })
+    fireEvent.click(screen.getByRole('button', { name: c.previous.month }))
+    fireEvent.click(screen.getByRole('button', { name: c.next.month }))
+    fireEvent.click(screen.getByRole('button', { name: c.modes.week }))
+    expect(screen.getByRole('heading', { name: '23 – 29 Nov 2026' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: c.modes.month }))
+    fireEvent.click(screen.getByRole('button', { name: c.next.month }))
+    fireEvent.click(screen.getByRole('button', { name: c.modes.week }))
+    expect(screen.getByRole('heading', { name: '30 Nov – 6 Dec 2026' })).toBeTruthy()
+  })
+
   it("lists four weeks by day, with overdue quests first and an event's own zone beside the Mac's", async () => {
     await open()
     await screen.findByRole('heading', { name: 'November 2026' })
@@ -134,7 +147,7 @@ describe('the week and the agenda', () => {
     expect(screen.getByText('Zoom')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: c.next.agenda }))
-    expect(screen.getByText(c.emptyRange)).toBeTruthy()
+    expect(screen.getByText(c.emptyRange.title)).toBeTruthy()
   })
 })
 
@@ -523,7 +536,7 @@ describe('More…', () => {
   })
 })
 
-describe("the ◷ button's note", () => {
+describe("the time zone's note", () => {
   it('goes when the view changes, and when the calendar leaves', async () => {
     const { onClock, dropClock, unmount } = await open({ width: 1000 })
     await screen.findByRole('heading', { name: 'November 2026' })
@@ -588,7 +601,7 @@ describe('in the app', () => {
     expect(await screen.findByRole('button', { name: c.newEvent })).toBeTruthy()
   })
 
-  it("shows the ◷ zone as a plain note, gone once Plan leaves Calendar", async () => {
+  it("shows the time zone as a plain note, gone once Plan leaves Calendar", async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
     window.innerWidth = 1000

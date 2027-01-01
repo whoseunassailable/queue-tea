@@ -293,7 +293,7 @@ describe('notes from any screen through the palette', () => {
     const rows = screen.getAllByRole('option')
     const reading = rows.findIndex(row => row.textContent === t.palette.readingNotes)
     const previous = rows[reading - 1]!
-    await act(() => void fireEvent.mouseEnter(previous))
+    await act(() => void fireEvent.mouseMove(previous))
     await key('ArrowDown')
     expect(box.getAttribute('aria-activedescendant')).toBe('palette-create')
     await key('ArrowUp')

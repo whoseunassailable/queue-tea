@@ -347,7 +347,7 @@ describe('New quest', () => {
     expect(screen.getByText(t.edit.queued('New one', 'Mid', null))).toBeTruthy()
   })
 
-  it('adds a child quest using the plus inside a newly filed quest card', async () => {
+  it('adds a chapter using the plus inside a newly filed quest card', async () => {
     const parent = quest({ id: 'filed-parent', title: 'New one' })
     const child = quest({ id: 'child', title: 'First chapter', parents: [{ id: parent.id, title: parent.title }] })
     const fileQuest = vi.fn<EngineApi['fileQuest']>()
@@ -360,9 +360,9 @@ describe('New quest', () => {
     submit()
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null))
-    const add = screen.getByRole('button', { name: t.actions.addChildTo(parent.title) })
+    const add = screen.getByRole('button', { name: t.actions.addChapterTo(parent.title) })
     // It says what it adds, rather than a bare plus beside the priority.
-    expect(add.textContent?.trim()).toBe(t.actions.addChild)
+    expect(add.textContent?.trim()).toBe(t.actions.addChapterShort)
     expect(add.closest('.qrow')?.querySelector('.qc-title')?.textContent).toBe(parent.title)
     fireEvent.click(add)
     // A quest without chapters yet is picked in the select, to become a saga.
@@ -375,9 +375,8 @@ describe('New quest', () => {
     await waitFor(() => expect(document.querySelector('.qrow.child .qc-title')?.textContent).toBe(child.title))
     expect(fileQuest).toHaveBeenNthCalledWith(2, KEY, expect.objectContaining({ title: child.title, parent: { kind: 'task', id: parent.id } }))
     expect(screen.getByText(t.edit.queued(child.title, 'Mid', parent.title))).toBeTruthy()
-    // With a chapter it is a saga, and its button says so.
     expect(screen.getByRole('button', { name: t.actions.addChapterTo(parent.title) }).closest('.qrow')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: t.actions.addChildTo(child.title) })).toBe(null)
+    expect(screen.queryByRole('button', { name: t.actions.addChapterTo(child.title) })).toBe(null)
   })
 
   it('stays open and shows the failure when the save fails', async () => {

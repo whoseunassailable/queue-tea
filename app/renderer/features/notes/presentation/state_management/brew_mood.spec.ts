@@ -10,8 +10,8 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('the robot’s mood in the editor’s foot', () => {
-  it('starts idle, hovers while the pointer is over the card or the robot is dragged, and settles when it leaves', () => {
+describe('the teapot’s mood in the editor’s foot', () => {
+  it('starts idle, hovers while the pointer is over the card or the teapot is dragged, and settles when it leaves', () => {
     const { result } = renderHook(() => useBrewMood())
     expect(result.current.moodWith(false)).toBe('idle')
     expect(result.current.moodWith(true)).toBe('hover')
@@ -21,7 +21,7 @@ describe('the robot’s mood in the editor’s foot', () => {
     expect(result.current.moodWith(false)).toBe('idle')
   })
 
-  it('forgets the pointer once a drag carries the robot off', () => {
+  it('forgets the pointer once a drag carries the teapot off', () => {
     const { result } = renderHook(() => useBrewMood())
     act(() => result.current.near.onMouseOver())
     act(() => result.current.near.onDragStart())

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 
 import type { EngineApi, FolderPick, MenuItem, Opened, RealmLine, SessionState } from '../../shared/engine_api'
 import { TAB_ORDER } from '../../shared/tabs'
@@ -12,6 +12,7 @@ import { skyOf } from '../core/domain/sky_time'
 import { Sky } from '../core/widgets/art'
 import { CalmContext } from '../core/widgets/calm'
 import { OnMacContext } from '../core/widgets/on_mac'
+import { landOnNextPage } from '../core/widgets/modal_focus'
 import { Empty, Failed, Loading } from '../core/widgets/states'
 import { Toasts } from '../core/widgets/toasts'
 import { useWindowKeys } from '../core/widgets/window_keys'
@@ -39,6 +40,7 @@ import { NotesPage } from '../features/notes/presentation/pages/notes_page'
 import { askNotes } from '../features/notes/presentation/state_management/notes_asks'
 import { jotIdea } from '../features/notes/presentation/state_management/note_flows'
 import { BranchesPage } from '../features/branches/presentation/pages/branches_page'
+import { questTitled } from '../features/quests/domain/board'
 import { QuestsPage } from '../features/quests/presentation/pages/quests_page'
 import type { Sheet } from '../features/quests/presentation/pages/quests_page'
 import type { QuestActions } from '../features/quests/presentation/state_management/flow_keys'
@@ -56,6 +58,8 @@ import { VictoryPanel } from '../features/quests/presentation/widgets/victory_pa
 import { workspaceOf } from '../features/realm/domain/realm_view'
 import { RealmPage } from '../features/realm/presentation/pages/realm_page'
 import type { Arriving } from '../features/realm/presentation/pages/realm_page'
+import { rooms as makeRooms } from '../features/realm/presentation/state_management/rooms'
+import type { Rooms } from '../features/realm/presentation/state_management/rooms'
 import { useTerminals } from '../features/terminal/presentation/state_management/use_terminals'
 import type { Terminals } from '../features/terminal/presentation/state_management/use_terminals'
 import { SettingsPage } from '../features/settings/presentation/pages/settings_page'
@@ -74,15 +78,24 @@ import { t } from '../l10n/en'
 // The toolbar's tabs, in the order every part of the app numbers them.
 const TABS: readonly { route: Route; label: string }[] = TAB_ORDER.map(tab => ({ route: ROUTES[tab], label: t.nav[tab] }))
 
+// The helpers' own workspaces, which have no tab.
+const HELPER_PAGES: readonly { route: Route; label: string }[] = [
+  { route: ROUTES.academy, label: t.academy.title },
+  { route: ROUTES.teacide, label: t.teacide.title },
+]
+
 // The tab a route belongs to: the quest board and the calendar are Plan's
 // views, and the helpers' own workspaces open from Home.
-const tabOf = (route: Route): Route => (route === ROUTES.planBoard || route === ROUTES.planCalendar ? ROUTES.plan : route === ROUTES.teacide || route === ROUTES.academy ? ROUTES.home : route)
+const tabOf = (route: Route): Route => (route === ROUTES.planBoard || route === ROUTES.planCalendar ? ROUTES.plan : HELPER_PAGES.some(page => page.route === route) ? ROUTES.home : route)
 
 const MORE_PAGES: readonly { route: Route; label: string }[] = [
   { route: ROUTES.hoard, label: t.nav.hoard },
   { route: ROUTES.library, label: t.nav.library },
   { route: ROUTES.settings, label: t.nav.settings },
 ]
+
+// Pages about no one realm. Each draws whether the realms could be read or not.
+const isRealmless = (route: Route) => MORE_PAGES.some(page => page.route === route)
 
 const moodOf = (session: SessionState): string => {
   if (session === 'none') return 'm-asleep'
@@ -104,35 +117,31 @@ const useHour = (): number => {
 
 // What outlives the page that shows it: the terminals, the files being
 // written with their tabs, and words typed to the helpers but not sent.
-type Desk = { terminals: Terminals; stores: FileStores; benches: Benches; drafts: Map<string, string>; arriving: Arriving | null; onArrived: () => void }
-type ContentProps = { desk: Desk; state: WorkspaceState; workspace: Workspace; engine: EngineApi; route: Route; edits: QuestEdits; flows: QuestFlows; actionsFor: (view: ReadableView) => QuestActions; sheet: Sheet | null; isPaletteOpen: boolean; onSheet: (sheet: Sheet) => void; onCopy: (text: string) => void; onPet: () => void; realms: RealmFlows; onOpenFolder: () => void; onConnect: (realm: Pick<RealmLine, 'key' | 'name'>) => void }
+type Desk = { terminals: Terminals; stores: FileStores; benches: Benches; drafts: Map<string, string>; rooms: Rooms; arriving: Arriving | null; onArrived: () => void }
+// A quest opened from another page, until Quests has shown it.
+type QuestAsked = { realm: string; id: string }
+type ContentProps = { desk: Desk; state: WorkspaceState; workspace: Workspace; engine: EngineApi; route: Route; edits: QuestEdits; flows: QuestFlows; actionsFor: (view: ReadableView) => QuestActions; isCovered: boolean; asked: QuestAsked | null; onAskedShown: () => void; onShowQuest: (realm: string, id: string) => void; onSheet: (sheet: Sheet) => void; onCopy: (text: string) => void; onPet: () => void; realms: RealmFlows; onOpenRealm: (key: string) => void; onOpenFolder: () => void; onConnect: (realm: Pick<RealmLine, 'key' | 'name'>) => void }
 
-const Content = ({ desk, state, workspace, engine, route, edits, flows, actionsFor, sheet, isPaletteOpen, onSheet, onCopy, onPet, realms, onOpenFolder, onConnect }: ContentProps) => {
-  const branchSelection = useRef<string | null>(null)
-  useEffect(() => {
-    if (route !== ROUTES.branches && route !== ROUTES.quests) branchSelection.current = null
-  }, [route])
-  const isCovered = sheet !== null || isPaletteOpen
+const Content = ({ desk, state, workspace, engine, route, edits, flows, actionsFor, isCovered, asked, onAskedShown, onShowQuest, onSheet, onCopy, onPet, realms, onOpenRealm, onOpenFolder, onConnect }: ContentProps) => {
   const { projects, project, game, selected } = state
-  // A realm whose record can't be read, opened from a page's line about it: its
-  // own page says why and how to put it right.
-  const openRealm = (key: string) => {
-    void workspace.pick(key)
-    window.location.hash = hrefOf(ROUTES.home)
-  }
-  // These don't belong to a realm, so they don't wait for one to be picked.
-  if (route === ROUTES.teacide || route === ROUTES.academy) {
-    const row = projects.status === 'ready' ? projects.data.find(p => p.key === selected) : undefined
+  const retry = () => void workspace.retry()
+  // These need the realms' names but not the picked one's quests. With no
+  // realms yet, or none read, they show what every other page does.
+  if ((route === ROUTES.teacide || route === ROUTES.academy) && projects.status === 'ready' && projects.data.length > 0) {
+    const row = projects.data.find(p => p.key === selected)
+    const unreadable = row?.kind === 'unreadable' ? { name: row.name, open: () => onOpenRealm(row.key) } : null
     const realm = row?.kind === 'readable' ? { key: row.key, name: row.name } : null
     if (route === ROUTES.teacide) {
       return (
         <TeacidePage
           engine={engine}
           realm={realm}
+          unreadable={unreadable}
           onSent={(key, sent) => {
             workspace.say({ tone: 'success', text: t.teacide.sent(sent.count) })
-            // BrewQuest opens on the note, ready to draft its quests.
-            if (key === selected) {
+            // BrewQuest opens on the note, ready to draft its quests, unless
+            // the page was left while they were on their way.
+            if (key === workspace.getState().selected && window.location.hash === hrefOf(ROUTES.teacide)) {
               askNotes({ kind: 'brew', id: sent.noteId })
               window.location.hash = hrefOf(ROUTES.notes)
             }
@@ -141,19 +150,19 @@ const Content = ({ desk, state, workspace, engine, route, edits, flows, actionsF
       )
     }
 
-    return <AcademyPage engine={engine} realm={realm} unreadable={row !== undefined && row.kind !== 'readable' ? { name: row.key, open: () => openRealm(row.key) } : null} />
+    return <AcademyPage engine={engine} realm={realm} unreadable={unreadable} />
   }
-  if (route === ROUTES.hoard) return <HoardPage engine={engine} onOpenRealm={openRealm} />
+  if (route === ROUTES.hoard) return <HoardPage engine={engine} onOpenRealm={onOpenRealm} />
   if (route === ROUTES.library) return <LibraryPage engine={engine} />
   if (route === ROUTES.settings) {
     return <SettingsPage engine={engine} selected={selected} settings={state.settings} onChange={patch => void workspace.changeSettings(patch)} onCopy={onCopy} onShow={key => void realms.show(key)} onInstall={realms.install} onConnect={onConnect} />
   }
   if (projects.status === 'loading') return <Loading line={t.loading.realms} />
-  if (projects.status === 'failed') return <Failed message={projects.message} onRetry={() => void workspace.refresh()} />
+  if (projects.status === 'failed') return <Failed message={projects.message} onRetry={retry} />
   if (projects.data.length === 0) return <FirstRun onOpenFolder={onOpenFolder} onCopy={onCopy} />
   if (selected === null || project.status === 'none') return <Empty title={t.empty.pickTitle} line={t.empty.pickLine} />
   if (project.status === 'loading') return <Loading line={t.loading.quests} />
-  if (project.status === 'failed') return <Failed message={project.message} onRetry={() => void workspace.refresh()} />
+  if (project.status === 'failed') return <Failed message={project.message} onRetry={retry} />
   const view = project.data
   if (view.kind === 'unreadable') {
     return (
@@ -162,7 +171,7 @@ const Content = ({ desk, state, workspace, engine, route, edits, flows, actionsF
         letterKeys={state.settings.letterKeys}
         isSheetOpen={isCovered}
         onRestore={() => void realms.restore(view.key)}
-        onRetry={() => void workspace.refresh()}
+        onRetry={retry}
         onShow={() => void realms.show(view.key)}
         onCopy={onCopy}
       />
@@ -177,15 +186,27 @@ const Content = ({ desk, state, workspace, engine, route, edits, flows, actionsF
         realm={view}
         isCovered={isCovered}
         onProject={next => workspace.adopt(view.key, next)}
-        onOpenQuest={id => {
-          workspace.openQuest(view.key, id)
-          window.location.hash = hrefOf(ROUTES.quests)
-        }}
+        onOpenQuest={id => onShowQuest(view.key, id)}
         onSay={(text, tone = 'success') => workspace.say({ tone, text })}
       />
     )
   }
-  if (route === ROUTES.designs) return <DesignsPage engine={engine} realm={view.key} name={view.name} onQuests={() => (window.location.hash = hrefOf(ROUTES.quests))} />
+  if (route === ROUTES.designs) {
+    return (
+      <DesignsPage
+        engine={engine}
+        realm={view.key}
+        name={view.name}
+        // The quest just filed, by the title it was filed under.
+        onQuest={title => {
+          const filed = questTitled(view, title)
+          if (filed === null) window.location.hash = hrefOf(ROUTES.quests)
+          else onShowQuest(view.key, filed.id)
+        }}
+        onSay={workspace.say}
+      />
+    )
+  }
   if (route === ROUTES.chronicle) {
     return (
       <ChroniclePage
@@ -196,7 +217,7 @@ const Content = ({ desk, state, workspace, engine, route, edits, flows, actionsF
         scope={state.settings.chronicleScope}
         onScope={chronicleScope => void workspace.changeSettings({ chronicleScope })}
         onFollowUp={title => onSheet({ kind: 'new', parentId: null, title })}
-        onOpenRealm={openRealm}
+        onOpenRealm={onOpenRealm}
       />
     )
   }
@@ -214,31 +235,26 @@ const Content = ({ desk, state, workspace, engine, route, edits, flows, actionsF
         edits={edits}
         onSheet={onSheet}
         onSettings={patch => void workspace.changeSettings(patch)}
-        onOpenQuest={(realm, id) => {
-          const show = () => {
-            workspace.openQuest(realm, id)
-            window.location.hash = hrefOf(ROUTES.quests)
-          }
-          if (realm === view.key) show()
-          else void workspace.pick(realm).then(show)
-        }}
+        onOpenQuest={onShowQuest}
         onOpenNote={id => {
           askNotes({ kind: 'open', id })
           window.location.hash = hrefOf(ROUTES.notes)
         }}
-        onOpenRealm={realm => void workspace.pick(realm)}
+        onOpenRealm={onOpenRealm}
+        onPickRealm={realm => void workspace.pick(realm)}
         isSheetOpen={isCovered}
       />
     )
   }
-  if (route === ROUTES.branches) return <BranchesPage view={view} actions={actions} engine={engine} flow={flow} onOpen={id => { branchSelection.current = id; workspace.openQuest(view.key, id); window.location.hash = hrefOf(ROUTES.quests) }} />
+  if (route === ROUTES.branches) return <BranchesPage view={view} actions={actions} engine={engine} flow={flow} onOpen={id => onShowQuest(view.key, id)} />
   if (route === ROUTES.quests) {
     return (
       <QuestsPage
         engine={engine}
         view={view}
         picked={state.openQuests[view.key]}
-        initialDetailOpen={branchSelection.current !== null && branchSelection.current === state.openQuests[view.key]}
+        asked={asked?.realm === view.key ? asked.id : null}
+        onAskedShown={onAskedShown}
         folded={state.settings.folds[view.key] ?? []}
         savedQuest={state.savedQuest}
         isRefreshing={game.status === 'loading'}
@@ -292,13 +308,11 @@ const Content = ({ desk, state, workspace, engine, route, edits, flows, actionsF
       stores={desk.stores}
       benches={desk.benches}
       drafts={desk.drafts}
+      rooms={desk.rooms}
       mission={mission}
       arriving={desk.arriving}
       onArrived={desk.onArrived}
-      onQuest={id => {
-        workspace.openQuest(view.key, id)
-        window.location.hash = hrefOf(ROUTES.quests)
-      }}
+      onQuest={id => onShowQuest(view.key, id)}
       onSettings={patch => void workspace.changeSettings(patch)}
       onSheet={onSheet}
       onNotes={id => {
@@ -332,6 +346,7 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
   useEffect(() => stores.watch(), [stores])
   const benches = useMemo(makeBenches, [])
   const drafts = useMemo(() => new Map<string, string>(), [])
+  const rooms = useMemo(makeRooms, [])
   const [arriving, setArriving] = useState<Arriving | null>(null)
   const terminals = useTerminals(
     engine,
@@ -349,11 +364,16 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
   const [adding, setAdding] = useState<{ pick: FolderPick; isDetected: boolean } | null>(null)
   const [connecting, setConnecting] = useState<Pick<RealmLine, 'key' | 'name'> | null>(null)
   const [isPaletteOpen, setPaletteOpen] = useState(false)
-  const [isSideOpen, setSideOpen] = useState(false)
+  const [isSideAsked, setSideOpen] = useState(false)
   const [sheet, setSheet] = useState<Sheet | null>(null)
+  const [asked, setAsked] = useState<QuestAsked | null>(null)
   const route = useRoute()
   const width = useWindowWidth()
   const useNarrowTabs = width < DETAIL_IS_PAGE_BELOW
+  // The realms cover the page only in a narrow window; in a wide one they
+  // always show, and there's nothing to open.
+  const isSideOpen = isSideAsked && useNarrowTabs
+  const toggleSide = () => setSideOpen(!isSideOpen && useNarrowTabs)
   const isTopCompact = width < TOP_BAR_COMPACT_BELOW
   const go = (to: Route) => {
     window.location.hash = hrefOf(to)
@@ -372,7 +392,22 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
   // The tabs of a realm that doesn't read all show the same failure. From the
   // rest of the app they're still the way back to it.
   const isBroken = state.project.status === 'ready' && state.project.data.kind === 'unreadable'
-  const isTab = TABS.some(tab => tab.route === tabOf(route))
+  const isHelperPage = HELPER_PAGES.some(page => page.route === route)
+  const isTab = !isHelperPage && !isRealmless(route)
+  // A sheet is about a quest of the realm it opened in: it never stays over
+  // another realm, or keeps the keys once its own can't be read.
+  useLayoutEffect(() => setSheet(null), [state.selected, isBroken])
+  // The focus as this draw begins. A page that goes takes the focus with it
+  // when a key, not a press outside it, left it; the next page's heading has it.
+  const wasFocused = document.activeElement !== null && document.activeElement !== document.body
+  const lastRoute = useRef(route)
+  useEffect(() => {
+    if (lastRoute.current === route) return
+    lastRoute.current = route
+    setSideOpen(false)
+    if (route !== ROUTES.quests) setAsked(null)
+    if (wasFocused && (document.activeElement === null || document.activeElement === document.body)) landOnNextPage()
+  }, [route])
 
   const actionsFor = (view: ReadableView): QuestActions => ({
     onStart: (quest, platform) => void flows.start(view.key, quest, platform),
@@ -391,8 +426,23 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
     onStepBudget: () => void flows.stepBudget(view.key, view.budget),
   })
 
+  // A realm picked anywhere, the one already open too, shows its Home.
+  const openRealm = (key: string) => {
+    setSideOpen(false)
+    void workspace.pick(key)
+    go(ROUTES.home)
+  }
+  // A quest opened from another page: Quests shows it and its details, whatever
+  // the board was narrowed to and however narrow the window.
+  const showQuest = (realm: string, id: string) => {
+    if (workspace.getState().selected !== realm) void workspace.pick(realm)
+    workspace.openQuest(realm, id)
+    setAsked({ realm, id })
+    go(ROUTES.quests)
+  }
+
   const openFolder = async () => {
-    const pick = await realms.openFolder()
+    const pick = await realms.openFolder(openRealm)
     if (pick !== null) setAdding({ pick, isDetected: false })
   }
 
@@ -414,7 +464,7 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
     const tab = TABS[Number(event.key) - 1]
     if (event.metaKey && event.ctrlKey && event.key === 's') {
       event.preventDefault()
-      setSideOpen(!isSideOpen)
+      toggleSide()
     } else if (tab !== undefined && /^[1-9]$/.test(event.key)) {
       event.preventDefault()
       go(tab.route)
@@ -444,7 +494,7 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
 
   const latestMenu = useRef<(item: MenuItem) => void>(() => {})
   latestMenu.current = item => {
-    if (item.kind === 'toggleRealms') setSideOpen(!isSideOpen)
+    if (item.kind === 'toggleRealms') toggleSide()
     else if (item.kind === 'installCommand') void realms.install()
     else if (item.kind === 'showRecord') {
       if (state.selected !== null) void realms.show(state.selected)
@@ -502,17 +552,13 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
 
   // What brought the app forward, whether it's listening yet or not.
   useEffect(() => {
-    const arrived = (opened: Opened) => void realms.arrived(opened, pick => setAdding({ pick, isDetected: true }), () => go(ROUTES.home))
+    const arrived = (opened: Opened) => void realms.arrived(opened, pick => setAdding({ pick, isDetected: true }), openRealm)
     const stop = engine.onOpened(arrived)
     void realms.takeWaiting(arrived)
 
     return stop
   }, [engine, realms])
 
-  const pickRealm = (key: string) => {
-    setSideOpen(false)
-    void workspace.pick(key)
-  }
   const newNote = () => {
     askNotes({ kind: 'new' })
     go(ROUTES.notes)
@@ -524,7 +570,9 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
       go(ROUTES.notes)
     }
     // A Jot toast can outlive a realm switch; its note still belongs there.
-    if (workspace.getState().selected !== readable.key) void workspace.pick(readable.key).then(show)
+    // Notes opens once that realm is read, unless you've gone elsewhere by then.
+    const from = window.location.hash
+    if (workspace.getState().selected !== readable.key) void workspace.pick(readable.key).then(() => { if (workspace.getState().selected === readable.key && window.location.hash === from) show() })
     else show()
   }
   // With Notes on screen, or about to be, the page makes the note so its list
@@ -541,13 +589,8 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
   const paletteInput: Omit<PaletteInput, 'notes'> = {
     view: readable,
     realms: state.projects.status === 'ready' ? state.projects.data : [],
-    selected: state.selected,
     onStart: quest => readable !== null && void flows.start(readable.key, quest),
-    onOpenQuest: id => {
-      if (readable === null) return
-      workspace.openQuest(readable.key, id)
-      go(ROUTES.quests)
-    },
+    onOpenQuest: id => readable !== null && showQuest(readable.key, id),
     onFinish: () => readable?.active != null && setSheet({ kind: 'finish', quest: readable.active }),
     onBack: () => readable?.active != null && void flows.back(readable.key, readable.active),
     onOpenClaude: () => readable?.active != null && void flows.openClaude(readable.key, readable.active),
@@ -556,7 +599,7 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
     onOpenNote: openNote,
     onJot: jot,
     onGo: go,
-    onPickRealm: pickRealm,
+    onPickRealm: openRealm,
     onOpenFolder: () => void openFolder(),
   }
 
@@ -565,15 +608,15 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
   return (
     <div class={classes.join(' ')} style={{ '--title-bar': engine.onMac ? `${TITLE_BAR_PX}px` : 'var(--space-3)' }} data-testid="root">
       <Sky />
-      <Sidebar engine={engine} projects={state.projects} selected={state.selected} detected={state.detected} route={route} onPick={pickRealm} onOpenFolder={() => void openFolder()} />
+      <Sidebar engine={engine} projects={state.projects} selected={state.selected} detected={state.detected} route={route} onPick={openRealm} onOpenFolder={() => void openFolder()} onGo={() => setSideOpen(false)} onRetry={isRealmless(route) ? () => void workspace.retry() : null} />
       <div class="main">
         <header class="top">
-          <button type="button" class="icon-btn big panel side-toggle" aria-label={t.narrow.showRealms} aria-expanded={isSideOpen} onClick={() => setSideOpen(!isSideOpen)}>
+          <button type="button" class="icon-btn big panel side-toggle" aria-label={t.narrow.showRealms} aria-expanded={isSideOpen} onClick={toggleSide}>
             ☰
           </button>
           {useNarrowTabs && (
-            <select class="chip-select tab-menu" aria-label={t.narrow.section} value={tabOf(route)} disabled={isBroken && isTab} onChange={event => go((event.target as HTMLSelectElement).value as Route)}>
-              {[...TABS, ...MORE_PAGES].map(tab => (
+            <select class="chip-select tab-menu" aria-label={t.narrow.section} value={isHelperPage ? route : tabOf(route)} disabled={isBroken && isTab} onChange={event => go((event.target as HTMLSelectElement).value as Route)}>
+              {[...TABS, ...MORE_PAGES, ...HELPER_PAGES.filter(page => page.route === route)].map(tab => (
                 <option key={tab.route} value={tab.route}>
                   {tab.label}
                 </option>
@@ -601,7 +644,7 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
           )}
           {/* Last, so Tab reaches the tabs, the sky and + before the HUD's row
               under them. */}
-          <Hud game={state.game} quest={questAheadOf(readable)} onRetry={() => void workspace.refresh()} onOpenRealm={pickRealm}>
+          <Hud game={state.game} quest={questAheadOf(readable)} onRetry={() => void workspace.retry()} onOpenRealm={openRealm}>
             {readable !== null && <GithubChip login={state.settings.realmAccounts[readable.key] ?? null} onOpen={() => setConnecting(readable)} />}
           </Hud>
         </header>
@@ -611,7 +654,7 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
           </p>
         )}
         <CalmContext.Provider value={state.settings.isCalm}>
-          <Content desk={{ terminals, stores, benches, drafts, arriving, onArrived: () => setArriving(null) }} state={state} workspace={workspace} engine={engine} route={route} edits={edits} flows={flows} actionsFor={actionsFor} sheet={sheet} isPaletteOpen={isPaletteOpen} onSheet={setSheet} onCopy={text => void flows.copy(text)} onPet={() => setPetted(true)} realms={realms} onOpenFolder={() => void openFolder()} onConnect={setConnecting} />
+          <Content desk={{ terminals, stores, benches, drafts, rooms, arriving, onArrived: () => setArriving(null) }} state={state} workspace={workspace} engine={engine} route={route} edits={edits} flows={flows} actionsFor={actionsFor} isCovered={sheet !== null || isPaletteOpen} asked={asked} onAskedShown={() => setAsked(null)} onShowQuest={showQuest} onOpenRealm={openRealm} onSheet={setSheet} onCopy={text => void flows.copy(text)} onPet={() => setPetted(true)} realms={realms} onOpenFolder={() => void openFolder()} onConnect={setConnecting} />
         </CalmContext.Provider>
       </div>
       {/* After the panels, so a button scrolled up behind it can't take its drag
@@ -619,7 +662,7 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
       <div class="title-bar" aria-hidden="true" data-testid="title-bar" />
       {sheet !== null && readable !== null && <SheetView sheet={sheet} view={readable} engine={engine} edits={edits} flows={flows} stores={stores} onClose={() => setSheet(null)} />}
       {isPaletteOpen && <PaletteDialog key={state.selected} engine={engine} input={paletteInput} onClose={() => setPaletteOpen(false)} />}
-      {adding !== null && <AddRealmDialog engine={engine} pick={adding.pick} isDetected={adding.isDetected} flows={realms} onAccount={(key, login) => void workspace.setRealmAccount(key, login)} onCopy={text => void flows.copy(text)} onClose={() => setAdding(null)} />}
+      {adding !== null && <AddRealmDialog engine={engine} pick={adding.pick} isDetected={adding.isDetected} flows={realms} onAccount={(key, login) => void workspace.setRealmAccount(key, login)} onAdded={openRealm} onCopy={text => void flows.copy(text)} onClose={() => setAdding(null)} />}
       {connecting !== null && <ConnectDialog engine={engine} realm={connecting.name} connected={state.settings.realmAccounts[connecting.key] ?? null} onSave={login => connect(connecting.key, connecting.name, login)} onCopy={text => void flows.copy(text)} onClose={() => setConnecting(null)} />}
       {state.won !== null && <VictoryPanel won={state.won} isCalm={state.settings.isCalm} onClose={closeWon} />}
       <Toasts toasts={state.toasts} onDismiss={workspace.dismiss} />

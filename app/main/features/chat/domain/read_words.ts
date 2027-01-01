@@ -14,6 +14,7 @@ export type Asked =
   | { kind: 'remember'; what: string }
   | { kind: 'forget'; what: string }
   | { kind: 'memories' }
+  | { kind: 'note'; text: string }
 export type Read = { to: HelperName | null; asked: Asked | null; words: string }
 type Priority = Extract<Asked, { kind: 'priority' }>['to']
 
@@ -55,7 +56,11 @@ const PAUSE_SOME = new RegExp(`^pause all ${P}(?:[- ]priority)? quests$`)
 const oneLine = (text: string): string => text.trim().replace(/\s+/g, ' ')
 const unquoted = (text: string): string => (/^".+"$/.test(text) ? text.slice(1, -1) : text)
 
+// A note is kept as it was typed, line breaks and all.
+const NOTE = /^(?:note|(?:make|take|write|add) (?:a|me a) note|(?:write|note|jot) (?:this|it) down)(?:: *| that )(.+)$/is
 const askedOf = (typed: string): Asked | null => {
+  const note = NOTE.exec(typed.trim())?.[1]?.trim()
+  if (note !== undefined && !/^note that /i.test(typed.trim())) return { kind: 'note', text: note }
   const text = typed.trim().replaceAll('’', "'").replace(/[.!?]$/, '').trim().replace(/^please\s+/i, '')
   const plain = oneLine(text).toLowerCase()
   const same = SAME.get(plain)

@@ -41,11 +41,13 @@ import { ollama } from './features/teach/data/ollama'
 import { chatApi } from './features/chat/api/chat_api'
 import { rewriteApi } from './features/chat/api/rewrite_api'
 import { chatStore } from './features/chat/data/chat_store'
+import { chatgptTalk, codexOn } from './features/chat/data/chatgpt_talk'
 import { claudeTalk } from './features/chat/data/claude_talk'
+import { mindChecks } from './features/chat/data/mind_checks'
 import { PERSONAS } from './features/chat/domain/chat_helpers'
 import { CHAT_TEXT } from './features/chat/domain/chat_text'
 import { localModels } from './features/models/data/local_models'
-import { localTalk } from './features/models/data/local_talk'
+import { localTalk, localWake } from './features/models/data/local_talk'
 import { localArgs, localRuns } from './features/tasks/data/local_runs'
 import { writeWhole } from './features/files/data/disk'
 import { filesApi } from './features/files/api/files_api'
@@ -257,21 +259,27 @@ const helpers = helpersApi({
     if (BrowserWindow.getFocusedWindow() === null) for (const job of asking) notify(MESSAGES.helperAsks(PERSONAS[job.helper].name), job.realm)
   },
 })
-// The realm's chat: models on this computer through Ollama, or Claude Code when it was picked.
+const codex = codexOn({ platform: process.platform, arch: process.arch, find: findProgram, exists: host.exists, node: process.execPath })
+const readMinds = mindChecks({ stream: streamProcess, log, home, codex, models: localModels(OLLAMA_PORT, log), hasOllama: async () => (await findProgram('ollama')) !== null })
+// The minds that aren't on this computer, each through the program the person is signed in to.
+const cloud = {
+  claude: claudeTalk({ stream: streamProcess, log, home }),
+  chatgpt: chatgptTalk({ stream: streamProcess, log, home, program: codex }),
+}
+// The realm's chat: models on this computer through Ollama, or Claude or ChatGPT when one was picked.
 const chat = chatApi({
   ...quests,
   store: chatStore({ ...projects, write: writeWhole }, CHAT_TEXT),
   newChatId: () => `c-${randomBytes(6).toString('hex')}`,
   models: localModels(OLLAMA_PORT, log),
   talk: localTalk(OLLAMA_PORT),
-  claude: claudeTalk({ stream: streamProcess, log, home }),
+  wake: localWake(OLLAMA_PORT),
+  cloud,
   helpers,
   files,
-  notes: async realm => {
-    const read = await notes.readNotes(realm)
-
-    return read.ok ? { ok: true, data: read.data.notes } : read
-  },
+  notes,
+  calendar,
+  zone: () => Intl.DateTimeFormat().resolvedOptions().timeZone,
   tellQuest: (realm, questId, words) => terminals.tellQuest(realm, questId, words),
   changed: realm => everyWindow(CHANNELS.chat, realm),
   answering: (realm, answering) => everyWindow(CHANNELS.answering, { realm, answering }),
@@ -285,7 +293,7 @@ const rewriting = rewriteApi({
   },
   models: localModels(OLLAMA_PORT, log),
   talk: localTalk(OLLAMA_PORT),
-  claude: claudeTalk({ stream: streamProcess, log, home }),
+  cloud,
 })
 // BrewQuest reads a note with Claude Code; each change to what it's reading goes to every window.
 const brewquest = brewquestApi({
@@ -540,6 +548,8 @@ const serveEngine = () => {
   handle(CHANNELS.stopHelper, (_, helper: unknown) => helpers.stopHelper(helper))
   handle(CHANNELS.readChat, (_, key: unknown) => chat.readChat(key))
   handle(CHANNELS.pickBrain, (_, key: unknown, brain: unknown) => chat.pickBrain(key, brain))
+  handle(CHANNELS.readMinds, () => reply(log, MESSAGES.readMinds, readMinds))
+  handle(CHANNELS.warmChat, (_, key: unknown) => chat.warm(key))
   handle(CHANNELS.sayInChat, (_, key: unknown, text: unknown, to: unknown, more: unknown) => chat.say(key, text, to, more))
   handle(CHANNELS.takeBack, (_, key: unknown, waiting: unknown) => chat.takeBack(key, waiting))
   handle(CHANNELS.stopAnswer, (_, key: unknown) => chat.stopAnswer(key))

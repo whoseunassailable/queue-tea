@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 
-import { brainKey } from '../../../../../shared/chat'
-import type { Brain, ChatHelper, Looking, StartOn } from '../../../../../shared/chat'
+import type { ChatHelper, Looking, StartOn } from '../../../../../shared/chat'
 import { MarkdownText } from '../../../../core/widgets/markdown_text'
 import { MenuButton } from '../../../../core/widgets/menu_button'
 import { Failed, Loading, Spinner } from '../../../../core/widgets/states'
@@ -11,6 +10,7 @@ import { HelperFace } from '../../../realm/presentation/widgets/helper_face'
 import { CHAT_NAMES } from '../../domain/chat_people'
 import { jobsHere, namedFirst, whoHears } from '../../domain/who_hears'
 import type { Chat } from '../state_management/use_chat'
+import { BrainPicker } from './brain_picker'
 import { ChatBox } from './chat_box'
 import { ChatLine } from './chat_line'
 import { ChatWork } from './chat_work'
@@ -32,16 +32,19 @@ type Props = {
   onOpenQuest: (id: string) => void
   // folder is where the file lies, when that isn't the realm's own.
   onOpenFile: (path: string, folder: string | null) => void
+  onOpenNote: (id: string) => void
+  onCopy: (text: string) => void
+  // The title of the quest in hand, when there is one.
+  inHand: string | null
   onWeb: (url: string) => void
   onProblem: (message: string) => void
 }
 
 const NEAR_END_PX = 80
 const sizeOf = (box: HTMLElement): string => `${box.offsetWidth} ${box.offsetHeight}`
-const brainName = (brain: Brain | null): string => (brain === null ? t.chat.noBrain : brain.kind === 'claude' ? t.chat.claude : brain.model)
 
 // The realm's chat: what was said, what waits for a yes, and the box.
-export const ChatPane = ({ chat, jobs, realm, looking, onNewQuest, calling, onCalled, draft, onDraft, onOpenQuest, onOpenFile, onWeb, onProblem }: Props) => {
+export const ChatPane = ({ chat, jobs, realm, looking, onNewQuest, calling, onCalled, draft, onDraft, onOpenQuest, onOpenFile, onOpenNote, onCopy, inHand, onWeb, onProblem }: Props) => {
   const { load, answering } = chat
   const scroller = useRef<HTMLDivElement>(null)
   const inside = useRef<HTMLDivElement>(null)
@@ -59,6 +62,9 @@ export const ChatPane = ({ chat, jobs, realm, looking, onNewQuest, calling, onCa
   const picked = useRef(new Map<string, StartOn>())
   // The turn after which the words went back to BrewQuest.
   const [off, setOff] = useState<string | null>(null)
+  const [isPicking, setPicking] = useState(false)
+  const [filling, setFilling] = useState<{ words: string; hint: string | null; key: number } | null>(null)
+  const fill = (words: string, hint: string | null = null) => setFilling({ words, hint, key: Date.now() })
 
   useEffect(() => {
     if (view === null) return
@@ -125,12 +131,30 @@ export const ChatPane = ({ chat, jobs, realm, looking, onNewQuest, calling, onCa
   }
   const [below, setBelow] = useState(false)
   const loud = work.find(job => job.asks.length > 0) ?? work[0]
+  // What the empty box is for: who hears it, and how.
+  const hintOf = (text: string): string => {
+    const helper = namedFirst(text) ?? next
+    if (helper === 'brewquest') return view !== null && view.brain === null ? t.chat.placeholderPlain : t.chat.placeholder
+    const asks = work.find(one => one.helper === helper)?.asks ?? []
+    const [ask, ...more] = asks
+    const name = CHAT_NAMES[helper]
+    if (ask === undefined) return t.chat.hints.write(name)
+
+    return ask.kind !== 'permission' && more.length === 0 && ask.questions.length === 1 ? t.chat.hints.answer(name) : t.chat.hints.later(name)
+  }
   const say = (text: string): Promise<string | null> => {
     isAtEnd.current = true
+    setFilling(null)
     const card = messages.findLast(message => message.card?.state === 'waiting')?.card
     const on = card === undefined ? undefined : picked.current.get(card.id)
 
     return chat.say(text, isOff ? 'brewquest' : next === 'brewquest' ? null : next, { looking, card: card?.id ?? null, ...(on === undefined ? {} : { on }) })
+  }
+  // A model wrote these words, so they are sent as an answer and never as a yes.
+  const choose = (words: string): Promise<string | null> => {
+    isAtEnd.current = true
+
+    return chat.say(words, null, { looking, card: null, isChoice: true })
   }
   // Work that ended early is taken up where it stopped, or given again if it
   // never got a session. Only from a helper's last words.
@@ -148,27 +172,20 @@ export const ChatPane = ({ chat, jobs, realm, looking, onNewQuest, calling, onCa
   const asked = messages.findLast(message => message.from === 'you')?.text
   const again = messages.at(-1)?.isFailed === true && answering === null && asked !== undefined ? () => void said(chat.say(asked, null)) : null
 
+  // What to begin with: only what works with who is there to answer.
+  const asks = (words: string, label = words) => ({ label, onPress: () => void said(chat.say(words, null)) })
+  const { tries: words } = t.chat
+  const add = onNewQuest === null ? [] : [{ label: t.chat.addQuest, onPress: onNewQuest }]
+  const tries = view?.brain == null
+    ? [{ label: words.pick, onPress: () => setPicking(true) }, ...add, ...(onNewQuest === null ? [asks(words.canStart)] : []), asks(words.canYou)]
+    : onNewQuest !== null
+      ? [{ label: words.firstGoal, onPress: () => fill(words.iWant) }, ...add, asks(words.look), asks(words.canYou)]
+      : [inHand === null ? { label: words.plan, onPress: () => fill(words.iWant) } : asks(words.whereIs(inHand), words.goOnWith(inHand)), asks(words.next), asks(words.catchUp), { label: words.idea, onPress: () => fill(words.note) }]
+
   return (
     <section class="chat panel" aria-label={t.chat.title}>
       <header class="chat-head">
         <h2>{t.chat.title}</h2>
-        {view !== null && (
-          <label class="chat-brain">
-            <span>{t.chat.brainLabel}</span>
-            <select
-              class="chip-select"
-              value={brainKey(view.brain)}
-              title={view.brain?.kind === 'claude' ? t.chat.claudeNote : view.brain === null ? t.chat.noBrainNote : t.chat.localTalkNote}
-              onChange={event => void said(chat.pickBrain([...view.brains, view.brain].find(one => brainKey(one) === event.currentTarget.value) ?? null))}
-            >
-              <option value="none">{t.chat.noBrain}</option>
-              {/* A picked model that Ollama doesn't list now stays shown, so the box never lies about who answers. */}
-              {[...view.brains, ...(view.brain !== null && !view.brains.some(one => brainKey(one) === brainKey(view.brain)) ? [view.brain] : [])].map(one => (
-                <option key={brainKey(one)} value={brainKey(one)}>{brainName(one)}</option>
-              ))}
-            </select>
-          </label>
-        )}
         {messages.length > 0 && <MenuButton label="⋯" ariaLabel={t.chat.more} choices={[{ key: 'clear', label: t.chat.clear, isDisabled: answering !== null, onPick: () => void said(chat.clear()) }]} />}
       </header>
       <div
@@ -196,19 +213,18 @@ export const ChatPane = ({ chat, jobs, realm, looking, onNewQuest, calling, onCa
           {load.status === 'failed' && <Failed message={load.message} onRetry={chat.retry} />}
           {view !== null && messages.length === 0 && work.length === 0 && (
             <div class="chat-empty">
-              <HelperFace id="brewquest" mood="idle" size={96} />
+              <HelperFace id="brewquest" mood="idle" size={72} />
               <h3>{t.chat.emptyTitle(realm.name)}</h3>
-              <p>{t.chat.emptyLine}</p>
+              <p>{view.brain === null ? t.chat.emptyPlain : t.chat.emptyLine}</p>
               <p class="chat-tries">
-                {onNewQuest !== null && <button type="button" class="chip-btn" onClick={onNewQuest}>{t.chat.addQuest}</button>}
-                {(onNewQuest === null ? t.chat.tries : t.chat.triesEmpty).map(words => <button key={words} type="button" class="chip-btn" onClick={() => void said(chat.say(words, null))}>{words}</button>)}
+                {tries.map(({ label, onPress }) => <button key={label} type="button" class="chip-btn" onClick={onPress}>{label}</button>)}
               </p>
             </div>
           )}
           {messages.length > 0 && (
             <ul class="chat-lines" aria-live="polite" aria-relevant="additions">
               {messages.map((message, i) => (
-                <ChatLine key={message.id} message={message} isFollowing={message.from !== 'you' && messages[i - 1]?.from === message.from} brains={view?.brains ?? []} onDo={chat.doCard} onDrop={chat.dropCard} onPick={(card, on) => picked.current.set(card, on)} onGoOn={goOnOf(i)} onUnfold={() => { isAtEnd.current = false }} onAgain={i === messages.length - 1 ? again : null} onOpenQuest={onOpenQuest} onOpenFile={onOpenFile} onWeb={onWeb} />
+                <ChatLine key={message.id} message={message} isFollowing={message.from !== 'you' && messages[i - 1]?.from === message.from} onOpenNote={onOpenNote} onChange={() => fill('', t.chat.different)} onChoose={i === messages.length - 1 ? choose : null} chosen={messages[i + 1]?.from === 'you' ? (messages[i + 1]?.text ?? null) : null} brains={view?.brains ?? []} onDo={chat.doCard} onDrop={chat.dropCard} onPick={(card, on) => picked.current.set(card, on)} onGoOn={goOnOf(i)} onUnfold={() => { isAtEnd.current = false }} onAgain={i === messages.length - 1 ? again : null} onOpenQuest={onOpenQuest} onOpenFile={onOpenFile} onWeb={onWeb} />
               ))}
             </ul>
           )}
@@ -240,7 +256,7 @@ export const ChatPane = ({ chat, jobs, realm, looking, onNewQuest, calling, onCa
       {below && loud !== undefined && (
         <p class="chat-below"><button type="button" class="chip-btn" onClick={() => { if (scroller.current !== null) scroller.current.scrollTop = scroller.current.scrollHeight }}>{t.chat.below(CHAT_NAMES[loud.helper], loud.asks.length > 0)}</button></p>
       )}
-      <ChatBox calling={calling === null ? null : { name: CHAT_NAMES[calling.helper], key: calling.key }} onCalled={onCalled} draft={draft} onDraft={onDraft} isAnswering={answering !== null} hearerOf={hearerOf} placeholder={view !== null && view.brain === null ? t.chat.placeholderPlain : t.chat.placeholder} onSay={say} onStop={() => void said(chat.stop())} onProblem={onProblem} />
+      <ChatBox calling={calling === null ? null : { name: CHAT_NAMES[calling.helper], key: calling.key }} onCalled={onCalled} filling={filling} draft={draft} onDraft={onDraft} isAnswering={answering !== null} hearerOf={hearerOf} placeholder={hintOf} onBegin={chat.warm} picker={view !== null && <BrainPicker brains={view.brains} brain={view.brain} isOpen={isPicking} onOpen={setPicking} onCheck={chat.checkMinds} onPick={brain => void said(chat.pickBrain(brain))} onCopy={onCopy} onWeb={onWeb} />} onSay={say} onStop={() => void said(chat.stop())} onProblem={onProblem} />
     </section>
   )
 }

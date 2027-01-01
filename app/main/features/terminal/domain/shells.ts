@@ -31,9 +31,13 @@ export const shellsOn = async (platform: NodeJS.Platform, own: string | undefine
   return mine !== undefined ? [mine, ...shells.filter(shell => shell !== mine)] : [{ id: name, name, file: own, args: LOGIN }, ...shells]
 }
 
+// What such a shell writes once the program in the line is over: an order no
+// terminal knows, so nothing of it is drawn.
+export const LEFT = '\x1b]7717;queue-tea;left\x07'
+
 // A shell that runs one line first and then stays, so an error can be read.
 export const lineArgs = (platform: NodeJS.Platform, shell: Shell, line: string): string[] =>
-  platform === 'win32' ? ['-NoLogo', '-NoProfile', '-NoExit', '-EncodedCommand', Buffer.from(line, 'utf16le').toString('base64')] : [...LOGIN, '-i', '-c', `${line}; exec '${shell.file.replaceAll("'", "'\\''")}' -l`]
+  platform === 'win32' ? ['-NoLogo', '-NoProfile', '-NoExit', '-EncodedCommand', Buffer.from(`try { ${line} } finally { [Console]::Write([char]27 + ']7717;queue-tea;left' + [char]7) }`, 'utf16le').toString('base64')] : [...LOGIN, '-i', '-c', `${line}; printf '\\033]7717;queue-tea;left\\007'; exec '${shell.file.replaceAll("'", "'\\''")}' -l`]
 
 // What a shell inherits. Electron's own switches would make the programs
 // started in it behave as part of this app.

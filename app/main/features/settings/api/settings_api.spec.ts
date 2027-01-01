@@ -37,6 +37,12 @@ describe('settings', () => {
     expect(await readSettings(deps)).toMatchObject({ data: { sky: 'day', isCalm: true } })
   })
 
+  it('keeps both of two changes that come at once', async () => {
+    await Promise.all([saveSettings(deps, { lastProject: 'a-000001' }), saveSettings(deps, { workspaces: { 'a-000001': { mode: 'developer', isDockOpen: true } } })])
+
+    expect(await readSettings(deps)).toMatchObject({ data: { lastProject: 'a-000001', workspaces: { 'a-000001': { mode: 'developer', isDockOpen: true } } } })
+  })
+
   it('refuses a value it cannot use and saves nothing', async () => {
     const saved = await saveSettings(deps, { sky: 'purple' })
 

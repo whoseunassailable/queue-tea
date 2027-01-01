@@ -183,8 +183,26 @@ describe('the Designs page', () => {
     const problem = { file: 'docs/designs/5.4.3/pair.design.json', detail: 'It has a mistake near line 5.', backupAt: null }
     await open({ readDesigns: designsOf([row('5.4.3')]), readDesignVersion: versionOf(), readDesign: async (_k: string, _f: string, id: string) => (id === 'welcome' ? ready('Welcome') : ok<DesignRead>({ kind: 'broken', problem })) })
 
-    expect(await screen.findByText(t.designs.brokenLine(problem.file, problem.detail))).toBeTruthy()
+    expect(await screen.findByText(t.designs.brokenLine(problem.detail))).toBeTruthy()
+    expect(document.querySelector('.dz-path')?.textContent).toBe(problem.file)
     expect(screen.getByRole('heading', { name: t.designs.brokenTitle('pair') })).toBeTruthy()
+  })
+
+  it('offers no approval and no next version while none of its designs opens', async () => {
+    const problem = { file: 'docs/designs/5.4.3/welcome.design.json', detail: 'It has a mistake near line 5.', backupAt: null }
+    await open({ readDesigns: designsOf([row('5.4.3')]), readDesignVersion: versionOf({ designs: ['welcome'] }), readDesign: async () => ok<DesignRead>({ kind: 'broken', problem }) })
+
+    expect(await screen.findByText(t.designs.noneOpens)).toBeTruthy()
+    for (const name of [t.designs.approve, t.designs.nextVersion]) expect(screen.queryByRole('button', { name })).toBeNull()
+    expect(screen.queryByText(t.designs.notApprovedLine)).toBeNull()
+  })
+
+  it('still lets an approval be taken back when none of its designs opens', async () => {
+    const problem = { file: 'docs/designs/5.4.3/welcome.design.json', detail: 'It has a mistake near line 5.', backupAt: null }
+    await open({ readDesigns: designsOf([row('5.4.3', { approved: { by: 'Rohan', at: '2026-11-05T12:00:00Z' } })]), readDesignVersion: versionOf({ designs: ['welcome'] }), readDesign: async () => ok<DesignRead>({ kind: 'broken', problem }) })
+
+    await screen.findByText(t.designs.noneOpens)
+    expect(screen.getByRole('button', { name: t.designs.withdrawApproval })).toBeTruthy()
   })
 
   it('says a version with no designs has none yet', async () => {

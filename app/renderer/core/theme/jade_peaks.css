@@ -79,6 +79,8 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 
 .rm .main{position:relative;z-index:1;flex:999 1 560px;min-width:0;display:flex;flex-direction:column;box-sizing:border-box;padding:12px 16px 20px 20px;gap:18px}
 .rm .top{display:flex;flex-wrap:wrap;align-items:center;gap:14px 16px}
+/* At the window's edge a ring outside a button is cut off. */
+.rm .top :focus-visible{outline-offset:-2px}
 .rm .tabs{margin-right:auto;display:inline-flex;gap:2px;padding:4px 6px;border-radius:999px}
 .rm .tab{height:32px;display:inline-flex;align-items:center;padding:0 14px;border-radius:999px;font-size:13px;font-weight:600;letter-spacing:.06em;color:var(--ink2);text-decoration:none}
 .rm a.tab{color:var(--ink2)}
@@ -123,6 +125,7 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .tag.high{background:var(--hi-b);color:var(--hi-t)}
 .rm .q-title{margin:0;font-size:22px;line-height:28px;font-weight:700;letter-spacing:.01em}
 .rm .q-line{margin:0;color:var(--ink2)}
+.rm .q-line b{color:var(--ink)}
 .rm .q-reward{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .rm .reward{height:22px;display:inline-flex;align-items:center;padding:0 10px;border-radius:999px;font-size:12px;font-weight:800;white-space:nowrap}
 .rm .reward.xp{background:var(--xp-b);color:var(--xp-t)}
@@ -149,6 +152,9 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .qc-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .rm .qc-title{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rm .qc-sub{font-size:12px;color:var(--ink2)}
+.rm .due-tag{font-size:12px;font-weight:700;color:var(--ink2);white-space:nowrap}
+.rm .due-tag.soon{color:var(--warning)}
+.rm .due-tag.overdue{color:var(--danger)}
 .rm .qc-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
 .rm .more{font-weight:800;color:var(--link);text-decoration:none}
 .rm .victory-row{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-weight:700}
@@ -250,6 +256,8 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .tag.boss svg{fill:#FFE7A6}
 .rm .bar.xp .fill{background:linear-gradient(90deg,#8FE3C2,#2E9C7E);box-shadow:0 0 8px rgba(46,156,126,.6)}
 .rm .realm.sel{background:linear-gradient(90deg,rgba(232,176,75,.3),rgba(232,176,75,.06))}
+.rm .realm.sel.away{background:none;box-shadow:inset 3px 0 0 var(--line-soft)}
+.rm .mark.resting::before{content:'';width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--ink3)}
 .rm .mark.idle::before{background:#2E9C7E;box-shadow:0 0 6px 1px rgba(46,156,126,.6)}
 .rm .lvl-badge{background:radial-gradient(circle at 40% 35%,#FFF4CF,#E0AF4E 70%);box-shadow:0 0 0 2px #A87C30,0 0 0 4px rgba(255,244,207,.6)}
 .rm .win-title{color:#8E2A1E}.rm.t-night .win-title{color:#F2C66B}
@@ -520,7 +528,8 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .tc-mid>.panel,.rm .tc-right>.panel{flex:1}
 .rm .tc-tabs,.rm .tc-left .seg{display:flex}
 .rm .tc-tabs button,.rm .tc-left .seg button{flex:1}
-.rm .tc-setup{display:flex;flex-direction:column;gap:12px;flex:1}
+.rm .tc-setup{display:flex;flex-direction:column;flex:1}
+.rm .tc-fields{display:flex;flex-direction:column;gap:12px;padding-bottom:12px}
 .rm .tc-setup .card-note,.rm .tc-left .card-note{margin:0}
 .rm .tc-field{margin:0;padding:0;border:0;min-width:0;display:flex;flex-direction:column;gap:6px}
 .rm .tc-label{width:100%;padding:0;margin-bottom:2px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 8px;font-size:13px;font-weight:800;color:var(--ink)}
@@ -654,7 +663,9 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
   .rm .main>.tc-page{flex:1 1 auto}
   .rm .tc-grid{flex:1 1 0;min-height:480px;grid-template-rows:minmax(0,1fr)}
   .rm .tc-mid,.rm .tc-right,.rm .tc-left{min-height:0}
-  .rm .tc-left,.rm .tc-list,.rm .tc-stage{overflow:auto}
+  .rm .tc-list,.rm .tc-stage,.rm .tc-fields,.rm .tc-history ul{overflow:auto}
+  .rm .tc-left{overflow:hidden}
+  .rm .tc-setup,.rm .tc-history{min-height:0}
+  .rm .tc-fields{flex:1 1 0;min-height:0;scrollbar-width:thin;margin-right:-10px;padding-right:10px}
   .rm .tc-detail{overflow:hidden}
-  .rm .tc-foot{position:sticky;bottom:-16px;margin-bottom:-16px;padding-bottom:16px;background:var(--pn-solid);box-shadow:0 -10px 12px -8px var(--pn-solid)}
 }

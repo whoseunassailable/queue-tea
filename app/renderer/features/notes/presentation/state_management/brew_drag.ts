@@ -7,7 +7,7 @@ type DragEvent = JSX.TargetedDragEvent<HTMLElement>
 
 export type BrewDrag = ReturnType<typeof useBrewDrag>
 
-// Only a drag begun by this realm's robot can start a review. A matching MIME
+// Only a drag begun by this realm's teapot can start a review. A matching MIME
 // type from another window, a file or selected text is not enough. A drag that
 // ends without reaching a note calls onMiss.
 export const useBrewDrag = (realm: string, onMiss: () => void) => {

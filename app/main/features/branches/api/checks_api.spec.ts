@@ -136,7 +136,7 @@ it('requires root dependencies when a workspace script relies on root tools with
   await writeFile(join(path, 'docs/package.json'), JSON.stringify(docs))
   await writeFile(join(path, 'package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages: { ...packages, docs } }))
   state.subfolder = 'docs'
-  expect((await run()).checks?.at(-1)).toMatchObject({ status: 'setupRequired', output: expect.stringContaining(`cd '${path}' && npm ci --offline`) })
+  expect((await run()).checks?.at(-1)).toMatchObject({ status: 'setupRequired', output: expect.stringContaining(process.platform === 'win32' ? `\nnpm ci --offline --prefix "${path}"\n` : `cd '${path}' && npm ci --offline`) })
   expect(streamProcess).not.toHaveBeenCalled()
 })
 it('uses the locked root installation for an npm workspace package', async () => {

@@ -47,14 +47,6 @@ type PageProps = { engine: EngineApi; realm: string; name: string; path: string;
 export const ChroniclePage = ({ engine, realm, name, path, scope, onScope, onFollowUp, onOpenRealm }: PageProps) => {
   const [week, setWeek] = useState<string | null>(null)
   const [picked, setPicked] = useState<string | null>(null)
-  const now = useEngineRead(engine, () => engine.readMana(realm, scope), [realm, scope])
-  const read = useEngineRead(engine, () => engine.readChronicle(scope === 'all' ? null : realm, week), [realm, scope, week])
-  const first = read.load.status === 'ready' ? (read.load.data.days[0]?.day ?? null) : null
-  const step = (by: number) => {
-    if (first === null) return
-    setWeek(shiftDays(first, by * WEEK_DAYS))
-    setPicked(null)
-  }
 
   return (
     <main class="page chron">
@@ -73,6 +65,29 @@ export const ChroniclePage = ({ engine, realm, name, path, scope, onScope, onFol
           </div>
         }
       />
+      {/* One per scope, so one's figures never stand under the other's name. */}
+      <Figures key={`${realm}/${scope}`} engine={engine} realm={realm} name={name} path={path} scope={scope} week={week} onWeek={setWeek} picked={picked} onPicked={setPicked} onScope={onScope} onFollowUp={onFollowUp} onOpenRealm={onOpenRealm} />
+    </main>
+  )
+}
+
+type FiguresProps = PageProps & { week: string | null; onWeek: (week: string) => void; picked: string | null; onPicked: (day: string | null) => void }
+
+const Figures = ({ engine, realm, name, path, scope, week, onWeek, picked, onPicked, onScope, onFollowUp, onOpenRealm }: FiguresProps) => {
+  const now = useEngineRead(engine, () => engine.readMana(realm, scope), [realm, scope])
+  const read = useEngineRead(engine, () => engine.readChronicle(scope === 'all' ? null : realm, week), [realm, scope, week])
+  const first = read.load.status === 'ready' ? (read.load.data.days[0]?.day ?? null) : null
+  const step = (by: number) => {
+    if (first === null) return
+    const next = shiftDays(first, by * WEEK_DAYS)
+    // The week asked for already, which couldn't be read: ask again.
+    if (next === week) read.refresh()
+    else onWeek(next)
+    onPicked(null)
+  }
+
+  return (
+    <>
       <ReadView read={now} line={t.loading.mana}>
         {view => <RightNow view={view} realm={scope === 'all' ? name : null} onRetry={now.retry} />}
       </ReadView>
@@ -84,12 +99,12 @@ export const ChroniclePage = ({ engine, realm, name, path, scope, onScope, onFol
             <Blank view={view} scope={scope} onScope={onScope} onOpenRealm={onOpenRealm} />
           ) : (
             <>
-              <WeekPanel view={view} picked={picked} showRealm={scope === 'all'} note={leftOut !== null && <LeftOut {...leftOut} />} onPick={setPicked} onStep={step} />
+              <WeekPanel view={view} picked={picked} showRealm={scope === 'all'} note={leftOut !== null && <LeftOut {...leftOut} />} onPick={onPicked} onStep={step} />
               <Victories view={view} path={path} showRealm={scope === 'all'} onLastWeek={() => step(-1)} onFollowUp={onFollowUp} />
             </>
           )
         }}
       </ReadView>
-    </main>
+    </>
   )
 }

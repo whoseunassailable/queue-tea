@@ -15,16 +15,17 @@ import * as mac from '../../../core/platform/mac'
 import { filesApi } from '../../files/api/files_api'
 import { writeWhole } from '../../files/data/disk'
 import { makeTask } from '../../tasks/api/fixtures'
-import type { ClaudeAsk } from '../data/claude_talk'
+import type { CloudAsk } from '../data/cloud_talk'
 import { chatStore } from '../data/chat_store'
 import { CHAT_TEXT } from '../domain/chat_text'
 import { chatApi } from './chat_api'
+import { chatSides, cloudOf } from './chat_fixtures'
 
 const KEY = 'demo-abc123'
 const SECRET = 'This file can hold passwords or keys'
 let home: string
 let folder: string
-let asks: ClaudeAsk[]
+let asks: CloudAsk[]
 let replies: string[]
 let sent: unknown[][]
 let chat: ReturnType<typeof chatApi>
@@ -61,12 +62,12 @@ beforeEach(async () => {
     ...deps,
     store: chatStore({ host, home, log, now: () => 1_000, write: writeWhole }, CHAT_TEXT),
     newChatId: () => `c${id++}`, models: async () => null, talk: async () => { throw new Error('not here') },
-    claude: async ask => {
+    ...chatSides(deps),
+    cloud: cloudOf(async ask => {
       asks.push(ask)
 
       return replies.shift() ?? 'Done.'
-    },
-    notes: async () => ({ ok: true, data: [] }),
+    }),
     tellQuest: async () => ({ ok: true, data: null }),
     helpers: {
       readHelpers: async () => ({ ok: true, data: [] }),

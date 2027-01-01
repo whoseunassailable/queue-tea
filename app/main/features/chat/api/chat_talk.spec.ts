@@ -22,6 +22,7 @@ import { makeTask } from '../../tasks/api/fixtures'
 import { chatStore } from '../data/chat_store'
 import { CHAT_TEXT } from '../domain/chat_text'
 import { chatApi } from './chat_api'
+import { chatSides, cloudOf } from './chat_fixtures'
 
 const KEY = 'demo-abc123'
 const NOW = Date.parse('2026-12-30T12:00:00Z')
@@ -35,7 +36,7 @@ let did: unknown[][]
 let talks: TalkAsk[]
 let answersOf: (ask: TalkAsk) => Partial<Talked> | Promise<Partial<Talked>>
 let models: { name: string; knowsTools: boolean }[] | null
-let notes: { title: string; body: string; isArchived: boolean }[]
+let notes: ReturnType<typeof chatSides>['notes']
 let copy: number
 let chat: ReturnType<typeof make>
 
@@ -56,6 +57,9 @@ const make = (files: Partial<ReturnType<typeof filesApi>> = {}) => {
   const start = copy++
   const deps = { host, home, log, now: () => NOW, offsetMinutes: () => 0, newId: () => `t-new${id++}`, terminal: async () => 'terminal' as const, launcher: mac, copy: () => {}, inside: undefined }
 
+  const sides = chatSides(deps)
+  notes = sides.notes
+
   return chatApi({
     ...deps,
     store: chatStore({ host, home, log, now: () => NOW, write: writeWhole }, CHAT_TEXT),
@@ -66,7 +70,8 @@ const make = (files: Partial<ReturnType<typeof filesApi>> = {}) => {
 
       return { text: '', thinking: '', calls: [], isCut: false, ...(await answersOf(one)) }
     },
-    claude: async () => 'From Claude.',
+    ...sides,
+    cloud: cloudOf(async () => 'From Claude.'),
     helpers: {
       readHelpers: async () => ({ ok: true, data: jobs }),
       sendHelper: (...args) => did_('send', ...args),
@@ -83,7 +88,6 @@ const make = (files: Partial<ReturnType<typeof filesApi>> = {}) => {
         return { ok: true, data: null }
       },
     },
-    notes: async () => ({ ok: true, data: notes }),
     tellQuest: async (...args) => {
       did.push(['quest', ...args])
 
@@ -131,7 +135,6 @@ beforeEach(async () => {
   jobs = []
   did = []
   talks = []
-  notes = []
   copy = 0
   models = [{ name: 'gpt-oss:20b', knowsTools: true }]
   answersOf = () => ({ text: 'Hello.' })
@@ -173,7 +176,7 @@ describe('words for a helper at work', () => {
     jobs = [atWork()]
     expect(await ask('How is it going?')).toMatchObject({ from: 'brewquest', text: 'Hello.' })
     expect(talks[0]?.messages[0]?.content).toContain('Tea-DD')
-    expect(talks[0]?.messages[0]?.content).toContain('Test it')
+    expect(talks[0]?.messages.at(-1)?.content).toContain('Test it')
   })
 
   it('are not sent to a helper at work in another realm', async () => {
@@ -249,7 +252,7 @@ describe('a typed yes or no', () => {
   })
 
   it('asks which, when several wait', async () => {
-    says({ text: 'Both.', calls: [call('set_priority', { quest: 'Paint the shed', to: 'high' }), call('set_priority', { quest: 'Build the parser', to: 'low' })] })
+    says({ text: 'Both.', calls: [call('edit_quest', { quest: 'Paint the shed', priority: 'high' }), call('edit_quest', { quest: 'Build the parser', priority: 'low' })] })
     await ask('Change the order, please.')
     expect((await ask('yes')).text).toBe(CHAT_TEXT.whichCard)
     expect((await tasksNow()).map(task => task.priority)).toEqual(['mid', 'mid'])
@@ -257,7 +260,7 @@ describe('a typed yes or no', () => {
 
   it('is for the model when nothing waits', async () => {
     await ask('yes')
-    expect(talks[0]?.messages.at(-1)).toEqual({ role: 'user', content: 'yes' })
+    expect(talks[0]?.messages.at(-1)?.content.endsWith('yes')).toBe(true)
   })
 
   it('never does a card something else was said after', async () => {
@@ -361,7 +364,7 @@ it('lets each helper that was named answer, one after another, knowing of the ot
   says({ text: 'Test it.' }, { text: 'Draw it.' })
   await ask('@Tea-DD @Mocha Mockup what would you do first?')
   expect((await messages()).slice(1).map(one => [one.from, one.text])).toEqual([['tea-dd', 'Test it.'], ['mocha-mockup', 'Draw it.']])
-  expect(talks[1]?.messages[0]?.content).toContain('Tea-DD was asked the same')
+  expect(JSON.stringify(talks[1]?.messages)).toContain('Tea-DD was asked the same')
   expect(JSON.stringify(talks[1]?.messages)).toContain('Tea-DD said: Test it.')
 })
 
@@ -375,7 +378,7 @@ it('offers to send a helper that is named when no model is there to talk', async
 describe('what a model knows before it reads', () => {
   it('is what lies in the folder, how the README begins and what is open', async () => {
     await ask('What is this?', null, { looking: { questId: 'c', path: 'src/parser.ts' } })
-    const system = talks[0]?.messages[0]?.content ?? ''
+    const system = talks[0]?.messages.map(one => one.content).join('\n') ?? ''
     for (const part of ['src/ (1)', 'It parses tea.', 'the file src/parser.ts', 'Paint the shed']) expect(system).toContain(part)
     expect(system).not.toContain('hunter2')
   })
@@ -417,15 +420,19 @@ describe('what a model can look at', () => {
   })
 
   it('is a note, but not one put away', async () => {
-    notes = [{ title: 'Tea plans', body: 'Green tea first', isArchived: false }, { title: 'Old tea', body: 'tea', isArchived: true }]
-    expect(await look('find_notes', { text: 'green' })).toBe('# Tea plans\nGreen tea first')
-    expect(await look('find_notes', { text: '' })).toBe('Tea plans')
-    expect(await look('find_notes', { text: 'coffee' })).toBe('No note holds these words.')
+    data(await notes.createNote(KEY, { title: 'Tea plans', body: 'Green tea first', folder: 'Inbox', type: null }))
+    const old = data(await notes.createNote(KEY, { title: 'Old tea', body: 'green tea', folder: 'Inbox', type: null }))
+    data(await notes.archiveNote(KEY, old.id, true))
+    const found = await look('find', { text: 'green tea' })
+    expect(found).toContain('[note] Tea plans\nGreen tea first')
+    expect(found).not.toContain('Old tea')
+    expect(await look('read_note', { title: 'Tea plans' })).toBe('# Tea plans\nGreen tea first')
   })
 
   it('is the older talk', async () => {
     await ask('Remember the blue kettle?')
-    expect(await look('search_talk', { text: 'BLUE kettle' })).toContain('The person, 2026-12-30: Remember the blue kettle?')
+    for (let i = 0; i < 3; i += 1) await ask('And the red cup?')
+    expect(await look('find', { text: 'BLUE kettle', in: 'talk' })).toContain('Remember the blue kettle?')
   })
 
   it('is the history, and a folder without commits has none', async () => {
@@ -470,7 +477,7 @@ describe('the newer cards', () => {
 
 describe('a model that stumbles', () => {
   it('can’t say a card is done: Queue-tea’s own words stand over it', async () => {
-    says({ calls: [call('set_priority', { quest: 'Paint the shed', to: 'high' })] }, { text: '✅ Paint the shed has been queued as high.' })
+    says({ calls: [call('edit_quest', { quest: 'Paint the shed', priority: 'high' })] }, { text: '✅ Paint the shed has been queued as high.' })
     expect(await ask('make the shed high')).toMatchObject({ text: CHAT_TEXT.changes, card: { state: 'waiting' } })
   })
 
@@ -489,7 +496,7 @@ describe('a model that stumbles', () => {
   it('answers with what it found when it has looked long enough', async () => {
     answersOf = one => (one.tools.length > 0 || one.messages.some(said => said.role === 'tool') ? { calls: [call('search_files', { text: `line ${talks.length}` })] } : { text: 'This is what I found.' })
     expect((await ask('Look for it.')).text).toBe('This is what I found.')
-    expect(talks).toHaveLength(13)
+    expect(talks).toHaveLength(9)
   })
 
   it('tries again when what it wrote couldn’t be read', async () => {

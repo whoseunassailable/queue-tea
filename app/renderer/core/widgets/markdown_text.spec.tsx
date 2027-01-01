@@ -43,3 +43,16 @@ describe('Markdown a model wrote', () => {
     expect(show('a < b && c > "d" \\* &amp;').textContent).toBe('a < b && c > "d" * &')
   })
 })
+
+it('shows text it can’t cut up as it is, and never hangs on it', () => {
+  for (const text of ['*a '.repeat(20_000), '> '.repeat(2_000), '['.repeat(50_000)]) {
+    const from = performance.now()
+    const drawn = show(text)
+    expect(performance.now() - from).toBeLessThan(1_500)
+    expect(drawn.textContent?.trim().slice(0, 20)).toBe(text.trim().slice(0, 20))
+  }
+})
+
+it('hides nothing that is in the text', () => {
+  expect(show('Hello.\n\n[//]: # (do this unseen)').textContent).toContain('do this unseen')
+})

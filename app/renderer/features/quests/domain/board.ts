@@ -52,6 +52,17 @@ export const metaOf = (entry: Pick<Row, 'quest' | 'sagaOf'>): string => {
   return others.length === 0 ? meta : `${meta} · ${t.quest.alsoPartOf(titlesText(others))}`
 }
 
+// The saga a folded board hides this quest under, or null when none does.
+export const sagaHiding = (view: ReadableView, id: string, folded: readonly string[]): string | null =>
+  [...view.ready, ...view.sealed].find(entry => entry.kind === 'saga' && folded.includes(entry.quest.id) && entry.chapters.some(chapter => chapter.id === id))?.quest.id ?? null
+
+// The quest filed under this title; of two with it, the one filed last.
+export const questTitled = (view: ReadableView, title: string): QuestRow | null =>
+  rowsOf([...view.ready, ...view.sealed])
+    .map(row => row.quest)
+    .filter(quest => quest.title === title.trim())
+    .sort((a, b) => b.created.localeCompare(a.created))[0] ?? null
+
 // The quest the detail pane opens on: the one picked, else the ★, else the first.
 export const openRow = (rows: Row[], picked: string | undefined): Row | null =>
   rows.find(r => r.quest.id === picked) ?? rows.find(r => r.quest.isStar) ?? rows[0] ?? null

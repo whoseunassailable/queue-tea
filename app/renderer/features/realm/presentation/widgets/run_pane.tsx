@@ -12,6 +12,7 @@ import { MenuButton } from '../../../../core/widgets/menu_button'
 import { Failed, Loading, Notice, Spinner } from '../../../../core/widgets/states'
 import { StepLine } from '../../../../core/widgets/step_line'
 import { t } from '../../../../l10n/en'
+import { useLook } from '../../../files/presentation/state_management/use_place'
 import { eventsOf, stepsOf, timeText } from '../../../quests/domain/quest_run'
 import type { RunInput } from '../../../quests/domain/quest_run'
 import type { QuestActions } from '../../../quests/presentation/state_management/flow_keys'
@@ -36,11 +37,7 @@ const inputOf = (facts: QuestFacts, active: ActiveQuest): RunInput => ({
 const Activity = ({ engine, realm, active, isLive }: { engine: EngineApi; realm: string; active: ActiveQuest; isLive: boolean }) => {
   const read = useEngineRead(engine, () => engine.readQuestFacts(realm, active.id), [realm, active.id])
   // Codex events arrive outside the record's watcher.
-  useEffect(() => {
-    const timer = setInterval(read.refresh, isLive && active.codexSince !== null ? ACTIVITY_REFRESH_MS : LINES_REFRESH_MS)
-
-    return () => clearInterval(timer)
-  }, [read.refresh, isLive, active.codexSince])
+  useLook(read.refresh, isLive && active.codexSince !== null ? ACTIVITY_REFRESH_MS : LINES_REFRESH_MS)
   if (read.load.status === 'loading') return <Loading line={t.realm.readingRun} />
   if (read.load.status === 'failed') return <Failed message={read.load.message} onRetry={read.retry} />
   const facts = read.load.data
@@ -91,16 +88,16 @@ const Activity = ({ engine, realm, active, isLive }: { engine: EngineApi; realm:
   )
 }
 
-const useClock = (isOn: boolean): number => {
+// Apart, so only this is drawn again each second.
+const SessionTime = ({ opened }: { opened: number }) => {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    if (!isOn) return undefined
     const timer = setInterval(() => setNow(Date.now()), 1_000)
 
     return () => clearInterval(timer)
-  }, [isOn])
+  }, [])
 
-  return now
+  return <span class="rw-time" title={t.realm.sessionTime}>{timeText(now - opened)}</span>
 }
 
 type Props = {
@@ -108,6 +105,8 @@ type Props = {
   realm: string
   active: ActiveQuest
   session: TerminalInfo | null
+  // Its terminal, which stays when the session is over.
+  drawn: TerminalInfo | null
   recordSession: SessionInfo
   terminals: Terminals
   actions: QuestActions
@@ -123,7 +122,7 @@ type Props = {
 
 // One quest while it runs: what it did, what it changed, its terminal, and a
 // box to tell its session more. Leaving this view ends nothing.
-export const RunPane = ({ engine, realm, active, session, recordSession, terminals, actions, tab, onTab, draft, onDraft, onOpenFile, onProblem }: Props) => {
+export const RunPane = ({ engine, realm, active, session, drawn, recordSession, terminals, actions, tab, onTab, draft, onDraft, onOpenFile, onProblem }: Props) => {
   const [text, setText] = useState(draft)
   useEffect(() => onDraft(text), [text])
   const [problem, setProblem] = useState<string | null>(null)
@@ -132,7 +131,6 @@ export const RunPane = ({ engine, realm, active, session, recordSession, termina
   const [focusKey, setFocusKey] = useState(0)
   const isHere = useRef(true)
   useEffect(() => () => { isHere.current = false }, [])
-  const now = useClock(session !== null)
   const tabsId = useId()
   const state = runStateOf(active, session)
   // One main button: while it asks whether it is done, that is the card's.
@@ -185,7 +183,7 @@ export const RunPane = ({ engine, realm, active, session, recordSession, termina
           <h2>{active.title}</h2>
           <small>
             <span class={`rw-dot ${state}`} aria-hidden="true" /> {t.realm.runs[state]}
-            {active.branch !== null && <> · <span class="mono">{active.branch}</span></>} · {session === null ? formatMinutes(active.minutes) : <span class="rw-time" title={t.realm.sessionTime}>{timeText(now - session.opened)}</span>}
+            {active.branch !== null && <> · <span class="mono">{active.branch}</span></>} · {session === null ? formatMinutes(active.minutes) : <SessionTime opened={session.opened} />}
           </small>
         </div>
         <MenuButton
@@ -227,9 +225,9 @@ export const RunPane = ({ engine, realm, active, session, recordSession, termina
         </div>
         <div class={`rw-run-body ${tab}`} role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${tab}`} tabIndex={tab === 'terminal' ? undefined : 0}>
           {tab === 'activity' && <Activity engine={engine} realm={realm} active={active} isLive={isRunning(state)} />}
-          {tab === 'changes' && <RunChanges engine={engine} place={{ realm, questId: active.id }} isLive={session !== null || isRunning(state)} onOpenFile={onOpenFile} />}
-          {tab === 'terminal' && session !== null && <TerminalView terminal={session} screens={terminals.screens} focusKey={focusKey} />}
-          {tab === 'terminal' && session === null && <p class="hint">{isOutside ? t.realm.outside : t.realm.noSession}</p>}
+          {tab === 'changes' && <RunChanges engine={engine} place={{ realm, questId: active.id }} onOpenFile={onOpenFile} />}
+          {tab === 'terminal' && drawn !== null && <TerminalView key={drawn.id} terminal={drawn} screens={terminals.screens} focusKey={focusKey} onFocused={() => setFocusKey(0)} />}
+          {tab === 'terminal' && drawn === null && <p class="hint">{isOutside ? t.realm.outside : t.realm.noSession}</p>}
         </div>
       </div>
       {session === null ? (

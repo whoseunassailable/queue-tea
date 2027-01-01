@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { useState } from 'preact/hooks'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ChatHelper, ChatMessage, ChatView } from '../../../../../shared/chat'
+import type { ChatHelper, ChatMessage, ChatView, Minds } from '../../../../../shared/chat'
 import type { EngineApi, Reply } from '../../../../../shared/engine_api'
 import { fakeEngine } from '../../../../test_support'
 import { useHelperJobs } from '../../../guild/presentation/state_management/helper_jobs'
@@ -14,6 +14,9 @@ const drafts = new Map<string, string>()
 const problems: string[] = []
 const opened: string[] = []
 const files: string[] = []
+const notesOpened: string[] = []
+const copied: string[] = []
+let inHand: string | null = null
 let isEmpty = false
 let call: (helper: ChatHelper) => void = () => {}
 
@@ -23,7 +26,7 @@ const Host = ({ engine }: { engine: EngineApi }) => {
   const [calling, setCalling] = useState<{ helper: ChatHelper; key: number } | null>(null)
   call = helper => setCalling({ helper, key: Math.random() })
 
-  return <ChatPane chat={chat} jobs={jobs} realm={{ key: 'demo', name: 'Demo' }} looking={{ questId: null, path: null }} onNewQuest={isEmpty ? () => opened.push('new') : null} calling={calling} onCalled={() => setCalling(null)} draft={drafts.get('demo') ?? ''} onDraft={text => drafts.set('demo', text)} onOpenQuest={id => opened.push(id)} onOpenFile={path => files.push(path)} onWeb={() => {}} onProblem={message => problems.push(message)} />
+  return <ChatPane chat={chat} jobs={jobs} realm={{ key: 'demo', name: 'Demo' }} looking={{ questId: null, path: null }} onNewQuest={isEmpty ? () => opened.push('new') : null} calling={calling} onCalled={() => setCalling(null)} draft={drafts.get('demo') ?? ''} onDraft={text => drafts.set('demo', text)} onOpenQuest={id => opened.push(id)} onOpenFile={path => files.push(path)} onOpenNote={id => notesOpened.push(id)} onCopy={text => copied.push(text)} inHand={inHand} onWeb={() => {}} onProblem={message => problems.push(message)} />
 }
 const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 5)) })
 const press = async (work: () => unknown) => {
@@ -31,7 +34,7 @@ const press = async (work: () => unknown) => {
   await settle()
 }
 const message = (over: Partial<ChatMessage> & { id: string }): ChatMessage => ({ at: 0, from: 'brewquest', to: null, text: 'Hello', ...over })
-const view = (over: Partial<ChatView> = {}): Reply<ChatView> => ({ ok: true, data: { messages: [], answering: null, waiting: [], resting: [], brains: [{ kind: 'local', model: 'gpt-oss:20b' }, { kind: 'claude' }], brain: null, ...over } })
+const view = (over: Partial<ChatView> = {}): Reply<ChatView> => ({ ok: true, data: { messages: [], answering: null, waiting: [], resting: [], brains: [{ kind: 'local', model: 'gpt-oss:20b' }, { kind: 'claude' }, { kind: 'chatgpt' }], brain: null, ...over } })
 const show = async (over: Partial<EngineApi> = {}) => {
   const fake = fakeEngine(over)
   const drawn = render(<Host engine={fake.engine} />)
@@ -45,13 +48,40 @@ const type = (text: string) => press(() => fireEvent.input(box(), { target: { va
 beforeEach(() => {
   isEmpty = false
   drafts.clear()
-  for (const list of [problems, opened, files]) list.length = 0
+  inHand = null
+  for (const list of [problems, opened, files, notesOpened, copied]) list.length = 0
 })
 afterEach(cleanup)
 
 describe('the realm’s chat', () => {
-  it('starts with words to try, and says the one you press', async () => {
+  it('starts with things to ask, and asks the one you press', async () => {
+    const { engine } = await show({ readChat: async () => view({ brain: { kind: 'claude' } }) })
+    expect(screen.getByRole('heading', { name: 'Hi, I’m BrewQuest. What shall we make of Demo today?' })).toBeTruthy()
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'What should I do next?' })))
+    expect(engine.sayInChat).toHaveBeenCalledWith('demo', 'What should I do next?', null)
+  })
+
+  it('leaves the rest of a wish to you', async () => {
+    const { engine } = await show({ readChat: async () => view({ brain: { kind: 'claude' } }) })
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Plan something new' })))
+    expect(box().value).toBe('I want to ')
+    expect(document.activeElement).toBe(box())
+    expect(engine.sayInChat).not.toHaveBeenCalled()
+  })
+
+  it('asks about the quest in hand where there is one', async () => {
+    inHand = 'Mend the gate'
+    const { engine } = await show({ readChat: async () => view({ brain: { kind: 'claude' } }) })
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Go on with “Mend the gate”' })))
+    expect(engine.sayInChat).toHaveBeenCalledWith('demo', 'Where are we with “Mend the gate”, and what comes next?', null)
+  })
+
+  it('with nobody to answer, asks who should, and offers only what works without', async () => {
     const { engine } = await show()
+    expect(screen.queryByRole('button', { name: 'Plan something new' })).toBeNull()
+    await press(() => fireEvent.click(screen.getAllByRole('button', { name: 'Pick who answers' })[0]!))
+    await press(() => fireEvent.click(screen.getByRole('menuitemradio', { name: /^ChatGPT/ })))
+    expect(engine.pickBrain).toHaveBeenCalledWith('demo', { kind: 'chatgpt' })
     await press(() => fireEvent.click(screen.getByRole('button', { name: 'What can start?' })))
     expect(engine.sayInChat).toHaveBeenCalledWith('demo', 'What can start?', null)
   })
@@ -96,11 +126,29 @@ describe('the realm’s chat', () => {
     expect(screen.queryByRole('button', { name: /^Show \d+ more/ })).toBeNull()
   })
 
-  it('shows only a few over a card that waits for a yes', async () => {
-    const quests = Array.from({ length: 6 }, (_, i) => ({ id: `q${i}`, title: `Quest ${i}`, state: 'ready' as const, note: null }))
+  it('puts the rest, folded, under a card that waits for a yes', async () => {
+    const quests = Array.from({ length: 6 }, (_, i) => ({ id: `q${i}`, title: `Quest ${i}`, state: i < 3 ? ('ready' as const) : ('waiting' as const), note: null }))
     const card = { id: 'k', action: { kind: 'start' as const, questIds: ['q0'] }, title: 'Start this quest', lines: [], state: 'waiting' as const, outcome: null }
     await show({ readChat: async () => view({ messages: [message({ id: 'm1', quests, card })] }) })
-    expect(screen.getByRole('button', { name: 'Show 2 more' })).toBeTruthy()
+    const rest = screen.getByText('2 more can start · 3 wait')
+    expect(rest.closest('details')?.open).toBe(false)
+    expect(screen.getByRole('region', { name: 'Start this quest' }).compareDocumentPosition(rest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('says what came of a card first, and what it was after that', async () => {
+    const card = { id: 'k', action: { kind: 'start' as const, questIds: ['q0'] }, title: 'Start this quest', lines: ['Mend the gate'], state: 'done' as const, outcome: 'Mend the gate is running.' }
+    await show({ readChat: async () => view({ messages: [message({ id: 'm1', card })] }) })
+    expect(screen.getByText('Mend the gate is running.').compareDocumentPosition(screen.getByText('What it was')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('names the quest on the board that a step waits for', async () => {
+    const step = { title: 'One', description: null, priority: 'mid' as const, criteria: [], points: null, waitsFor: [] as number[] }
+    const steps = [{ ...step, after: ['a'], afterTitles: ['Weigh every basket'] }, { ...step, title: 'Two', waitsFor: [0], after: ['a', 'b'], afterTitles: ['Weigh every basket', 'Mend the gate'] }, { ...step, title: 'Three', after: ['a'] }]
+    await show({ readChat: async () => view({ messages: [message({ id: 'm1', card: { id: 'p', action: { kind: 'plan', title: 'P', goal: null, sagaId: null, steps }, title: 'Plan: P', lines: [], state: 'waiting', outcome: null } })] }) })
+    expect(screen.getByText('After “Weigh every basket”')).toBeTruthy()
+    expect(screen.getByText('After step 1, “Weigh every basket” and “Mend the gate”')).toBeTruthy()
+    // One that was made before the names came along.
+    expect(screen.getByText('After a quest on the board')).toBeTruthy()
   })
 
   it('says why it can’t be read, and reads again when asked', async () => {
@@ -243,9 +291,121 @@ describe('the realm’s chat', () => {
 
   it('changes who answers, and shows a picked model Ollama no longer lists', async () => {
     const { engine } = await show({ readChat: async () => view({ brain: { kind: 'local', model: 'gone:7b' } }) })
-    const pick = screen.getByRole('combobox', { name: 'Answers by' }) as HTMLSelectElement
-    expect(pick.value).toBe('local:gone:7b')
-    await press(() => fireEvent.change(pick, { target: { value: 'claude' } }))
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Answered by gone 7B' })))
+    expect(screen.getByRole('menuitemradio', { name: /^gone 7B/ }).getAttribute('aria-checked')).toBe('true')
+    await press(() => fireEvent.click(screen.getByRole('menuitemradio', { name: /^Claude Code/ })))
     expect(engine.pickBrain).toHaveBeenCalledWith('demo', { kind: 'claude' })
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+})
+
+describe('who can answer', () => {
+  const open = async (minds: Partial<Minds> | null, over: Partial<ChatView> = {}) => {
+    const found = { claude: 'ready', chatgpt: 'ready', local: 'ready', ...minds } as Minds
+    const drawn = await show({ readMinds: async () => (minds === null ? { ok: false, error: { message: 'Couldn’t check.' } } : { ok: true, data: found }), readChat: async () => view(over) })
+    await press(() => fireEvent.click(screen.getAllByRole('button', { name: /^(Answered by|Pick who answers)/ }).find(one => one.getAttribute('aria-haspopup') !== null)!))
+
+    return drawn
+  }
+
+  it('says where the words go, before you pick', async () => {
+    await open({})
+    expect(screen.getByRole('menuitemradio', { name: /^Claude Code/ }).textContent).toContain('goes to Anthropic')
+    expect(screen.getByRole('menuitemradio', { name: /^ChatGPT/ }).textContent).toContain('goes to OpenAI')
+    expect(screen.getByText(/Nothing you say leaves it/)).toBeTruthy()
+  })
+
+  it('doesn’t let you pick one that is signed out, and gives the words to sign in', async () => {
+    const { engine } = await open({ chatgpt: 'signedOut' })
+    const gpt = screen.getByRole('menuitemradio', { name: /^ChatGPT/ })
+    expect(gpt.getAttribute('aria-disabled')).toBe('true')
+    await press(() => fireEvent.click(gpt))
+    expect(engine.pickBrain).not.toHaveBeenCalled()
+    await press(() => fireEvent.click(screen.getByRole('menuitem', { name: 'Copy the command' })))
+    expect(copied).toEqual(['codex login'])
+  })
+
+  it('says what is wrong with the models on this computer, and checks again', async () => {
+    const readMinds = vi.fn<EngineApi['readMinds']>().mockResolvedValue({ ok: true, data: { claude: 'missing', chatgpt: 'ready', local: 'stopped' } })
+    await show({ readMinds, readChat: async () => view({ brains: [{ kind: 'claude' }, { kind: 'chatgpt' }] }) })
+    await press(() => fireEvent.click(screen.getAllByRole('button', { name: /^(Answered by|Pick who answers)/ }).find(one => one.getAttribute('aria-haspopup') !== null)!))
+    expect(screen.getByText(/Ollama isn’t running/)).toBeTruthy()
+    expect(screen.getByText(/Claude Code isn’t installed/)).toBeTruthy()
+    await press(() => fireEvent.click(screen.getByRole('menuitem', { name: 'Check again' })))
+    expect(readMinds).toHaveBeenCalledTimes(2)
+  })
+
+  it('still lets you pick when that couldn’t be checked', async () => {
+    const { engine } = await open(null)
+    await press(() => fireEvent.click(screen.getByRole('menuitemradio', { name: /^Claude Code/ })))
+    expect(engine.pickBrain).toHaveBeenCalledWith('demo', { kind: 'claude' })
+  })
+})
+
+describe('what an answer brings along', () => {
+  it('asks back with answers to press, until something was said', async () => {
+    const asked = message({ id: 'm1', text: 'Which format?', choices: ['HTML', 'PDF'] })
+    const { engine, unmount } = await show({ readChat: async () => view({ messages: [asked] }) })
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'PDF' })))
+    expect(engine.sayInChat).toHaveBeenCalledWith('demo', 'PDF', null, expect.objectContaining({ isChoice: true, card: null }))
+    unmount()
+    await show({ readChat: async () => view({ messages: [asked, message({ id: 'm2', from: 'you', text: 'PDF' })] }) })
+    expect(screen.queryByRole('button', { name: 'PDF' })).toBeNull()
+    expect(screen.getByText('You chose PDF')).toBeTruthy()
+  })
+
+  it('opens the notes it is about', async () => {
+    await show({ readChat: async () => view({ messages: [message({ id: 'm1', notes: [{ id: 'n-1', title: 'Frost plan' }] })] }) })
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Open the note Frost plan' })))
+    expect(notesOpened).toEqual(['n-1'])
+  })
+
+  const step = (title: string, over = {}) => ({ title, description: 'Compare two.', priority: 'mid' as const, criteria: ['One is chosen'], points: 2, waitsFor: [] as number[], after: [] as string[], ...over })
+  const plan = (n: number) => ({ id: 'p', action: { kind: 'plan' as const, title: 'Voice input', goal: 'Hands free.', sagaId: null, steps: Array.from({ length: n }, (_, i) => step(`Step ${i + 1}`, i === 0 ? {} : { waitsFor: [i - 1] })) }, title: 'A plan for Voice input', lines: [], state: 'waiting' as const, outcome: null })
+
+  it('shows a plan as steps, with what each waits for and when it is done', async () => {
+    const { engine } = await show({ readChat: async () => view({ messages: [message({ id: 'm1', card: plan(3) })] }) })
+    const card = within(screen.getByRole('region', { name: 'A plan for Voice input' }))
+    expect(card.getByText('3 steps · 1 can start now')).toBeTruthy()
+    expect(card.getByText('After step 2')).toBeTruthy()
+    expect(card.getAllByText('One is chosen').length).toBeGreaterThan(0)
+    await press(() => fireEvent.click(card.getByRole('button', { name: 'Add 3 quests' })))
+    expect(engine.doCard).toHaveBeenCalledWith('demo', 'p', 'claude')
+  })
+
+  it('folds a long plan, and lets you say what should be different', async () => {
+    await show({ readChat: async () => view({ messages: [message({ id: 'm1', card: plan(9) })] }) })
+    expect(screen.queryByText('Step 9')).toBeNull()
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Show 4 more steps' })))
+    expect(screen.getByText('Step 9')).toBeTruthy()
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Change something' })))
+    expect(document.activeElement).toBe(box())
+    expect(box().placeholder).toBe('What should be different?')
+  })
+
+  it('shows a note as it will read, and an event with its real day', async () => {
+    const note = { id: 'n', action: { kind: 'note' as const, title: 'Clean PC', body: 'Try **every** release.', folder: 'Inbox' }, title: 'Write the note Clean PC', lines: [], state: 'waiting' as const, outcome: null }
+    const event = { id: 'e', action: { kind: 'event' as const, event: { title: 'Call Ana', when: { kind: 'timed' as const, start: '2027-01-08T14:00', end: '2027-01-08T14:30', zone: 'UTC' }, place: 'Porto', notes: null } }, title: 'Put Call Ana in the calendar', lines: [], state: 'waiting' as const, outcome: null }
+    await show({ readChat: async () => view({ messages: [message({ id: 'm1', card: note }), message({ id: 'm2', card: event })] }) })
+    expect(screen.getByText('every').tagName).toBe('STRONG')
+    expect(screen.getByRole('button', { name: 'Save note' })).toBeTruthy()
+    const day = within(screen.getByRole('region', { name: 'Put Call Ana in the calendar' }))
+    expect(day.getByText('Fri 8 Jan · 14:00–14:30')).toBeTruthy()
+    expect(day.getByText('Porto')).toBeTruthy()
+    expect(day.getByRole('button', { name: 'Add to calendar' })).toBeTruthy()
+  })
+
+  it('says over the box who hears the words, and what the box is for', async () => {
+    await show({ readChat: async () => view({ brain: { kind: 'claude' } }) })
+    expect(box().placeholder).toBe('Say anything, or @ a helper')
+  })
+
+  it('reads ahead once you begin to write, and once only', async () => {
+    const warmChat = vi.fn<EngineApi['warmChat']>(async () => ({ ok: true, data: null }))
+    await show({ warmChat })
+    expect(warmChat).not.toHaveBeenCalled()
+    await type('w')
+    await type('wh')
+    expect(warmChat).toHaveBeenCalledTimes(1)
   })
 })

@@ -96,6 +96,8 @@
 .rm .fl-row.note {
   color: var(--ink3);
   cursor: default;
+  /* It can name a whole path, which has nowhere to break. */
+  overflow-wrap: anywhere;
 }
 
 .rm .fl-row:focus-visible {
@@ -491,7 +493,7 @@
   cursor: pointer;
 }
 
-.rm .fl-found li:is(.on, :hover) {
+.rm .fl-found li.on {
   background: var(--sel);
 }
 
@@ -760,14 +762,14 @@
   .rm .fl-side .fl-find .input {
     flex-basis: 100%;
   }
+}
 
-  /* A path has a line of its own, or it breaks at every few letters. */
-  .rm .fl-side .rw-file {
-    flex-wrap: wrap;
-  }
+/* A path has a line of its own, or it breaks at every few letters. */
+.rm .fl-side .rw-file {
+  flex-wrap: wrap;
+}
 
-  .rm .fl-side .rw-path {
-    flex: 1 0 100%;
-    order: 1;
-  }
+.rm .fl-side .rw-path {
+  flex: 1 0 100%;
+  order: -1;
 }

@@ -11,7 +11,6 @@ const input = (over: Partial<PaletteInput> = {}): PaletteInput => ({
   view: BOARD as PaletteInput['view'],
   notes: { status: 'ready', data: NOTES },
   realms: [projectRow('a-000001', { name: 'here' }), projectRow('b-000002', { name: 'elsewhere' })],
-  selected: 'a-000001',
   onStart: noop,
   onOpenQuest: noop,
   onFinish: noop,
@@ -50,7 +49,7 @@ describe('what the palette offers', () => {
   })
 
   it('with no realm picked, still goes places', () => {
-    const entries = filterPalette(paletteEntries(input({ view: null, selected: null })), '')
+    const entries = filterPalette(paletteEntries(input({ view: null })), '')
 
     expect(labels(entries, 'suggested')).toEqual([])
     expect(labels(entries, 'goto')).toContain('Settings')
@@ -61,8 +60,8 @@ describe('what the palette offers', () => {
     expect(labels(filterPalette(paletteEntries(input()), ''), 'quests')).toEqual([])
   })
 
-  it('lists the other realms and not this one, by name', () => {
-    expect(labels(filterPalette(paletteEntries(input()), ''), 'realms')).toEqual(['elsewhere'])
+  it('lists every realm by name, this one too, which opens its Home', () => {
+    expect(labels(filterPalette(paletteEntries(input()), ''), 'realms')).toEqual(['here', 'elsewhere'])
   })
 
   it('shows the keys', () => {
@@ -118,7 +117,7 @@ describe('typing in the palette', () => {
   })
 
   it('offers no Create with no realm to file in', () => {
-    expect(labels(filterPalette(paletteEntries(input({ view: null, selected: null })), 'zebra'), 'create')).toEqual([])
+    expect(labels(filterPalette(paletteEntries(input({ view: null })), 'zebra'), 'create')).toEqual([])
   })
 
   it('files the words as they were typed', () => {

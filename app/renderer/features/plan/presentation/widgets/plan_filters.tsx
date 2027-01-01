@@ -74,7 +74,6 @@ export const PlanFilterBar = ({ state, realms, openRealm, tags, views, viewId, o
           </button>
         ) : null}
         {lanes}
-        <span class="pl-tools-gap" />
         <label class="sr" for={`${panelId}-views`}>
           {t.plan.views.open}
         </label>

@@ -14,7 +14,7 @@ const Host = ({ engine }: { engine: EngineApi }) => {
   const chat = useChat(engine, 'demo')
   const jobs = useHelperJobs(engine)
 
-  return <ChatPane chat={chat} jobs={jobs} realm={{ key: 'demo', name: 'Demo' }} looking={{ questId: null, path: 'src/a.ts' }} onNewQuest={null} calling={null} onCalled={() => {}} draft="" onDraft={() => {}} onOpenQuest={() => {}} onOpenFile={(path, folder) => files.push([path, folder])} onWeb={() => {}} onProblem={() => {}} />
+  return <ChatPane chat={chat} jobs={jobs} realm={{ key: 'demo', name: 'Demo' }} looking={{ questId: null, path: 'src/a.ts' }} onNewQuest={null} calling={null} onCalled={() => {}} draft="" onDraft={() => {}} onOpenQuest={() => {}} onOpenFile={(path, folder) => files.push([path, folder])} onOpenNote={() => {}} onCopy={() => {}} inHand={null} onWeb={() => {}} onProblem={() => {}} />
 }
 const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 5)) })
 // What a helper asks takes a press only once it could have been read.

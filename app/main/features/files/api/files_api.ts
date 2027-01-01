@@ -1,5 +1,3 @@
-import { join } from 'node:path'
-
 import { sessionsRepositoryImpl } from '../../../../../hooks/shared/sessions/data/repositories/sessions_repository_impl'
 import { isFresh } from '../../../../../hooks/shared/sessions/domain/services/session_rules'
 import type { Reply } from '../../../../shared/engine_api'
@@ -9,7 +7,7 @@ import { MESSAGES } from '../../../core/messages'
 import { Refusal, reply } from '../../../core/reply'
 import { scopeOf } from '../../tasks/api/scope'
 import type { Scope, TasksDeps } from '../../tasks/api/scope'
-import { ChangedMeanwhile, isFile, isThere, makeNew, moveTo, placeIn, readAny, readEntries, realPartsOf, stampOf, writeWhole } from '../data/disk'
+import { ChangedMeanwhile, isFile, isThere, makeNew, moveTo, placeIn, readAny, readEntries, realPartsOf, stampOf, walkFiles, writeWhole } from '../data/disk'
 import { changesOf } from '../domain/git_changes'
 import { partsOf } from '../domain/safe_path'
 import { grepArgs, hitsOf } from '../domain/search_hits'
@@ -217,7 +215,7 @@ export const filesApi = (d: FilesDeps) => {
     reply(d.log, MESSAGES.readFolder, async () => {
       const { folder } = await at(place)
       const ran = await git(folder, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--deduplicate')
-      const paths = ran.exitCode === 0 ? ran.stdout.split('\0').filter(path => partsOf(path) !== null && path !== '') : await walk(folder)
+      const paths = ran.exitCode === 0 ? ran.stdout.split('\0').filter(path => partsOf(path) !== null && path !== '') : await walkFiles(folder)
 
       return { paths: paths.slice(0, FILE_LIMITS.names), isCut: paths.length > FILE_LIMITS.names }
     })
@@ -354,23 +352,6 @@ const askOf = (value: unknown): SearchAsk => {
   if (typeof v.text !== 'string' || v.text === '' || v.text.length > FILE_LIMITS.searchChars || /[\0\r\n]/.test(v.text)) throw new Refusal(MESSAGES.searchText)
 
   return { text: v.text, isRegex: v.isRegex === true, isCaseSensitive: v.isCaseSensitive === true, isWholeWord: v.isWholeWord === true }
-}
-
-// A folder that isn't a repository, read by hand and only so far.
-const walk = async (folder: string): Promise<string[]> => {
-  const found: string[] = []
-  const waiting: string[][] = [[]]
-  while (waiting.length > 0 && found.length <= FILE_LIMITS.names) {
-    const parts = waiting.shift() ?? []
-    for (const entry of await readEntries(join(folder, ...parts)).catch(() => [])) {
-      const path = [...parts, entry.name]
-      if (partsOf(path.join('/')) === null) continue
-      if (entry.kind === 'file') found.push(path.join('/'))
-      else if (entry.name !== 'node_modules' && path.length < 12) waiting.push(path)
-    }
-  }
-
-  return found
 }
 
 export type FilesApi = ReturnType<typeof filesApi>

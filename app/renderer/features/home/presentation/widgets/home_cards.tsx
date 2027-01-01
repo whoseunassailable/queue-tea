@@ -115,11 +115,11 @@ export const HomeGroupView = ({ id, label, count, isFolded, hidden, onToggle, on
   </section>
 )
 
-type NextUpProps = { next: QuestRow | null; hasActive: boolean; hasWaiting: boolean; session: SessionInfo; isBusy: boolean; actions: QuestActions }
+type NextUpProps = { next: QuestRow | null; hasActive: boolean; hasWaiting: boolean; session: SessionInfo; isBusy: boolean; actions: QuestActions; onNew: () => void }
 
 // The quest to start next, at the top, so it's never below the quests in hand.
 // With nothing in hand it is Home's Now card, as before.
-export const NextUp = ({ next, hasActive, hasWaiting, session, isBusy, actions }: NextUpProps) => {
+export const NextUp = ({ next, hasActive, hasWaiting, session, isBusy, actions, onNew }: NextUpProps) => {
   if (hasActive && next === null) return null
   const line = next === null ? (hasWaiting ? t.empty.allSealed : t.quest.noneEmpty) : t.quest.noneLine(next.title)
 
@@ -128,9 +128,10 @@ export const NextUp = ({ next, hasActive, hasWaiting, session, isBusy, actions }
       <h2 class="q-title" id="home-next-title">
         {hasActive ? t.home.nextUp : t.quest.noneTitle}
       </h2>
-      <p class="q-line">{hasActive && next !== null ? next.title : line}</p>
+      <p class="q-line">{hasActive && next !== null ? <b>{next.title}</b> : line}</p>
       {next?.why != null && <p class="hint">★ {next.why}</p>}
       {!hasActive && <p class="q-status">{session.state === 'none' && <NoSessionRing />}{t.session[session.state]}</p>}
+      {next === null && !hasWaiting && <div class="q-actions"><button type="button" class="btn primary" onClick={onNew}>{t.actions.newQuest}</button></div>}
       {next !== null && (
         <div class="q-actions">
           <button type="button" class="btn primary" aria-label={next.isStar ? t.actions.startNamed(next.title) : t.home.startNext(next.title)} disabled={isBusy} onClick={() => actions.onStart(next)}>

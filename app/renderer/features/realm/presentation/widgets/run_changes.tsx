@@ -1,29 +1,25 @@
-import { useEffect, useState } from 'preact/hooks'
+import { useState } from 'preact/hooks'
 
 import type { EngineApi } from '../../../../../shared/engine_api'
 import type { Place } from '../../../../../shared/files'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
-import { LINES_REFRESH_MS } from '../../../../core/constants/constants'
 import { Failed, Loading, Notice } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
+import { CHANGES_LOOK_MS, useLook } from '../../../files/presentation/state_management/use_place'
 import { DiffPane } from '../../../files/presentation/widgets/diff_pane'
 
-const REFRESH_MS = Math.round(LINES_REFRESH_MS / 6)
-
 // What the quest changed since its base branch, committed or not, and one
-// file's change at a time.
-export const RunChanges = ({ engine, place, isLive, onOpenFile }: { engine: EngineApi; place: Place; isLive: boolean; onOpenFile: (path: string) => void }) => {
+// file's change at a time. It follows the files with no session open too: you
+// may be the one who writes them.
+export const RunChanges = ({ engine, place, onOpenFile }: { engine: EngineApi; place: Place; onOpenFile: (path: string) => void }) => {
   const read = useEngineRead(engine, () => engine.readChanges(place), [place.realm, place.questId])
   const [picked, setPicked] = useState<string | null>(null)
-  useEffect(() => {
-    if (!isLive) return undefined
-    const timer = setInterval(read.refresh, REFRESH_MS)
-
-    return () => clearInterval(timer)
-  }, [isLive, read.refresh])
+  useLook(read.refresh, CHANGES_LOOK_MS)
   if (read.load.status === 'loading') return <Loading line={t.realm.readingChanges} />
   if (read.load.status === 'failed') return <Failed message={read.load.message} onRetry={read.retry} />
-  const { files, base } = read.load.data
+  const { files, base, branch } = read.load.data
+  // A repository has a branch, or at least a commit.
+  if (branch === null && base === null) return <p class="hint">{t.realm.noGit}</p>
   const file = files.find(one => one.path === picked) ?? null
 
   return (

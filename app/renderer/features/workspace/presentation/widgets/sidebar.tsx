@@ -15,14 +15,15 @@ const statusLine = (status: ProjectStatus): string => {
   return status.kind === 'nothing' ? t.status.nothing : t.status.waiting(status.count, status.title)
 }
 
-const markOf = (session: SessionState): string => {
-  if (session === 'none') return 'mark'
+// A quest in hand that nobody works on is a ring: nothing runs.
+const markOf = (session: SessionState, status: ProjectStatus): string => {
+  if (session === 'none') return status.kind === 'current' ? 'mark resting' : 'mark'
 
   return session === 'working' || session === 'needsYou' ? 'mark working' : 'mark idle'
 }
 
-const Row = ({ row, isSelected, isDetected, onPick }: { row: ProjectRow; isSelected: boolean; isDetected: boolean; onPick: (key: string) => void }) => (
-  <button type="button" class={isSelected ? 'realm sel' : 'realm'} aria-current={isSelected ? 'true' : undefined} onClick={() => onPick(row.key)}>
+const Row = ({ row, isSelected, isElsewhere, isDetected, onPick }: { row: ProjectRow; isSelected: boolean; isElsewhere: boolean; isDetected: boolean; onPick: (key: string) => void }) => (
+  <button type="button" class={isSelected ? (isElsewhere ? 'realm sel away' : 'realm sel') : 'realm'} aria-current={isSelected && !isElsewhere ? 'true' : undefined} onClick={() => onPick(row.key)}>
     {row.kind === 'unreadable' ? (
       <>
         <span class="realm-l1">
@@ -36,11 +37,11 @@ const Row = ({ row, isSelected, isDetected, onPick }: { row: ProjectRow; isSelec
     ) : (
       <>
         <span class="realm-l1">
-          <span class={markOf(row.session)} aria-hidden="true" />
+          <span class={markOf(row.session, row.status)} aria-hidden="true" />
           <span class="realm-name">{row.name}</span>
           {row.waiting > 0 && <span class="count">{row.waiting}</span>}
         </span>
-        <span class="realm-l2">
+        <span class="realm-l2" title={statusLine(row.status)}>
           {isDetected && `${t.status.detected} · `}
           {row.status.kind === 'judgement' || row.status.kind === 'needsYou' ? <b>{statusLine(row.status)}</b> : statusLine(row.status)}
         </span>
@@ -54,10 +55,17 @@ const LINKS: readonly { route: Route; label: string }[] = [
   { route: ROUTES.library, label: t.nav.library },
 ]
 
-type SidebarProps = { engine: EngineApi; projects: Load<ProjectRow[]>; selected: string | null; detected: string | null; route: Route; onPick: (key: string) => void; onOpenFolder: () => void }
+// The pages that are of no one realm: there the page is lit, not the realm.
+const OWN_PAGES: readonly Route[] = [ROUTES.hoard, ROUTES.library, ROUTES.settings]
 
-export const Sidebar = ({ engine, projects, selected, detected, route, onPick, onOpenFolder }: SidebarProps) => (
-  <nav class="side panel" aria-label={t.nav.realms}>
+type SidebarProps = { engine: EngineApi; projects: Load<ProjectRow[]>; selected: string | null; detected: string | null; route: Route; onPick: (key: string) => void; onOpenFolder: () => void
+  // A page's link was pressed: in a narrow window the realms come off the page.
+  onGo: () => void
+  // Reads the realms again. Null where the page itself says they failed.
+  onRetry: (() => void) | null }
+
+export const Sidebar = ({ engine, projects, selected, detected, route, onPick, onOpenFolder, onGo, onRetry }: SidebarProps) => (
+  <nav class="side panel" aria-label={t.nav.realms} onClick={event => (event.target as HTMLElement).closest('a[href]') !== null && onGo()}>
     <div class="side-h">
       <span>{t.nav.realms}</span>
       <button type="button" class="icon-btn" aria-label={t.firstRun.openFolder} onClick={onOpenFolder}>
@@ -70,8 +78,16 @@ export const Sidebar = ({ engine, projects, selected, detected, route, onPick, o
         {t.loading.realms}
       </p>
     )}
+    {projects.status === 'failed' && onRetry !== null && (
+      <p class="side-note" role="alert">
+        {projects.message}{' '}
+        <button type="button" class="link-btn" onClick={onRetry}>
+          {t.failed.tryAgain}
+        </button>
+      </p>
+    )}
     {projects.status === 'ready' && projects.data.length === 0 && <p class="side-note">{t.firstRun.noRealms}</p>}
-    {projects.status === 'ready' && projects.data.map(row => <Row key={row.key} row={row} isSelected={row.key === selected} isDetected={row.key === detected} onPick={onPick} />)}
+    {projects.status === 'ready' && projects.data.map(row => <Row key={row.key} row={row} isSelected={row.key === selected} isElsewhere={OWN_PAGES.some(page => route === page || route.startsWith(`${page}/`))} isDetected={row.key === detected} onPick={onPick} />)}
     <div class="side-fill" />
     <nav aria-label={t.nav.elsewhere}>
       {LINKS.map(link => {

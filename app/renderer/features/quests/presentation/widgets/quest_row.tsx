@@ -1,6 +1,7 @@
 import type { Priority } from '../../../../../../types'
 import { XpReward } from '../../../../core/widgets/tags'
 import { t } from '../../../../l10n/en'
+import { DueTag } from '../../../calendar/presentation/widgets/due_tag'
 import { metaOf } from '../../domain/board'
 import type { Row } from '../../domain/board'
 import { partsOf } from '../../domain/search'
@@ -28,7 +29,7 @@ const Title = ({ title, search }: { title: string; search: string }) => (
 
 export const QuestRowView = ({ row, isOpen, isSaved, onOpen, onFold, onAddChild, onPriority, search, isDropTarget, onDragStart, onDragEnd, onDragOver, onDrop }: RowProps) => {
   const { quest, isChapter, sagaOf, isFolded, foldedStar } = row
-  const addLabel = sagaOf === null ? t.actions.addChildTo(quest.title) : t.actions.addChapterTo(quest.title)
+  const addLabel = t.actions.addChapterTo(quest.title)
   const parts = ['qrow', isChapter ? 'child' : '', isOpen ? 'sel' : '', quest.sealedBecause === null ? '' : 'sealed', isDropTarget ? 'drop' : ''].filter(part => part !== '')
 
   return (
@@ -55,7 +56,7 @@ export const QuestRowView = ({ row, isOpen, isSaved, onOpen, onFold, onAddChild,
         <button type="button" class="qrow-open" aria-pressed={isOpen ? 'true' : 'false'} onClick={() => onOpen(quest.id)}>
           <span class="qc-body">
             <Title title={quest.title} search={search} />
-            <span class="qc-sub">{metaOf(row)}</span>
+            <span class="qc-sub">{metaOf(row)}{quest.due !== null && <> · <DueTag due={quest.due} /></>}</span>
             {quest.why !== null && <span class="qc-sub">★ {quest.why}</span>}
             {foldedStar !== null && (
               <span class="qc-sub">
@@ -68,11 +69,11 @@ export const QuestRowView = ({ row, isOpen, isSaved, onOpen, onFold, onAddChild,
           <PriorityControl title={quest.title} priority={quest.priority} isSaved={isSaved} onPick={priority => onPriority(row, priority)} />
           <XpReward xp={quest.xp} />
         </span>
-        {/* As wide on every row as the longer of its two buttons, so the priorities end at one place. */}
+        {/* Kept on every row, a chapter's too, so the priorities end at one place. */}
         <span class="quest-add-room" data-room={t.actions.addChapterShort}>
           {!isChapter && (
             <button type="button" class="chip-btn quest-add-child" aria-label={addLabel} title={addLabel} onClick={() => onAddChild(quest.id)}>
-              {sagaOf === null ? t.actions.addChild : t.actions.addChapterShort}
+              {t.actions.addChapterShort}
             </button>
           )}
         </span>

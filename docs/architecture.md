@@ -193,7 +193,7 @@ app/
 ```
 
 - **Screens are features:** `home`, `quests`, `chronicle` (with mana and time), `hoard`, `settings`, plus the moments each screen opens (start, judgement, done, seal, move).
-- **A realm's workspace** (`renderer/features/realm/`, with `chat`, `files` and `terminal` on both sides and `main/features/models/`) is Home: helpers, chat, running quests, files and terminals of one realm. Its rules and parts are in [living-realms.md](living-realms.md).
+- **A realm's workspace** (`renderer/features/realm/`, with `chat`, `files` and `terminal` on both sides and `main/features/models/` and `main/features/finder/`) is Home: helpers, chat, running quests, files and terminals of one realm. Its rules and parts are in [living-realms.md](living-realms.md).
 - **The helpers** (`main/features/helpers/`) run the orders given beside the chat: Claude Code in the background as that helper, with every change pushed to the window. They keep the latest order per helper in memory and store nothing. Their drawings and orders are in `renderer/features/guild/`, named for the page they once had.
 - **Tea-cide** (`main/features/teacide/`, `renderer/features/teacide/`, with its finding model in `shared/teacide.ts`) runs audits on screenshots with read-only tools and keeps each realm's audits in `~/.queue-tea/teacide/<key>.json`.
 - **Tea-ch's Academy** (`main/features/teach/`, `renderer/features/academy/`, with what they say to each other in `shared/academy.ts`) shows one realm's evidence, lessons and comparisons, and keeps them in `~/.queue-tea/teach/<key>/`. How it learns is in [tea-ch-architecture.md](tea-ch-architecture.md).

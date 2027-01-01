@@ -653,7 +653,7 @@ describe('filing quests from a note', () => {
         ['Fix sidebar spacing', ['Sidebar polish']],
         ['Write the docs', []],
       ])
-      expect(byTitle('Count terminal time')).toMatchObject({ priority: 'high', criteria: ['Counts time in iTerm'] })
+      expect(byTitle('Count terminal time')).toMatchObject({ priority: 'high', criteria: ['Counts time in iTerm'], points: 5 })
       expect(byTitle('Count terminal time').description).toBe(
         'From the note "Plan" in Notes.\n\nTime in the terminal counts toward the quest.\n\nThe note\'s words:\n\n> count terminal time\n\nEffort: 5 points (BrewQuest\'s estimate).\n\nNot confirmed yet:\n- Which terminals count?',
       )

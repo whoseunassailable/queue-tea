@@ -6,8 +6,8 @@ import type { BrewActivity, BrewMood, BrewReaction } from '../../domain/notes_vi
 
 export type BrewMoodState = ReturnType<typeof useBrewMood>
 
-// What the robot in the editor's foot is doing. The page keeps it, beside the
-// drag, so a drop on the list, a save and filing all reach the same robot.
+// What the teapot in the editor's foot is doing. The page keeps it, beside the
+// drag, so a drop on the list, a save and filing all reach the same teapot.
 // A reaction shows for a moment and then settles back.
 export const useBrewMood = () => {
   const [activity, setActivity] = useState<BrewActivity | null>(null)
@@ -27,7 +27,7 @@ export const useBrewMood = () => {
     }, BREW_REACTION_MS[kind])
   }
 
-  // Keeps the robot busy for one step, however the step ends. A new step
+  // Keeps the teapot busy for one step, however the step ends. A new step
   // starts fresh, so an old reaction doesn't linger behind it.
   const busyWhile = async <T>(kind: BrewActivity, step: () => Promise<T>): Promise<T> => {
     if (timer.current !== null) clearTimeout(timer.current)
@@ -41,7 +41,7 @@ export const useBrewMood = () => {
     }
   }
 
-  // The pointer over the card. A drag carries the robot away, so it counts
+  // The pointer over the card. A drag carries the teapot away, so it counts
   // until the drag starts and again once the pointer comes back.
   const near = {
     onMouseOver: () => setNear(true),

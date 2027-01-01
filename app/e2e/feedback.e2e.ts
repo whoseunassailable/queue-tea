@@ -113,10 +113,14 @@ test('Settings shows the realm you are in and no other', async () => {
   expect(text).not.toContain(projectKey(secret))
   await shot('settings-realm')
 
+  // A realm pressed opens its Home, so Settings is opened again from there.
   await realm('private diary').click()
+  await expect(page).toHaveURL(/#\/home$/)
+  await page.getByRole('link', { name: 'Settings' }).click()
   await expect(page.getByRole('heading', { name: 'This realm · private diary' })).toBeVisible()
   await expect(page.getByRole('main')).not.toContainText(projectKey(mine))
   await realm('mine').click()
+  await page.getByRole('link', { name: 'Settings' }).click()
 })
 
 test('a task log that would leave the realm is refused, and writes nothing', async () => {

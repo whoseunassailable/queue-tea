@@ -185,6 +185,107 @@ describe('the folder as a tree', () => {
   })
 })
 
+describe('closing files with the keys', () => {
+  it('goes on to the next tab, so they can be closed one after the other', async () => {
+    await show()
+    await openA()
+    await press(() => fireEvent.dblClick(item('b.ts')))
+    await press(() => fireEvent.dblClick(item('readme.md')))
+    const tab = (name: string) => screen.getByRole('tab', { name })
+    tab('readme.md').focus()
+    await press(() => fireEvent.keyDown(tab('readme.md'), { key: 'Delete' }))
+    await settle(30)
+    expect(document.activeElement).toBe(tab('b.ts'))
+    const close = screen.getByRole('button', { name: 'Close b.ts' })
+    close.focus()
+    await press(() => fireEvent.click(close))
+    await settle(30)
+    expect(document.activeElement).toBe(tab('a.ts'))
+  })
+})
+
+describe('the folder’s branch', () => {
+  it('isn’t said to be none while it is read', async () => {
+    let answer: () => void = () => {}
+    await show({ readPlace: () => new Promise(done => { answer = () => done({ ok: true, data: { folder: '/code/demo', branch: null, isRepo: false, working: null } }) }) })
+    expect(screen.queryByText('No branch')).toBeNull()
+    await press(() => answer())
+    expect(screen.getByText('No branch')).toBeTruthy()
+  })
+})
+
+describe('the open folders', () => {
+  const asked = (engine: EngineApi) => vi.mocked(engine.readFolder).mock.calls.map(([, path]) => path)
+  // The next look at the disk, and what it asked for.
+  const nextLook = async (engine: EngineApi) => {
+    vi.mocked(engine.readFolder).mockClear()
+    await act(async () => { await vi.advanceTimersByTimeAsync(LOOK_MS) })
+
+    return [...new Set(asked(engine))].sort()
+  }
+  const folders = (tree: Record<string, FileEntry[]>): Partial<EngineApi> => ({ readFolder: vi.fn<EngineApi['readFolder']>(async (_place, path) => (tree[path] === undefined ? { ok: false, error: { message: 'Gone.' } } : { ok: true, data: { entries: tree[path], isCut: false } })) })
+  beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }))
+  afterEach(() => void vi.useRealTimers())
+
+  it('shows what is in one now when it is opened again', async () => {
+    const tree = { '': [folder('src')], src: [file('a.ts')] }
+    await show(folders(tree))
+    await press(() => fireEvent.click(item('src')))
+    await press(() => fireEvent.click(item('src')))
+    tree.src = [file('new.ts')]
+    await press(() => fireEvent.click(item('src')))
+    expect(item('new.ts')).toBeTruthy()
+  })
+
+  it('stays open with a new name, and the old one is not read again', async () => {
+    const tree: Record<string, FileEntry[]> = { '': [folder('src')], src: [folder('deep')], 'src/deep': [file('a.ts')] }
+    const { engine } = await show({ ...folders(tree), moveFile: vi.fn<EngineApi['moveFile']>(async () => {
+      tree[''] = [folder('lib')]
+      tree.lib = tree.src!
+      tree['lib/deep'] = tree['src/deep']!
+      delete tree.src
+
+      return { ok: true, data: null }
+    }) })
+    await press(() => fireEvent.click(item('src')))
+    await press(() => fireEvent.click(item('deep')))
+    await press(() => fireEvent.keyDown(item('src'), { key: 'F2' }))
+    await press(() => fireEvent.input(within(screen.getByRole('dialog')).getByRole('textbox'), { target: { value: 'lib' } }))
+    await press(() => fireEvent.submit(screen.getByRole('dialog').querySelector('input')!))
+    await settle()
+    expect(item('a.ts')).toBeTruthy()
+    expect(await nextLook(engine)).toEqual(['', 'lib', 'lib/deep'])
+  })
+
+  it('says that one is too long to show only while it shows', async () => {
+    await show({ readFolder: async (_place, path) => ({ ok: true, data: { entries: path === '' ? [folder('src')] : [file('a.ts')], isCut: path === 'src' } }) })
+    await press(() => fireEvent.click(item('src')))
+    expect(screen.getByText(/This folder holds more than can be shown/)).toBeTruthy()
+    await press(() => fireEvent.click(item('src')))
+    await act(async () => { await vi.advanceTimersByTimeAsync(LOOK_MS) })
+    expect(screen.queryByText(/This folder holds more than can be shown/)).toBeNull()
+  })
+
+  it('in the trash, is not read again', async () => {
+    const tree: Record<string, FileEntry[]> = { '': [folder('src')], src: [] }
+    const { engine } = await show({ ...folders(tree), trashFile: async () => { tree[''] = []; delete tree.src; return { ok: true, data: null } } })
+    await press(() => fireEvent.click(item('src')))
+    await press(() => fireEvent.keyDown(item('src'), { key: 'Delete' }))
+    await press(() => fireEvent.submit(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move to trash' })))
+    expect(await nextLook(engine)).toEqual([''])
+  })
+
+  it('reads only the ones on screen', async () => {
+    const { engine } = await show(folders({ '': [folder('src')], src: [folder('deep')], 'src/deep': [file('a.ts')] }))
+    await press(() => fireEvent.click(item('src')))
+    await press(() => fireEvent.click(item('deep')))
+    await press(() => fireEvent.click(item('src')))
+    expect(await nextLook(engine)).toEqual([''])
+    await press(() => fireEvent.click(item('src')))
+    expect(item('a.ts')).toBeTruthy()
+  })
+})
+
 describe('a notebook that runs', () => {
   const BOOK = '{"cells":[],"metadata":{},"nbformat":4,"nbformat_minor":5}'
   it('keeps its tab, also when it was only looked at', async () => {
@@ -567,6 +668,14 @@ describe('finding', () => {
     expect(tabs()).toEqual(['b.ts'])
   })
 
+  it('Ctrl+P offers to read the names again when that failed', async () => {
+    await show({ listFiles: vi.fn<EngineApi['listFiles']>().mockResolvedValueOnce({ ok: false, error: { message: 'Git is busy.' } }).mockResolvedValue({ ok: true, data: { paths: ['src/b.ts'], isCut: false } }) })
+    await press(() => fireEvent.keyDown(window, { key: 'p', ctrlKey: true }))
+    await press(() => fireEvent.input(screen.getByRole('combobox', { name: 'Part of a file’s name' }), { target: { value: 'b' } }))
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Try again' })))
+    expect(screen.getByRole('option', { name: 'src/b.ts' })).toBeTruthy()
+  })
+
   it('looks once after the last key, shows only the newest search, and opens a hit at its line', async () => {
     const answers: ((text: string) => void)[] = []
     const searchFiles = vi.fn<EngineApi['searchFiles']>((_place, { text: words }) => new Promise(done => answers.push(line => done({ ok: true, data: { hits: [{ path: 'src/a.ts', line: 7, column: 3, text: `${line} ${words}` }], isCut: false } }))))
@@ -602,6 +711,30 @@ describe('finding', () => {
     box().blur()
     await press(() => fireEvent.keyDown(window, { key: 'f', ctrlKey: true, shiftKey: true }))
     expect(document.activeElement).toBe(box())
+  })
+
+  it('searches again on Enter, since the files may have changed', async () => {
+    const searchFiles = vi.fn<EngineApi['searchFiles']>(async () => ({ ok: true, data: { hits: [], isCut: false } }))
+    await show({ searchFiles })
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Search' })))
+    const box = screen.getByRole('searchbox', { name: 'Find in files' })
+    fireEvent.input(box, { target: { value: 'parse' } })
+    await settle(350)
+    expect(searchFiles).toHaveBeenCalledTimes(1)
+    await press(() => fireEvent.keyDown(box, { key: 'Enter' }))
+    expect(searchFiles).toHaveBeenCalledTimes(2)
+  })
+
+  it('offers to search again after a search that failed', async () => {
+    const searchFiles = vi.fn<EngineApi['searchFiles']>().mockResolvedValueOnce({ ok: false, error: { message: 'Git is busy.' } }).mockResolvedValue({ ok: true, data: { hits: [{ path: 'src/a.ts', line: 7, column: 3, text: 'parse it' }], isCut: false } })
+    await show({ searchFiles })
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Search' })))
+    fireEvent.input(screen.getByRole('searchbox', { name: 'Find in files' }), { target: { value: 'parse' } })
+    await settle(350)
+    expect(screen.getByRole('alert').textContent).toContain('Git is busy.')
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Try again' })))
+    expect(screen.getByRole('button', { name: /parse it/ })).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('tidies up only where it was asked to, not in the pane picked next', async () => {

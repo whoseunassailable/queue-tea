@@ -422,7 +422,7 @@ const HEADED = [
   ['#/designs', 'Designs'],
   ['#/quests', 'Quests'],
   ['#/branches', 'Branches'],
-  ['#/academy', 'Academy'],
+  ['#/academy', 'Tea-ch’s Academy'],
   ['#/tea-cide', 'Tea-cide'],
 ] as const
 

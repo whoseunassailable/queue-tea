@@ -58,7 +58,7 @@ export const readEntries = async (path: string): Promise<{ name: string; kind: '
 }
 
 // Text is what reads as UTF-8 and holds no zero byte.
-const textOf = (bytes: Uint8Array): string | null => {
+export const textOf = (bytes: Uint8Array): string | null => {
   if (bytes.subarray(0, 8_000).includes(0)) return null
   try {
     return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
@@ -142,3 +142,20 @@ export const makeNew = async (path: string, kind: 'folder' | 'file'): Promise<bo
 }
 
 export { rename as moveTo }
+
+// A folder that isn't a repository, read by hand and only so far.
+export const walkFiles = async (folder: string): Promise<string[]> => {
+  const found: string[] = []
+  const waiting: string[][] = [[]]
+  while (waiting.length > 0 && found.length <= FILE_LIMITS.names) {
+    const parts = waiting.shift() ?? []
+    for (const entry of await readEntries(join(folder, ...parts)).catch(() => [])) {
+      const path = [...parts, entry.name]
+      if (partsOf(path.join('/')) === null) continue
+      if (entry.kind === 'file') found.push(path.join('/'))
+      else if (entry.name !== 'node_modules' && path.length < 12) waiting.push(path)
+    }
+  }
+
+  return found
+}

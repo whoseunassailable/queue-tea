@@ -19,6 +19,8 @@ export type FileInput = {
   // with it; kept only with two features or more.
   criteriaByParent?: Record<string, string[]>
   helpers?: HelperId[]
+  // Its size for the plan, in effort points.
+  points?: number
 }
 
 // The key of a new feature's criteria set, before the feature has an id.
@@ -71,6 +73,7 @@ export const fileTaskUseCase = async (d: Deps, ctx: Ctx, input: FileInput): Prom
     }),
     description: input.description ?? null,
     criteria: input.criteria ?? [],
+    ...(input.points === undefined ? {} : { points: input.points }),
     ...(sets === null ? {} : { criteriaByParent: sets }),
     ...(input.helpers === undefined ? {} : { helpers: { ...defaultHelpers(), on: onlyHelpers(input.helpers) } }),
   }

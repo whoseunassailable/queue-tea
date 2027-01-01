@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact'
+import { useMemo } from 'preact/hooks'
 import { Marked } from 'marked'
 import type { Token, Tokens } from 'marked'
 
@@ -6,6 +7,17 @@ import { Diagram } from './diagram'
 import { isDiagram } from './draw_diagram'
 
 const markdown = new Marked()
+// marked takes ever longer over signs that never close, and breaks on quotes in
+// quotes. Such text is no Markdown a person would miss: null shows it as it is.
+const MOST = { signs: 1_500, deep: 30 }
+const isTangled = (text: string): boolean => text.split(/\n\s*\n/).some(part => (part.match(/[*_~[\]`<]/g)?.length ?? 0) > MOST.signs) || new RegExp(`^(?:[ \\t]*(?:>|[-*+]|\\d{1,9}[.)])[ \\t]*){${MOST.deep}}`, 'm').test(text)
+const tokensOf = (text: string): Token[] | null => {
+  try {
+    return isTangled(text) ? null : markdown.lexer(text)
+  } catch {
+    return null
+  }
+}
 const isWebLink = (href: string): boolean => /^https?:\/\//i.test(href)
 
 // Text a model or a file wrote, as it reads. marked only cuts it into tokens
@@ -46,7 +58,9 @@ export const MarkdownText = ({ text, isWriting = false, onWeb, onLink }: { text:
   const blocks = (tokens: readonly Token[]): ComponentChildren =>
     tokens.map((token, i) => {
       switch (token.type) {
-        case 'space': case 'def': return null
+        case 'space': return null
+        // It would read as nothing, and a model is told what it says all the same.
+        case 'def': return <p key={i}>{token.raw.trim()}</p>
         case 'heading': {
           const Heading = `h${Math.min(6, (token as Tokens.Heading).depth + 1)}` as 'h2'
 
@@ -79,7 +93,9 @@ export const MarkdownText = ({ text, isWriting = false, onWeb, onLink }: { text:
       }
     })
 
-  return <div class="md">{blocks(markdown.lexer(text))}</div>
+  const tokens = useMemo(() => tokensOf(text), [text])
+
+  return <div class="md">{tokens === null ? <pre>{text}</pre> : blocks(tokens)}</div>
 }
 
 // marked leaves the text of a token escaped only for HTML it would write.

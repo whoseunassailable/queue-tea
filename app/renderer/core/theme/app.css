@@ -74,8 +74,8 @@ body,
   box-shadow: inset 0 0 0 1px var(--line-soft);
 }
 
-.rm .qrow.sealed {
-  opacity: 0.72;
+.rm .qrow.sealed .qc-title {
+  color: var(--ink2);
 }
 
 .rm .qrow.shared .qc-title {
@@ -104,8 +104,27 @@ body,
   pointer-events: none;
 }
 
-.rm .dragon .dragon-svg {
+.rm .dragon .dragon-svg,
+.rm .lair-egg svg {
   pointer-events: visiblePainted;
+}
+
+/* Before it hatches: the egg stands where the dragon will. */
+.rm .lair-egg {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 270px;
+  height: 270px;
+}
+
+.rm .lair-egg svg {
+  width: 120px;
+  height: 150px;
+}
+
+.rm .lair-art.unhatched .lair-shell {
+  display: none;
 }
 
 /* The five marks share one size and one line weight. */
@@ -392,17 +411,6 @@ body,
   min-width: 0;
   height: var(--control-tab);
   box-sizing: border-box;
-}
-
-/* A header with only a title and meta (no actions, lede or tools) is a
-   compact band, about 46 px: the row needs no button's height. */
-.rm .page-h.panel:not(:has(.page-h-actions, .page-h-lede, .page-h-tools)) {
-  padding-top: var(--space-1h);
-  padding-bottom: var(--space-1h);
-}
-
-.rm .page-h:not(:has(.page-h-actions, .page-h-lede, .page-h-tools)) .page-h-row {
-  min-height: 0;
 }
 
 /* The Chronicle: Right now (mana for every realm, today, the quest in hand)
@@ -787,6 +795,13 @@ body,
   font-size: 12px;
   font-weight: 800;
   white-space: nowrap;
+}
+
+/* Too narrow to keep room for what isn't there. */
+@media (max-width: 1179px) {
+  .rm .qrow:not(.sel) .quest-add-room {
+    display: none;
+  }
 }
 
 .rm .chapter-form {
@@ -2156,8 +2171,9 @@ body,
 .branch-review label { display: grid; gap: var(--space-1h); }
 .branch-review select, .branch-review textarea { width: 100%; }
 .branch-tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
-.branch-tabs button { padding: var(--space-3); background: none; border: 0; color: inherit; cursor: pointer; }
-.branch-tabs .selected { border-bottom: 3px solid var(--accent); font-weight: var(--weight-bold); }
+.branch-tabs button { padding: var(--space-3); background: none; border: 0; border-bottom: 3px solid transparent; font-weight: var(--weight-bold); color: inherit; cursor: pointer; }
+.branch-tabs .selected { border-bottom-color: var(--accent); }
+.rm .branch-review h3 { margin-top: var(--space-4); }
 .branch-refs { display: grid; gap: var(--space-1h); }
 .branch-refs dd { margin: 0 0 var(--space-2h); overflow-wrap: anywhere; font-size: var(--text-small); }
 /* A diff can run to thousands of lines, so its box keeps a height of its own

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'preact/hooks'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 
 import type { EngineApi, QuestRow, Settings } from '../../../../../shared/engine_api'
 import { NO_FILTERS, PLAN_LANES, PLAN_STATUSES, questMatches, realmsShown } from '../../../../../shared/plan'
@@ -45,6 +45,8 @@ type Props = {
   onOpenQuest: (realm: string, id: string) => void
   onOpenNote: (id: string) => void
   onOpenRealm: (realm: string) => void
+  // Another realm opened from its card, staying on the board.
+  onPickRealm: (realm: string) => void
   // A sheet or the palette is over the page, so Esc is theirs.
   isSheetOpen?: boolean
   newId?: () => string
@@ -79,8 +81,11 @@ const openerOf = ({ realm, id }: Opened) => `[data-realm=${quoted(realm)}][data-
 const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props; onChange: (key: string, change: PlanChange, said: string) => Promise<boolean>; isBusy: boolean }) => {
   const { view, route, settings, workspace } = props
   const isBoard = route === ROUTES.planBoard
-  const [state, setState] = useState<ViewState>({ filters: NO_FILTERS, search: '', lanes: 'none' })
-  const [viewId, setViewId] = useState<string | null>(null)
+  // The search, filters and saved view stay while you look at another page.
+  const kept = workspace.getState().plans[view.key]
+  const [state, setState] = useState<ViewState>(kept?.state ?? { filters: NO_FILTERS, search: '', lanes: 'none' })
+  const [viewId, setViewId] = useState<string | null>(kept?.viewId ?? null)
+  useEffect(() => workspace.setPlan(view.key, { state, viewId }), [state, viewId])
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set())
   // The board's columns that fold first when it is narrow, kept while you
   // switch views, as the swimlanes are.
@@ -183,6 +188,8 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
   const pane =
     openedRealm !== undefined && openedQuest !== undefined ? (
       <PlanPane
+        // One pane per quest, so what's typed for one never shows on the next.
+        key={`${openedRealm.key}/${openedQuest.id}`}
         realm={openedRealm}
         quest={openedQuest}
         isBusy={isBusy}
@@ -303,7 +310,7 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
             onMove={move}
             onRefused={text => say(text)}
             onInspect={openPlan}
-            onOpenRealm={props.onOpenRealm}
+            onOpenRealm={props.onPickRealm}
             opened={opened}
           />
         )}

@@ -43,6 +43,12 @@ describe('search on the board', () => {
     expect(titles()).toEqual(['Second quest'])
   })
 
+  it('says in the list when a quest is due', async () => {
+    await open('/quests', projectView(KEY, { ready: [{ kind: 'quest', quest: { ...FIRST, due: '2001-02-03' } }, { kind: 'quest', quest: SECOND }], canStart: 2 }))
+    const tags = [...document.querySelectorAll('.board-list .due-tag')].map(el => el.textContent)
+    expect(tags).toEqual(['Overdue since 3 Feb 2001'])
+  })
+
   it('finds a quest by its branch', async () => {
     await open('/quests')
 

@@ -28,11 +28,11 @@ describe('a shell that runs one line first', () => {
   it('hands Windows the line encoded, so no quote in it can break out', () => {
     const args = lineArgs('win32', shell, "Set-Location 'D:\\a b'; claude")
     expect(args.slice(0, 4)).toEqual(['-NoLogo', '-NoProfile', '-NoExit', '-EncodedCommand'])
-    expect(Buffer.from(args[4] ?? '', 'base64').toString('utf16le')).toBe("Set-Location 'D:\\a b'; claude")
+    expect(Buffer.from(args[4] ?? '', 'base64').toString('utf16le')).toBe("try { Set-Location 'D:\\a b'; claude } finally { [Console]::Write([char]27 + ']7717;queue-tea;left' + [char]7) }")
   })
 
   it('stays open afterwards elsewhere, with the shell’s path quoted', () => {
-    expect(lineArgs('darwin', shell, 'claude').at(-1)).toBe("claude; exec '/opt/o'\\''dd/zsh' -l")
+    expect(lineArgs('darwin', shell, 'claude').at(-1)).toBe("claude; printf '\\033]7717;queue-tea;left\\007'; exec '/opt/o'\\''dd/zsh' -l")
   })
 })
 

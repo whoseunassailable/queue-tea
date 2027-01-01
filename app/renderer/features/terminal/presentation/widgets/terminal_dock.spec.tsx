@@ -10,8 +10,9 @@ import { useTerminals } from '../state_management/use_terminals'
 import { TerminalDock } from './terminal_dock'
 
 const attached: string[] = []
+const focused: string[] = []
 vi.mock('../../data/xterm_screen', () => ({
-  makeScreen: async (name: string) => ({ attach: () => attached.push(name), write: () => {}, reset: () => {}, focus: () => {}, fit: () => null, dispose: () => {} }),
+  makeScreen: async (name: string) => ({ attach: () => attached.push(name), write: () => {}, reset: () => {}, focus: () => focused.push(name), fit: () => null, dispose: () => {} }),
 }))
 
 const problems: string[] = []
@@ -39,6 +40,7 @@ const has = (...terminals: TerminalInfo[]) => ({ readTerminals: async () => ({ o
 
 beforeEach(() => {
   attached.length = 0
+  focused.length = 0
   problems.length = 0
   shown.length = 0
   heights.length = 0
@@ -51,6 +53,32 @@ describe('the terminal dock', () => {
     expect(screen.getByText('No terminal is open in demo.')).toBeTruthy()
     await press(() => fireEvent.click(screen.getByRole('button', { name: 'Open a terminal' })))
     expect(engine.openTerminal).toHaveBeenCalledWith('demo', { shell: null, questId: null })
+  })
+
+  it('gives the keyboard to one that was opened or pressed, and leaves it on the tabs while they are walked', async () => {
+    const two = [terminal({ id: 'a', name: 'Zsh' }), terminal({ id: 'b', name: 'Bash' })]
+    await show(has(...two))
+    expect(focused).toEqual([])
+    const tab = (name: string) => screen.getByRole('tab', { name })
+    await press(() => fireEvent.click(tab('Bash')))
+    expect(focused).toEqual(['Bash'])
+    await press(() => fireEvent.click(tab('Bash')))
+    expect(focused).toEqual(['Bash', 'Bash'])
+    tab('Bash').focus()
+    await press(() => fireEvent.keyDown(tab('Bash'), { key: 'ArrowLeft' }))
+    await press(() => fireEvent.keyDown(tab('Zsh'), { key: 'ArrowRight' }))
+    expect(tab('Bash').getAttribute('aria-selected')).toBe('true')
+    expect(focused).toEqual(['Bash', 'Bash'])
+    expect(document.activeElement).toBe(tab('Bash'))
+  })
+
+  it('keeps the keyboard among the tabs when one is closed', async () => {
+    const [a, b] = [terminal({ id: 'a', name: 'Zsh' }), terminal({ id: 'b', name: 'Bash' })]
+    const { tellTerminals } = await show({ ...has(a, b), closeTerminal: async () => { tellTerminals([a]); return { ok: true, data: { kind: 'closed' } } } })
+    const close = screen.getByRole('button', { name: 'Close Bash' })
+    close.focus()
+    await press(() => fireEvent.click(close))
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Zsh' }))
   })
 
   it('opens the first one where the files in view are', async () => {

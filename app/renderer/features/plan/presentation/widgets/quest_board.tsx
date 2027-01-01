@@ -4,6 +4,7 @@ import { PLAN_LIMITS, PLAN_STATUSES } from '../../../../../shared/plan'
 import type { PlanStatus } from '../../../../../shared/plan'
 import { PriorityTag } from '../../../../core/widgets/tags'
 import { t } from '../../../../l10n/en'
+import { DueTag } from '../../../calendar/presentation/widgets/due_tag'
 import { countIn, DONE_SHOWN, folded, isFoldable, openWaits, targetsOf, transitionOf, unfolded } from '../../domain/plan_board'
 import type { BoardCard, BoardLane, FoldStatus, MoveContext, MoveRefusal } from '../../domain/plan_board'
 
@@ -75,6 +76,7 @@ const Card = ({ card, ctx, isBusy, isOpen, onDrag, onTry, onInspect, onOpenRealm
       <p class="pl-meta">
         <PriorityTag priority={quest.priority} />
         {quest.points !== null && <span class="pl-points">{t.plan.row.points(quest.points)}</span>}
+        {quest.finished === null && <DueTag due={quest.due} />}
         {quest.tags.map(tag => (
           <span key={tag} class="pl-tag">
             {tag}

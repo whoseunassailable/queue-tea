@@ -55,6 +55,14 @@ describe('what a helper asks', () => {
   })
 
   it('shows what else would go along with a command, open, and allows nothing it can’t show whole', () => {
+    // The one extra that is harmless and common is said in words.
+    const { unmount } = render(drawn([{ ...permission('a'), also: '{\n  "run_in_background": true\n}' } as HelperAsk]))
+    expect(screen.getByText('It keeps running in the background.')).toBeTruthy()
+    expect(screen.queryByText(/run_in_background/)).toBeNull()
+    unmount()
+    const second = render(drawn([{ ...permission('a'), also: '{"run_in_background": true, "dangerouslyDisableSandbox": true}' } as HelperAsk]))
+    expect(screen.getByText(/run_in_background.*dangerouslyDisableSandbox/)).toBeTruthy()
+    second.unmount()
     render(drawn([{ ...permission('a'), also: '{"dangerouslyDisableSandbox": true}', isCut: true } as HelperAsk]))
     expect(screen.getByText(/dangerouslyDisableSandbox/).closest('details')).toBeNull()
     expect((screen.getByRole('button', { name: 'Allow once' }) as HTMLButtonElement).disabled).toBe(true)

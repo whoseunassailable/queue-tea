@@ -1,7 +1,8 @@
 import { isHelperId } from '../../../../../hooks/shared/records/domain/services/helpers'
 import { PRIORITY_ORDER } from '../../../../../hooks/shared/records/domain/services/queue_rules'
+import { isDay, isWallTime } from '../../../../shared/calendar'
 import { CHAT_HELPERS } from '../../../../shared/chat'
-import type { CardState, ChatAction, ChatCard, ChatJob, ChatMessage, QuestLine } from '../../../../shared/chat'
+import type { CardState, ChatAction, ChatCard, ChatJob, ChatMessage, NoteLine, QuestLine } from '../../../../shared/chat'
 
 // A message as it was kept on this computer. A part that can't be read is left
 // out and the words stay, so one odd card never takes the talk with it, and
@@ -21,13 +22,30 @@ const isNewQuest = (value: unknown): boolean => {
 
   return isText(v.title) && isOrNull(v.description, isText) && isPriority(v.priority) && areTexts(v.criteria)
 }
+// Each step waits only for steps before it, so a plan can't wait for itself.
+const isStep = (value: unknown, at: number): boolean => {
+  const v = loose(value)
+  const isPlace = (one: unknown): boolean => Number.isInteger(one) && (one as number) >= 0 && (one as number) < at
+
+  return isNewQuest(value) && isOrNull(v.points, one => typeof one === 'number' && one > 0) && Array.isArray(v.waitsFor) && v.waitsFor.every(isPlace) && areTexts(v.after) && (v.afterTitles === undefined || areTexts(v.afterTitles))
+}
+const isWhen = (value: unknown): boolean => {
+  const v = loose(value)
+
+  return v.kind === 'allDay' ? isDay(v.startDay) && isDay(v.endDay) : v.kind === 'timed' && isWallTime(v.start) && isWallTime(v.end) && isText(v.zone)
+}
+const isEvent = (value: unknown): boolean => isText(loose(value).title) && isWhen(loose(value).when) && isOrNull(loose(value).place, isText) && isOrNull(loose(value).notes, isText)
 const KNOWN: Record<ChatAction['kind'], (v: Loose) => boolean> = {
   start: v => areTexts(v.questIds) && isMaybe(v.thenAsk, one => typeof one === 'boolean'),
   putBack: v => areTexts(v.questIds),
   priority: v => isText(v.questId) && isPriority(v.to),
   add: v => isText(v.title) && isOrNull(v.description, isText) && isMaybe(v.priority, isPriority) && isMaybe(v.criteria, areTexts),
   addMany: v => Array.isArray(v.quests) && v.quests.every(isNewQuest),
-  edit: v => isText(v.questId) && isMaybe(v.title, isText) && isMaybe(v.description, isText) && isMaybe(v.criteria, areTexts),
+  edit: v => isText(v.questId) && isMaybe(v.title, isText) && isMaybe(v.description, isText) && isMaybe(v.criteria, areTexts) && isMaybe(v.priority, isPriority) && isMaybe(v.due, isDay) && isMaybe(v.waitsFor, areTexts),
+  plan: v => isText(v.title) && isOrNull(v.goal, isText) && isOrNull(v.sagaId, isText) && Array.isArray(v.steps) && v.steps.every(isStep),
+  note: v => isText(v.title) && isText(v.body) && isText(v.folder),
+  noteAdd: v => isText(v.noteId) && isText(v.title) && isText(v.text),
+  event: v => isEvent(v.event),
   tell: v => isText(v.questId) && isText(v.words),
   remember: v => isText(v.text),
   send: v => isHelperId(v.helper) && isText(v.order) && isMaybe(v.folder, isText),
@@ -53,6 +71,7 @@ const areQuests = (value: unknown): value is QuestLine[] => Array.isArray(value)
 
   return isText(v.id) && isText(v.title) && ['ready', 'waiting', 'running', 'done'].includes(String(v.state)) && isOrNull(v.note, isText)
 })
+const areNotes = (value: unknown): value is NoteLine[] => Array.isArray(value) && value.every(one => isText(loose(one).id) && isText(loose(one).title))
 const isSpeaker = (value: unknown): boolean => (CHAT_HELPERS as readonly unknown[]).includes(value)
 
 export const keptMessage = (value: unknown): ChatMessage | null => {
@@ -63,6 +82,8 @@ export const keptMessage = (value: unknown): ChatMessage | null => {
     id: v.id, at: v.at, from: v.from as ChatMessage['from'], to: isSpeaker(v.to) ? (v.to as ChatMessage['to']) : null, text: v.text,
     ...(areQuests(v.quests) ? { quests: v.quests } : {}),
     ...(areTexts(v.files) ? { files: v.files } : {}),
+    ...(areNotes(v.notes) ? { notes: v.notes } : {}),
+    ...(areTexts(v.choices) ? { choices: v.choices } : {}),
     ...(isText(v.open) ? { open: v.open } : {}),
     ...(isCard(v.card) ? { card: v.card } : {}),
     ...(v.isFailed === true ? { isFailed: true as const } : {}),

@@ -3,11 +3,10 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { EngineApi } from '../../../../../shared/engine_api'
 import type { Place, SearchAsk, SearchFound, SearchHit } from '../../../../../shared/files'
 import { ask } from '../../../../core/api/engine_client'
-import { Spinner } from '../../../../core/widgets/states'
+import { Failed, Spinner } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 
 const WAIT_MS = 300
-export const FIRST_SEARCH: SearchAsk = { text: '', isRegex: false, isCaseSensitive: false, isWholeWord: false }
 const TOGGLES = [
   { key: 'isCaseSensitive', sign: 'Aa' },
   { key: 'isWholeWord', sign: 'W' },
@@ -22,8 +21,8 @@ const byFile = (hits: readonly SearchHit[]): [string, SearchHit[]][] => {
   return [...all]
 }
 
-// Find in files: it looks a moment after the last key, and the newest search
-// is the one that shows. What is looked for stays with the workbench, and each
+// Find in files: it looks a moment after the last key, or at once on Enter,
+// and the newest search is the one that shows. What is looked for stays with the workbench, and each
 // time the search is asked for its box takes the keyboard.
 export const SearchPane = ({ engine, place, wanted, asked, onWant: setWanted, onOpen }: { engine: EngineApi; place: Place; wanted: SearchAsk; asked: number; onWant: (wanted: SearchAsk) => void; onOpen: (hit: SearchHit) => void }) => {
   const box = useRef<HTMLInputElement>(null)
@@ -34,6 +33,9 @@ export const SearchPane = ({ engine, place, wanted, asked, onWant: setWanted, on
   }, [asked])
   const [state, setState] = useState<State>({ status: 'idle' })
   const number = useRef(0)
+  // How often the same words were asked for again.
+  const [again, setAgain] = useState(0)
+  const searched = useRef(0)
   useEffect(() => {
     number.current += 1
     const mine = number.current
@@ -42,21 +44,23 @@ export const SearchPane = ({ engine, place, wanted, asked, onWant: setWanted, on
 
       return undefined
     }
+    const wait = again === searched.current ? WAIT_MS : 0
+    searched.current = again
     const timer = setTimeout(() => {
       setState({ status: 'working' })
       void ask(engine, () => engine.searchFiles(place, wanted)).then(answer => {
         if (mine === number.current) setState(answer.ok ? { status: 'found', found: answer.data } : { status: 'failed', message: answer.message })
       })
-    }, WAIT_MS)
+    }, wait)
 
     return () => clearTimeout(timer)
-  }, [engine, place.realm, place.questId, wanted])
+  }, [engine, place.realm, place.questId, wanted, again])
   const groups = state.status === 'found' ? byFile(state.found.hits) : []
 
   return (
     <div class="fl-search">
       <div class="fl-find">
-        <input ref={box} type="search" class="input" value={wanted.text} placeholder={t.code.searchFor} aria-label={t.code.searchFor} onInput={event => setWanted({ ...wanted, text: event.currentTarget.value })} />
+        <input ref={box} type="search" class="input" value={wanted.text} placeholder={t.code.searchFor} aria-label={t.code.searchFor} onInput={event => setWanted({ ...wanted, text: event.currentTarget.value })} onKeyDown={event => event.key === 'Enter' && !event.isComposing && setAgain(again + 1)} />
         {TOGGLES.map(({ key, sign }) => (
           <button key={key} type="button" class={wanted[key] ? 'fl-toggle on' : 'fl-toggle'} aria-pressed={wanted[key]} aria-label={t.code.searchHow[key]} title={t.code.searchHow[key]} onClick={() => setWanted({ ...wanted, [key]: !wanted[key] })}>
             {sign}
@@ -68,7 +72,7 @@ export const SearchPane = ({ engine, place, wanted, asked, onWant: setWanted, on
         {state.status === 'found' && t.code.foundIn(state.found.hits.length, groups.length, state.found.isCut)}
         {state.status === 'idle' && t.code.searchLine}
       </p>
-      {state.status === 'failed' && <p class="field-error" role="alert">{state.message}</p>}
+      {state.status === 'failed' && <Failed message={state.message} onRetry={() => setAgain(again + 1)} />}
       <div class="fl-hits">
         {groups.map(([path, hits]) => (
           <section key={path} aria-label={path}>

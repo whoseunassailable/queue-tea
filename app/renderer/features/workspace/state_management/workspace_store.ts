@@ -6,6 +6,7 @@ import { ask } from '../../../core/api/engine_client'
 import type { Answer } from '../../../core/api/engine_client'
 import { HOME_SAVE_MS, SAVED_MS, TOASTS_SHOWN, UNDO_DEPTH } from '../../../core/constants/constants'
 import { t } from '../../../l10n/en'
+import type { ViewState } from '../../plan/domain/saved_views'
 import type { BoardView } from '../../quests/domain/search'
 
 export type ReadableView = Extract<ProjectView, { kind: 'readable' }>
@@ -48,6 +49,8 @@ export type Won = { victory: Victory; logPath: string | null }
 // A view that waits for something is always in one of these.
 export type Load<T> = { status: 'loading' } | { status: 'ready'; data: T } | { status: 'failed'; message: string }
 
+export type KeptPlan = { state: ViewState; viewId: string | null }
+
 export type WorkspaceState = {
   projects: Load<ProjectRow[]>
   project: Load<ProjectView> | { status: 'none' }
@@ -68,6 +71,8 @@ export type WorkspaceState = {
   questNotes: Record<string, string>
   // The board's search and filters, by realm.
   boards: Record<string, BoardView>
+  // Plan's search, filters and saved view, by realm.
+  plans: Record<string, KeptPlan>
   // The realm the app was last opened on from outside it.
   detected: string | null
 }
@@ -86,6 +91,7 @@ const INITIAL: WorkspaceState = {
   won: null,
   questNotes: {},
   boards: {},
+  plans: {},
   detected: null,
 }
 
@@ -112,10 +118,14 @@ export const createWorkspace = (engine: EngineApi) => {
   const listeners = new Set<() => void>()
   // The newest read of a realm wins, so a slow one can't paint over a switch.
   let readNumber = 0
-  // While an edit is on its way, a read can only show the old value.
-  let editsOnTheWay = 0
+  // While a realm's edit is on its way, a read of it can only show the old
+  // value. A read left out for that is made again if the edit then fails.
+  const editsOnTheWay = new Map<string, number>()
+  const isEditing = (key: string) => (editsOnTheWay.get(key) ?? 0) > 0
+  const leftOut = new Set<string>()
   let toastNumber = 0
-  const undos: { key: string; said: string; call: Edit['call'] }[] = []
+  type Undo = { key: string; said: string; call: Edit['call'] }
+  const undos: Undo[] = []
 
   const set = (patch: Partial<WorkspaceState>) => {
     state = { ...state, ...patch }
@@ -126,7 +136,12 @@ export const createWorkspace = (engine: EngineApi) => {
     readNumber += 1
     const number = readNumber
     const answer = await ask(engine, () => engine.readProject(key))
-    if (number !== readNumber || editsOnTheWay > 0) return
+    if (number !== readNumber) return
+    if (isEditing(key)) {
+      leftOut.add(key)
+
+      return
+    }
     const was = state.project
     const { load, failedOver } = nextLoad(was, answer)
     set({ project: load, ...(failedOver === null ? {} : { note: failedOver }) })
@@ -140,7 +155,7 @@ export const createWorkspace = (engine: EngineApi) => {
   }
 
   const select = async (key: string) => {
-    if (key !== state.selected) set({ selected: key, project: { status: 'loading' } })
+    if (key !== state.selected) set({ selected: key, project: { status: 'loading' }, note: null })
     await loadProject(key)
   }
 
@@ -149,8 +164,13 @@ export const createWorkspace = (engine: EngineApi) => {
   let homeNavToSave: Record<string, HomeNav> | null = null
   let homeSave: ReturnType<typeof setTimeout> | null = null
 
+  // An answer to an older save knows nothing of a newer one that is on its way.
+  let lastSave = 0
   const remember = async (patch: Partial<Settings>) => {
+    lastSave += 1
+    const mine = lastSave
     const answer = await ask(engine, () => engine.saveSettings(patch))
+    if (answer.ok && mine !== lastSave) return
     if (answer.ok) set({ settings: homeNavToSave === null ? answer.data : { ...answer.data, homeNav: homeNavToSave } })
     else set({ note: answer.message })
   }
@@ -177,6 +197,20 @@ export const createWorkspace = (engine: EngineApi) => {
       if (choice !== null) await select(choice)
       else set({ selected: null, project: { status: 'none' } })
     }
+  }
+
+  // Try again, pressed: what failed shows that it's being read, so the press
+  // is seen to do something even when the answer is the same again.
+  const retry = () => {
+    const { projects, project, game } = state
+    const isBroken = project.status === 'failed' || (project.status === 'ready' && project.data.kind === 'unreadable')
+    set({
+      ...(projects.status === 'failed' ? { projects: { status: 'loading' } } : {}),
+      ...(isBroken ? { project: { status: 'loading' } } : {}),
+      ...(game.status === 'failed' ? { game: { status: 'loading' } } : {}),
+    })
+
+    return refresh()
   }
 
   const refresh = () => Promise.all([loadProjects(), loadGame()]).then(() => undefined)
@@ -211,11 +245,13 @@ export const createWorkspace = (engine: EngineApi) => {
     if (edit.preview !== undefined && isShowing(edit.key) && before.status === 'ready' && before.data.kind === 'readable') {
       set({ project: { status: 'ready', data: edit.preview(before.data) } })
     }
-    editsOnTheWay += 1
+    editsOnTheWay.set(edit.key, (editsOnTheWay.get(edit.key) ?? 0) + 1)
     const answer = await ask(engine, edit.call)
-    editsOnTheWay -= 1
+    editsOnTheWay.set(edit.key, editsOnTheWay.get(edit.key)! - 1)
+    const isReadLeftOut = !isEditing(edit.key) && leftOut.delete(edit.key)
     if (!answer.ok) {
       if (isShowing(edit.key) && edit.preview !== undefined) set({ project: before })
+      if (isShowing(edit.key) && isReadLeftOut) void loadProject(edit.key)
       if (edit.isQuiet !== true) say({ tone: 'error', text: answer.message, action: { label: t.failed.tryAgain, run: () => void run(edit) } })
 
       return answer
@@ -228,23 +264,30 @@ export const createWorkspace = (engine: EngineApi) => {
     }
     if (edit.questId !== undefined) showSaved(edit.questId)
     const { undo } = edit
-    if (undo !== undefined) {
-      undos.push({ key: edit.key, ...undo })
+    const entry: Undo | null = undo === undefined ? null : { key: edit.key, ...undo }
+    if (entry !== null) {
+      undos.push(entry)
       if (undos.length > UNDO_DEPTH) undos.shift()
     }
     if (edit.said !== undefined) {
-      say({ tone: 'success', text: edit.said, ...(undo === undefined ? {} : { action: { label: t.edit.undo, run: () => void undoLast(edit.key) } }) })
+      say({ tone: 'success', text: edit.said, ...(entry === null ? {} : { action: { label: t.edit.undo, run: () => void takeBack(entry) } }) })
     }
 
     return answer
   }
 
+  // One edit, taken back once: ⌘Z may have done it before its toast is pressed.
+  const takeBack = async (entry: Undo) => {
+    const at = undos.indexOf(entry)
+    if (at === -1) return
+    undos.splice(at, 1)
+    await run({ key: entry.key, call: entry.call, said: entry.said })
+  }
+
   // The newest undo for this realm.
   const undoLast = async (key: string) => {
-    const at = undos.findLastIndex(entry => entry.key === key)
-    if (at === -1) return
-    const [entry] = undos.splice(at, 1)
-    await run({ key, call: entry!.call, said: entry!.said })
+    const entry = undos.findLast(undo => undo.key === key)
+    if (entry !== undefined) await takeBack(entry)
   }
 
   return {
@@ -263,9 +306,11 @@ export const createWorkspace = (engine: EngineApi) => {
       return engine.onChange(() => void refresh())
     },
     refresh,
-    pick: async (key: string) => {
+    retry,
+    pick: async (key: string): Promise<void> => {
       await select(key)
-      await remember({ lastProject: key })
+      // A slow realm may have been left for another before it was read.
+      if (state.selected === key) await remember({ lastProject: key })
     },
     setSky: (sky: SkyChoice) => remember({ sky }),
     // A setting shows at once; a failed save says so in the note.
@@ -289,6 +334,7 @@ export const createWorkspace = (engine: EngineApi) => {
     noteFor: (questId: string, text: string | null) => set({ questNotes: text === null ? withoutKey(state.questNotes, questId) : { ...state.questNotes, [questId]: text } }),
     setDetected: (key: string) => set({ detected: key }),
     setBoard: (key: string, board: BoardView) => set({ boards: { ...state.boards, [key]: board } }),
+    setPlan: (key: string, plan: KeptPlan) => set({ plans: { ...state.plans, [key]: plan } }),
     adopt,
     run,
     undo: async () => {

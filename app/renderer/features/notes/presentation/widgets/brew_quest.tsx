@@ -19,7 +19,7 @@ import type { QuestLine } from '../../domain/notes_view'
 import { forgetDraft, keepDraft, keptDraft } from '../state_management/brew_drafts'
 import type { BrewDrag } from '../state_management/brew_drag'
 import type { BrewMoodState } from '../state_management/brew_mood'
-import { Robot } from './brew_robot'
+import { BrewExplorer } from './brew_explorer'
 
 const PRIORITIES: readonly Priority[] = ['urgent', 'high', 'mid', 'okay', 'low']
 const DIFFICULTIES: readonly Difficulty[] = ['light', 'medium', 'hard']
@@ -27,7 +27,7 @@ const DIFFICULTIES: readonly Difficulty[] = ['light', 'medium', 'hard']
 export const BrewQuestCard = ({ line, drag, mood, onBrew }: { line: string; drag: BrewDrag; mood: BrewMoodState; onBrew: () => void }) => (
   <div class="nt-brew" {...mood.near}>
     <span class="nt-brew-drag" role="img" aria-label={t.notebook.brew.drag} title={t.notebook.brew.drag} {...drag.source}>
-      <Robot mood={mood.moodWith(drag.isDragging)} />
+      <BrewExplorer mood={mood.moodWith(drag.isDragging)} />
     </span>
     <div class="nt-brew-text">
       <b>{t.notebook.brew.name}</b>
@@ -179,7 +179,7 @@ export const BrewSheet = ({ engine, realm, realmName, note, quests, onFiled, onR
   return (
     <Dialog title={t.notebook.brew.sheet(note.title)} isSheet returnFocus={returnFocus} onCancel={onClose} onSubmit={() => void submit()}>
       <div class="nt-sheet-head">
-        <Robot mood={mood} />
+        <BrewExplorer mood={mood} />
         <div class="nt-sheet-say">
           {phase.kind === 'reading' ? (
             <>

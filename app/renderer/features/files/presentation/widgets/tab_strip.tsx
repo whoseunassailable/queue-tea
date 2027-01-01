@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks'
 
+import { useTabFocus } from '../../../../core/widgets/tab_focus'
 import type { Pane } from '../../domain/editor_tabs'
 import { t } from '../../../../l10n/en'
 
@@ -26,6 +27,7 @@ const labelOf = (path: string, tabs: Pane['tabs']): string => {
 // takes its place.
 export const TabStrip = ({ pane, dirty, canSplit, onPick, onKeep, onClose, onSplit }: Props) => {
   const list = useRef<HTMLDivElement>(null)
+  useTabFocus(list, pane.tabs.length)
   // Many tabs scroll sideways; the one in front stays in view.
   useEffect(() => {
     list.current?.querySelector('[aria-selected="true"]')?.closest('.fl-tab')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })

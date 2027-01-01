@@ -1,4 +1,5 @@
 import { callKindOf } from '../../../../../shared/meetings'
+import { Empty } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 import { addDays, AGENDA_DAYS } from '../../domain/calendar_days'
 import { itemsOn } from '../../domain/calendar_items'
@@ -28,7 +29,7 @@ export const AgendaView = ({ anchor, today, here, items, actions }: Props) => {
     .map(day => ({ day, on: itemsOn(items, day) }))
     .filter(({ on }) => on.length > 0)
 
-  if (overdue.length === 0 && days.length === 0) return <p class="panel panel-pad hint cal-none">{t.calendar.emptyRange}</p>
+  if (overdue.length === 0 && days.length === 0) return <Empty isSlot title={t.calendar.emptyRange.title} line={t.calendar.emptyRange.line} />
 
   return (
     <div class="cal-agenda panel panel-pad">

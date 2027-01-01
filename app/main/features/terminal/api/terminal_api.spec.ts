@@ -13,6 +13,7 @@ import { nodeHost } from '../../../core/node_host'
 import * as mac from '../../../core/platform/mac'
 import { makeTask } from '../../tasks/api/fixtures'
 import type { PtyAsk } from '../data/pty'
+import { LEFT } from '../domain/shells'
 import { TERMINAL_LIMITS, terminalApi } from './terminal_api'
 
 const KEY = 'demo-abc123'
@@ -184,7 +185,7 @@ describe('a session started by Queue-tea', () => {
   it('runs its line in the quest’s folder, belongs to that quest and comes to the front', async () => {
     const info = await api.openLine({ folder: worktree, line: 'claude', kind: 'claude' })
     expect(info).toMatchObject({ realm: KEY, questId: 'q-1', kind: 'claude', name: 'Claude Code', folder: worktree })
-    expect(started[0]?.args.at(-1)).toContain('claude; exec')
+    expect(started[0]?.args.at(-1)).toMatch(/^claude; .*; exec/)
     expect(shown).toEqual([info])
   })
 
@@ -270,6 +271,47 @@ describe('telling a session', () => {
     expect(refused(await api.tellSession(info.id, '  '))).toBe(MESSAGES.badValue)
     pty.end(0)
     expect(refused(await api.pauseSession(info.id))).toBe(MESSAGES.terminalEnded)
+  })
+})
+
+describe('a session whose program was left, in a shell that stays', () => {
+  const left = async (kind: 'claude' | 'codex') => {
+    const info = await api.openLine({ folder: worktree, line: kind, kind })
+    const pty = started.at(-1)!
+    // It may come in two pieces.
+    pty.say(`bye${LEFT.slice(0, 4)}`)
+    await settle()
+    pty.say(`${LEFT.slice(4)}$ `)
+    await settle()
+
+    return { info, pty }
+  }
+
+  it('is a session no more: the list says so, and no words or keys reach the shell', async () => {
+    const { info, pty } = await left('claude')
+    expect(told.at(-1)).toEqual([{ ...info, hasLeft: true }])
+    expect(refused(await api.tellSession(info.id, 'rm -r build'))).toBe(MESSAGES.sessionLeft)
+    expect(refused(await api.pauseSession(info.id))).toBe(MESSAGES.sessionLeft)
+    expect(refused(await api.tellQuest(KEY, 'q-1', 'rm -r build'))).toBe(MESSAGES.noSessionOpen)
+    expect(pty.typed).toEqual([])
+  })
+
+  it('never presses Enter when it is left while the words are on their way', async () => {
+    const info = await api.openLine({ folder: worktree, line: 'claude', kind: 'claude' })
+    const telling = api.tellSession(info.id, 'rm -r build')
+    started.at(-1)?.say(`${LEFT}$ rm -r build`)
+    expect(refused(await telling)).toBe(MESSAGES.sessionLeft)
+    expect(started.at(-1)?.typed).not.toContain('\r')
+  })
+
+  it('doesn’t come forward in place of a Codex that could be opened again', async () => {
+    await left('codex')
+    expect(api.showSession(worktree, 'codex')).toBe(false)
+  })
+
+  it('comes forward for a Claude Code the record knows, which was started in that shell by hand', async () => {
+    await left('claude')
+    expect(api.showSession(worktree, 'claude')).toBe(true)
   })
 })
 

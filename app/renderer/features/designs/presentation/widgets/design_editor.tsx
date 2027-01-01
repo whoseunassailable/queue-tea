@@ -18,6 +18,7 @@ import type { History } from '../../domain/history'
 import { DESIGN_FRAME, duplicateLayer, handlesOf, layerOf, moveBy, parentOf, pathTo, placeOf, removeLayer, resizeBox, stepFrom, updateLayer } from '../../domain/scene_edits'
 import type { Box, Handle } from '../../domain/scene_edits'
 import { useAutosave } from '../state_management/use_autosave'
+import type { LeftUnsaved } from '../state_management/use_autosave'
 import type { SaveState } from '../state_management/use_autosave'
 import { CommentsPanel } from './comments_panel'
 import { Inspector } from './inspector'
@@ -154,11 +155,12 @@ export type EditorProps = {
   onNext: (() => void) | null
   onReload: () => void
   onCopied: (name: string) => void
+  onLeftUnsaved: (left: LeftUnsaved) => void
   onAddComment: (input: CommentInput) => Promise<Answer<unknown>>
   onSetComment: (id: string, isResolved: boolean) => Promise<Answer<unknown>>
 }
 
-export const DesignEditor = ({ engine, realm, folder, label, id, scene: first, stamp, comments, commentsProblem, onBack, onPrevious, onNext, onReload, onCopied, onAddComment, onSetComment }: EditorProps) => {
+export const DesignEditor = ({ engine, realm, folder, label, id, scene: first, stamp, comments, commentsProblem, onBack, onPrevious, onNext, onReload, onCopied, onLeftUnsaved, onAddComment, onSetComment }: EditorProps) => {
   const onMac = useOnMac()
   const [history, setHistory] = useState<History>(() => historyOf(first))
   const [draft, setDraft] = useState<Scene | null>(null)
@@ -169,7 +171,7 @@ export const DesignEditor = ({ engine, realm, folder, label, id, scene: first, s
   const [panel, setPanel] = useState<'inspector' | 'comments' | null>(null)
   const [dialog, setDialog] = useState<'failed' | 'changed' | null>(null)
   const [copyFailure, setCopyFailure] = useState<string | null>(null)
-  const save = useAutosave(engine, realm, folder, id, stamp)
+  const save = useAutosave(engine, realm, folder, id, stamp, onLeftUnsaved)
   const isNarrow = useWindowWidth() < DETAIL_IS_PAGE_BELOW
   const viewport = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)

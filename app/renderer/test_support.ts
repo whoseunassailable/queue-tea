@@ -445,6 +445,8 @@ export const fakeEngine = (over: Partial<EngineApi> = {}) => {
     closeTerminal: vi.fn(async () => ({ ok: true as const, data: { kind: 'closed' as const } })),
     readChat: async () => ({ ok: true, data: { messages: [], answering: null, waiting: [], resting: [], brains: [{ kind: 'claude' }], brain: null } }),
     pickBrain: vi.fn(async () => ({ ok: true as const, data: null })),
+    readMinds: async () => ({ ok: true, data: { claude: 'ready', chatgpt: 'ready', local: 'ready' } }),
+    warmChat: async () => ({ ok: true, data: null }),
     sayInChat: vi.fn(async () => ({ ok: true as const, data: null })),
     takeBack: vi.fn(async () => ({ ok: true as const, data: null })),
     stopAnswer: vi.fn(async () => ({ ok: true as const, data: null })),

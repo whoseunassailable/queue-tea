@@ -1,4 +1,4 @@
-import { useRef, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 
 import type { Priority } from '../../../../../../types'
 import type { ActiveQuest, EngineApi } from '../../../../../shared/engine_api'
@@ -11,7 +11,7 @@ import { Empty, Spinner } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
 import { t } from '../../../../l10n/en'
 import type { QuestFlow, ReadableView } from '../../../workspace/state_management/workspace_store'
-import { openRow, rowsOf, stepFrom, withWholeSagas } from '../../domain/board'
+import { openRow, rowsOf, sagaHiding, stepFrom, withWholeSagas } from '../../domain/board'
 import type { Row } from '../../domain/board'
 import { EMPTY_BOARD, filterEntries, isFiltering, showsSection } from '../../domain/search'
 import type { BoardView } from '../../domain/search'
@@ -44,7 +44,9 @@ type PageProps = {
   engine: EngineApi
   view: ReadableView
   picked: string | undefined
-  initialDetailOpen: boolean
+  // A quest opened from another page, until it's shown here.
+  asked: string | null
+  onAskedShown: () => void
   folded: readonly string[]
   savedQuest: string | null
   isRefreshing: boolean
@@ -66,7 +68,7 @@ type PageProps = {
 export const pickedSelectorOf = (activeId: string | null) =>
   activeId === null ? '.qrow.sel .qrow-open' : `.active-q[aria-labelledby="active-title-${activeId.replace(/["\\]/g, '\\$&')}"] .title-btn`
 
-export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, savedQuest, isRefreshing, isSheetOpen, letterKeys, edits, flow, actions, questNotes, board, onBoard, onOpen, onFold, onSheet }: PageProps) => {
+export const QuestsPage = ({ engine, view, picked, asked, onAskedShown, folded, savedQuest, isRefreshing, isSheetOpen, letterKeys, edits, flow, actions, questNotes, board, onBoard, onOpen, onFold, onSheet }: PageProps) => {
   const shown = board ?? EMPTY_BOARD
   const { filters } = shown
   const isNarrowed = isFiltering(shown)
@@ -84,7 +86,20 @@ export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, sa
   const activeOpen = view.activeQuests.find(quest => quest.id === picked) ?? null
   const search = shown.search.trim()
   const searchBox = useRef<HTMLInputElement>(null)
-  const layout = useListDetail(initialDetailOpen)
+  const layout = useListDetail(asked !== null)
+  // A quest opened from another page shows with its details, so whatever hides
+  // it here gives way: the search and filters first, then its saga's fold.
+  useEffect(() => {
+    if (asked === null) return
+    const isShown = activeOpen?.id === asked || rows.some(row => row.quest.id === asked)
+    const saga = isShown || isNarrowed ? null : sagaHiding(view, asked, folded)
+    if (!isShown && isNarrowed) onBoard(EMPTY_BOARD)
+    else if (saga !== null) onFold(saga)
+    else {
+      layout.open(false)
+      onAskedShown()
+    }
+  })
   // From a row, the press says whether it was the keyboard's; from Enter
   // with no row focused, it was.
   const openDetail = (id: string, isByKeys?: boolean) => {

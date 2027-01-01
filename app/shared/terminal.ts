@@ -19,7 +19,13 @@ export type TerminalInfo = {
   opened: number
   state: 'running' | 'ended'
   exitCode: number | null
+  // A session's program is over, and the shell it ran in is still there.
+  hasLeft?: true
 }
+
+// A session that can still be told something. What is typed in a shell whose
+// program is over would be run as an order.
+export const isSession = (terminal: TerminalInfo): boolean => terminal.kind !== 'shell' && terminal.state === 'running' && terminal.hasLeft !== true
 
 export type TerminalAsk = { shell: string | null; questId: string | null }
 export type TerminalPiece = { id: string; seq: number; text: string }

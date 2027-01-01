@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { buildsOnIt, claimsCard, claimsDone, withoutThinking } from './claims'
+import { buildsOnIt, claimsCard, claimsDone, pointsAtCard, withoutPointing, withoutThinking } from './claims'
 
 it.each([
   '✅ **Mend the gate** has been queued to start.', "I've queued two new quests for you:", 'I’ve added them.', 'I have started it.', 'I just added the quest.', 'The quest is now running.', 'Both quests have been added to the backlog.', 'Done! Anything else?', 'Done — it is high now.',
@@ -31,4 +31,14 @@ it('knows the other words for having done it', () => {
   expect(buildsOnIt('I’ve already placed that quest in the backlog.')).toBe(true)
   expect(buildsOnIt('You asked whether to pause it.')).toBe(false)
   expect(claimsDone('You asked me to add two.')).toBe(false)
+})
+
+it('knows words that point at a card or promise one', () => {
+  for (const text of ['Hit the button to start it.', 'When you press **Start**, it begins.', 'I’ll start “Dark mode” for you now.', "I'll add it to the calendar.", 'The card below has the steps.']) expect(pointsAtCard(text), text).toBe(true)
+  for (const text of ['I would start with dark mode.', 'The Start button calls startQuest.', "I'll look at it with you.", 'Say “start it” and it begins.']) expect(pointsAtCard(text), text).toBe(false)
+})
+
+it('takes only the sentences out that point at a card', () => {
+  expect(withoutPointing('Dark mode is small. Hit the button to start it.\n\nIt takes an hour.')).toBe('Dark mode is small.\n\nIt takes an hour.')
+  expect(withoutPointing("I'll start it now.")).toBe('')
 })

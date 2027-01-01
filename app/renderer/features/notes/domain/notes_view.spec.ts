@@ -7,7 +7,7 @@ import { NOTE_TYPES } from '../../../../shared/notes'
 import { t } from '../../../l10n/en'
 import { activeQuest, note, projectView, quest } from '../../../test_support'
 import type { QuestLine } from './notes_view'
-import { BREW_MOODS, brewMoodOf, byName, captureOf, dailyBodyOf, dayError, folderError, folderNameError, foldersOf, isDay, journalOf, linkOptionsOf, linkQueryAt, matches, questGroupsOf, questLineOf, questLinesOf, tagsError, tagsOf, templateChange, titleError, toggleTaskAt, withLink, linkPicksOf, sheetMoodOf } from './notes_view'
+import { BREW_MOODS, brewMoodOf, byName, captureOf, dailyBodyOf, dayError, folderError, folderNameError, foldersOf, isDay, journalOf, linkOptionsOf, linkQueryAt, matches, questGroupsOf, questLineOf, questLinesOf, tagsError, tagsOf, templateChange, titleError, toggleTaskAt, unmarked, withLink, linkPicksOf, sheetMoodOf } from './notes_view'
 
 describe('days', () => {
   it.each(['2026-11-17', '2024-02-29', '2026-12-31', '2027-01-01'])('%s is a day', title => {
@@ -363,3 +363,11 @@ describe('the quests a note filed, grouped', () => {
     ])
   })
 })
+
+it.each([
+  ['A pear is **ripe** after 12 days. See [[Frost plan]].', 'A pear is ripe after 12 days. See Frost plan.'],
+  ['- [ ] ask _Ana_ about `cold_room` and [the door](https://x.test)', 'ask Ana about cold_room and the door'],
+  ['## A head', 'A head'],
+  ['> 1. ~~old~~ new', 'old new'],
+  ['snake_case_stays and 2 * 3 * 4 too', 'snake_case_stays and 2 * 3 * 4 too'],
+])('“%s” without its marks', (line, plain) => expect(unmarked(line)).toBe(plain))

@@ -14,3 +14,8 @@ it('counts no changed files', () => {
   expect(screen.getByText('1 improving message')).toBeTruthy()
   expect(screen.queryByText(/files? changed/)).toBeNull()
 })
+
+it('says when it is due', () => {
+  render(<ActiveCard active={activeQuest({ due: '2001-02-03' })} session={{ state: 'none', allowance: null }} actions={{} as QuestActions} kind="full" />)
+  expect(screen.getByText('Overdue since 3 Feb 2001')).toBeTruthy()
+})

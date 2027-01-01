@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 
+import { CLOUD_BRAINS } from '../../../../../shared/chat'
 import type { ChatJob } from '../../../../../shared/chat'
 import type { HelperAnswer, HelperDoing, HelperJob } from '../../../../../shared/engine_api'
 import { MarkdownText } from '../../../../core/widgets/markdown_text'
@@ -60,7 +61,7 @@ export const ChatWork = ({ job, onAnswer, onStop, onOpen, onWeb }: Props) => {
     <div class="chat-line now" role="group" aria-label={t.chat.atWork(name)}>
       <span class="chat-face" aria-hidden="true"><HelperFace id={job.helper} mood={isAsking ? 'asking' : 'working'} size={40} /></span>
       <div class="chat-say chat-work">
-        <p class="chat-who"><b>{name}</b> <span class="chat-by" title={t.chat.byTitle(t.chat.claude)}>{t.chat.claude}</span></p>
+        <p class="chat-who"><b>{name}</b> <span class="chat-by" title={t.chat.byTitle(CLOUD_BRAINS.claude)}>{CLOUD_BRAINS.claude}</span></p>
         <p class="chat-order" title={job.order}><b>{t.chat.order}</b> {job.order}</p>
         {job.said !== null && <MarkdownText text={job.said} isWriting onWeb={onWeb} onLink={onOpen} />}
         {!isAsking && <p class="chat-doing"><Spinner /> <span>{job.doing === null ? t.guild.starting : t.guild.doing(job.doing.kind, job.doing.target)}</span></p>}

@@ -732,7 +732,7 @@ export const notesApi = (d: NotesDeps) => {
             // A drafted quest from a line filed before keeps no line, so the line stays linked to one quest.
             const item = quest.key !== undefined && quest.item !== null && filedItems.has(quest.item) ? null : quest.item
             const description = questDescriptionOf(note.file.title, firstParagraph, quest)
-            const filed = await fileTaskUseCase(scope.deps, scope.ctx, { title: quest.title, priority: quest.priority, difficulty: quest.difficulty, parent, description, criteria: quest.criteria ?? [], text: quest.title, intent: 'improving' })
+            const filed = await fileTaskUseCase(scope.deps, scope.ctx, { title: quest.title, priority: quest.priority, difficulty: quest.difficulty, parent, description, criteria: quest.criteria ?? [], ...(quest.points === undefined ? {} : { points: quest.points }), text: quest.title, intent: 'improving' })
             if (filed.kind === 'unreadable') throw new Refusal(MESSAGES.unreadableRealm)
             if (filed.kind === 'refused') throw new Refusal(inGameWords(filed.notice))
             const linked: NoteQuest[] = []

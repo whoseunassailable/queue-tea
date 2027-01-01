@@ -63,20 +63,30 @@ const openAcademy = async () => {
   await page.getByRole('button', { name: 'More for Tea-ch' }).click()
   await page.getByRole('menuitem', { name: 'Open the Academy' }).click()
 }
+// A realm pressed opens its Home, so its Academy is opened from there.
+const openAcademyOf = async (realm: string) => {
+  await page.getByRole('navigation', { name: 'Realms' }).getByRole('button', { name: new RegExp(`^${realm}`) }).click()
+  await expect(page).toHaveURL(/#\/home$/)
+  await openAcademy()
+}
 
 test('Tea-ch’s menu opens the Academy, with Home still lit', async () => {
   await shot('academy-1-menu')
   await openAcademy()
-  await expect(page.getByRole('heading', { level: 1, name: 'Academy' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Tea-ch’s Academy' })).toBeVisible()
   await expect(page.getByText('No lesson is in use: reviews work the way they came.')).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page')
-  await expect(page.getByRole('button', { name: 'Import evidence…' })).toBeFocused()
+  await expect(page.locator('.ac-empty').getByRole('button', { name: /^Turn on for / })).toBeFocused()
   await shot('academy-2-empty')
 })
 
 test('by keyboard alone: evidence, a lesson, a comparison stopped and run again', async () => {
+  // "Turn on" comes first, and then the ways to bring evidence in.
+  const practice = page.getByRole('button', { name: 'Add the practice example' })
+  await expect(page.getByRole('button', { name: /^Turn on/ })).toBeFocused()
   await page.keyboard.press('Tab')
-  await expect(page.getByRole('button', { name: 'Add the practice example' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(practice).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('status').filter({ hasText: 'Imported.' })).toBeFocused()
   await shot('academy-3-evidence')
@@ -113,13 +123,13 @@ test('a run outlives a realm switch, is told of there, and is stopped from there
   await page.getByLabel('Why run it again? *').fill('To switch away.')
   await page.getByRole('dialog').getByRole('button', { name: 'Run comparison' }).press('Enter')
   await expect(run().getByRole('button', { name: 'Stop' })).toBeVisible()
-  await page.getByRole('button', { name: /^beta/ }).click()
+  await openAcademyOf('beta')
   await expect(page.getByText('Tea-ch is comparing in alpha.')).toBeVisible()
   await expect(page.getByText('Learning is off for beta')).toBeVisible()
   await shot('academy-8-other-realm')
   await page.getByRole('button', { name: 'Stop' }).click()
   await expect(page.getByText('Tea-ch is comparing in alpha.')).toBeHidden()
-  await page.getByRole('button', { name: /^alpha/ }).click()
+  await openAcademyOf('alpha')
 })
 
 test('narrow, one pane shows at a time and nothing is cut off', async () => {
@@ -155,7 +165,7 @@ test('an export goes where it is saved, and deleting evidence takes its text off
   await shot('academy-12-delete')
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByText('Deleted.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Import evidence…' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Import a finished quest…' })).toBeFocused()
   const teach = join(home, '.queue-tea/teach')
   const files = (await readdir(teach, { recursive: true, withFileTypes: true })).filter(f => f.isFile())
   const kept = await Promise.all(files.map(f => readFile(join(f.parentPath, f.name), 'utf8')))
@@ -175,7 +185,7 @@ test('results made elsewhere come in from a file, with the numbers behind them, 
   await app.evaluate(({ dialog }, path) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] }) }, file)
   await page.getByRole('button', { name: 'Import results…' }).click()
   await expect(page.getByText('That file is from another realm, so nothing was imported.')).toBeVisible()
-  await page.getByRole('button', { name: /^beta/ }).click()
+  await openAcademyOf('beta')
   await expect(page.getByText('Learning is off for beta')).toBeVisible()
   await page.getByRole('button', { name: 'Import results…' }).press('Enter')
   await expect(page.getByRole('status').filter({ hasText: 'Imported 1 comparison from pilot.json.' })).toBeFocused()
@@ -197,7 +207,7 @@ test('results made elsewhere come in from a file, with the numbers behind them, 
   await standings.scrollIntoViewIfNeeded()
   await fits()
   await shot('academy-17-standings')
-  await page.getByRole('button', { name: /^alpha/ }).click()
+  await openAcademyOf('alpha')
   await page.getByRole('button', { name: /^Lessons 1/ }).click()
 })
 
@@ -230,7 +240,7 @@ test('a lesson profile put in use is rolled back from the window, to exactly the
   const approval = must(await approve(deps, realm, { ids: idsOf(parts), seen: { receipt: parts.receipt.hash, scores: parts.scores.hash, head: null } }))
   expect(must(await inUse(deps, realm, role)).profile).toEqual(parts.candidate)
 
-  await page.getByRole('button', { name: /^beta/ }).click()
+  await openAcademyOf('beta')
   const strip = page.getByRole('list', { name: 'What Tea-ch can do now' })
   await expect(strip.getByText(/^⚠ Lesson profile L-9 is on hold, so it isn’t used/)).toBeVisible()
   await strip.getByRole('button', { name: 'Roll back…' }).press('Enter')
@@ -253,7 +263,7 @@ test('a lesson profile put in use is rolled back from the window, to exactly the
 })
 
 test('a lesson written as steps, saved and shown with its numbers', async () => {
-  await page.getByRole('button', { name: /^gamma/ }).click()
+  await openAcademyOf('gamma')
   await page.getByRole('button', { name: 'Add the practice example' }).press('Enter')
   await page.getByRole('button', { name: 'Draft lesson' }).press('Enter')
   await expect(page.getByLabel('When *', { exact: true })).toBeFocused()
@@ -277,7 +287,7 @@ test('a lesson written as steps, saved and shown with its numbers', async () => 
 })
 
 test('learning from finished quests: off as it comes, on, sorted at the next start, and off again', async () => {
-  await page.getByRole('button', { name: /^gamma/ }).click()
+  await openAcademyOf('gamma')
   const saved = join(home, '.queue-tea/teach/gamma-abc125/learning/learning.json')
   const read = async () => JSON.parse(await readFile(saved, 'utf8'))
   const check = (isOk: boolean) => ({ command: 'npm test -- SECRET-COMMAND', isOk, isTest: true, at: new Date().toISOString(), summary: 'SECRET-SUMMARY' })
@@ -309,8 +319,7 @@ test('learning from finished quests: off as it comes, on, sorted at the next sta
   // The day's sorting is also made up for at the next start.
   await app.close()
   await launch()
-  await page.getByRole('button', { name: /^gamma/ }).click()
-  await openAcademy()
+  await openAcademyOf('gamma')
   panel = page.locator('details.ac-learning')
   await panel.getByText('Learning from finished quests: on · 1 to look at').click()
   await expect(panel.getByRole('list', { name: 'Worth a look' }).getByRole('listitem')).toHaveCount(1)

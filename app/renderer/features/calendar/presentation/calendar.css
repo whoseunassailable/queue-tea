@@ -7,7 +7,7 @@
 /* Import alone, with nothing on the calendar: it keeps to the right. */
 .rm .cal-files { display: inline-flex; gap: var(--space-1h); margin-left: auto; }
 .rm .cal-clock { flex-basis: 100%; margin-top: calc(-1 * var(--space-1)); text-align: right; }
-.rm .cal-zone { min-width: var(--control); min-height: var(--control); }
+.rm .cal-zone { min-height: var(--control); font-size: var(--text-small); color: var(--ink2); }
 .rm .page-h-tools .prio-menu { top: calc(100% + var(--space-1)); }
 /* An open More… menu hangs below the header, so the header lifts over the month. */
 .rm .page-h:has(.page-h-tools .prio-menu) { position: relative; z-index: var(--layer-menu); }
@@ -31,7 +31,7 @@
 .rm .cal-time, .rm .cal-tag { flex: none; font-size: 11px; font-weight: 800; }
 
 /* month */
-.rm .cal-month { display: flex; flex-direction: column; overflow: hidden; }
+.rm .cal-month { display: flex; flex-direction: column; overflow: hidden; padding: 5px; }
 .rm .cal-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .rm .cal-row + .cal-row { border-top: 1px solid var(--line-soft); }
 .rm .cal-weekday { padding: 8px 8px 6px; font-size: 12px; font-weight: 800; color: var(--ink2); }
@@ -96,7 +96,6 @@
 .rm .cal-line .sub { grid-column: 2; font-size: 12px; color: var(--ink2); }
 .rm .cal-when { font-size: 12px; color: var(--ink2); }
 .rm .cal-line .cal-chip { width: auto; justify-self: start; max-width: 100%; }
-.rm .cal-none { margin: 0; }
 
 /* sheet */
 .rm .cal-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }

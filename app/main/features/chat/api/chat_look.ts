@@ -1,34 +1,26 @@
-import type { Note } from '../../../../shared/notes'
-import type { Reply } from '../../../../shared/engine_api'
 import { FILE_LIMITS } from '../../../../shared/files'
 import type { SearchHit } from '../../../../shared/files'
-import { dayKey } from '../../../../../hooks/shared/time/domain/services/time'
-import type { Logger } from '../../../core/logger'
 import type { FilesApi } from '../../files/api/files_api'
 import { readQuestFacts } from '../../tasks/api/detail_api'
-import type { Scope, TasksDeps } from '../../tasks/api/scope'
-import type { ChatStore } from '../data/chat_store'
-import { PERSONAS } from '../domain/chat_helpers'
+import type { Scope } from '../../tasks/api/scope'
 import { CHAT_TEXT as T } from '../domain/chat_text'
 import type { Look } from '../domain/chat_tools'
-import { holdsSecrets } from '../domain/file_names'
-import { isNamed, searchAnswer, wordsOf } from '../domain/search_answer'
+import { holdsSecrets } from '../../files/domain/secret_files'
+import { codeNames, definitionOf, isNamed, SEARCH_SHOWN, searchAnswer, wordsOf } from '../domain/search_answer'
+import type { ChatFind, FindDeps } from './chat_find'
 
-export type LookDeps = TasksDeps & {
-  log: Logger
-  store: ChatStore
+export type LookDeps = FindDeps & {
   files: Pick<FilesApi, 'readFile' | 'realOf' | 'searchFiles' | 'readChanges' | 'listFiles' | 'readCommits' | 'readDiff'>
-  notes: (realm: string) => Promise<Reply<Pick<Note, 'title' | 'body' | 'isArchived'>[]>>
 }
 
-export const LOOK_LIMITS = { fileChars: 24_000, diffChars: 24_000, perFile: 12, hits: 3_000, commits: 25, entries: 200, notes: 4, noteChars: 6_000, talks: 20, readmeChars: 1_500, top: 40 } as const
+export const LOOK_LIMITS = { fileChars: 24_000, diffChars: 24_000, perFile: 12, hits: 3_000, commits: 25, entries: 200, noteChars: 20_000, readmeChars: 1_500, top: 40, defined: 6 } as const
 const SECRET = 'This file can hold passwords or keys, so Queue-tea does not read it.'
 const files = (n: number): string => `${n} ${n === 1 ? 'file' : 'files'}`
 
 // What a mind in the chat can see: the project's own files and history, through
 // the same calls the editor uses, so nothing outside the folder; the notes of
 // this realm; its quests; and the older talk. It changes nothing.
-export const chatLook = (d: LookDeps, titleOf: (scope: Scope, id: string) => string, whyNot: (scope: Scope, id: string) => string | null) => {
+export const chatLook = (d: LookDeps, find: ChatFind, titleOf: (scope: Scope, id: string) => string, whyNot: (scope: Scope, id: string) => string | null) => {
   // One folder's own files and folders, each folder with how much is in it.
   const entriesOf = (paths: readonly string[], folder: string): { files: string[]; folders: [string, number][] } => {
     const at = folder === '' ? '' : `${folder}/`
@@ -97,39 +89,27 @@ export const chatLook = (d: LookDeps, titleOf: (scope: Scope, id: string) => str
     return `${head}\n\n${text.slice(0, LOOK_LIMITS.diffChars)}${text.length > LOOK_LIMITS.diffChars ? '\n(There is more. Ask for one file with path.)' : ''}`
   }
 
-  const readNotes = async (scope: Scope, words: string): Promise<string> => {
-    const read = await d.notes(scope.key)
-    if (!read.ok) return read.error.message
-    const all = read.data.filter(note => !note.isArchived)
-    if (all.length === 0) return 'There are no notes in this realm.'
-    if (words === '') return all.slice(0, LOOK_LIMITS.entries).map(note => note.title).join('\n')
-    const wanted = words.toLowerCase().split(/\s+/)
-    const has = (text: string) => wanted.every(word => text.toLowerCase().includes(word))
-    const found = [...all.filter(note => has(note.title)), ...all.filter(note => !has(note.title) && has(`${note.title}\n${note.body}`))]
-    if (found.length === 0) return 'No note holds these words.'
-    const shown = found.slice(0, LOOK_LIMITS.notes).map(note => `# ${note.title}\n${note.body.slice(0, LOOK_LIMITS.noteChars)}${note.body.length > LOOK_LIMITS.noteChars ? '\n(The note goes on.)' : ''}`)
+  const readNote = async (scope: Scope, id: string | null): Promise<string> => {
+    const notes = await find.notesOf(scope.key)
+    if (notes.length === 0) return 'There are no notes in this realm.'
+    if (id === null) return notes.slice(0, LOOK_LIMITS.entries).map(({ title, folder }) => `${title} (${folder})`).join('\n')
+    const note = notes.find(one => one.id === id)
+    if (note === undefined) return 'That note is gone.'
 
-    return [...shown, ...(found.length > shown.length ? [`Also: ${found.slice(shown.length, shown.length + 20).map(note => note.title).join('; ')}`] : [])].join('\n\n')
-  }
-
-  const searchTalk = async (scope: Scope, words: string): Promise<string> => {
-    const { messages } = await d.store.read(scope.key)
-    const found = messages.filter(message => message.text.toLowerCase().includes(words.toLowerCase())).slice(-LOOK_LIMITS.talks)
-
-    return found.length === 0 ? 'Nothing found.' : found.map(({ from, at, text }) => `${from === 'you' ? 'The person' : PERSONAS[from].name}, ${dayKey(at, d.offsetMinutes())}: ${text.slice(0, 600)}`).join('\n')
+    return `# ${note.title}\n${note.body.slice(0, LOOK_LIMITS.noteChars)}${note.body.length > LOOK_LIMITS.noteChars ? '\n(The note goes on.)' : ''}`
   }
 
   // The words as they stand, or each of them where they don't stand together.
   const search = async (scope: Scope, text: string): Promise<string> => {
     const place = { realm: scope.key, questId: null }
-    const find = async (words: string) => d.files.searchFiles(place, { text: words, isRegex: false, isCaseSensitive: false, isWholeWord: false }, LOOK_LIMITS.perFile, LOOK_LIMITS.hits)
-    const first = await find(text)
+    const inFiles = async (words: string) => d.files.searchFiles(place, { text: words, isRegex: false, isCaseSensitive: false, isWholeWord: false }, LOOK_LIMITS.perFile, LOOK_LIMITS.hits)
+    const first = await inFiles(text)
     if (!first.ok) return first.error.message
     const words = wordsOf(text)
     const hits: SearchHit[] = [...first.data.hits]
     const isSplit = hits.length === 0 && words.length > 1
     if (isSplit) for (const word of words) {
-      const more = await find(word)
+      const more = await inFiles(word)
       if (more.ok) hits.push(...more.data.hits)
     }
     const listed = await d.files.listFiles(place)
@@ -138,14 +118,22 @@ export const chatLook = (d: LookDeps, titleOf: (scope: Scope, id: string) => str
     return answer === null ? 'Nothing found. Try one word of it, or a name it could have in the code.' : isSplit ? `No line holds all of this, so each word was looked for.\n${answer}` : answer
   }
 
+  // The lines that define the names looked for, over what else was found.
+  const defined = async (scope: Scope, text: string): Promise<string> => {
+    const found = await Promise.all(codeNames(text).map(name => d.files.searchFiles({ realm: scope.key, questId: null }, { text: definitionOf(name), isRegex: true, isCaseSensitive: true, isWholeWord: false }, LOOK_LIMITS.perFile, LOOK_LIMITS.defined)))
+    const hits = await open(scope, found.flatMap(one => (one.ok ? one.data.hits : [])), hit => hit.path)
+
+    return hits.length === 0 ? '' : `Defined here:\n${hits.map(hit => `${hit.path}, line ${hit.line}: ${hit.text.trim().slice(0, SEARCH_SHOWN.chars)}`).join('\n')}\n\n`
+  }
+
   const look = async (scope: Scope, want: Look): Promise<string> => {
     const place = { realm: scope.key, questId: null }
     switch (want.kind) {
       case 'folder': return readFolder(scope, want.path)
       case 'file': return readFile(scope, want.path, want.from)
       case 'diff': return readDiff(scope, want)
-      case 'notes': return readNotes(scope, want.text)
-      case 'talk': return searchTalk(scope, want.text)
+      case 'find': return `${want.in === null || want.in.includes('file') ? await defined(scope, want.text) : ''}${await find.findFor(scope, want.text, want.in)}`
+      case 'note': return readNote(scope, want.noteId)
       case 'commits': {
         const read = await d.files.readCommits(place, LOOK_LIMITS.commits)
         if (!read.ok) return read.error.message
@@ -153,7 +141,7 @@ export const chatLook = (d: LookDeps, titleOf: (scope: Scope, id: string) => str
         return read.data.length === 0 ? 'There are no commits yet.' : read.data.map(({ hash, day, subject }) => `${hash} ${day} ${subject}`).join('\n')
       }
       case 'search': {
-        return search(scope, want.text.slice(0, FILE_LIMITS.searchChars))
+        return `${await defined(scope, want.text)}${await search(scope, want.text.slice(0, FILE_LIMITS.searchChars))}`
       }
       case 'changes': case 'quest': {
         const task = scope.record.tasks.find(one => one.id === want.questId)
@@ -179,7 +167,8 @@ export const chatLook = (d: LookDeps, titleOf: (scope: Scope, id: string) => str
     switch (want.kind) {
       case 'file': return T.readingFile(want.path)
       case 'folder': return T.readingFile(want.path === '' ? T.theFolder : want.path)
-      case 'search': case 'notes': case 'talk': return want.text === '' ? T.readingNotes : T.searching(want.text)
+      case 'search': case 'find': return T.searching(want.text)
+      case 'note': return T.readingNotes
       case 'commits': return T.readingHistory
       case 'diff': return want.questId === null ? T.readingHistory : T.lookingAt(titleOf(scope, want.questId))
       case 'changes': case 'quest': return T.lookingAt(titleOf(scope, want.questId))

@@ -1,27 +1,30 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useMemo, useRef, useState } from 'preact/hooks'
 import type { BranchGraph as Graph } from '../../../../../shared/branches'
 import { t } from '../../../../l10n/en'
-import { graphLayout } from '../../domain/graph_layout'
+import { graphLayout, shortLine } from '../../domain/graph_layout'
+
+// It opens at a size that can be read, and its own box scrolls. Fitting it and
+// zooming out stop here.
+const MIN_ZOOM = .3
 
 export const BranchGraph = ({ graph, onSelect }: { graph: Graph; onSelect: (id: string) => void }) => {
   const layout = useMemo(() => graphLayout(graph), [graph])
   const [zoom, setZoom] = useState(1)
   const scroller = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => { setZoom(Math.max(.3, Math.min(1, (scroller.current?.clientWidth || layout.width) / layout.width))) }, [layout.width])
+  const working = graph.tasks.find(q => q.state === 'working')
   return <section class="panel panel-pad history-graph" aria-labelledby="graph-h">
     <div class="sec-row">
       <h2 id="graph-h">{t.branches.graph}</h2>
       <span class="sec-sub">{t.branches.graphSub(graph.commits.length, graph.heads.length)}</span>
     </div>
     <div class="graph-tools">
-      <button class="chip-btn" type="button" onClick={() => setZoom(Math.max(.5, zoom - .2))} aria-label={t.branches.zoomOut}>−</button>
+      <button class="chip-btn" type="button" onClick={() => setZoom(Math.max(MIN_ZOOM, zoom - .2))} aria-label={t.branches.zoomOut}>−</button>
       <button class="chip-btn" type="button" onClick={() => setZoom(Math.min(2, zoom + .2))} aria-label={t.branches.zoomIn}>+</button>
-      <button class="chip-btn" type="button" onClick={() => setZoom(Math.max(.3, Math.min(1, (scroller.current?.clientWidth ?? layout.width) / layout.width)))}>{t.branches.fit}</button>
-      <button class="chip-btn" type="button" onClick={() => {
-        const task = graph.tasks.find(q => q.state === 'working')
-        const node = layout.nodes.find(n => n.id === task?.head)
+      <button class="chip-btn" type="button" onClick={() => setZoom(Math.max(MIN_ZOOM, Math.min(1, (scroller.current?.clientWidth ?? layout.width) / layout.width)))}>{t.branches.fit}</button>
+      <button class="chip-btn" type="button" disabled={working === undefined} onClick={() => {
+        const node = layout.nodes.find(n => n.id === working?.head)
         if (node) scroller.current?.scrollTo({ top: Math.max(0, node.y * zoom - 80), left: Math.max(0, node.x * zoom - 80) })
-        if (task) onSelect(task.id)
+        if (working) onSelect(working.id)
       }}>{t.branches.focus}</button>
     </div>
     <div class="graph-scroll" ref={scroller} tabIndex={0} aria-label={t.branches.pan}>
@@ -34,8 +37,8 @@ export const BranchGraph = ({ graph, onSelect }: { graph: Graph; onSelect: (id: 
             <title>{`${node.id} · ${node.message}`}</title>
             {node.branches.length > 0 ? <g role={task ? 'button' : undefined} tabIndex={task ? 0 : undefined} aria-label={task ? t.branches.reviewNamed(task.title) : undefined} onClick={() => task && onSelect(task.id)} onKeyDown={e => { if (task && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSelect(task.id) } }}>
               <rect x="14" y="-16" width="330" height="32" rx="8" class="commit-label-bg" />
-              <text x="24" y="5" class="commit-label">{node.branches.join(', ').slice(0, 45)}</text>
-            </g> : <text x="14" y="4" class="commit-caption">{node.id.slice(0, 7)} · {node.message.slice(0, 38)}</text>}
+              <text x="24" y="5" class="commit-label">{shortLine(node.branches.join(', '), 45)}</text>
+            </g> : <text x="14" y="4" class="commit-caption">{node.id.slice(0, 7)} · {shortLine(node.message)}</text>}
           </g>
         })}
       </svg>

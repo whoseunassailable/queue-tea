@@ -1,5 +1,14 @@
 import type { BranchGraph } from '../../../../shared/branches'
 
+// What fits beside a commit, ended at a word.
+export const shortLine = (text: string, most = 90): string => {
+  if (text.length <= most) return text
+  const cut = text.slice(0, most - 1)
+  const space = cut.lastIndexOf(' ')
+
+  return `${(space > most / 2 ? cut.slice(0, space) : cut).trimEnd()}…`
+}
+
 const GAP_X = 100
 const GAP_Y = 48
 export const graphLayout = (graph: BranchGraph) => {
@@ -17,5 +26,5 @@ export const graphLayout = (graph: BranchGraph) => {
     const parent = byId.get(p)
     return parent ? [{ from: n, to: parent }] : []
   }))
-  return { nodes, edges, width: Math.max(640, ...nodes.map(n => n.x + 380)), height: Math.max(120, nodes.length * GAP_Y + 32) }
+  return { nodes, edges, width: Math.max(640, ...nodes.map(n => n.x + 720)), height: Math.max(120, nodes.length * GAP_Y + 32) }
 }

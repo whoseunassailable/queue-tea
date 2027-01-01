@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { READING, TOOLS, wishOf } from './chat_tools'
+import { TOOLS, toolsFor, wishOf } from './chat_tools'
 import type { KnownQuest } from './chat_tools'
 
 const known: KnownQuest[] = [{ id: 'a', title: 'Build the parser', state: 'queued' }, { id: 'b', title: 'Create lesson', state: 'current' }, { id: 'c', title: 'Create lesson page', state: 'done' }]
@@ -8,7 +8,7 @@ const wish = (name: string, given: Record<string, unknown>) => wishOf({ function
 
 describe('what a model may ask for', () => {
   it('has no tool that finishes, commits, merges, deletes or types into a terminal', () => {
-    expect(TOOLS.map(tool => tool.function.name)).toEqual(['list_files', 'read_file', 'search_files', 'read_quest', 'read_changes', 'recent_commits', 'read_diff', 'find_notes', 'search_talk', 'show_to_person', 'start_quests', 'put_back', 'set_priority', 'edit_quest', 'add_quests', 'tell_session', 'remember', 'ask_helper', 'send_helper'])
+    expect(TOOLS.map(tool => tool.function.name)).toEqual(['find', 'read_file', 'read_note', 'read_quest', 'search_files', 'list_files', 'recent_commits', 'read_changes', 'read_diff', 'show_to_person', 'ask_person', 'ask_helper', 'write_note', 'add_to_note', 'make_plan', 'add_quests', 'edit_quest', 'start_quests', 'put_back', 'add_event', 'tell_session', 'remember', 'send_helper'])
     for (const name of ['finish_quest', 'commit', 'delete_file', 'run_command', 'constructor']) expect(wish(name, {}).kind).toBe('wrong')
   })
 
@@ -19,7 +19,7 @@ describe('what a model may ask for', () => {
     expect(wish('show_to_person', { path: 'a.ts' })).toEqual({ kind: 'open', path: 'a.ts' })
     expect(wish('start_quests', { quests: ['Build the parser', 'a'] })).toEqual({ kind: 'act', action: { kind: 'start', questIds: ['a'] } })
     expect(wish('put_back', { quests: ['Create lesson'] })).toEqual({ kind: 'act', action: { kind: 'putBack', questIds: ['b'] } })
-    expect(wish('set_priority', { quest: 'a', to: 'high' })).toEqual({ kind: 'act', action: { kind: 'priority', questId: 'a', to: 'high' } })
+    expect(wish('edit_quest', { quest: 'a', priority: 'high' })).toEqual({ kind: 'act', action: { kind: 'priority', questId: 'a', to: 'high' } })
     expect(wish('add_quest', { title: ' New ', description: '' })).toEqual({ kind: 'act', action: { kind: 'add', title: 'New', description: null, priority: 'mid', criteria: [] } })
     expect(wish('send_helper', { helper: 'tea-dd', order: 'Test it' })).toEqual({ kind: 'act', action: { kind: 'send', helper: 'tea-dd', order: 'Test it' } })
   })
@@ -31,8 +31,6 @@ describe('what a model may ask for', () => {
     expect(wish('recent_commits', {})).toEqual({ kind: 'look', look: { kind: 'commits' } })
     expect(wish('read_diff', { commit: 'ab12cd3' })).toEqual({ kind: 'look', look: { kind: 'diff', commit: 'ab12cd3', questId: null, path: null } })
     expect(wish('read_diff', { quest: 'Create lesson', path: 'a.ts', commit: '' })).toEqual({ kind: 'look', look: { kind: 'diff', commit: null, questId: 'b', path: 'a.ts' } })
-    expect(wish('find_notes', { text: '' })).toEqual({ kind: 'look', look: { kind: 'notes', text: '' } })
-    expect(wish('search_talk', { text: 'timer' })).toEqual({ kind: 'look', look: { kind: 'talk', text: 'timer' } })
   })
 
   it('offers to change a quest, and only the parts that were named', () => {
@@ -62,7 +60,7 @@ describe('what a model may ask for', () => {
   })
 
   it('takes a priority however it is written', () => {
-    expect(wish('set_priority', { quest: 'a', to: ' Urgent' })).toEqual({ kind: 'act', action: { kind: 'priority', questId: 'a', to: 'urgent' } })
+    expect(wish('edit_quest', { quest: 'a', priority: ' Urgent' })).toEqual({ kind: 'act', action: { kind: 'priority', questId: 'a', to: 'urgent' } })
   })
 
   it.each([
@@ -71,7 +69,7 @@ describe('what a model may ask for', () => {
     ['start_quests', { quests: 'all' }, 'as a list'],
     ['put_back', { quests: ['Build the parser'] }, 'not running'],
     ['read_quest', { quest: 'create' }, 'fits several quests'],
-    ['set_priority', { quest: 'a', to: 'highest' }, 'one of urgent'],
+    ['edit_quest', { quest: 'a', priority: 'highest' }, 'one of urgent'],
     ['add_quest', { title: '' }, 'title'],
     ['send_helper', { helper: 'tea-cide', order: 'x' }, 'one of'],
     ['send_helper', { helper: 'tea-dd', order: ' ' }, 'complete order'],
@@ -89,7 +87,7 @@ it('takes the calls a model makes out of habit', () => {
 })
 
 it('has what only reads apart from what offers something', () => {
-  expect(READING.map(one => one.function.name)).toEqual(['list_files', 'read_file', 'search_files', 'read_quest', 'read_changes', 'recent_commits', 'read_diff', 'find_notes', 'search_talk', 'show_to_person', 'ask_helper'])
+  expect(toolsFor({ canOffer: false, hasCode: true, isForOthers: true }).map(one => one.function.name)).toEqual(['find', 'read_file', 'read_note', 'read_quest', 'search_files', 'list_files', 'recent_commits', 'read_changes', 'read_diff', 'show_to_person', 'ask_person', 'ask_helper'])
 })
 
 it('leaves no letter nobody sees in an order, and keeps an emoji whole', () => {
@@ -99,7 +97,7 @@ it('leaves no letter nobody sees in an order, and keeps an emoji whole', () => {
 
 describe('quests that are only on a card', () => {
   const planned = [{ title: 'Dark mode', description: null, priority: 'mid' as const, criteria: [] }, { title: 'Export the chat', description: 'As a file', priority: 'mid' as const, criteria: ['A file is saved'] }]
-  const edit = (given: object) => wishOf({ function: { name: 'edit_quest', arguments: given as Record<string, unknown> } }, [], planned)
+  const edit = (given: object) => wishOf({ function: { name: 'edit_quest', arguments: given as Record<string, unknown> } }, [], { planned })
 
   it('can be changed there, and the whole card comes again', () => {
     expect(edit({ quest: 'Export', done_when: ['It opens in a browser'] })).toEqual({ kind: 'act', action: { kind: 'addMany', quests: [planned[0], { ...planned[1], criteria: ['It opens in a browser'] }] } })

@@ -7,6 +7,8 @@ export type Drawn = { isDrawn: true; src: string; width: number; height: number 
 
 const KEPT = 40
 const MOST_CHARS = 100_000
+// The app's own colors by day, which is the paper a diagram always lies on.
+const COLORS = { background: '#fffdf8', primaryColor: '#fffaee', primaryBorderColor: '#b8893a', primaryTextColor: '#2a2218', secondaryColor: '#d6f0e4', secondaryBorderColor: '#2e8a6c', secondaryTextColor: '#2a2218', tertiaryColor: '#f6ecd2', tertiaryBorderColor: '#b8893a', tertiaryTextColor: '#2a2218', lineColor: '#54473a', textColor: '#2a2218', mainBkg: '#fffaee', nodeBorder: '#b8893a', clusterBkg: '#f6ecd2', clusterBorder: '#b8893a', edgeLabelBackground: '#fffdf8', noteBkgColor: '#f9e3a6', noteBorderColor: '#b8893a', noteTextColor: '#2a2218' }
 // A font every system has: a picture can't use the app's own.
 const FONT = "'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
 
@@ -15,7 +17,7 @@ let loading: Promise<typeof import('mermaid')> | null = null
 // Loaded with the first diagram, since most pages have none.
 const load = () => {
   loading ??= import('mermaid').then(found => {
-    found.default.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'neutral', fontFamily: FONT })
+    found.default.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'base', themeVariables: { ...COLORS, fontFamily: FONT }, fontFamily: FONT })
 
     return found
   })

@@ -35,7 +35,7 @@ On a quest and in an audit, Tea-cide checks that one pattern behaves the same on
 3. He picks a mode (Quick audit or Design critique), writes what to look at, ticks the perspectives to take, and starts the audit.
 4. Tea-cide runs in Claude Code in the realm's folder, with tools that can only read. It reads each screenshot and the realm's docs, and answers with a findings block the app checks field by field. While it works, the page shows what it is doing; Stop ends it.
 5. Each finding shows three things first: what's wrong, why it matters, what should change. The rest (evidence, kind, confidence, alternatives, criteria, a suggested test) opens on demand. Rohan approves, rejects, defers, dismisses or asks for a closer look.
-6. **Send to BrewQuest** writes one note with every approved finding, its screenshots and its criteria, opens it in Notes and starts BrewQuest's review on it, when the realm picked in the sidebar is still the one they came from (otherwise a message says where the note went). Nothing is filed until Rohan presses File there.
+6. **Send to BrewQuest** writes one note with every approved finding, its screenshots and its criteria, opens it in Notes and starts BrewQuest's review on it, when their realm is still the one picked and Tea-cide's page is still open (otherwise a message says they were sent, and the note waits in that realm's Notes). Nothing is filed until Rohan presses File there.
 
 The keys: ⌘↩ starts the audit; ↑ and ↓ move through the findings; A, R, D, X and I approve, reject, defer, dismiss or investigate the one shown, and U undoes. The tray takes PNG, JPEG, GIF and WebP, dropped, picked or pasted.
 

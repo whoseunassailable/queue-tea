@@ -7,6 +7,7 @@ import type { MenuItem } from '../../../../core/widgets/menu_button'
 import { Spinner } from '../../../../core/widgets/states'
 import { GoldReward, NoSessionRing, XpReward } from '../../../../core/widgets/tags'
 import { t } from '../../../../l10n/en'
+import { DueTag } from '../../../calendar/presentation/widgets/due_tag'
 import { askingLine, openLabel } from '../../domain/flow_lines'
 import { ClaudeOut } from './claude_out'
 import type { QuestActions } from '../state_management/flow_keys'
@@ -60,6 +61,7 @@ export const ActiveCard = ({ active, session, actions, kind, onDetail, notice }:
       <p class="q-line">
         {active.branch !== null && <span class="mono">{active.branch} · </span>}
         {t.difficulty[active.difficulty]}
+        {active.due !== null && <> · <DueTag due={active.due} /></>}
       </p>
       {kind === 'full' && (
         <div class="q-reward">

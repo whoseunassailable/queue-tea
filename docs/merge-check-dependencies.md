@@ -22,6 +22,12 @@ Use a committed `package-lock.json` or `npm-shrinkwrap.json` with `lockfileVersi
 
 Local untracked `node_modules` directories do not change the approved Git tree, even when a project has omitted its ignore rule. Tracked changes and unrelated untracked files still invalidate approval. Dependency inspection checks paths and does not follow a package folder or executable link into another worktree. Dependency inspection and the command share the 15-minute limit. Cancellation stops inspection before a command starts, or stops the running process group. Approval is checked again after inspection and after execution.
 
+### On Windows
+
+npm is a script there, which can't be started the way a program can. So a check runs npm's own file with Node, and looks for it in the folders on the `PATH`, under `node_modules/npm/bin/npm-cli.js`. An npm that keeps it elsewhere isn't found, and the check fails without starting.
+
+**Stop checks** and the 15-minute limit end the check and everything it had started. The setup command names the folder itself (`npm ci --offline --prefix "…"`), so it runs the same in PowerShell, cmd and Git Bash.
+
 ## Progress, retries and closing the review
 
 The checks panel shows the latest attempt for each available check. A retry replaces the previous failure in that panel as the new result arrives. Earlier attempts stay in the saved check record. **Elapsed** updates once a second while a check is running and shows its 15-minute limit; **Duration** shows the final elapsed time. Output and exit codes still come from the check runner.

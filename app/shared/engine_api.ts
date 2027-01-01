@@ -6,7 +6,7 @@ import type { CalendarEventInput, CalendarExport, CalendarImport, CalendarImport
 import type { CanvasSave, CanvasView, NoteCanvas } from './note_canvas'
 import type { BrewDraft, DraftAsk } from './brew_draft'
 import type { ShellChoice, TerminalAsk, TerminalCaught, TerminalClosing, TerminalInfo, TerminalPiece } from './terminal'
-import type { Answering, Brain, ChatHelper, ChatView, HelperMemories, Looking, StartOn } from './chat'
+import type { Answering, Brain, ChatHelper, ChatView, HelperMemories, Looking, Minds, StartOn } from './chat'
 import type { FileRead, FileSave, FileSides, FolderRead, Place, PlaceChanges, PlaceView, SearchAsk, SearchFound, Rewrite, RewriteAsk } from './files'
 import type { KernelInfo, KernelNews, RunAsk } from './kernel'
 import type { Audit, AuditProgress, AuditSetup, Evidence, EvidenceSource, Finding, FindingDecision, TeacideView } from './teacide'
@@ -722,7 +722,11 @@ export type EngineApi = {
   stopRewrite: () => Promise<Reply<null>>
   readChat: (key: string) => Promise<Reply<ChatView>>
   pickBrain: (key: string, brain: Brain | null) => Promise<Reply<null>>
-  sayInChat: (key: string, text: string, to: ChatHelper | null, more?: { on?: StartOn; looking?: Looking; card?: string | null }) => Promise<Reply<null>>
+  // Asks each program whether it is there and signed in.
+  readMinds: () => Promise<Reply<Minds>>
+  // The person begins to write: what an answer needs is read ahead.
+  warmChat: (key: string) => Promise<Reply<null>>
+  sayInChat: (key: string, text: string, to: ChatHelper | null, more?: { on?: StartOn; looking?: Looking; card?: string | null; isChoice?: boolean }) => Promise<Reply<null>>
   // Words that wait for an answer to end, taken back.
   takeBack: (key: string, waiting: string) => Promise<Reply<null>>
   stopAnswer: (key: string) => Promise<Reply<null>>
@@ -939,6 +943,8 @@ export const CHANNELS = {
   readSides: 'engine:read-sides',
   readChat: 'engine:read-chat',
   pickBrain: 'engine:pick-brain',
+  readMinds: 'engine:read-minds',
+  warmChat: 'engine:warm-chat',
   sayInChat: 'engine:say-in-chat',
   takeBack: 'engine:take-back',
   stopAnswer: 'engine:stop-answer',

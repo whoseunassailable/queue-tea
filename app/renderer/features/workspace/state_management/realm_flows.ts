@@ -10,8 +10,8 @@ export const realmFlows = (engine: EngineApi, workspace: Workspace) => {
 
   return {
     // The folder to ask about, or null when there's nothing to ask: the dialog
-    // was cancelled, or Queue-tea knows it already and has gone there.
-    openFolder: async (): Promise<FolderPick | null> => {
+    // was cancelled, or Queue-tea knows it already and onRealm has gone there.
+    openFolder: async (onRealm: (key: string) => void): Promise<FolderPick | null> => {
       const answer = await ask(engine, () => engine.openFolder())
       if (!answer.ok) {
         sayFailed(answer.message)
@@ -19,7 +19,7 @@ export const realmFlows = (engine: EngineApi, workspace: Workspace) => {
         return null
       }
       if (answer.data === null || !answer.data.isKnown) return answer.data
-      await workspace.pick(answer.data.key)
+      onRealm(answer.data.key)
 
       return null
     },
@@ -28,7 +28,6 @@ export const realmFlows = (engine: EngineApi, workspace: Workspace) => {
       const answer = await ask(engine, () => engine.addProject(path))
       if (!answer.ok) return answer
       await workspace.refresh()
-      await workspace.pick(answer.data)
       if (isDetected) workspace.setDetected(answer.data)
 
       return answer
@@ -36,14 +35,12 @@ export const realmFlows = (engine: EngineApi, workspace: Workspace) => {
 
     // A link or a notification. An unknown folder comes back to be asked about:
     // nothing is added on a link's word.
-    arrived: async (opened: Opened, onAsk: (pick: FolderPick) => void, onHome: () => void): Promise<void> => {
+    arrived: async (opened: Opened, onAsk: (pick: FolderPick) => void, onRealm: (key: string) => void): Promise<void> => {
       if (opened.kind === 'failed') sayFailed(opened.message)
-      else if (opened.kind === 'judgement') {
-        await workspace.pick(opened.key)
-        onHome()
-      } else if (opened.pick.isKnown) {
+      else if (opened.kind === 'judgement') onRealm(opened.key)
+      else if (opened.pick.isKnown) {
         workspace.setDetected(opened.pick.key)
-        await workspace.pick(opened.pick.key)
+        onRealm(opened.pick.key)
       } else onAsk(opened.pick)
     },
 

@@ -7,15 +7,23 @@ import { AUTOSAVE_MS } from '../../../../core/constants/constants'
 
 export type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved'; at: number } | { kind: 'failed'; message: string } | { kind: 'changed' }
 
+// Edits that didn't save as their design was left: why, what they are, and the
+// save to run again.
+export type LeftUnsaved = { kind: 'failed'; message: string; scene: Scene; again: () => void } | { kind: 'changed'; scene: Scene }
+
 // Saves a design a moment after the last change, one save at a time. When
 // the file changed on disk since it was read, nothing more is written until
 // the editor says what to do.
-export const useAutosave = (engine: EngineApi, realm: string, folder: string, id: string, firstStamp: string) => {
+export const useAutosave = (engine: EngineApi, realm: string, folder: string, id: string, firstStamp: string, onLeftUnsaved: (left: LeftUnsaved) => void) => {
   const [state, setState] = useState<SaveState>({ kind: 'idle' })
   const stamp = useRef(firstStamp)
   const pending = useRef<Scene | null>(null)
   const isBusy = useRef(false)
   const isHeld = useRef(false)
+  // The editor has gone, so its own line can't say that a save failed.
+  const isGone = useRef(false)
+  const tell = useRef(onLeftUnsaved)
+  tell.current = onLeftUnsaved
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   const flush = useCallback(async () => {
@@ -32,6 +40,7 @@ export const useAutosave = (engine: EngineApi, realm: string, folder: string, id
       pending.current ??= scene
       if (answer.ok) isHeld.current = true
       setState(answer.ok ? { kind: 'changed' } : { kind: 'failed', message: answer.message })
+      if (isGone.current) tell.current(answer.ok ? { kind: 'changed', scene: pending.current } : { kind: 'failed', message: answer.message, scene: pending.current, again: () => void flush() })
 
       return
     }
@@ -61,10 +70,13 @@ export const useAutosave = (engine: EngineApi, realm: string, folder: string, id
   // Leaving the design, or closing the window, saves what's waiting.
   useEffect(() => {
     const closing = () => void flush()
+    isGone.current = false
     window.addEventListener('beforeunload', closing)
 
     return () => {
       window.removeEventListener('beforeunload', closing)
+      isGone.current = true
+      if (isHeld.current && pending.current !== null) tell.current({ kind: 'changed', scene: pending.current })
       void flush()
     }
   }, [flush])

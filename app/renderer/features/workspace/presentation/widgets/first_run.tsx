@@ -28,11 +28,11 @@ export const FirstRun = ({ onOpenFolder, onCopy }: { onOpenFolder: () => void; o
   </main>
 )
 
-type AddRealmProps = { engine: EngineApi; pick: FolderPick; isDetected: boolean; flows: RealmFlows; onAccount: (key: string, login: string) => void; onCopy: (text: string) => void; onClose: () => void }
+type AddRealmProps = { engine: EngineApi; pick: FolderPick; isDetected: boolean; flows: RealmFlows; onAccount: (key: string, login: string) => void; onAdded: (key: string) => void; onCopy: (text: string) => void; onClose: () => void }
 
 // Nothing is written until this is answered, GitHub included when there are
 // accounts to choose from. No accounts, or no gh, doesn't hold anyone up.
-export const AddRealmDialog = ({ engine, pick, isDetected, flows, onAccount, onCopy, onClose }: AddRealmProps) => {
+export const AddRealmDialog = ({ engine, pick, isDetected, flows, onAccount, onAdded, onCopy, onClose }: AddRealmProps) => {
   const [choice, setChoice] = useState<string | null>(null)
   const [isTouched, setTouched] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
@@ -54,6 +54,7 @@ export const AddRealmDialog = ({ engine, pick, isDetected, flows, onAccount, onC
     }
     if (picked !== null && picked !== NO_ACCOUNT) onAccount(answer.data, picked)
     onClose()
+    onAdded(answer.data)
   }
 
   return (

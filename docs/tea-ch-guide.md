@@ -26,8 +26,8 @@ about a minute and needs no model.
 5. Read the result: better, worse, the same, or didn't count. A practice result
    can't be approved, and says so.
 
-A finished quest can be imported too: **Import evidence…** shows exactly what
-would be stored, and lets you leave parts out. Its cause stays unknown, so it
+A finished quest can be imported too: **Import a finished quest…** shows
+exactly what would be stored, and lets you leave parts out. Its cause stays unknown, so it
 can't become a lesson from the screen yet.
 
 ## Real results

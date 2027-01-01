@@ -5,6 +5,7 @@ import type { PlanQuest, PlanRealm } from '../../../../../shared/plan'
 import { Field } from '../../../../core/widgets/field'
 import { PriorityTag } from '../../../../core/widgets/tags'
 import { t } from '../../../../l10n/en'
+import { DueTag } from '../../../calendar/presentation/widgets/due_tag'
 import { dropBefore, stepBefore } from '../../domain/plan_tree'
 import type { TreeGroup, TreeRow } from '../../domain/plan_tree'
 
@@ -112,6 +113,7 @@ const Row = ({ row, picked, opened, dragging, setDragging, actions, onAdding }: 
         <span class={`pl-status ${quest.status}`}>{t.plan.status[quest.status]}</span>
         <PriorityTag priority={quest.priority} />
         {quest.points !== null && <span class="pl-points">{t.plan.row.points(quest.points)}</span>}
+        {quest.finished === null && <DueTag due={quest.due} />}
         {quest.tags.map(tag => (
           <span key={tag} class="pl-tag">
             {tag}

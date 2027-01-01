@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 
 import type { EngineApi, ProjectView, Reply } from '../../../../../shared/engine_api'
+import { useKept } from '../../../../core/api/use_kept'
 import { backlinksOf, DAILY_TEMPLATE, INBOX, JOURNAL, NOTES_FOLDER, noteTitled } from '../../../../../shared/notes'
 import type { Note, NoteChange, NoteFiled, NoteInput, NotesView } from '../../../../../shared/notes'
 import { ask } from '../../../../core/api/engine_client'
@@ -21,13 +22,14 @@ import { t } from '../../../../l10n/en'
 import type { ReadableView } from '../../../workspace/state_management/workspace_store'
 import { dayName } from '../../../../core/domain/format'
 import { byName, captureOf, dailyBodyOf, dayError, folderKeyOf, folderNameError, folderPageOf, foldersOf, isDay, journalOf, localDay, questLinesOf, whenOf } from '../../domain/notes_view'
+import { heldEdits, holdEdits } from '../state_management/held_edits'
 import { useNotesAsks } from '../state_management/notes_asks'
 import { useBrewDrag } from '../state_management/brew_drag'
 import { useBrewMood } from '../state_management/brew_mood'
-import { Robot } from '../widgets/brew_robot'
+import { BrewExplorer } from '../widgets/brew_explorer'
 import { useNotesBackup } from '../widgets/notes_backup'
 import { NoteWorkspace } from '../widgets/note_workspace'
-import type { Held, Layout, NoteActions, NoteMode } from '../widgets/note_workspace'
+import type { Layout, NoteActions, NoteMode } from '../widgets/note_workspace'
 import type { GraphSettings } from '../widgets/note_graph_view'
 import { GRAPH_START, keptStart } from '../widgets/note_graph_view'
 import { canvasKeptStart, NoteCanvasView } from '../widgets/note_canvas_view'
@@ -132,7 +134,7 @@ const stepRows = (list: HTMLElement, by: number) => {
 export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, onSay }: Props) => {
   const onMac = useOnMac()
   const read = useEngineRead(engine, () => engine.readNotes(realm.key), [realm.key])
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [openId, setOpenId] = useKept<string | null>(engine, `open note ${realm.key}`, null)
   const [newId, setNewId] = useState<string | null>(null)
   const [brewId, setBrewId] = useState<string | null>(null)
   const brewMood = useBrewMood()
@@ -143,7 +145,7 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
     setQueryValue(value)
     setPage(0)
   }
-  const [capture, setCapture] = useState('')
+  const [capture, setCapture] = useKept(engine, `idea ${realm.key}`, '')
   // Which notes the list shows: the folders, the archived ones or the journal's days.
   const [shown, setShownValue] = useState<'notes' | 'archived' | 'journal'>('notes')
   const setShown = (value: typeof shown | ((was: typeof shown) => typeof shown)) => {
@@ -170,7 +172,9 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
   const [isBoard, setBoard] = useState(false)
   const canvasKept = useRef(canvasKeptStart())
   // Edits that couldn't be saved yet, by note, kept while another note is open.
-  const [held, setHeld] = useState<Record<string, Held>>({})
+  const [held, setHeld] = useState(() => heldEdits(engine, realm.key))
+  const isGone = useRef(false)
+  useEffect(() => () => void (isGone.current = true), [])
   const search = useRef<HTMLInputElement>(null)
   const captureBox = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLElement>(null)
@@ -302,7 +306,11 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
 
   const actions: NoteActions = {
     onSaved: read.adopt,
-    onHeld: (id, edits) => setHeld(was => (edits === null && !(id in was) ? was : Object.fromEntries([...Object.entries(was).filter(([key]) => key !== id), ...(edits === null ? [] : [[id, edits]])]))),
+    onHeld: (id, edits) => {
+      setHeld(holdEdits(engine, realm.key, id, edits))
+      // The page was left as it saved, so its own "Not saved" can't be seen.
+      if (isGone.current && edits !== null) onSay(t.notebook.leftUnsaved(edits.change.title, realm.name), 'error')
+    },
     onOpen: id => setOpenId(id),
     onMake: (title, folder) => void create({ title, folder, body: '' }).then(isMade => isMade && onSay(t.notebook.made(title))),
     onSaveAsNew: (change: NoteChange) => void create({ title: change.title, folder: change.folder, body: change.body, type: change.type, meeting: change.meeting }),
@@ -664,7 +672,7 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
     </button>
   )
   const empty = (
-    <Empty isSlot art={<Robot size={64} />} title={t.notebook.emptyTitle(realm.name)} line={<ActionLine parts={t.notebook.emptyLine} />} hint={t.notebook.emptyHint}>
+    <Empty isSlot art={<BrewExplorer size={64} />} title={t.notebook.emptyTitle(realm.name)} line={<ActionLine parts={t.notebook.emptyLine} />} hint={t.notebook.emptyHint}>
       {newNoteButton}
     </Empty>
   )

@@ -1,5 +1,5 @@
 import type { Reply } from '../../../../shared/engine_api'
-import { INSTRUCTION_CHARS, TYPED_CHARS } from '../../../../shared/terminal'
+import { INSTRUCTION_CHARS, isSession, TYPED_CHARS } from '../../../../shared/terminal'
 import type { ShellChoice, TerminalCaught, TerminalClosing, TerminalInfo, TerminalKind, TerminalPiece } from '../../../../shared/terminal'
 import { projectsFolder } from '../../../core/constants'
 import { MESSAGES } from '../../../core/messages'
@@ -10,7 +10,7 @@ import type { Pty, StartPty } from '../data/pty'
 import { added, EMPTY_SCROLLBACK, since } from '../domain/scrollback'
 import type { Scrollback } from '../domain/scrollback'
 import { INTERRUPT, isTaken, pasted, SEND, wordsOf } from '../domain/session_words'
-import { lineArgs, shellEnv } from '../domain/shells'
+import { LEFT, lineArgs, shellEnv } from '../domain/shells'
 import type { Shell } from '../domain/shells'
 
 export const TERMINAL_LIMITS = { open: 24, columns: 500, rows: 300, batchMs: 12, takenMs: 2_000, lookMs: 50 } as const
@@ -28,7 +28,7 @@ export type TerminalDeps = TasksDeps & {
   // Asks the window to put this terminal in front.
   show: (terminal: TerminalInfo) => void
 }
-type Live = { info: TerminalInfo; pty: Pty | null; kept: Scrollback; waiting: string; timer: ReturnType<typeof setTimeout> | null }
+type Live = { info: TerminalInfo; pty: Pty | null; kept: Scrollback; waiting: string; tail: string; timer: ReturnType<typeof setTimeout> | null }
 export type LineAsk = { folder: string; line: string; kind: TerminalKind }
 
 const isSize = (value: unknown, most: number): value is number => Number.isInteger(value) && (value as number) >= 2 && (value as number) <= most
@@ -59,11 +59,16 @@ export const terminalApi = (d: TerminalDeps) => {
     const seq = live.kept.next
     live.kept = added(live.kept, text)
     d.print({ id: live.info.id, seq, text })
+    if (!isSession(live.info)) return
+    // The mark may come in two pieces.
+    const seen = live.tail + text
+    live.tail = seen.slice(-LEFT.length)
+    if (seen.includes(LEFT)) change(live, { hasLeft: true })
   }
 
   const open = (info: Omit<TerminalInfo, 'id' | 'opened' | 'state' | 'exitCode'>, file: string, args: string[]): TerminalInfo => {
     if ([...all.values()].filter(live => live.pty !== null).length >= TERMINAL_LIMITS.open) throw new Refusal(MESSAGES.terminalsFull(TERMINAL_LIMITS.open))
-    const live: Live = { info: { ...info, id: d.newTerminalId(), opened: d.now(), state: 'running', exitCode: null }, pty: null, kept: EMPTY_SCROLLBACK, waiting: '', timer: null }
+    const live: Live = { info: { ...info, id: d.newTerminalId(), opened: d.now(), state: 'running', exitCode: null }, pty: null, kept: EMPTY_SCROLLBACK, waiting: '', tail: '', timer: null }
     live.pty = d.start(
       { file, args, folder: info.folder, env: shellEnv(d.env), ...FIRST_SIZE },
       text => {
@@ -158,9 +163,11 @@ export const terminalApi = (d: TerminalDeps) => {
   }
 
   // The newest running session of that program in this folder, brought to the
-  // front. A local model runs in Codex.
+  // front. A local model runs in Codex. A Claude Code the record knows may have
+  // been started by hand in the shell of one that is over.
   const showSession = (folder: string, of: 'claude' | 'codex'): boolean => {
-    const session = list().filter(info => info.folder === folder && info.kind !== 'shell' && (info.kind === 'claude') === (of === 'claude') && info.state === 'running').pop()
+    const its = list().filter(info => info.folder === folder && info.kind !== 'shell' && (info.kind === 'claude') === (of === 'claude') && info.state === 'running')
+    const session = its.filter(isSession).pop() ?? (of === 'claude' ? its.pop() : undefined)
     if (session !== undefined) d.show(session)
 
     return session !== undefined
@@ -170,6 +177,7 @@ export const terminalApi = (d: TerminalDeps) => {
     const live = liveOf(id)
     if (live.info.kind === 'shell') throw new Refusal(MESSAGES.badValue)
     if (live.pty === null) throw new Refusal(MESSAGES.terminalEnded)
+    if (!isSession(live.info)) throw new Refusal(MESSAGES.sessionLeft)
 
     return live as Live & { pty: Pty }
   }
@@ -188,6 +196,7 @@ export const terminalApi = (d: TerminalDeps) => {
         await new Promise(resolve => setTimeout(resolve, TERMINAL_LIMITS.lookMs))
         flush(live)
         if (live.pty === null) throw new Refusal(MESSAGES.terminalEnded)
+        if (!isSession(live.info)) throw new Refusal(MESSAGES.sessionLeft)
         if (!isTaken(since(live.kept, from).text, words)) continue
         live.pty.write(SEND)
 
@@ -198,7 +207,7 @@ export const terminalApi = (d: TerminalDeps) => {
 
   // The same for the newest session of a quest that runs here.
   const tellQuest = async (key: unknown, questId: unknown, text: unknown): Promise<Reply<null>> => {
-    const session = list().filter(info => info.realm === key && info.questId === questId && info.kind !== 'shell' && info.state === 'running').pop()
+    const session = list().filter(info => info.realm === key && info.questId === questId && isSession(info)).pop()
 
     return session === undefined ? { ok: false, error: { message: MESSAGES.noSessionOpen } } : tellSession(session.id, text)
   }

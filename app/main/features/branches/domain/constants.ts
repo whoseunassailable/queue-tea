@@ -1,5 +1,7 @@
 export const CHECK_BIN_DIRS = ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'] as const
-export const checkPath = (home: string, inherited: string | undefined) => [inherited ?? '', `${home}/.local/bin`, `${home}/.volta/bin`, `${home}/.asdf/shims`, ...CHECK_BIN_DIRS].filter(Boolean).join(':')
+// The Mac opens an app with a short PATH, so the usual places are added to it.
+export const checkPath = (home: string, inherited: string | undefined, platform: NodeJS.Platform = process.platform) =>
+  (platform === 'win32' ? [inherited ?? '', `${home}\\.local\\bin`] : [inherited ?? '', `${home}/.local/bin`, `${home}/.volta/bin`, `${home}/.asdf/shims`, ...CHECK_BIN_DIRS]).filter(Boolean).join(platform === 'win32' ? ';' : ':')
 export const BRANCH_LIMITS = { graph: 160, graphWorkers: 4, diff: 120_000, conflict: 120_000, output: 8_000, message: 2_000, recentMs: 90_000, codexDays: 14, streamMs: 120, checksMs: 900_000, checkChoices: 64, previews: 64 } as const
 export const operationsFolder = (home: string, key: string) => `${home}/.queue-tea/integrations/${key}`
 export const BRANCH_TEXT = {

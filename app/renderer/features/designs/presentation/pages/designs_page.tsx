@@ -14,25 +14,28 @@ import { ReadView } from '../../../../core/widgets/read_view'
 import { ActionLine, Empty, Failed, Loading, Notice } from '../../../../core/widgets/states'
 import { useWindowWidth } from '../../../../core/widgets/window_width'
 import { t } from '../../../../l10n/en'
+import type { Workspace } from '../../../workspace/state_management/workspace_store'
 import { nextFormOf, questOfNext, validateNext } from '../../domain/design_forms'
 import type { Names, NextForm } from '../../domain/design_forms'
 import { BrokenFile, DesignCard } from '../widgets/design_card'
 import type { CardRead } from '../widgets/design_card'
 import { DesignEditor, Neighbours } from '../widgets/design_editor'
+import type { LeftUnsaved } from '../state_management/use_autosave'
 import { NextVersionSheet } from '../widgets/next_version_sheet'
 import { VersionMenu, VersionRail } from '../widgets/version_rail'
 import '../designs.css'
 
+type Say = Workspace['say']
 type Filed = { form: NextForm; count: number }
 
 // Labels a new version can't take: the folders on disk and the ones already coming.
 const takenOf = (view: DesignsView) => [...view.versions.map(v => v.folder), ...view.coming.map(c => folderOf(c.label))]
 
 // What was filed, and the way to the quest.
-const FiledNote = ({ filed, onQuests }: { filed: Filed; onQuests: () => void }) => (
+const FiledNote = ({ filed, onQuest }: { filed: Filed; onQuest: (title: string) => void }) => (
   <div class="note panel dz-filed" role="status">
     <b>{filed.form.from === null ? t.designs.firstFiledTitle : t.designs.filedTitle}</b>
-    <button type="button" class="link-btn" onClick={onQuests}>
+    <button type="button" class="link-btn" onClick={() => onQuest(filed.form.title)}>
       {filed.form.title.trim()} · {t.designs.queued}
     </button>
     <p class="sub">{filed.form.from === null ? t.designs.firstFiledLine : t.designs.filedLine(filed.count, filed.form.label.trim())}</p>
@@ -43,7 +46,7 @@ const FiledNote = ({ filed, onQuests }: { filed: Filed; onQuests: () => void }) 
 // history, so only Load the new one reads it again.
 type Step = (() => void) | null
 
-const EditorLoader = ({ engine, realm, row, id, version, onBack, onPrevious, onNext, onComments, onCopied }: { engine: EngineApi; realm: string; row: VersionRow; id: string; version: VersionView; onBack: () => void; onPrevious: Step; onNext: Step; onComments: (comments: DesignComment[]) => void; onCopied: (name: string) => void }) => {
+const EditorLoader = ({ engine, realm, row, id, version, onBack, onPrevious, onNext, onComments, onCopied, onSay }: { engine: EngineApi; realm: string; row: VersionRow; id: string; version: VersionView; onBack: () => void; onPrevious: Step; onNext: Step; onComments: (comments: DesignComment[]) => void; onCopied: (name: string) => void; onSay: Say }) => {
   const [reads, setReads] = useState(0)
   const [load, setLoad] = useState<{ status: 'loading' } | { status: 'failed'; message: string } | { status: 'ready'; data: DesignRead }>({ status: 'loading' })
   useEffect(() => {
@@ -58,6 +61,17 @@ const EditorLoader = ({ engine, realm, row, id, version, onBack, onPrevious, onN
     }
   }, [engine, realm, row.folder, id, reads])
   const again = () => setReads(n => n + 1)
+  // Left before its last edits were saved: a toast says so on whatever page is
+  // next, with the way to keep them.
+  const sayUnsaved = (left: LeftUnsaved) => {
+    const { name } = left.scene
+    const keepCopy = async () => {
+      const answer = await ask(engine, () => engine.saveDesignCopy(realm, row.folder, id, left.scene))
+      onSay(answer.ok ? { tone: 'success', text: t.designs.savedCopy(name) } : { tone: 'error', text: answer.message, action: { label: t.failed.tryAgain, run: () => void keepCopy() } })
+    }
+    if (left.kind === 'failed') onSay({ tone: 'error', text: t.designs.leftUnsaved(name, left.message), action: { label: t.failed.tryAgain, run: left.again } })
+    else onSay({ tone: 'error', text: t.designs.leftChanged(name), action: { label: t.designs.saveMine, run: () => void keepCopy() } })
+  }
   const comment = async (call: () => ReturnType<EngineApi['addDesignComment']>): Promise<Answer<unknown>> => {
     const answer = await ask(engine, call)
     if (answer.ok) onComments(answer.data)
@@ -108,6 +122,7 @@ const EditorLoader = ({ engine, realm, row, id, version, onBack, onPrevious, onN
       onNext={onNext}
       onReload={again}
       onCopied={onCopied}
+      onLeftUnsaved={sayUnsaved}
       onAddComment={input => comment(() => engine.addDesignComment(realm, row.folder, input))}
       onSetComment={(commentId, isResolved) => comment(() => engine.setDesignComment(realm, row.folder, commentId, isResolved))}
     />
@@ -118,7 +133,7 @@ type ApprovalState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'failed'; m
 
 // A version's approval: who approved it and when, and the button that
 // approves or withdraws it. A failure shows beside the button, which tries again.
-const ApprovalRow = ({ engine, realm, row, onChanged }: { engine: EngineApi; realm: string; row: VersionRow; onChanged: () => void }) => {
+const ApprovalRow = ({ engine, realm, row, noneOpens, onChanged }: { engine: EngineApi; realm: string; row: VersionRow; noneOpens: boolean; onChanged: () => void }) => {
   const [state, setState] = useState<ApprovalState>({ kind: 'idle' })
   const isApproved = row.approved !== null
   const toggle = async () => {
@@ -130,10 +145,13 @@ const ApprovalRow = ({ engine, realm, row, onChanged }: { engine: EngineApi; rea
 
   return (
     <div class="dz-approval">
-      <p class="sub">{row.approved !== null ? <b>{t.designs.approvedLine(row.approved.by, row.approved.at)}</b> : t.designs.notApprovedLine}</p>
-      <button type="button" class="btn" disabled={state.kind === 'saving'} onClick={() => void toggle()}>
-        {state.kind === 'saving' ? t.designs.approving : isApproved ? t.designs.withdrawApproval : t.designs.approve}
-      </button>
+      <p class="sub">{row.approved !== null ? <b>{t.designs.approvedLine(row.approved.by, row.approved.at)}</b> : noneOpens ? t.designs.noneOpens : t.designs.notApprovedLine}</p>
+      {(isApproved || !noneOpens) && (
+        <button type="button" class="btn" disabled={state.kind === 'saving'} onClick={() => void toggle()}>
+          {state.kind === 'saving' ? t.designs.approving : isApproved ? t.designs.withdrawApproval : t.designs.approve}
+        </button>
+      )}
+      {isApproved && noneOpens && <p class="sub">{t.designs.noneOpens}</p>}
       {state.kind === 'failed' && (
         <p class="field-error" role="alert">
           {state.message}
@@ -153,11 +171,12 @@ type ScopeProps = {
   filed: Filed | null
   onFiled: (filed: Filed) => void
   onChanged: () => void
-  onQuests: () => void
+  onQuest: (title: string) => void
+  onSay: Say
 }
 
 // One version: its page of cards, or one of its designs open in the editor.
-const VersionScope = ({ engine, realm, name, row, view, rail, filed, onFiled, onChanged, onQuests }: ScopeProps) => {
+const VersionScope = ({ engine, realm, name, row, view, rail, filed, onFiled, onChanged, onQuest, onSay }: ScopeProps) => {
   const version = useEngineRead<VersionView>(engine, () => engine.readDesignVersion(realm, row.folder), [realm, row.folder])
   const [open, setOpen] = useState<string | null>(null)
   const [names, setNames] = useState<Names>({})
@@ -203,6 +222,7 @@ const VersionScope = ({ engine, realm, name, row, view, rail, filed, onFiled, on
           onChanged()
         }}
         onComments={adoptComments}
+        onSay={onSay}
         onCopied={designName => {
           setCopied(t.designs.savedCopy(designName))
           version.refresh()
@@ -213,6 +233,7 @@ const VersionScope = ({ engine, realm, name, row, view, rail, filed, onFiled, on
   const openCount = data.comments.filter(isOpen).length
   const commented = new Set(data.comments.filter(isOpen).map(c => c.design)).size
   const taken = takenOf(view)
+  const noneOpens = data.designs.length > 0 && data.designs.every(id => reads[id] === 'broken')
   const stillReading = data.designs.some(id => reads[id] === undefined)
   const next = nextFormOf(name, { label: row.label, folder: row.folder }, data.comments, names, taken)
 
@@ -232,9 +253,9 @@ const VersionScope = ({ engine, realm, name, row, view, rail, filed, onFiled, on
               <p class="sub">
                 <b>{t.designs.by(row.by)}</b> · {t.designs.meta(row.made, row.from, data.designs.length)}
               </p>
-              <ApprovalRow engine={engine} realm={realm} row={row} onChanged={onChanged} />
+              <ApprovalRow engine={engine} realm={realm} row={row} noneOpens={noneOpens} onChanged={onChanged} />
             </div>
-            <div class="dz-next">
+            {!noneOpens && <div class="dz-next">
               <button
                 type="button"
                 class="btn primary"
@@ -252,10 +273,10 @@ const VersionScope = ({ engine, realm, name, row, view, rail, filed, onFiled, on
               ) : (
                 <p class="sub">{stillReading ? t.designs.stillReading : openCount > 0 ? t.designs.nextLine(openCount, commented, next.label) : t.designs.noOpenLine}</p>
               )}
-            </div>
+            </div>}
           </div>
         </header>
-        {filed !== null && filed.form.from?.folder === row.folder && <FiledNote filed={filed} onQuests={onQuests} />}
+        {filed !== null && filed.form.from?.folder === row.folder && <FiledNote filed={filed} onQuest={onQuest} />}
         {copied !== null && (
           <p class="note panel" role="status">
             {copied}
@@ -355,7 +376,7 @@ const BrokenVersion = ({ engine, realm, row, others, rail, onChanged }: { engine
   )
 }
 
-export const DesignsPage = ({ engine, realm, name, onQuests }: { engine: EngineApi; realm: string; name: string; onQuests: () => void }) => {
+export const DesignsPage = ({ engine, realm, name, onQuest, onSay }: { engine: EngineApi; realm: string; name: string; onQuest: (title: string) => void; onSay: Say }) => {
   const onMac = useOnMac()
   const list = useEngineRead<DesignsView>(engine, () => engine.readDesigns(realm), [realm])
   const [chosen, setChosen] = useState<string | null>(null)
@@ -433,7 +454,7 @@ export const DesignsPage = ({ engine, realm, name, onQuests }: { engine: EngineA
     return (
       <main class="page dz-page">
         {header}
-        {filed !== null ? <FiledNote filed={filed} onQuests={onQuests} /> : (
+        {filed !== null ? <FiledNote filed={filed} onQuest={onQuest} /> : (
           <Empty isSlot title={t.designs.emptyTitle(name)} line={<ActionLine parts={t.designs.emptyLine} />} hint={t.designs.emptyHint}>
             {fileButton}
           </Empty>
@@ -470,7 +491,7 @@ export const DesignsPage = ({ engine, realm, name, onQuests }: { engine: EngineA
       {row.problem !== null ? (
         <BrokenVersion engine={engine} realm={realm} row={row} others={view.versions.length - 1} rail={rail} onChanged={list.refresh} />
       ) : (
-        <VersionScope key={`${realm}/${row.folder}`} engine={engine} realm={realm} name={name} row={row} view={view} rail={rail} filed={filed} onFiled={setFiled} onChanged={list.refresh} onQuests={onQuests} />
+        <VersionScope key={`${realm}/${row.folder}`} engine={engine} realm={realm} name={name} row={row} view={view} rail={rail} filed={filed} onFiled={setFiled} onChanged={list.refresh} onQuest={onQuest} onSay={onSay} />
       )}
     </main>
   )

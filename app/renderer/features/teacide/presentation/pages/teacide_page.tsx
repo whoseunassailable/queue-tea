@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 
 import type { EngineApi } from '../../../../../shared/engine_api'
+import { useKept } from '../../../../core/api/use_kept'
 import { noteFileUrl } from '../../../../../shared/note_attachments'
 import type { Audit, AuditMode, AuditSetup, Evidence, FindingDecision, Perspective } from '../../../../../shared/teacide'
 import { AUDIT_MODES, PERSPECTIVES } from '../../../../../shared/teacide'
@@ -45,15 +46,23 @@ const Header = ({ realm, isRunning }: { realm: TeacideRealm | null; isRunning: b
   )
 }
 
-type Props = { engine: EngineApi; realm: TeacideRealm | null; onSent: (realm: string, sent: Sent) => void }
+type Props = { engine: EngineApi; realm: TeacideRealm | null; unreadable?: { name: string; open: () => void } | null; onSent: (realm: string, sent: Sent) => void }
 
 // Tea-cide's workspace: screenshots in, an audit run with read-only tools, and
 // findings out for Rohan to approve, reject, defer, dismiss or look at again.
-export const TeacidePage = ({ engine, realm, onSent }: Props) =>
+export const TeacidePage = ({ engine, realm, unreadable = null, onSent }: Props) =>
   realm === null ? (
     <main class="page tc-page">
       <Header realm={null} isRunning={false} />
-      <Empty isSlot title={t.empty.pickTitle} line={t.teacide.pickRealm} />
+      {unreadable === null ? (
+        <Empty isSlot title={t.empty.pickTitle} line={t.teacide.pickRealm} />
+      ) : (
+        <Empty isSlot title={t.teacide.title} line={t.teacide.unreadable(unreadable.name)}>
+          <button type="button" class="btn" onClick={unreadable.open}>
+            {t.academy.openRealm(unreadable.name)}
+          </button>
+        </Empty>
+      )}
     </main>
   ) : (
     <Workspace key={realm.key} engine={engine} realm={realm} onSent={sent => onSent(realm.key, sent)} />
@@ -68,10 +77,10 @@ const Workspace = ({ engine, realm, onSent }: { engine: EngineApi; realm: Teacid
   const onMac = useOnMac()
   const flows = useTeacide(engine, realm.key)
   const { read, view, progress, isRunning } = flows
-  const [unpicked, setUnpicked] = useState<ReadonlySet<string>>(new Set())
-  const [mode, setMode] = useState<AuditMode>('quick')
-  const [area, setArea] = useState('')
-  const [perspectives, setPerspectives] = useState<Perspective[]>([])
+  const [unpicked, setUnpicked] = useKept<ReadonlySet<string>>(engine, `tea-cide left out ${realm.key}`, new Set())
+  const [mode, setMode] = useKept<AuditMode>(engine, `tea-cide mode ${realm.key}`, 'quick')
+  const [area, setArea] = useKept(engine, `tea-cide area ${realm.key}`, '')
+  const [perspectives, setPerspectives] = useKept<Perspective[]>(engine, `tea-cide views ${realm.key}`, [])
   const [isTouched, setTouched] = useState(false)
   const [adding, setAdding] = useState<string | null>(null)
   const [trayProblem, setTrayProblem] = useState<string | null>(null)
@@ -226,6 +235,7 @@ const Workspace = ({ engine, realm, onSent }: { engine: EngineApi; realm: Teacid
 
   const setupForm = (
     <form class="tc-setup" aria-label={t.teacide.setupTab} onSubmit={submit} noValidate>
+      <div class="tc-fields">
       <fieldset class="tc-field" disabled={isRunning}>
         <legend class="tc-label">{t.teacide.mode}</legend>
         <div class="seg" role="group" aria-label={t.teacide.mode}>
@@ -272,6 +282,7 @@ const Workspace = ({ engine, realm, onSent }: { engine: EngineApi; realm: Teacid
           {runProblem}
         </p>
       )}
+      </div>
       <footer class="tc-foot">
         {isRunning ? (
           <>

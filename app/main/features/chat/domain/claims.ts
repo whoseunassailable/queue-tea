@@ -28,6 +28,18 @@ const BUILDS = [
 
 export const buildsOnIt = (text: string): boolean => BUILDS.some(one => one.test(text))
 
+// Without a card there is no button, whatever it is called, and nothing it says
+// it will do now will happen.
+const POINTS = [
+  /\b(?:click|press|hit|tap)(?:ing)?\b.{0,30}(?:\b(?:button|card)\b|\*\*|["“”`]|\b(?:start|add|save|yes)\b)/iu,
+  /\b(?:card|button) (?:below|above|here|there)\b|\bbutton to (?:start|add|save|confirm|begin)\b/iu,
+  /\bI(?:['’]ll| will)(?: now| go ahead and)? (?:start|add|create|schedule|put|file|pause|queue|save|set)\b/iu,
+]
+export const pointsAtCard = (text: string): boolean => POINTS.some(one => one.test(text))
+// The text without the sentences that do.
+export const withoutPointing = (text: string): string =>
+  text.split('\n').map(line => (pointsAtCard(line) ? line.split(/(?<=[.!?])\s+/).filter(one => !pointsAtCard(one)).join(' ') : line)).join('\n').replace(/\n{3,}/g, '\n\n').trim()
+
 // gpt-oss at times writes its plan for the answer in front of the answer, in
 // one first paragraph that ends with "Let's respond."
 export const withoutThinking = (text: string): string => {

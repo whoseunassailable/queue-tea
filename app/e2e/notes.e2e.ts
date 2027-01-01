@@ -101,18 +101,18 @@ test('the linked note shows the backlink', async () => {
 })
 
 test('dragging BrewQuest highlights notes and opens their review without filing; the button still works with Enter', async () => {
-  const robot = () => page.getByLabel('Drag BrewQuest onto a note')
+  const teapot = () => page.getByLabel('Drag BrewQuest onto a note')
   const list = page.getByRole('navigation', { name: 'Notes' })
   const other = list.getByRole('button', { name: /^Threat model/ })
   const inspector = page.getByRole('complementary', { name: 'About this note' })
   const before = await record()
   const files = await Promise.all((await noteFiles()).map(name => readFile(join(notesDir(), name), 'utf8')))
-  await robot().dragTo(inspector)
+  await teapot().dragTo(inspector)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(await record()).toEqual(before)
   expect(await Promise.all((await noteFiles()).map(name => readFile(join(notesDir(), name), 'utf8')))).toEqual(files)
 
-  const source = (await robot().boundingBox())!
+  const source = (await teapot().boundingBox())!
   await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2)
   await page.mouse.down()
   try {
@@ -133,12 +133,12 @@ test('dragging BrewQuest highlights notes and opens their review without filing;
   await expect(page.getByRole('button', { name: 'Turn into quests…' })).toBeFocused()
   expect(await record()).toEqual(before)
 
-  await robot().dragTo(list.getByRole('button', { name: /^Bug Bounty Helper/ }))
+  await teapot().dragTo(list.getByRole('button', { name: /^Bug Bounty Helper/ }))
   const sheet = page.getByRole('dialog', { name: 'Turn Bug Bounty Helper into quests' })
   await expect(sheet).toBeVisible()
   await sheet.getByRole('button', { name: 'Cancel', exact: true }).click()
   await page.setViewportSize({ width: 760, height: 900 })
-  await robot().dragTo(page.getByRole('combobox', { name: 'Note' }))
+  await teapot().dragTo(page.getByRole('combobox', { name: 'Note' }))
   await expect(sheet).toBeVisible()
   await page.keyboard.press('Escape')
   expect(await page.locator('.nt-editor').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)

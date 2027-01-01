@@ -4,6 +4,7 @@ import type { ActiveQuest, QuestRow } from '../../../../../shared/engine_api'
 import type { TerminalInfo } from '../../../../../shared/terminal'
 import { formatMinutes } from '../../../../core/domain/format'
 import { t } from '../../../../l10n/en'
+import { DueTag } from '../../../calendar/presentation/widgets/due_tag'
 import { runStateOf, sessionOf } from '../../domain/realm_view'
 
 type Props = {
@@ -41,7 +42,7 @@ export const QuestsColumn = ({ realm, active, next, waiting, terminals, opened, 
                 <span class={`rw-dot ${state}`} aria-hidden="true" />
                 <span class="rw-name">
                   <b>{quest.title}</b>
-                  <small>{t.realm.runLine(t.realm.runs[state], formatMinutes(quest.minutes))}</small>
+                  <small>{t.realm.runLine(t.realm.runs[state], formatMinutes(quest.minutes))}{quest.due !== null && <> <span class="rw-due"><DueTag due={quest.due} /></span></>}</small>
                 </span>
               </button>
             </li>
@@ -62,7 +63,7 @@ export const QuestsColumn = ({ realm, active, next, waiting, terminals, opened, 
           <li key={quest.id} class="rw-next">
             <span class="rw-name">
               <b>{quest.title}</b>
-              <small>{t.realm.nextLine(t.priority[quest.priority], t.difficulty[quest.difficulty])}</small>
+              <small><span title={t.realm.nextTitle(t.priority[quest.priority], t.difficulty[quest.difficulty])}>{t.realm.nextLine(t.priority[quest.priority], t.difficulty[quest.difficulty])}</span>{quest.due !== null && <> <span class="rw-due"><DueTag due={quest.due} /></span></>}</small>
             </span>
             <button type="button" class="chip-btn" disabled={isBusy} aria-label={t.realm.startNamed(quest.title)} onClick={() => onStart(quest)}>
               {quest.branch === null ? t.realm.start : t.realm.resume}

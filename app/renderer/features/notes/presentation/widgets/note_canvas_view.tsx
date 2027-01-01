@@ -18,7 +18,7 @@ import { Spinner } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 import { boundsOf, cardOf, linePathOf, withCard, withLine, withoutCard, withoutLine, withPlace } from '../../domain/note_canvas'
 import type { Card, NewCard, Point } from '../../domain/note_canvas'
-import { isInPlay, linkPicksOf, questLineOf } from '../../domain/notes_view'
+import { isInPlay, linkPicksOf, questLineOf, unmarked } from '../../domain/notes_view'
 import type { QuestLine } from '../../domain/notes_view'
 import { NoteBookmark } from './note_bookmark'
 import { SaveLine } from './note_workspace'
@@ -483,7 +483,7 @@ export const NoteCanvasView = ({ engine, realm, notes, quests, layout, kept, onS
             {note.type !== null && ` · ${t.notebook.types[note.type]}`}
             {note.isArchived && ` · ${t.notebook.canvas.archived}`}
           </span>
-          <p class="nc-excerpt">{note.body.replace(/\s+/g, ' ').trim().slice(0, CANVAS_EXCERPT)}</p>
+          <p class="nc-excerpt">{note.body.split('\n').map(unmarked).join(' ').replace(/\s+/g, ' ').trim().slice(0, CANVAS_EXCERPT)}</p>
         </>
       )
     }

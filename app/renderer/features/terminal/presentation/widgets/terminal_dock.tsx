@@ -7,6 +7,7 @@ import { Dialog } from '../../../../core/widgets/dialog'
 import { MenuButton } from '../../../../core/widgets/menu_button'
 import type { MenuItem } from '../../../../core/widgets/menu_button'
 import { Loading, Notice } from '../../../../core/widgets/states'
+import { useTabFocus } from '../../../../core/widgets/tab_focus'
 import { t } from '../../../../l10n/en'
 import { DOCK, dockHeight, mostOf, tabNames, tabsOf } from '../../domain/dock'
 import { ONE, shownIn } from '../../domain/split'
@@ -82,8 +83,8 @@ export const TerminalDock = ({ engine, realm, quests, terminals, inView = null, 
   const shells = useEngineRead(engine, () => engine.readShells(), [])
   const [closing, setClosing] = useState<{ terminal: TerminalInfo; running: string[] } | null>(null)
   const [isStarting, setStarting] = useState(false)
-  // Which terminal is given the keyboard; a new key asks for it again.
-  const [focus, setFocus] = useState<{ id: string | null; key: number }>({ id: null, key: 0 })
+  // Which terminal is to be given the keyboard, until it has it.
+  const [focus, setFocus] = useState<{ id: string | null; key: number } | null>(null)
   const all = terminals.load.status === 'ready' ? terminals.load.data : []
   const tabs = tabsOf(all, realm.key)
   const split = shownIn(terminals.splits[realm.key] ?? ONE, tabs.map(tab => tab.id))
@@ -91,9 +92,15 @@ export const TerminalDock = ({ engine, realm, quests, terminals, inView = null, 
   const panes = isNarrow ? [front] : [split.left, split.right].map(id => tabs.find(tab => tab.id === id) ?? null)
   const drawn = panes.filter(pane => pane !== null)
   // Null means whichever is in front by the time it is drawn.
-  const giveFocus = (id: string | null) => setFocus(was => ({ id, key: was.key + 1 }))
+  const giveFocus = (id: string | null) => setFocus(was => ({ id, key: (was?.key ?? 0) + 1 }))
+  // One that is drawn elsewhere isn't given it later, when it comes back.
+  const isElsewhere = focus !== null && elsewhere !== null && (focus.id ?? front?.id) === elsewhere
+  useEffect(() => {
+    if (isElsewhere) setFocus(null)
+  }, [isElsewhere])
   const names = tabNames(tabs, id => quests.find(quest => quest.id === id)?.title ?? null)
   const tabList = useRef<HTMLDivElement>(null)
+  useTabFocus(tabList, tabs.length)
 
   const start = async (shell: string | null, questId: string | null, isBeside = false) => {
     if (isStarting) return
@@ -147,9 +154,9 @@ export const TerminalDock = ({ engine, realm, quests, terminals, inView = null, 
             {tabs.map((tab, i) => (
               <span key={tab.id} class={tab === front ? 'dock-tab on' : drawn.includes(tab) ? 'dock-tab seen' : 'dock-tab'} role="presentation">
                 <button type="button" role="tab" data-terminal={tab.id} aria-selected={tab === front} tabIndex={tab === front ? 0 : -1} title={tab.folder} onKeyDown={event => step(event, i)} onClick={() => { terminals.pick(realm.key, tab.id); giveFocus(tab.id) }}>
-                  <span class={`dock-dot ${tab.kind} ${tab.state}`} aria-hidden="true" />
+                  <span class={`dock-dot ${tab.kind} ${tab.hasLeft === true ? 'ended' : tab.state}`} aria-hidden="true" />
                   {names.get(tab.id)}
-                  {tab.state === 'ended' && <span class="dock-ended"> {t.dock.ended(tab.exitCode)}</span>}
+                  {(tab.state === 'ended' || tab.hasLeft === true) && <span class="dock-ended"> {t.dock.ended(tab.exitCode)}</span>}
                 </button>
                 <button type="button" class="dock-close" aria-label={t.dock.close(names.get(tab.id) ?? tab.name)} onClick={() => void close(tab, false)}>
                   ×
@@ -170,7 +177,7 @@ export const TerminalDock = ({ engine, realm, quests, terminals, inView = null, 
           {terminals.load.status === 'failed' && <Notice line={terminals.load.message} onRetry={terminals.retry} />}
           {drawn.map(pane => (
             <div key={pane.id} class={drawn.length === 2 && pane === front ? 'dock-pane on' : 'dock-pane'} role="tabpanel" aria-label={names.get(pane.id)} onFocusCapture={() => pane !== front && terminals.pick(realm.key, pane.id)} onPointerDown={() => pane !== front && terminals.pick(realm.key, pane.id)}>
-              {pane.id === elsewhere ? <p class="dock-empty">{t.realm.shownAbove}</p> : <TerminalView terminal={pane} screens={terminals.screens} focusKey={pane.id === (focus.id ?? front?.id) ? focus.key : 0} />}
+              {pane.id === elsewhere ? <p class="dock-empty">{t.realm.shownAbove}</p> : <TerminalView terminal={pane} screens={terminals.screens} focusKey={focus !== null && pane.id === (focus.id ?? front?.id) ? focus.key : 0} onFocused={() => setFocus(null)} />}
             </div>
           ))}
           {terminals.load.status === 'ready' && front === null && (

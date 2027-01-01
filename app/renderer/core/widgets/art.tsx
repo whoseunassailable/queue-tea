@@ -12,9 +12,9 @@ export const Sky = () => <div class="sky" aria-hidden="true" dangerouslySetInner
 
 export const Dragon = ({ stage, onPet }: { stage: Stage; onPet: () => void }) => (
   <>
-    <div class="lair-art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: island }} />
+    <div class={stage === 'egg' ? 'lair-art unhatched' : 'lair-art'} aria-hidden="true" dangerouslySetInnerHTML={{ __html: island }} />
     <button type="button" class="dragon" aria-label={t.dragon.pet(t.stage[stage])} onClick={onPet}>
-      <span class="dragon-size" style={{ transform: `scale(${STAGE_SCALE[stage]})` }} dangerouslySetInnerHTML={{ __html: dragon }} />
+      {stage === 'egg' ? <span class="lair-egg" dangerouslySetInnerHTML={{ __html: egg }} /> : <span class="dragon-size" style={{ transform: `scale(${STAGE_SCALE[stage]})` }} dangerouslySetInnerHTML={{ __html: dragon }} />}
     </button>
   </>
 )

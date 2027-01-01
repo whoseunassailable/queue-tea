@@ -14,7 +14,7 @@ export type Talk = (ask: TalkAsk) => Promise<Talked>
 // The room for the conversation. A longer one costs a small graphics card
 // more memory than most have. The answer itself has no limit of its own.
 // It waits just under five minutes: at five, fetch gives up with a reason of its own.
-export const TALK = { context: 32_768, quietMs: 295_000, lineChars: 4_000_000 } as const
+export const TALK = { context: 32_768, quietMs: 295_000, lineChars: 4_000_000, keepAlive: '30m' } as const
 
 // The model said nothing for all that time.
 export class ModelQuiet extends Error {}
@@ -30,6 +30,14 @@ const callsOf = (value: unknown): ToolCall[] =>
 
     return typeof name === 'string' ? [{ function: { name, arguments: typeof given === 'object' && given !== null ? (given as Record<string, unknown>) : {} } }] : []
   })
+
+// Loads a model with the same room a talk gives it, so the first answer doesn't
+// wait for that. Nothing is asked.
+export const localWake = (port: number) => async (model: string): Promise<void> => {
+  const response = await fetch(`http://127.0.0.1:${port}/api/generate`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(120_000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model, stream: false, keep_alive: TALK.keepAlive, options: { num_ctx: TALK.context } }) })
+  if (!response.ok) throw new Error(`Ollama answered ${response.status}`)
+  await response.arrayBuffer()
+}
 
 export const localTalk = (port: number, quietMs: number = TALK.quietMs): Talk => async ({ model, messages, tools, signal, onText, onHeard }) => {
   // A model that says nothing for minutes has hung; one that writes may go on.
@@ -51,7 +59,7 @@ export const localTalk = (port: number, quietMs: number = TALK.quietMs): Talk =>
       headers: { 'Content-Type': 'application/json' },
       // think is left out, so a model that can think does. Without truncate a
       // talk too long for the model fails instead of losing its beginning.
-      body: JSON.stringify({ model, messages, stream: true, truncate: false, keep_alive: '10m', options: { num_ctx: TALK.context }, ...(tools.length > 0 ? { tools } : {}) }),
+      body: JSON.stringify({ model, messages, stream: true, truncate: false, keep_alive: TALK.keepAlive, options: { num_ctx: TALK.context }, ...(tools.length > 0 ? { tools } : {}) }),
     })
     if (!response.ok || response.body === null) throw new Error(`Ollama answered ${response.status}: ${(await response.text()).slice(0, 400)}`)
     let text = ''

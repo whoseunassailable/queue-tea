@@ -105,15 +105,21 @@ describe('an empty Academy while learning is off', () => {
     const setAcademyLearning = vi.fn(async () => ({ ok: true as const, data: { ...learning, isOn: true } }))
     await show({ ...realAcademy(), setAcademyLearning })
     expect(await screen.findByRole('heading', { name: t.academy.emptyOffTitle('a') })).toBeTruthy()
-    expect(screen.getByText(t.academy.line('a', true))).toBeTruthy()
+    const head = () => (document.querySelector('.ac-page .page-h')?.textContent ?? '').replace(/\s+/g, ' ')
+    expect(screen.getByRole('heading', { level: 1, name: 'Tea-ch’s Academy' })).toBeTruthy()
+    expect(head()).toContain('Lessons Learning is off')
+    // Off is said once up there, by the state.
+    expect(head().match(/off/gi)).toHaveLength(1)
     expect(screen.queryByText(t.academy.emptyTitle)).toBeNull()
 
     const turnOn = within(slot()).getByRole('button', { name: t.academy.learning.turnOn('a') })
     expect(turnOn.className).toBe('btn primary')
+    expect(within(slot()).getAllByRole('button')[0]).toBe(turnOn)
     await act(async () => void fireEvent.click(turnOn))
     expect(setAcademyLearning).toHaveBeenCalledWith(KEY, 'on')
     await statusSays(t.academy.learning.nowOn('a'))
     expect(screen.getByRole('heading', { name: t.academy.emptyTitle })).toBeTruthy()
+    expect(head()).toContain('Lessons Ready')
     expect(screen.getByText(t.academy.line('a'))).toBeTruthy()
     expect(within(slot()).queryByRole('button', { name: t.academy.learning.turnOn('a') })).toBeNull()
     // The switch at the foot of the page knows it too.
@@ -139,7 +145,7 @@ describe('the practice loop, by its buttons', () => {
   it('goes from an empty Academy to a result that can’t be approved, and says why', async () => {
     await show(realAcademy())
     expect(await screen.findByText(t.academy.emptyOffLine)).toBeTruthy()
-    const first = await button(t.academy.importOpen)
+    const first = within(document.querySelector<HTMLElement>('.ac-empty')!).getByRole('button', { name: t.academy.learning.turnOn('a') })
     await waitFor(() => expect(document.activeElement).toBe(first))
 
     await press(t.academy.addPractice)
@@ -526,8 +532,9 @@ describe('what it says when something is wrong', () => {
     await act(async () => fire())
     expect(await screen.findByText(t.academy.gone)).toBeTruthy()
     cleanup()
+    // With no realm to pick, it offers to open a folder, as every page does.
     await show({ listProjects: async () => ({ ok: true, data: [] }) })
-    expect(await screen.findByText(t.academy.pickRealm)).toBeTruthy()
+    expect(await screen.findByRole('button', { name: t.firstRun.open })).toBeTruthy()
   })
 
   it('an edit keeps its words when the Academy changes under it, and a refused save can be pressed again', async () => {

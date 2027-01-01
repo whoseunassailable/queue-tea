@@ -29,6 +29,14 @@ describe('drawing a Mermaid diagram', () => {
     expect(svg).not.toMatch(/<script|<foreignObject|<image|src=/i)
   })
 
+  it('wears the colors of the page, not grey', async () => {
+    const drawn = await drawDiagram('flowchart LR\n  A --> B')
+    const svg = drawn.isDrawn ? decodeURIComponent(drawn.src).toLowerCase() : ''
+    expect(svg).toContain('#b8893a')
+    expect(svg).toContain('#54473a')
+    expect(svg).not.toMatch(/#eee\b|#999\b/)
+  })
+
   it('says which line is wrong, in words, for one that can’t be drawn', async () => {
     const bad = await drawDiagram('flowchart LR\n  A --> B\n  C{{')
     expect(bad).toMatchObject({ isDrawn: false, line: 3 })

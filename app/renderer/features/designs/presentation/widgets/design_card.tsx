@@ -20,7 +20,8 @@ export const BrokenFile = ({ title, problem, onRetry, onRestore }: { title: stri
   return (
     <div class="dz-broken" role="alert">
       <h3>{title}</h3>
-      <p>{t.designs.brokenLine(problem.file, problem.detail)}</p>
+      <p class="dz-path">{problem.file.split('/').map((part, i) => (i === 0 ? part : <>/<wbr />{part}</>))}</p>
+      <p>{t.designs.brokenLine(problem.detail)}</p>
       <div class="dz-broken-acts">
         <button type="button" class="btn" onClick={onRetry}>
           {t.failed.tryAgain}
@@ -78,7 +79,7 @@ export const DesignCard = ({ engine, realm, folder, id, comments, onOpen, onRead
   }
   if (load.data.kind === 'broken') {
     return (
-      <div class="dz-card panel">
+      <div class="dz-card panel broken">
         <BrokenFile
           title={t.designs.brokenTitle(id)}
           problem={load.data.problem}

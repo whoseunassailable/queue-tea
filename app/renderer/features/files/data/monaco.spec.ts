@@ -93,6 +93,20 @@ describe('where the cursor is', () => {
   })
 })
 
+describe('long lines', () => {
+  it('wrap in Markdown and plain text, and run on in code', async () => {
+    const { editor } = await import('monaco-editor')
+    const screen = pane()
+    const wraps = () => editor.getEditors().at(-1)?.getOption(editor.EditorOption.wordWrap)
+    screen.show({ ...shown('# Long\n'), path: 'a.md', language: 'markdown' })
+    expect(wraps()).toBe('on')
+    screen.show({ ...shown('const a = 1\n'), path: 'b.ts', language: 'typescript' })
+    expect(wraps()).toBe('off')
+    screen.show(shown('words\n', 1, 'c.txt'))
+    expect(wraps()).toBe('on')
+  })
+})
+
 describe('a newer text for the file on screen', () => {
   it('leaves the cursor where it is', () => {
     const screen = pane()
@@ -126,5 +140,29 @@ describe('a file that another one brings in', () => {
     screen.show(shown('import { w } from "./w"\n'))
     made.learnFile(PLACE, 'src/w.ts', 'new\n', 'plaintext')
     expect(models().find(({ path }) => path === 'src/w.ts')?.text).toBe('xold\n')
+  })
+})
+
+describe('where you were in a file', () => {
+  const LINES = Array.from({ length: 80 }, (_, i) => `line ${i + 1}`).join('\n')
+
+  it('is found again after another look or page, in every open file, until the file is closed', () => {
+    const first = pane()
+    first.show(shown(LINES))
+    first.reveal(40, 3)
+    first.show(shown(LINES, 1, 'src/b.ts'))
+    first.reveal(7, 1)
+    first.dispose()
+    screens.length = 0
+    const back = pane()
+    back.show(shown(LINES, 1, 'src/b.ts'))
+    expect(cursors.at(-1)).toEqual([7, 1])
+    back.show(shown(LINES))
+    expect(cursors.at(-1)).toEqual([40, 3])
+    back.dispose()
+    screens.length = 0
+    made.forgetFile(PLACE, PATH)
+    pane().show(shown(LINES))
+    expect(cursors.at(-1)).toEqual([1, 1])
   })
 })

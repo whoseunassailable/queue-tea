@@ -39,13 +39,13 @@ const Header = ({ realm, isRunning, isOff = false }: { realm: AcademyRealm | nul
   return (
     <PageHeader
       back={{ href: hrefOf(ROUTES.home), label: t.nav.home }}
-      title={t.academy.title}
+      title={t.academy.pageTitle}
       meta={
         <>
-          <span class="m-class">{t.academy.role}</span> <span class={`m-state ${mood}`}>{t.guild.states[mood]}</span>
+          <span class="m-class">{t.academy.role}</span> <span class={`m-state ${mood}`}>{isOff && !isRunning ? t.academy.off : t.guild.states[mood]}</span>
         </>
       }
-      lede={t.academy.line(realm?.name ?? null, isOff)}
+      lede={isOff ? t.academy.lineOff : t.academy.line(realm?.name ?? null)}
     />
   )
 }
@@ -267,7 +267,9 @@ const Workspace = ({ engine, realm, isFirst }: { engine: EngineApi; realm: Acade
   useEffect(() => {
     if (!isReady || !isFirst) return
     const start = listBox.current?.querySelector<HTMLElement>('[data-row]') ?? document.querySelector<HTMLElement>('.ac-page .ac-empty .btn')
-    if (document.activeElement === null || document.activeElement === document.body) start?.focus()
+    const now = document.activeElement
+    // Coming from another page, the focus waits on the title until then.
+    if (now === null || now === document.body || now.matches('.ac-page h1')) start?.focus()
   }, [isReady])
 
   // Status words that replace the button that was pressed take its focus.
@@ -487,8 +489,8 @@ const Workspace = ({ engine, realm, isFirst }: { engine: EngineApi; realm: Acade
       {isEmpty ? (
         <Empty isSlot title={isOff ? t.academy.emptyOffTitle(realm.name) : t.academy.emptyTitle} line={isDamaged ? t.academy.learning.damaged : isOff ? t.academy.emptyOffLine : t.academy.emptyLine}>
           <div class="ac-actions ac-empty">
-            {addButtons}
             {isOff && <Act label={t.academy.learning.turnOn(realm.name)} blocked={null} isPrimary isBusy={learning.isBusy} onPress={() => void turnOn()} onBlocked={tell} />}
+            {addButtons}
           </div>
         </Empty>
       ) : isNarrow ? (

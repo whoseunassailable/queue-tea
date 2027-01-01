@@ -7,6 +7,7 @@ import { Failed, Loading } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 import { typeOf } from '../../domain/file_kind'
 import { editorModule } from '../state_management/editor_module'
+import { CHANGES_LOOK_MS, useLook } from '../state_management/use_place'
 import '../files.css'
 
 // Two texts side by side, or one under the other where it is narrow.
@@ -31,10 +32,11 @@ export const DiffBox = ({ path, before, after }: { path: string; before: string;
   return <div class="fl-diff" ref={box} role="group" aria-label={t.code.changeOf(path)} />
 }
 
-// One changed file, before and after. mark changes when the file does, so it
-// is read again.
+// One changed file, before and after. mark changes with how many lines did, so
+// it is read again at once; the same number of other lines is seen a little later.
 export const DiffPane = ({ engine, place, path, from, mark }: { engine: EngineApi; place: Place; path: string; from: string | null; mark: string }) => {
   const read = useEngineRead(engine, () => engine.readSides(place, path, from), [place.realm, place.questId, path, from, mark])
+  useLook(read.refresh, CHANGES_LOOK_MS)
   if (read.load.status === 'loading') return <Loading line={t.code.readingChange} />
   if (read.load.status === 'failed') return <Failed message={read.load.message} onRetry={read.retry} />
   const { before, after, isBinary } = read.load.data

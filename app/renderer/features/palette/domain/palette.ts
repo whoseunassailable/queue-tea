@@ -43,7 +43,6 @@ export type PaletteInput = {
   isRefreshingNotes?: boolean
   notesProblem?: boolean
   realms: ProjectRow[]
-  selected: string | null
   onStart: (quest: QuestRow) => void
   onOpenQuest: (id: string) => void
   onFinish: () => void
@@ -153,13 +152,12 @@ const creates = (input: PaletteInput): PaletteEntry[] => [
 ]
 
 export const paletteEntries = (input: PaletteInput): PaletteEntry[] => {
-  const { view, realms, selected } = input
-  const others = realms.filter(row => row.key !== selected)
+  const { view, realms } = input
 
   return [
     ...(view === null ? [] : [...suggestions(view, input), ...questEntries(view, input), ...actions(view, input), ...noteEntries(input), ...creates(input)]),
     ...GO_TO.map(place => entry({ id: `go:${place.route}`, section: 'goto', label: place.label, keys: place.keys, run: () => input.onGo(place.route) })),
-    ...others.map(row => entry({ id: `realm:${row.key}`, section: 'realms', label: row.name, run: () => input.onPickRealm(row.key) })),
+    ...realms.map(row => entry({ id: `realm:${row.key}`, section: 'realms', label: row.name, run: () => input.onPickRealm(row.key) })),
     entry({ id: 'file:open', section: 'actions', label: t.firstRun.open, keys: '⌘O', run: input.onOpenFolder }),
   ]
 }

@@ -143,6 +143,11 @@ export const PlanCalendar = ({ engine, realm, viewSwitch, onOpenQuest, onOpenNot
   const add = (day: string) => setSheet({ event: null, start: newEventForm(day, here, now) })
   const actions: ItemActions = { onEdit: event => setSheet({ event, start: formOf(event, here) }), onOpenQuest, onOpenNote }
   const { first, last } = rangeOf(mode, anchor)
+  // From a month or week with today in it, another view opens on today too.
+  const show = (next: CalendarMode) => {
+    if (mode === 'month' ? anchor.slice(0, 7) === today.slice(0, 7) : first <= today && today <= last) setAnchor(today)
+    setMode(next)
+  }
   // New event lands on today when the view shows it, else on the view's first day.
   const addDay = first <= today && today <= last ? today : mode === 'month' ? `${anchor.slice(0, 7)}-01` : first
 
@@ -170,7 +175,7 @@ export const PlanCalendar = ({ engine, realm, viewSwitch, onOpenQuest, onOpenNot
       {hasItems && (
         <div class="seg" role="group" aria-label={t.calendar.views}>
           {CALENDAR_MODES.map(each => (
-            <button key={each} type="button" class={each === mode ? 'on' : undefined} aria-pressed={each === mode} onClick={() => setMode(each)}>
+            <button key={each} type="button" class={each === mode ? 'on' : undefined} aria-pressed={each === mode} onClick={() => show(each)}>
               {t.calendar.modes[each]}
             </button>
           ))}
@@ -179,12 +184,12 @@ export const PlanCalendar = ({ engine, realm, viewSwitch, onOpenQuest, onOpenNot
       {files.controls}
       {hasItems &&
         (isFolded ? (
-          <button type="button" class="icon-btn cal-zone" title={clock} aria-label={clock} onClick={() => {
+          <button type="button" class="link-btn cal-zone" title={clock} aria-label={clock} onClick={() => {
               dropClock()
               clockNote.current = onClock(clock)
             }}
           >
-            ◷
+            {here.replaceAll('_', ' ')}
           </button>
         ) : (
           <span class="hint cal-clock">{clock}</span>

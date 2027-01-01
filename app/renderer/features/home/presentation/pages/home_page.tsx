@@ -272,7 +272,7 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
             </div>
           )}
           {flow === undefined ? (
-            <NextUp next={nextUp} hasActive={view.activeQuests.length > 0} hasWaiting={view.ready.length > 0} session={view.session} isBusy={isBusy} actions={homeActions} />
+            <NextUp next={nextUp} hasActive={view.activeQuests.length > 0} hasWaiting={view.ready.length > 0} session={view.session} isBusy={isBusy} actions={homeActions} onNew={() => onSheet({ kind: 'new', parentId: null })} />
           ) : (
             <FlowCard flow={flow} actions={actions} />
           )}
@@ -326,7 +326,7 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
           <Glory view={view} game={game} />
         </>
       }
-      detail={<HomeDetail engine={engine} view={view} picked={picked} flow={flow} actions={homeActions} edits={edits} questNotes={questNotes} savedQuest={savedQuest} onSheet={onSheet} onWork={onWork} liveNotice={isNoticeInCard ? gitNoticeOf(t.live.couldntCheck) : null} />}
+      detail={view.activeQuests.length + view.ready.length + view.sealed.length === 0 ? null : <HomeDetail engine={engine} view={view} picked={picked} flow={flow} actions={homeActions} edits={edits} questNotes={questNotes} savedQuest={savedQuest} onSheet={onSheet} onWork={onWork} liveNotice={isNoticeInCard ? gitNoticeOf(t.live.couldntCheck) : null} />}
     />
   )
 }

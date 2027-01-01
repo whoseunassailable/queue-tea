@@ -122,11 +122,21 @@ test.afterAll(async () => {
 })
 
 test('Home opens as the realm’s workspace: helpers, the chat and its quests', async () => {
-  await expect(page.getByRole('heading', { name: 'What’s next in Demo realm?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Hi, I’m BrewQuest. What shall we make of Demo realm today?' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Talk to/ })).toHaveCount(8)
   await expect(page.getByRole('complementary', { name: 'Quests' }).getByRole('button', { name: /Split on any space/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Start Mend the gate' })).toBeVisible()
   await shot('companion')
+})
+
+test('a realm pressed in the sidebar opens its Home, from any page', async () => {
+  const realm = page.getByRole('navigation', { name: 'Realms' }).getByRole('button', { name: /Demo realm/ })
+  for (const name of ['Library', 'Hoard', 'Settings']) {
+    await page.getByRole('link', { name: new RegExp(`^${name}`) }).click()
+    await expect(page.getByRole('complementary', { name: 'Quests' }), name).toHaveCount(0)
+    await realm.click()
+    await expect(page.getByRole('textbox', { name: 'Message to the realm’s helpers' }), name).toBeVisible()
+  }
 })
 
 test('a plain command answers without a model, and a change waits for Do it', async () => {
@@ -147,7 +157,7 @@ test('other words go to the model on this computer, and its answer comes as it i
   await page.keyboard.type('how does the parser split?')
   await page.keyboard.press('Enter')
   await expect(lastLine()).toContainText('splits on spaces')
-  await expect(lastLine()).toContainText('gpt-oss:20b')
+  await expect(lastLine()).toContainText('gpt-oss 20B')
   await expect(lastLine().locator('strong')).toHaveText('spaces')
   await shot('answer')
 })
@@ -532,7 +542,7 @@ test('at 900 one column shows at a time, and nothing is cut', async () => {
   await resize(899, 800)
   await mode('Companion')
   await shot('narrow-chat')
-  await page.getByRole('combobox', { name: 'What to show' }).selectOption('helpers')
+  await page.getByRole('group', { name: 'What to show' }).getByRole('button', { name: 'Helpers' }).click()
   await expect(page.getByRole('button', { name: /^Talk to/ })).toHaveCount(8)
   await shot('narrow-helpers')
   await mode('Developer')

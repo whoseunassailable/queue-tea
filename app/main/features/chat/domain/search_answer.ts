@@ -1,6 +1,11 @@
 // What a search gives a model to read. A common word is in hundreds of files,
 // so the ones most likely meant come first, each with only a few of its lines.
 
+// A name as code writes it, with a _ or a capital inside. Looked for by such a
+// name, where it is defined says more than where it is used.
+export const codeNames = (text: string): string[] => [...new Set(text.match(/\b[A-Za-z$][\w$]*(?:_|[a-z][A-Z])[\w$]*\b/g) ?? [])].slice(0, 2)
+export const definitionOf = (name: string): string => `(const|let|var|val|function|class|type|interface|enum|def|struct|trait|fn|func|static|final) +${name.replaceAll('$', '[$]')}([^A-Za-z0-9_$]|$)`
+
 type Hit = { path: string; line: number; text: string }
 
 export const SEARCH_SHOWN = { files: 24, lines: 4, names: 12, chars: 180 } as const

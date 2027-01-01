@@ -93,6 +93,42 @@ describe('the workspace', () => {
     expect(project.status === 'ready' && project.data.key).toBe('b-000002')
   })
 
+  it('remembers the realm picked last when the one before it is read after it', async () => {
+    let finishSlow: (reply: Reply<ProjectView>) => void = () => {}
+    const { engine } = fakeEngine({
+      listProjects: async () => ({ ok: true, data: [projectRow('a-000001'), projectRow('b-000002')] }),
+      readProject: key => (key === 'a-000001' ? new Promise(done => (finishSlow = done)) : Promise.resolve({ ok: true, data: projectView(key) })),
+    })
+    const workspace = createWorkspace(engine)
+    await workspace.start()
+
+    const slow = workspace.pick('a-000001')
+    await workspace.pick('b-000002')
+    finishSlow({ ok: true, data: projectView('a-000001') })
+    await slow
+
+    expect(vi.mocked(engine.saveSettings).mock.calls).toEqual([[{ lastProject: 'b-000002' }]])
+  })
+
+  it('what failed in one realm is not said over the next', async () => {
+    let isFailing = false
+    const { engine } = fakeEngine({
+      listProjects: async () => ({ ok: true, data: [projectRow('a-000001'), projectRow('b-000002')] }),
+      readProject: async key => (isFailing ? fail('Could not read a.') : { ok: true, data: projectView(key) }),
+    })
+    const workspace = createWorkspace(engine)
+    await workspace.start()
+    await workspace.pick('a-000001')
+    isFailing = true
+    await workspace.refresh()
+    expect(workspace.getState().note).toBe('Could not read a.')
+
+    isFailing = false
+    await workspace.pick('b-000002')
+
+    expect(workspace.getState().note).toBeNull()
+  })
+
   it('remembers a picked realm and a picked sky', async () => {
     const { engine } = fakeEngine({ listProjects: async () => ({ ok: true, data: [projectRow('a-000001'), projectRow('b-000002')] }) })
     const workspace = createWorkspace(engine)

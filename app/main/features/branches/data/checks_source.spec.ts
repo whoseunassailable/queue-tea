@@ -17,8 +17,12 @@ it('permits review when the project has no configured checks', () => {
 })
 
 it('finds the installed Node tools when launched from Finder with only system PATH', () => {
-  const path = checkPath('/example', '/usr/bin:/bin')
+  const path = checkPath('/example', '/usr/bin:/bin', 'darwin')
   expect(path).toContain('/opt/homebrew/bin')
   expect(path).toContain('/usr/local/bin')
   expect(path).toContain('/example/.local/bin')
+})
+
+it('joins the places as Windows reads them, so its last one still works', () => {
+  expect(checkPath('C:\\Users\\me', 'C:\\Windows;C:\\npm', 'win32')).toBe('C:\\Windows;C:\\npm;C:\\Users\\me\\.local\\bin')
 })

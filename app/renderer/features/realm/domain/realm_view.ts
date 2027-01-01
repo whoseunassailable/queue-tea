@@ -1,4 +1,5 @@
 import type { ActiveQuest, Settings, WorkspaceView } from '../../../../shared/engine_api'
+import { isSession } from '../../../../shared/terminal'
 import type { TerminalInfo } from '../../../../shared/terminal'
 
 // A realm not opened yet is shown the way the last one was.
@@ -7,10 +8,15 @@ export const workspaceOf = (settings: Pick<Settings, 'workspaces' | 'workspaceMo
 // The session a quest has inside Queue-tea: the newest that still runs, of the
 // program the quest is with when that has one. A local model runs in Codex.
 export const sessionOf = (terminals: readonly TerminalInfo[], realm: string, questId: string, codexSince: string | null): TerminalInfo | null => {
-  const its = terminals.filter(terminal => terminal.realm === realm && terminal.questId === questId && terminal.kind !== 'shell' && terminal.state === 'running')
+  const its = terminals.filter(terminal => terminal.realm === realm && terminal.questId === questId && isSession(terminal))
 
   return its.filter(terminal => (terminal.kind === 'claude') === (codexSince === null)).at(-1) ?? its.at(-1) ?? null
 }
+
+// What to draw for it: its session, or else the last one's terminal, where
+// what it said, or why it didn't start, can still be read.
+export const drawnOf = (terminals: readonly TerminalInfo[], realm: string, questId: string, session: TerminalInfo | null): TerminalInfo | null =>
+  session ?? terminals.filter(terminal => terminal.realm === realm && terminal.questId === questId && terminal.kind !== 'shell').at(-1) ?? null
 
 export type QuestRunState = 'judge' | 'working' | 'waiting' | 'codex' | 'local' | 'none'
 // Codex and a local model tell nothing of their turns, so an open terminal is

@@ -26,7 +26,7 @@ export const helperNow = (id: ChatHelper, from: { answering: Answering | null; j
 
 // The drawing has six faces of its own; these are the nearest.
 export const faceOf: Record<HelperMood, string> = { idle: 'idle', thinking: 'asking', talking: 'done', working: 'working', asking: 'asking', learning: 'working', celebrating: 'done', confused: 'failed', stopped: 'stopped' }
-export const robotOf = { idle: 'idle', thinking: 'thinking', talking: 'hover', working: 'working', asking: 'confused', learning: 'working', celebrating: 'success', confused: 'confused', stopped: 'idle' } as const satisfies Record<HelperMood, string>
+export const teapotOf = { idle: 'idle', thinking: 'thinking', talking: 'hover', working: 'working', asking: 'confused', learning: 'working', celebrating: 'success', confused: 'confused', stopped: 'idle' } as const satisfies Record<HelperMood, string>
 
 // BrewQuest and Tea-ch take no orders of their own: BrewQuest answers for the
 // board, and Tea-ch learns in its Academy.

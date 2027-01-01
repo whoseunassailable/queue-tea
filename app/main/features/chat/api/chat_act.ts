@@ -1,9 +1,11 @@
-import type { CardState, ChatAction, ChatHelper, NewQuestLine, StartOn } from '../../../../shared/chat'
+import type { CardState, ChatAction, ChatHelper, NewQuestLine, NoteLine, StartOn } from '../../../../shared/chat'
 import type { Reply } from '../../../../shared/engine_api'
-import { inGameWords } from '../../../core/messages'
+import { isoLocal } from '../../../../../hooks/shared/time/domain/services/time'
+import { inGameWords, MESSAGES } from '../../../core/messages'
+import { Refusal } from '../../../core/reply'
 import type { HelpersApi } from '../../helpers/api/helpers_api'
 import { putBackQuest } from '../../tasks/api/back_api'
-import { scopeOf } from '../../tasks/api/scope'
+import { edit, scopeOf } from '../../tasks/api/scope'
 import type { Scope, TasksDeps } from '../../tasks/api/scope'
 import { startQuest } from '../../tasks/api/start_api'
 import { editQuest, fileQuest, setPriority } from '../../tasks/api/tasks_api'
@@ -11,14 +13,17 @@ import type { ChatStore } from '../data/chat_store'
 import { canWork, PERSONAS } from '../domain/chat_helpers'
 import { CHAT_TEXT as T } from '../domain/chat_text'
 import { remembered } from '../domain/memory'
+import { filedPlan, joinedNote, waitingFor } from '../domain/plan_filing'
+import type { FindDeps } from './chat_find'
 
-export type ActDeps = TasksDeps & {
+export type ActDeps = TasksDeps & Pick<FindDeps, 'notes' | 'calendar'> & {
   store: ChatStore
   newChatId: () => string
   helpers: Pick<HelpersApi, 'sendHelper'>
   tellQuest: (key: string, questId: string, words: string) => Promise<Reply<null>>
 }
-export type Done = { state: CardState; outcome: string }
+// notes: the ones it wrote, to open.
+export type Done = { state: CardState; outcome: string; notes?: NoteLine[] }
 type Places = { titleOf: (scope: Scope, id: string) => string; helperFolder: (scope: Scope) => string }
 
 const stateOf = (did: number, problems: number): CardState => (problems === 0 ? 'done' : did === 0 ? 'failed' : 'partly')
@@ -76,6 +81,83 @@ export const chatAct = (d: ActDeps, { titleOf, helperFolder }: Places) => {
     return { state: 'done', outcome: T.remembered }
   }
 
+  // The whole plan in one change of the record: all of it, or none.
+  const plan = async (key: string, action: Extract<ChatAction, { kind: 'plan' }>): Promise<Done> => {
+    let title = action.title
+    const ran = await edit(d, key, MESSAGES.fileQuest, async ({ deps, ctx }) => {
+      const now = isoLocal(await deps.env.now(), ctx.offsetMinutes)
+      let why: string | null = null
+      const saved = await deps.records.update(record => {
+        const filed = filedPlan(record.tasks, action, { now, newId: deps.env.newId })
+        if (filed.kind === 'refused') {
+          why = filed.why === '' ? T.planGone : inGameWords(filed.why)
+
+          return record
+        }
+        title = filed.saga
+
+        return { ...record, tasks: filed.tasks }
+      })
+      if (why !== null) throw new Refusal(why)
+
+      return saved
+    })
+
+    return ran.ok ? { state: 'done', outcome: T.planned(title, action.steps.length) } : { state: 'failed', outcome: ran.error.message }
+  }
+
+  // One thing after another, so what was done before a refusal stands and is said.
+  const change = async (key: string, scope: Scope, action: Extract<ChatAction, { kind: 'edit' }>): Promise<Done> => {
+    const { questId, title, description, criteria, due, priority, waitsFor } = action
+    const name = title ?? titleOf(scope, questId)
+    const words = { ...(title === undefined ? {} : { title }), ...(description === undefined ? {} : { description }), ...(criteria === undefined ? {} : { criteria }), ...(due === undefined ? {} : { due }) }
+    const all: (() => Promise<Reply<unknown>>)[] = [
+      ...(Object.keys(words).length === 0 ? [] : [() => editQuest(d, key, questId, words)]),
+      ...(priority === undefined ? [] : [() => setPriority(d, key, questId, priority)]),
+      ...(waitsFor === undefined ? [] : [() => edit(d, key, MESSAGES.editQuest, async ({ deps }) => {
+        let isRefused = false
+        const saved = await deps.records.update(record => {
+          const tasks = waitingFor(record.tasks, questId, waitsFor)
+          isRefused = tasks === null
+
+          return tasks === null ? record : { ...record, tasks }
+        })
+        if (isRefused) throw new Refusal(T.cantWait(name))
+
+        return saved
+      })]),
+    ]
+    let did = 0
+    for (const one of all) {
+      const ran = await one()
+      if (!ran.ok) return { state: stateOf(did, 1), outcome: [...(did === 0 ? [] : [T.edited(name)]), ran.error.message].join(' ') }
+      did += 1
+    }
+
+    return { state: 'done', outcome: T.edited(name) }
+  }
+
+  const write = async (key: string, { title, body, folder }: Extract<ChatAction, { kind: 'note' }>): Promise<Done> => {
+    const made = await d.notes.createNote(key, { title, body, folder, type: null })
+    if (!made.ok) return { state: 'failed', outcome: made.error.message }
+    // A title that was taken meanwhile got a number.
+    const name = made.data.view.notes.find(note => note.id === made.data.id)?.title ?? title
+
+    return { state: 'done', outcome: T.noted(name), notes: [{ id: made.data.id, title: name }] }
+  }
+  // Onto the note as it is now, and only if nobody wrote in it meanwhile.
+  const append = async (key: string, { noteId, text }: Extract<ChatAction, { kind: 'noteAdd' }>): Promise<Done> => {
+    const read = await d.notes.readNotes(key)
+    if (!read.ok) return { state: 'failed', outcome: read.error.message }
+    const note = read.data.notes.find(one => one.id === noteId)
+    if (note === undefined) return { state: 'failed', outcome: T.noteChanged }
+    const { title, folder, type, isPinned, tags, meeting, body, stamp } = note
+    const saved = await d.notes.saveNote(key, noteId, { title, folder, type, isPinned, tags, meeting, body: joinedNote(body, text) }, stamp)
+    if (!saved.ok) return { state: 'failed', outcome: saved.error.message }
+
+    return saved.data.kind === 'saved' ? { state: 'done', outcome: T.notedMore(title), notes: [{ id: noteId, title }] } : { state: 'failed', outcome: T.noteChanged }
+  }
+
   const said = async (ran: Promise<Reply<unknown>>, outcome: string): Promise<Done> => {
     const answer = await ran
 
@@ -84,6 +166,8 @@ export const chatAct = (d: ActDeps, { titleOf, helperFolder }: Places) => {
 
   return async (key: string, action: ChatAction, on: StartOn, from: ChatHelper): Promise<Done> => {
     const scope = await scopeOf(d, key)
+    // It may have been finished or removed since the card was shown.
+    if ((action.kind === 'priority' || action.kind === 'edit') && !scope.record.tasks.some(task => task.id === action.questId && (task.state === 'queued' || task.state === 'current'))) return { state: 'failed', outcome: T.questGone }
     switch (action.kind) {
       case 'start': return start(key, scope, action.questIds, on)
       case 'putBack': return putBack(key, scope, action.questIds)
@@ -92,12 +176,11 @@ export const chatAct = (d: ActDeps, { titleOf, helperFolder }: Places) => {
       case 'addMany': return add(key, action.quests)
       case 'remember': return remember(key, from, action.text)
       case 'tell': return said(d.tellQuest(key, action.questId, action.words), T.told(titleOf(scope, action.questId)))
-      case 'edit': {
-        const { questId, title, description, criteria } = action
-        const change = { ...(title === undefined ? {} : { title }), ...(description === undefined ? {} : { description }), ...(criteria === undefined ? {} : { criteria }) }
-
-        return said(editQuest(d, key, questId, change), T.edited(title ?? titleOf(scope, questId)))
-      }
+      case 'edit': return change(key, scope, action)
+      case 'plan': return plan(key, action)
+      case 'note': return write(key, action)
+      case 'noteAdd': return append(key, action)
+      case 'event': return said(d.calendar.saveCalendarEvent(key, null, action.event), T.scheduled(action.event.title))
       case 'send': {
         // The card named a folder. By now another quest may be in hand.
         if (action.folder !== helperFolder(scope)) return { state: 'failed', outcome: T.folderChanged }

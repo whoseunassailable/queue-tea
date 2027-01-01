@@ -2,14 +2,13 @@
    scroll by themselves and the terminals stay along the bottom. */
 .rm.on-realm .main {
   overflow: hidden;
-  scrollbar-gutter: auto;
   padding-bottom: var(--space-3);
   gap: var(--space-3);
 }
 
 .rm .rw {
   /* Kept free over the terminals, which give way in a small window. */
-  --rw-least: 240px;
+  --rw-least: 286px;
   flex: 1 1 0;
   min-height: 0;
   display: flex;
@@ -27,6 +26,31 @@
 
 .rm .rw-bar > .seg {
   background: var(--pn-solid);
+}
+
+@media (max-width: 1179px) {
+  .rm .rw-bar {
+    column-gap: var(--space-2);
+  }
+
+  .rm .rw-bar > .seg button {
+    padding: 0 var(--space-2);
+  }
+}
+
+.rm .rw-due {
+  white-space: nowrap;
+}
+
+.rm .rw-next small,
+.rm .rw-quest small {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+}
+
+.rm .rw-run-head .rw-dot {
+  margin-right: var(--space-1);
 }
 
 .rm .rw-running {
@@ -60,6 +84,45 @@
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-gutter: stable;
+}
+
+/* Beside each other, the list and the details each have a bar of their own, next
+   to what it scrolls. */
+.rm .rw-mission:has(.ld:not(.floating)) {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
+.rm .rw-mission .ld:not(.floating) {
+  height: 100%;
+  flex-wrap: nowrap;
+}
+
+.rm .rw-mission .ld:not(.floating) .ld-list {
+  box-sizing: border-box;
+  max-height: 100%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: var(--space-1) var(--space-1) var(--space-6);
+  mask-image: linear-gradient(#000 calc(100% - var(--space-6)), transparent);
+}
+
+.rm .rw-mission .ld:not(.floating) .ld-list > * {
+  flex: none;
+}
+
+.rm .rw-mission .ld:not(.floating) .ld-detail {
+  position: static;
+  max-height: 100%;
+}
+
+/* A quest under way or held back, where its column isn't on screen. */
+.rm .rw-notice {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 40%;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .rm .rw-body {

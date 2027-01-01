@@ -19,7 +19,7 @@ import { useOnMac } from '../../../../core/widgets/on_mac'
 import { Spinner } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
 import { t } from '../../../../l10n/en'
-import { brewLineOf, changeOf, questGroupsOf, folderError, toggleTaskAt, isInPlay, linkLineOf, linkQueryAt, localDay, questLineOf, tagsError, tagsOf, templateChange, titleError, whenOf, withLink, linkPicksOf } from '../../domain/notes_view'
+import { brewLineOf, changeOf, questGroupsOf, folderError, toggleTaskAt, isInPlay, linkLineOf, linkQueryAt, localDay, questLineOf, tagsError, tagsOf, templateChange, titleError, whenOf, withLink, linkPicksOf, unmarked } from '../../domain/notes_view'
 import type { QuestLine } from '../../domain/notes_view'
 import { followUpOf } from '../../domain/meeting_notes'
 import { MeetingCard } from './meeting_card'
@@ -30,13 +30,11 @@ import type { GraphKept, GraphSettings } from './note_graph_view'
 import { NoteGraphView } from './note_graph_view'
 import { AttachmentInput } from '../../../../core/widgets/attachment_input'
 import { NoteHistory } from './note_history'
+import type { Held } from '../state_management/held_edits'
 import type { BrewDrag } from '../state_management/brew_drag'
 import type { BrewMoodState } from '../state_management/brew_mood'
 
 export type SaveState = { kind: 'saved'; at?: string; relinked?: number } | { kind: 'dirty' } | { kind: 'saving' } | { kind: 'failed'; message: string } | { kind: 'changed'; note: Note | null }
-
-// A note's edits that couldn't be saved yet, kept while another note is open.
-export type Held = { change: NoteChange; stamp: string }
 
 export type NoteActions = {
   onSaved: (view: NotesView) => void
@@ -762,7 +760,7 @@ export const NoteWorkspace = ({ engine, realm, realmName, note, notes, folders, 
                   <span aria-hidden="true">↳ </span>
                   {other.title}
                 </button>
-                {linkLineOf(other.body, shown.title) !== null && <span class="sub nt-excerpt">{linkLineOf(other.body, shown.title)}</span>}
+                {linkLineOf(other.body, shown.title) !== null && <span class="sub nt-excerpt">{unmarked(linkLineOf(other.body, shown.title) ?? '')}</span>}
               </li>
             ))}
           </ul>

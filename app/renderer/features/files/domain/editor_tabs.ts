@@ -106,11 +106,14 @@ export const split = (from: Tabs) => {
 }
 
 // The path itself, or anything in it when it is a folder.
-const isWithin = (path: string, place: string): boolean => path === place || path.startsWith(`${place}/`)
+export const isWithin = (path: string, place: string): boolean => path === place || path.startsWith(`${place}/`)
+
+// A path once what it names, or a folder it is in, has another name.
+export const movedTo = (path: string, before: string, after: string): string => (isWithin(path, before) ? after + path.slice(before.length) : path)
 
 export const renamed = (from: Tabs, before: string, after: string): Tabs => {
   if (!pathsOf(from).some(path => isWithin(path, before))) return from
-  const moved = (path: string): string => (isWithin(path, before) ? after + path.slice(before.length) : path)
+  const moved = (path: string): string => movedTo(path, before, after)
   const panes = from.panes.map(pane => ({ tabs: pane.tabs.map(tab => ({ ...tab, path: moved(tab.path) })), active: pane.active === null ? null : moved(pane.active) }))
 
   return { panes, focused: from.focused }

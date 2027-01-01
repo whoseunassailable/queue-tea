@@ -190,6 +190,17 @@ export const whenOf = (iso: string, today: string, yesterday: string): string =>
 
 export const localDay = (at: Date): string => `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`
 
+// A line of a note as it reads, without its Markdown marks.
+export const unmarked = (line: string): string =>
+  line
+    .replace(/^\s*(?:>\s*)*(?:#{1,6}\s+|(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?/, '')
+    .replace(/!?\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_all, title: string, shown?: string) => shown ?? title)
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1/g, '$2')
+    .replace(/(?<![\w*])([*_])(?=\S)(.+?)(?<=\S)\1(?![\w*])/g, '$2')
+    .trim()
+
 // The line of a note that links to a title, for its backlink.
 export const linkLineOf = (body: string, title: string): string | null =>
   body
@@ -273,7 +284,7 @@ export const brewLineOf = (note: Pick<Note, 'body' | 'quests'>, proposal: Propos
   return waiting === 0 ? t.notebook.brew.allFiled(note.quests.length) : t.notebook.brew.someLeft(note.quests.length, waiting)
 }
 
-// BrewQuest's robot shows what it's doing in one of seven moods.
+// BrewQuest's teapot shows what it's doing in one of seven moods.
 export const BREW_MOODS = ['idle', 'hover', 'thinking', 'working', 'success', 'confused', 'error'] as const
 export type BrewMood = (typeof BREW_MOODS)[number]
 // Something BrewQuest is busy with, for as long as it lasts.
@@ -292,7 +303,7 @@ export const brewMoodOf = ({ activity, reaction, isNear }: { activity: BrewActiv
   return 'idle'
 }
 
-// The robot in the review sheet: busy while filing, upset when filing failed,
+// The teapot in the review sheet: busy while filing, upset when filing failed,
 // puzzled when the note has nothing left to file.
 export const sheetMoodOf = ({ isFiling, hasFailed, isEmpty }: { isFiling: boolean; hasFailed: boolean; isEmpty: boolean }): BrewMood => {
   if (isFiling) return 'working'

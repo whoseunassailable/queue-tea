@@ -7,7 +7,7 @@ import { useEngineRead } from '../../../../core/api/use_engine_read'
 import { Dialog } from '../../../../core/widgets/dialog'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
 import { t } from '../../../../l10n/en'
-import { closed, kept, opened, pathsOf, picked, removed, renamed, split } from '../../domain/editor_tabs'
+import { closed, isWithin, kept, movedTo, opened, pathsOf, picked, removed, renamed, split } from '../../domain/editor_tabs'
 import type { Tabs } from '../../domain/editor_tabs'
 import { opensFor } from '../../domain/explorer'
 import { typeOf } from '../../domain/file_kind'
@@ -16,12 +16,12 @@ import type { Benches, Side } from '../state_management/bench'
 import { editorModule } from '../state_management/editor_module'
 import { isDirty, keyOfPlace } from '../state_management/file_store'
 import type { Doc, FileStores } from '../state_management/file_store'
-import { LOOK_MS, useDocs, useWatched } from '../state_management/use_place'
+import { LOOK_MS, useDocs, useLook, useWatched } from '../state_management/use_place'
 import type { Order, Spot } from './code_editor'
 import { Explorer } from './explorer'
 import { FileView, hasViews, lookOf } from './file_view'
 import { OpenByName } from './open_by_name'
-import { FIRST_SEARCH, SearchPane } from './search_pane'
+import { SearchPane } from './search_pane'
 import { TabStrip } from './tab_strip'
 import '../files.css'
 
@@ -84,7 +84,7 @@ export const Workbench = ({ engine, place, places, stores, kept: keptBenches, wa
   // What the bar below asked of the editor in one pane, until it is done.
   const [order, setOrder] = useState<{ pane: number; what: Order } | null>(null)
   const [isFinding, setFinding] = useState(false)
-  const [searched, setSearched] = useState(FIRST_SEARCH)
+  const [searched, setSearched] = useState(() => keptBenches.searchIn(place.realm))
   // How often the search was asked for.
   const [asked, setAsked] = useState(0)
   const [closing, setClosing] = useState<{ pane: number; path: string; why: 'unsaved' | 'running' } | null>(null)
@@ -97,11 +97,7 @@ export const Workbench = ({ engine, place, places, stores, kept: keptBenches, wa
   }, [place.realm, place.questId])
   const view = about.load.status === 'ready' && about.load.data.of === placeKey ? about.load.data : null
   // A session may start here, or the branch change, at any time.
-  useEffect(() => {
-    const timer = setInterval(() => document.visibilityState === 'visible' && about.refresh(), 2 * LOOK_MS)
-
-    return () => clearInterval(timer)
-  }, [about.refresh])
+  useLook(about.refresh, 2 * LOOK_MS)
   const { tabs } = bench
   const shown = tabs.panes.flatMap(pane => (pane.active === null ? [] : [pane.active]))
   const dirty = useMemo(() => new Set([...docs.values()].filter(isDirty).map(doc => doc.path)), [docs])
@@ -212,18 +208,19 @@ export const Workbench = ({ engine, place, places, stores, kept: keptBenches, wa
             onFile={(path, isKept) => show(path, !isKept)}
             onRenamed={(before, after) => {
               store.renamed(before, after)
-              setTabs(was => renamed(was, before, after))
+              const moved = (path: string) => movedTo(path, before, after)
+              change(was => ({ ...was, tabs: renamed(was.tabs, before, after), open: new Set([...was.open].map(moved)), recent: was.recent.map(moved), looks: Object.fromEntries(Object.entries(was.looks).map(([path, look]) => [moved(path), look])) }))
               pathsOf(tabs).filter(path => path === before || path.startsWith(`${before}/`)).forEach(forgetText)
             }}
             onTrashed={path => {
               const left = removed(tabs, path)
-              setTabs(was => removed(was, path))
+              change(was => ({ ...was, tabs: removed(was.tabs, path), open: new Set([...was.open].filter(one => !isWithin(one, path))) }))
               pathsOf(tabs).forEach(one => letGo(left, one))
             }}
             onProblem={onProblem}
           />
         )}
-        {bench.side === 'search' && <SearchPane engine={engine} place={place} wanted={searched} asked={asked} onWant={setSearched} onOpen={hit => show(hit.path, true, { line: hit.line, column: hit.column })} />}
+        {bench.side === 'search' && <SearchPane engine={engine} place={place} wanted={searched} asked={asked} onWant={wanted => { keptBenches.keepSearch(place.realm, wanted); setSearched(wanted) }} onOpen={hit => show(hit.path, true, { line: hit.line, column: hit.column })} />}
         {bench.side === 'changes' && changes}
       </aside>
       <section class="fl-panes panel" aria-label={t.code.editor}>
@@ -294,7 +291,7 @@ export const Workbench = ({ engine, place, places, stores, kept: keptBenches, wa
           })}
         </div>
         <footer class="fl-status">
-          <span class="mono" title={view?.folder}>{view?.branch ?? t.code.noBranch}</span>
+          <span class="mono" title={view?.folder}>{view === null ? '' : (view.branch ?? t.code.noBranch)}</span>
           <span class="grow" />
           {front !== null && front.read?.kind === 'text' && (
             <>

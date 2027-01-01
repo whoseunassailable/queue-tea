@@ -264,6 +264,23 @@
   content: attr(data-room);
 }
 
+/* Too narrow to keep that room: the link lies over the end of its row instead. */
+@media (max-width: 1179px) {
+  .rm .pl-row {
+    position: relative;
+  }
+
+  .rm .pl-add-none {
+    display: none;
+  }
+
+  .rm .pl-add-child {
+    position: absolute;
+    right: var(--space-2);
+    background: var(--pn-solid);
+  }
+}
+
 /* A box to tick and a link are small to draw, so each gets 24 px to press. */
 .rm .pl-pick-box {
   flex: none;
@@ -443,7 +460,9 @@
 }
 
 .rm .pl-lanes .hint {
+  margin: 0;
   padding: 0 8px;
+  color: var(--ink2);
 }
 
 /* Swimlanes and the WIP limit stay together in the tools row, and wrap as
@@ -454,6 +473,12 @@
   flex-wrap: wrap;
   gap: 8px;
   min-width: 0;
+}
+
+@media (max-width: 1179px) {
+  .rm .pl-board-tools {
+    display: contents;
+  }
 }
 
 /* The WIP limit, beside Swimlanes in the tools row: a pill like the switch
@@ -557,6 +582,12 @@
   white-space: nowrap;
 }
 
+/* Without lanes a rail begins level with the other columns' heads: up by a
+   head, the gap under it and the column's own edge. */
+.rm .pl-board {
+  --pl-up-to-head: -51px;
+}
+
 /* A Sealed rail with quests keeps the sealed card's red edge. */
 .rm .pl-rail.alert {
   box-shadow: inset 0 0 0 1.5px var(--urg-t);
@@ -574,9 +605,10 @@
   .rm .pl-board[data-fold-1='done'] :is(.pl-board-heads, .pl-columns) { --pl-w-done: 44px; }
   .rm .pl-board .pl-col-head.fold-1 > * { display: none; }
   .rm .pl-board .pl-col-head.fold-1 { border-color: transparent; background: transparent; }
-  .rm .pl-board .pl-col.fold-1 { display: flex; padding: 0; }
+  .rm .pl-board .pl-col.fold-1 { display: flex; padding: 0; border-color: transparent; }
   .rm .pl-board .pl-col.fold-1 > :not(.pl-rail) { display: none; }
   .rm .pl-board .pl-col.fold-1 > .pl-rail { display: flex; }
+  .rm .pl-board-heads + .pl-lane > .pl-columns:first-child > .pl-col.fold-1 > .pl-rail { margin-top: var(--pl-up-to-head); }
 }
 
 @container pl-board (max-width: 759px) {
@@ -585,9 +617,10 @@
   .rm .pl-board[data-fold-2='done'] :is(.pl-board-heads, .pl-columns) { --pl-w-done: 44px; }
   .rm .pl-board .pl-col-head.fold-2 > * { display: none; }
   .rm .pl-board .pl-col-head.fold-2 { border-color: transparent; background: transparent; }
-  .rm .pl-board .pl-col.fold-2 { display: flex; padding: 0; }
+  .rm .pl-board .pl-col.fold-2 { display: flex; padding: 0; border-color: transparent; }
   .rm .pl-board .pl-col.fold-2 > :not(.pl-rail) { display: none; }
   .rm .pl-board .pl-col.fold-2 > .pl-rail { display: flex; }
+  .rm .pl-board-heads + .pl-lane > .pl-columns:first-child > .pl-col.fold-2 > .pl-rail { margin-top: var(--pl-up-to-head); }
 }
 
 @container pl-board (max-width: 559px) {
@@ -596,9 +629,10 @@
   .rm .pl-board[data-fold-3='done'] :is(.pl-board-heads, .pl-columns) { --pl-w-done: 44px; }
   .rm .pl-board .pl-col-head.fold-3 > * { display: none; }
   .rm .pl-board .pl-col-head.fold-3 { border-color: transparent; background: transparent; }
-  .rm .pl-board .pl-col.fold-3 { display: flex; padding: 0; }
+  .rm .pl-board .pl-col.fold-3 { display: flex; padding: 0; border-color: transparent; }
   .rm .pl-board .pl-col.fold-3 > :not(.pl-rail) { display: none; }
   .rm .pl-board .pl-col.fold-3 > .pl-rail { display: flex; }
+  .rm .pl-board-heads + .pl-lane > .pl-columns:first-child > .pl-col.fold-3 > .pl-rail { margin-top: var(--pl-up-to-head); }
 }
 
 .rm .pl-lane {

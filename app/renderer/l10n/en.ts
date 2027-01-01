@@ -290,7 +290,7 @@ export const t = {
     // Settings' name for a terminal outside the app: on Home, Terminal is the
     // panel inside it.
     ownWindow: 'Its own window',
-    terminalLine: 'Start runs claude in the project there when no session is open in it. Inside Queue-tea, it shows in the realm’s own terminal and ends when Queue-tea quits. VS Code opens the folder and copies claude for its terminal.',
+    terminalLine: 'Start opens Claude Code there, in the project’s folder, unless a session is open already. Inside Queue-tea, it shows in the realm’s own terminal and ends when Queue-tea quits. VS Code opens the folder and copies claude for its terminal.',
     showInFinder,
     hasCopy: 'The last good copy is kept beside it.',
     noCopy: 'No copy to go back to yet. Queue-tea keeps one the next time this record changes.',
@@ -328,7 +328,7 @@ export const t = {
     working: 'Working',
     nothing: 'Nothing waiting',
     waiting: (count: number, title: string | null) => (title === null ? `${count} waiting` : `${count} waiting · ★ ${title}`),
-    current: (title: string) => `▶ ${title}`,
+    current: (title: string) => title,
   },
   session: {
     none: 'No session open',
@@ -369,7 +369,7 @@ export const t = {
     toGo: (xp: number, level: number) => `${xp} XP to Lv ${level}`,
     levelsUp: (title: string, level: number) => `${title} takes you to level ${level}`,
     keepStreak: (days: number) => (days === 1 ? 'Win today to make it 2 days' : `Win today to keep your ${days}-day streak`),
-    questsToGo: (count: number, xp: number, level: number) => `${count} more ${xp} XP ${count === 1 ? 'quest' : 'quests'} to level ${level}`,
+    questsToGo: (count: number, xp: number, level: number) => `${count} more ${count === 1 ? 'quest' : 'quests'} of ${xp} XP to level ${level}`,
     // What a badge still wants, by what it counts: Dragon Slayer only Hard quests, Week of Fire the best streak.
     nearBadge: (id: BadgeId, left: number, name: string) =>
       id === 'weekOfFire'
@@ -447,6 +447,7 @@ export const t = {
     approving: 'Saving approval…',
     approvedTag: '✓ Approved',
     approvedLine: (by: string, at: string) => `Approved by ${by} on ${dayAndTimeOf(at)}`,
+    noneOpens: 'Nothing to approve until one of its designs opens.',
     notApprovedLine: 'Not approved yet. Approve it once the designs are right.',
     nextLine: (open: number, designs: number, label: string) => `${open} open ${open === 1 ? 'comment' : 'comments'} on ${designs} ${designs === 1 ? 'design' : 'designs'}. Next version files them as a quest, and Claude drafts ${label} from them.`,
     noOpenLine: 'No open comments. Comment on a design, and Next version builds the next version from them.',
@@ -459,7 +460,7 @@ export const t = {
       `${width} × ${height} · ${edited === undefined ? 'drafted' : edited.by === 'claude' ? 'drafted by Claude' : `edited by you ${agoOf(Date.parse(edited.at), now)}`}`,
     readingDesign: (name: string) => `Reading ${name}…`,
     brokenTitle: (name: string) => `${name} can't be opened`,
-    brokenLine: (file: string, detail: string) => `${file}: ${detail} Queue-tea leaves the file as it is. Fix it, or ask Claude to, then try again.`,
+    brokenLine: (detail: string) => `${detail} Queue-tea leaves the file as it is. Fix it, or ask Claude to, then try again.`,
     useLastGood: 'Use last good copy',
     versionBrokenTitle: (label: string) => `${label} can't be opened`,
     versionBrokenLine: (detail: string) => `${detail} Queue-tea can't show this version, and leaves the file exactly as it is.`,
@@ -566,6 +567,8 @@ export const t = {
     changedChoice: (name: string) => `Load the new one to see it and drop your edits, or save yours beside it as ${name} (yours) and compare them in the version.`,
     loadNew: 'Load the new one',
     saveMine: 'Save mine as a copy',
+    leftUnsaved: (name: string, why: string) => `Your last edits to ${name} aren't saved. ${why}`,
+    leftChanged: (name: string) => `${name} changed on disk, so your last edits aren't saved.`,
     savedCopy: (name: string) => `Saved yours as ${name} (yours).`,
     versionMenu: (at: number, n: number) => `Version ${at} of ${n}${at === 1 ? ', newest' : ''}`,
     historyMenu: 'History · newest first',
@@ -834,6 +837,7 @@ export const t = {
     captureEmpty: 'Type an idea first.',
     savedAt: (time: string) => `Saved ${time}`,
     notSavedRow: 'Not saved',
+    leftUnsaved: (title: string, realm: string) => `“${title}” in ${realm} isn’t saved. Your text is kept while Queue-tea is open: go back to Notes to try again.`,
     linkedFrom: (titles: string[]) => `${titles.join(', ')} ${titles.length === 1 ? 'links' : 'link'} here. Those links will show as not found.`,
     folderLong: 'A folder name can be 60 characters at most.',
     tagLong: 'A tag can be 40 characters at most.',
@@ -985,7 +989,7 @@ export const t = {
     now: 'Now',
     emptyTitle: (realm: string) => `Nothing on ${realm}'s calendar yet`,
     emptyLine: { before: 'Add one with ', action: 'New event', after: ', import an .ics file, or give a quest a due date in its details, and it shows here.' },
-    emptyRange: 'Nothing in these four weeks.',
+    emptyRange: { title: 'Nothing in these four weeks', line: 'Look at other weeks with the arrows, or add a new event.' },
     overdueGroup: 'Overdue quests',
     unreadable: (n: number) => `${plural(n, "event in Calendar.json couldn't", "events in Calendar.json couldn't")} be read, so ${n === 1 ? "it's" : "they're"} left in the file as ${n === 1 ? 'it is' : 'they are'}.`,
     // Calendar.json sits in the realm's notes folder, so this shows that folder.
@@ -1183,7 +1187,7 @@ export const t = {
     summary: (quests: number, sagas: number, points: number, unestimated: number) =>
       `${plural(quests, 'quest', 'quests')} · ${plural(points, 'effort point', 'effort points')}${unestimated === 0 ? '' : ` · ${unestimated} not estimated`}${sagas === 0 ? '' : ` · ${plural(sagas, 'saga', 'sagas')}`}`,
     search: 'Search the backlog',
-    searchHint: 'Search…',
+    searchHint: 'Search quests',
     filter: { status: 'Status', priority: 'Priority', difficulty: 'Difficulty', realm: 'Realm', tags: 'Tags', openRealm: (name: string) => `${name} (open now)`, noTags: 'No quest has a tag yet.' },
     status: { ready: 'Ready', blocked: 'Sealed', active: 'Active', review: 'Review', done: 'Done' } satisfies Record<PlanStatus, string>,
     statusHint: 'No status ticked shows every open quest.',
@@ -1324,6 +1328,13 @@ export const t = {
     },
   },
   quest: {
+    // In a list: short, and with the weekday only where it is near.
+    due: (day: string, away: number, today: string) => {
+      const date = `${dayText(day)}${day.slice(0, 4) === today.slice(0, 4) || Math.abs(away) < 7 ? '' : ` ${day.slice(0, 4)}`}`
+      if (away < 0) return `Overdue since ${date}`
+
+      return away < 2 ? `Due ${daysAway(away)}` : `Due ${away < 7 ? `${weekdayNameOf(day).slice(0, 3)} ` : ''}${date}`
+    },
     active: 'Active quest',
     boss: 'Boss quest',
     noneTitle: 'No active quest',
@@ -1394,9 +1405,9 @@ export const t = {
     nextUp: 'Next up',
     nextUpCodex: (title: string) => `Start ${title} in Codex`,
     startNext: (title: string) => `Start ${title}, next up`,
-    groups: { active: 'Active', ready: 'Up next', sealed: 'Sealed' } satisfies Record<HomeGroup, string>,
+    groups: { active: 'Active', ready: 'Can start', sealed: 'Sealed' } satisfies Record<HomeGroup, string>,
     group: (label: string, count: number) => `${label} · ${count}`,
-    noneActive: 'Nothing is in hand right now.',
+    noneActive: 'No active quest.',
     noneSealed: 'Nothing is sealed.',
     more: (count: number) => `Show ${count} more`,
     pick: (title: string) => `Show ${title}`,
@@ -1653,8 +1664,6 @@ export const t = {
     sagaOff: 'Active saga · turn off',
     remove: 'Remove…',
     addChapter: '+ Add a chapter',
-    addChild: '+ Child',
-    addChildTo: (title: string) => `Add a child quest to ${title}`,
     addChapterShort: '+ Chapter',
     addChapterTo: (title: string) => `Add a chapter to ${title}`,
     addCriterion: 'Add a criterion',
@@ -1957,28 +1966,46 @@ export const t = {
     messages: 'What was said',
     helpers: 'Helpers',
     boxLabel: 'Message to the realm’s helpers',
-    placeholder: 'Ask, or say what to do. @ picks a helper.',
-    placeholderPlain: 'Try “what can start”. @ picks a helper.',
+    placeholder: 'Say anything, or @ a helper',
+    placeholderPlain: 'Try “what can start”, or @ a helper',
+    hints: { answer: (name: string) => `Type your own answer to ${name}`, later: (name: string) => `Write to ${name}. It reads this after your answer.`, write: (name: string) => `Write to ${name}` },
+    different: 'What should be different?',
     send: 'Send',
     stop: 'Stop',
     more: 'More for this chat',
     clear: 'Clear this chat',
     tooLong: (most: number) => `Keep it under ${most.toLocaleString('en-US')} characters.`,
-    brainLabel: 'Answers by',
-    noBrain: 'No model, commands only',
-    claude: 'Claude Code',
-    noBrainNote: 'Plain commands work without a model. Say help to see them.',
-    localTalkNote: 'This model runs on this computer. Nothing you say leaves it.',
-    claudeNote: 'What you say, this realm’s quests, and the files and notes it reads to answer go to Claude. It can’t change anything from here.',
+    // Who answers in the chat.
+    minds: {
+      title: 'Who answers',
+      by: 'Answered by',
+      nobody: 'Pick who answers',
+      account: 'With your account',
+      here: 'On this computer',
+      hereLine: 'Nothing you say leaves it.',
+      checking: 'Checking…',
+      again: 'Check again',
+      howTo: 'How to install',
+      copy: 'Copy the command',
+      none: 'No one',
+      noneLine: 'Plain commands and finding things only, such as “what can start”.',
+      claude: { line: 'Your Claude account. What you say and what it reads goes to Anthropic.', missing: 'Claude Code isn’t installed.', signedOut: 'Signed out. Run “claude auth login” in a terminal to sign in.', login: 'claude auth login', install: 'https://code.claude.com/docs/en/setup' },
+      chatgpt: { line: 'Your ChatGPT account, through Codex. What you say and what it reads goes to OpenAI.', missing: 'Codex, which it answers through, isn’t installed.', signedOut: 'Signed out. Run “codex login” in a terminal to sign in.', login: 'codex login', install: 'https://developers.openai.com/codex/cli' },
+      local: { stopped: 'Ollama isn’t running. Start it, then check again.', missing: 'Models here run in Ollama, which isn’t installed.', get: 'Get Ollama', install: 'https://ollama.com/download', empty: 'Ollama has no model yet. Run “ollama pull gpt-oss:20b” in a terminal to get one.', pull: 'ollama pull gpt-oss:20b' },
+    },
     byTitle: (model: string) => `Written by ${model}`,
-    emptyTitle: (realm: string) => `What’s next in ${realm}?`,
-    emptyLine: 'Ask what runs, what can start or why something waits. Anything that changes a quest shows here first and waits for you.',
-    tries: ['What can start?', 'What’s running?', 'What did we do today?'],
+    emptyTitle: (realm: string) => `Hi, I’m BrewQuest. What shall we make of ${realm} today?`,
+    emptyLine: 'Tell me what you want to build, fix or remember, in your own words. I’ll ask before I change anything.',
+    emptyPlain: 'I only know plain commands right now. Pick who answers, and we can just talk.',
+    tries: {
+      plan: 'Plan something new', next: 'What should I do next?', catchUp: 'Catch me up', idea: 'Write down an idea', firstGoal: 'Plan my first goal', look: 'Look around this folder', canYou: 'What can you do?', canStart: 'What can start?', pick: 'Pick who answers',
+      iWant: 'I want to ', note: 'Note: ',
+      goOnWith: (title: string) => `Go on with “${title}”`, whereIs: (title: string) => `Where are we with “${title}”, and what comes next?`,
+    },
     states: { ready: 'Ready', waiting: 'Waiting', running: 'In hand', done: 'Done' },
     showMore: (more: number) => `Show ${more} more`,
     again: 'Try again',
     addQuest: 'New quest',
-    triesEmpty: ['What can you do?'],
     cardStates: { waiting: '', doing: 'Doing it', done: 'Done', partly: 'Partly done', failed: 'Didn’t work', dropped: 'Not done' },
     doing: 'Doing it…',
     notNow: 'Not now',
@@ -1987,7 +2014,34 @@ export const t = {
     localRunner: (model: string) => `${model}, on this computer`,
     localNote: 'It works in Codex with this model. Start one at a time: they share this computer’s graphics card.',
     isDoing: (what: string | null) => (what === null ? 'writing…' : `${what}…`),
-    doNamed: { start: 'Start', putBack: 'Put back', priority: 'Change it', add: 'Add', addMany: 'Add all', edit: 'Change it', tell: 'Send', remember: 'Remember', send: 'Send' } satisfies Record<ChatAction['kind'], string>,
+    doNamed: { start: 'Start', putBack: 'Put back', priority: 'Change it', add: 'Add', addMany: 'Add all', edit: 'Change it', tell: 'Send', remember: 'Remember', send: 'Send', plan: 'Add all', note: 'Save note', noteAdd: 'Add to note', event: 'Add to calendar' } satisfies Record<ChatAction['kind'], string>,
+    addQuests: (quests: number) => (quests === 1 ? 'Add 1 quest' : `Add ${quests} quests`),
+    changePlan: 'Change something',
+    whatItWas: 'What it was',
+    // What a card offers, piece by piece.
+    offer: {
+      steps: (steps: number, free: number) => `${steps === 1 ? '1 step' : `${steps} steps`} · ${free} can start now`,
+      now: 'Can start now',
+      after: (steps: number[], quests: number, titles: string[]) => {
+        const firsts = steps.length < 2 || titles.length > 0 ? steps.map(step => `step ${step}`) : [`steps ${steps.slice(0, -1).join(', ')}`, `${steps.at(-1)}`]
+        const onBoard = titles.length > 0 ? titles.map(title => `“${title.length > 40 ? `${title.slice(0, 40).trimEnd()}…` : title}”`) : quests === 0 ? [] : [quests === 1 ? 'a quest on the board' : `${quests} quests on the board`]
+        const all = [...firsts, ...onBoard]
+
+        return `After ${all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`}`
+      },
+      points: (points: number) => (points === 1 ? '1 point' : `${points} points`),
+      doneWhen: 'Done when',
+      moreSteps: (steps: number) => (steps === 1 ? 'Show 1 more step' : `Show ${steps} more steps`),
+      newNote: (folder: string) => `New note · ${folder}`,
+      atItsEnd: 'Goes at the end of it',
+      wholeNote: 'Show all',
+      allDay: 'all day',
+    },
+    openNote: (title: string) => `Open the note ${title}`,
+    chose: (words: string) => `You chose ${words}`,
+    orType: 'Or type your own answer.',
+    alsoReady: (ready: number, waiting: number) => [...(ready === 0 ? [] : [`${ready} more can start`]), ...(waiting === 0 ? [] : [`${waiting} ${waiting === 1 ? 'waits' : 'wait'}`])].join(' · '),
+    alsoThere: (quests: number) => `Also on the board · ${quests}`,
     sendNamed: (name: string) => `Send ${name}`,
     // A helper at work, in the talk.
     atWork: (name: string) => `${name} at work`,
@@ -2008,13 +2062,12 @@ export const t = {
     below: (name: string, isAsking: boolean) => (isAsking ? `${name} asks you ↓` : `${name} is at work ↓`),
     waits: 'Waits its turn',
     takeBack: 'Take back',
-    notInCard: 'Not in the card below',
     takeBackNamed: (text: string) => `Take back: ${text}`,
   },
   realm: {
     mode: 'What the realm shows',
     modes: { companion: 'Companion', developer: 'Developer', mission: 'Mission Control' } satisfies Record<WorkspaceMode, string>,
-    running: (running: number, inHand: number) => (running > 0 ? `${running === 1 ? '1 quest' : `${running} quests`} running` : inHand > 0 ? `${inHand} in hand, none running` : 'Nothing running'),
+    running: (running: number, inHand: number) => (running > 0 ? `${running === 1 ? '1 quest' : `${running} quests`} running` : inHand > 0 ? `${inHand} active, idle` : 'Nothing running'),
     helpersAt: (helpers: number) => `${helpers === 1 ? '1 helper' : `${helpers} helpers`} at work`,
     helperAsks: (helpers: number) => (helpers === 1 ? '1 helper asks you' : `${helpers} helpers ask you`),
     needYou: (quests: number) => (quests === 1 ? '1 needs you' : `${quests} need you`),
@@ -2044,7 +2097,7 @@ export const t = {
     close: 'Close',
     quests: 'Quests',
     active: 'Active quests',
-    noneActive: 'No quest is in hand.',
+    noneActive: 'No active quest.',
     next: 'Can start',
     noneNext: 'The board is empty.',
     allWait: (waiting: number) => (waiting === 1 ? 'The one quest here waits for something.' : `All ${waiting} quests here wait for something.`),
@@ -2053,7 +2106,8 @@ export const t = {
     startNamed: (title: string) => `Start ${title}`,
     seeAll: 'See all in Mission Control',
     runs: { judge: 'Looks done: you decide', working: 'Working', waiting: 'Waiting for you', codex: 'With Codex', local: 'With a local model', none: 'No session open' } satisfies Record<QuestRunState, string>,
-    nextLine: (priority: string, difficulty: string) => `${priority} priority · ${difficulty.toLowerCase()} difficulty`,
+    nextLine: (priority: string, difficulty: string) => `${priority} · ${difficulty.toLowerCase()}`,
+    nextTitle: (priority: string, difficulty: string) => `${priority} priority · ${difficulty.toLowerCase()} difficulty`,
     roles: { brewquest: 'Board', 'tea-ch': 'Lessons', 'commit-chai-n': 'Git', 'mocha-mockup': 'Design', 'chai-pter': 'Docs', 'tea-dd': 'Tests', 'tea-concile': 'Merges', 'tea-cide': 'Decisions' } satisfies Record<ChatHelper, string>,
     roleLine: (role: string, mood: string) => `${role} · ${mood}`,
     runLine: (state: string, time: string) => `${state} · ${time}`,
@@ -2062,6 +2116,8 @@ export const t = {
     hidePane: 'Hide the side panel',
     closeQuest: (title: string) => `Close ${title}`,
     columns: { helpers: 'Helpers', chat: 'Chat', quests: 'Quests', files: 'Files', notes: 'Notes' },
+    // One of them at a time, in a narrow window. Their names never change.
+    parts: { helpers: 'Helpers', chat: 'Talk', quests: 'Quests', files: 'Files' },
     readingNotes: 'Reading the notes…',
     allNotes: 'All notes',
     editNote: 'Write in it',
@@ -2091,7 +2147,7 @@ export const t = {
       kind === 'started' ? 'Started' : kind === 'commit' ? `Committed: ${text}` : kind === 'check' ? `${isOk === true ? 'Check passed' : 'Check failed'}: ${text}` : text,
     readingChanges: 'Reading what changed…',
     noChanges: 'Nothing is changed yet.',
-    changesBeside: 'These changes are shown beside this, with their quest.',
+    noGit: 'This folder isn’t a git repository, so its changes can’t be listed.',
     changesSince: (files: number, base: string | null) => `${files === 1 ? '1 file' : `${files} files`} changed${base === null ? '' : ` since ${base === 'HEAD' ? 'the last commit' : base}`}`,
     kinds: { added: 'New', changed: 'Changed', removed: 'Gone', moved: 'Moved' },
     movedFrom: (path: string) => `Moved from ${path}`,
@@ -2293,6 +2349,7 @@ export const t = {
     wants: (tool: string) => (tool === 'Bash' || tool === 'PowerShell' ? 'It wants to run this:' : EDIT_TOOLS.includes(tool) ? 'It wants to change this file:' : `It wants to use ${tool}:`),
     wouldWrite: 'What it would write',
     alongWith: 'Together with:',
+    inBackground: 'It keeps running in the background.',
     tooLongToAllow: 'This is too long to show whole, so it can’t be allowed here.',
     allow: 'Allow once',
     deny: 'Don’t allow',
@@ -2307,12 +2364,13 @@ export const t = {
   },
   academy: {
     title: 'Academy',
-    line: (realm: string | null, isOff = false) =>
-      isOff
-        ? `Learning from ${realm === null ? 'a realm' : realm}’s finished quests is off. Nothing Tea-ch learns is used until you approve it.`
-        : `Tea-ch learns from ${realm === null ? 'a realm' : realm}’s finished quests. Nothing it learns is used until you approve it.`,
-    role: 'Learning',
-    pickRealm: 'Pick a realm in the sidebar to see what Tea-ch learned there.',
+    pageTitle: 'Tea-ch’s Academy',
+    off: 'Learning is off',
+    lineOff: 'Nothing Tea-ch learns is used until you approve it.',
+    line: (realm: string | null) =>
+      `Tea-ch learns from ${realm === null ? 'a realm' : realm}’s finished quests. Nothing it learns is used until you approve it.`,
+    role: 'Lessons',
+    pickRealm: 'Pick a realm in the sidebar, then open the Academy again to see what Tea-ch learned there.',
     unreadable: (realm: string) => `${realm}’s record can’t be read, so its Academy can’t open.`,
     openRealm: (realm: string) => `Open ${realm}’s page`,
     loading: (realm: string) => `Reading the Academy for ${realm}…`,
@@ -2369,7 +2427,7 @@ export const t = {
     pickLesson: 'Pick a lesson to see it and its comparison.',
     gone: 'This isn’t in the Academy any more.',
     allOf: { evidence: 'All evidence', lessons: 'All lessons' },
-    importOpen: 'Import evidence…',
+    importOpen: 'Import a finished quest…',
     addPractice: 'Add the practice example',
 
     // Evidence
@@ -2512,7 +2570,7 @@ export const t = {
     pickedLabel: 'What you picked',
 
     // Sheets and dialogs
-    importTitle: 'Import evidence',
+    importTitle: 'Import a finished quest',
     importFrom: 'What to import',
     practiceName: 'The practice example',
     practiceDetail: 'Made up, to show the steps',
@@ -2561,7 +2619,8 @@ export const t = {
   teacide: {
     title: 'Tea-cide',
     line: (realm: string | null) => `Audits screenshots of ${realm === null ? 'a realm' : `${realm}’s`} app. Nothing becomes a quest until you approve it.`,
-    pickRealm: 'Pick a realm in the sidebar to audit its screens.',
+    pickRealm: 'Pick a realm in the sidebar, then come back here to audit its screens.',
+    unreadable: (realm: string) => `${realm}’s record can’t be read, so Tea-cide can’t open there.`,
     loading: 'Reading Tea-cide’s audits…',
     // The left pane, and the narrow window's one-pane-at-a-time switch
     tabsLabel: 'Setup or history',

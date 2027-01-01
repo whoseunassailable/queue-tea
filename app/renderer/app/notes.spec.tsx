@@ -152,13 +152,14 @@ const brewTransfer = () => {
 
 const dragBrew = () => {
   const dataTransfer = brewTransfer()
-  const robot = screen.getByLabelText('Drag BrewQuest onto a note')
-  fireEvent.dragStart(robot, { dataTransfer })
+  const explorer = screen.getByLabelText('Drag BrewQuest onto a note')
+  fireEvent.dragStart(explorer, { dataTransfer })
+  expect(explorer.querySelector('svg .nt-explorer-pot')).toBeTruthy()
 
-  return { robot, dataTransfer }
+  return { explorer, dataTransfer }
 }
 
-// The robot on the card in the editor's foot, and the one in the review sheet.
+// The explorer on the card in the editor's foot, and the one in the review sheet.
 const cardMood = () => screen.getByLabelText('Drag BrewQuest onto a note').querySelector('svg')!.getAttribute('data-mood')
 const sheetMood = (sheet: HTMLElement) => sheet.querySelector('svg[data-mood]')!.getAttribute('data-mood')
 
@@ -695,7 +696,7 @@ describe('the Notes page', () => {
     await screen.findByDisplayValue('Bug Bounty Helper')
     const editor = screen.getByRole('region', { name: t.notebook.body })
     const row = within(screen.getByRole('navigation', { name: t.notebook.title })).getByRole('button', { name: /Release plan/ })
-    const { robot, dataTransfer } = dragBrew()
+    const { explorer, dataTransfer } = dragBrew()
     expect(dataTransfer.effectAllowed).toBe('copy')
     expect(dataTransfer.types).not.toContain('text/plain')
     expect(editor.getAttribute('data-brew-target')).toBe('true')
@@ -707,7 +708,7 @@ describe('the Notes page', () => {
     fireEvent(row, new MouseEvent('dragleave', { bubbles: true, relatedTarget: row.firstElementChild }))
     expect(row.getAttribute('data-brew-over')).toBe('true')
     await act(async () => void fireEvent.drop(row, { dataTransfer }))
-    fireEvent.dragEnd(robot)
+    fireEvent.dragEnd(explorer)
 
     const sheet = await brewSheet(t.notebook.brew.sheet('Release plan'))
     expect(cardMood()).toBe('idle')
@@ -742,14 +743,14 @@ describe('the Notes page', () => {
     await screen.findByDisplayValue('Bug Bounty Helper')
     const original = body().value
     const editor = screen.getByRole('region', { name: t.notebook.body })
-    const { robot, dataTransfer } = dragBrew()
+    const { explorer, dataTransfer } = dragBrew()
     await act(async () => void fireEvent.drop(screen.getByRole('complementary', { name: t.notebook.inspector }), { dataTransfer }))
     expect(document.querySelector('[data-brew-target]')).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
 
     const cancelled = dragBrew()
     fireEvent.dragOver(editor, { dataTransfer: cancelled.dataTransfer })
-    fireEvent.dragEnd(robot)
+    fireEvent.dragEnd(explorer)
     expect(document.querySelector('[data-brew-target]')).toBeNull()
     await act(async () => void fireEvent.drop(editor, { dataTransfer: cancelled.dataTransfer }))
     const unrelated = brewTransfer()
@@ -787,7 +788,7 @@ describe('the Notes page', () => {
     await open(notes)
     await screen.findByDisplayValue('Bug Bounty Helper')
     const { dataTransfer } = dragBrew()
-    // The MIME type alone cannot make an outside drag into this realm's robot.
+    // The MIME type alone cannot make an outside drag into this realm's explorer.
     dataTransfer.setData(dataTransfer.types[0]!, 'another-realm')
     await act(async () => void fireEvent.drop(body(), { dataTransfer }))
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -942,14 +943,14 @@ describe('the Notes page', () => {
     expect(within(sheet).getByLabelText(`${t.notebook.brew.questTitle(1)} *`)).toBeTruthy()
   })
 
-  it('BrewQuest’s robot perks up while the pointer is over its card, and settles when it leaves', async () => {
+  it('BrewQuest’s explorer perks up while the pointer is over its card, and settles when it leaves', async () => {
     await open(memoryNotes([note({ body: '- [ ] Scan' })]))
     await screen.findByDisplayValue('Bug Bounty Helper')
     expect(cardMood()).toBe('idle')
-    const robot = screen.getByLabelText('Drag BrewQuest onto a note')
-    fireEvent.mouseOver(robot)
+    const explorer = screen.getByLabelText('Drag BrewQuest onto a note')
+    fireEvent.mouseOver(explorer)
     expect(cardMood()).toBe('hover')
-    fireEvent.mouseLeave(robot.parentElement!)
+    fireEvent.mouseLeave(explorer.parentElement!)
     expect(cardMood()).toBe('idle')
   })
 
@@ -1002,9 +1003,9 @@ describe('the Notes page', () => {
     const notes = memoryNotes([note()])
     await open(notes)
     await screen.findByDisplayValue('Bug Bounty Helper')
-    const { robot } = dragBrew()
+    const { explorer } = dragBrew()
     expect(cardMood()).toBe('hover')
-    fireEvent.dragEnd(robot)
+    fireEvent.dragEnd(explorer)
     expect(cardMood()).toBe('confused')
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(notes.saveNote).not.toHaveBeenCalled()

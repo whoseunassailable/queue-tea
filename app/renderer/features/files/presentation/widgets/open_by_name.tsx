@@ -4,6 +4,7 @@ import type { EngineApi } from '../../../../../shared/engine_api'
 import type { Place } from '../../../../../shared/files'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
 import { Dialog } from '../../../../core/widgets/dialog'
+import { Failed } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 import { foundFor } from '../../domain/open_by_name'
 
@@ -50,11 +51,11 @@ export const OpenByName = ({ engine, place, recent, onOpen, onClose }: { engine:
         }}
       />
       {read.load.status === 'loading' && <p class="hint" role="status">{t.code.reading}</p>}
-      {read.load.status === 'failed' && <p class="field-error" role="alert">{read.load.message}</p>}
+      {read.load.status === 'failed' && <Failed message={read.load.message} onRetry={read.retry} />}
       {read.load.status === 'ready' && found.length === 0 && <p class="hint">{typed.trim() === '' ? t.code.typeAName : t.code.noFile(typed.trim())}</p>}
       <ul class="fl-found" id="fl-found" role="listbox" aria-label={t.code.files}>
         {found.map((one, i) => (
-          <li key={one.path} id={`fl-found-${i}`} role="option" aria-selected={i === picked} class={i === picked ? 'on' : undefined} onClick={() => { onClose(); onOpen(one.path) }}>
+          <li key={one.path} id={`fl-found-${i}`} role="option" aria-selected={i === picked} class={i === picked ? 'on' : undefined} onMouseMove={() => setAt(i)} onClick={() => { onClose(); onOpen(one.path) }}>
             <Marked path={one.path} at={one.at} />
           </li>
         ))}

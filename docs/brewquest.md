@@ -1,10 +1,10 @@
 # BrewQuest: from a note to quests
 
-BrewQuest is the robot in the Notes editor's foot. Press **Turn into quests…**, or drag the robot onto a note, and it reads the note with Claude Code, then drafts quests for you to review. You change what you like and press **File**. Nothing reaches the queue before that press.
+BrewQuest is the teapot in the Notes editor's foot. Press **Turn into quests…**, or drag the teapot onto a note, and it reads the note with Claude Code, then drafts quests for you to review. You change what you like and press **File**. Nothing reaches the queue before that press.
 
 Before Q09, BrewQuest made one quest per unticked `- [ ]` line. That checklist draft is still there: it is what you get when Claude Code can't read, and what **Use the checklist instead** gives you at once.
 
-This page covers Q09, "BrewQuest — Knowledge-to-Quest Intelligence". Its drawing is in [brewquest.pen](brewquest.pen). The Notes page itself is in [notes.md](notes.md).
+This page covers Q09, "BrewQuest — Knowledge-to-Quest Intelligence". Its drawing is in [brewquest.pen](brewquest.pen). The Notes page itself is in [notes.md](notes.md). BrewQuest also answers in each realm's chat, where it can offer a plan, a note or a calendar event on a card; that is another way in, with its own checks, and is in [living-realms.md](living-realms.md#how-the-parts-behave). Reading a note always uses Claude Code, whoever you picked to answer in the chat.
 
 ```mermaid
 flowchart LR
@@ -26,7 +26,7 @@ The app runs Claude Code in the realm's folder:
 claude -p --agent queue-tea:brewquest --disallowedTools Bash,Edit,MultiEdit,Write,NotebookEdit,WebFetch,WebSearch,Agent,Task --output-format stream-json --verbose -- <order>
 ```
 
-The helper is defined in `agents/brewquest.md`. It may use **Read**, **Grep** and **Glob** only. The command line refuses every tool that writes, runs a command or goes online, even where your own Claude Code settings allow it. BrewQuest is not a Guild Hall member, so it has no card in the Guild and no chats in the codex.
+The helper is defined in `agents/brewquest.md`. It may use **Read**, **Grep** and **Glob** only. The command line refuses every tool that writes, runs a command or goes online, even where your own Claude Code settings allow it. BrewQuest can't be sent to work in the project as the other helpers can.
 
 The order (`app/main/features/brewquest/domain/brew_brief.ts`) gives it:
 
@@ -38,7 +38,7 @@ The order (`app/main/features/brewquest/domain/brew_brief.ts`) gives it:
 
 It answers with one fenced `brewquest-draft` block of JSON. The format is spelled out in the order. A run that goes past 8 minutes is stopped.
 
-While it reads, the sheet shows the robot thinking, "BrewQuest is reading the note and the project. Nothing is filed until you press File.", and what it is doing now, from the same stream the Guild uses ("Reading CLAUDE.md…", "Opened 3 files or searches so far."). **Use the checklist instead** stops the read. So does closing the sheet. One read runs at a time in a realm, and app updates wait for it to finish.
+While it reads, the sheet shows the teapot thinking, "BrewQuest is reading the note and the project. Nothing is filed until you press File.", and what it is doing now, from the same stream the helpers' orders use ("Reading CLAUDE.md…", "Opened 3 files or searches so far."). **Use the checklist instead** stops the read. So does closing the sheet. One read runs at a time in a realm, and app updates wait for it to finish.
 
 ## What main checks before you see it
 
@@ -117,7 +117,7 @@ Not confirmed yet:
 - Which scale to rank by?
 ```
 
-The quest board has no effort field yet, so effort lives in the description (Q11's PR adds one).
+The effort also goes into the board's **Effort points**, as it does for a plan from the realm's chat.
 
 ## Learning from your reviews
 
@@ -175,5 +175,5 @@ The same lines show under **From your last reviews here**, so you can see what i
 | Q09.10 Backlog integration | Done | The quest engine files and sets waits; keys make a retry safe |
 | Q09.11 Note traceability | Done | The description quotes the note; the note lists each quest with its key |
 | Q09.12 Multi-note analysis | Done | **Read the notes it links to, and that link to it**; sources name their note |
-| Q09.13 Guild Hall integration | Left | BrewQuest opens from Notes only |
+| Q09.13 Guild Hall integration | Overtaken | The Guild Hall is gone. BrewQuest talks in the realm's chat; the review of a note opens from Notes only |
 | Q09.14 Feedback learning | Done | Kept reviews and the lines they make |

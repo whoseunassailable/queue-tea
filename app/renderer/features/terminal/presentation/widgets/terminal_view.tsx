@@ -3,12 +3,15 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { TerminalInfo } from '../../../../../shared/terminal'
 import { Failed } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
+import type { Screen } from '../../data/xterm_screen'
 import type { TerminalScreens } from '../state_management/terminal_screens'
 
 // One terminal on screen: its drawing moves in here, and out again whole when
-// another one is picked. focusKey: a change asks for the keyboard.
-export const TerminalView = ({ terminal, screens, focusKey }: { terminal: TerminalInfo; screens: TerminalScreens; focusKey: number }) => {
+// another one is picked. focusKey: above 0, it asks for the keyboard, and
+// onFocused says it was given, so drawing it again later doesn't take it.
+export const TerminalView = ({ terminal, screens, focusKey, onFocused }: { terminal: TerminalInfo; screens: TerminalScreens; focusKey: number; onFocused: () => void }) => {
   const box = useRef<HTMLDivElement>(null)
+  const [drawn, setDrawn] = useState<Screen | null>(null)
   const [isFailed, setFailed] = useState(false)
   const [tries, setTries] = useState(0)
   useEffect(() => {
@@ -18,7 +21,7 @@ export const TerminalView = ({ terminal, screens, focusKey }: { terminal: Termin
       if (!isHere || box.current === null) return
       screen.attach(box.current)
       screen.fit()
-      if (focusKey > 0) screen.focus()
+      setDrawn(screen)
       if (typeof ResizeObserver === 'undefined') return
       watch = new ResizeObserver(() => screen.fit())
       watch.observe(box.current)
@@ -27,8 +30,14 @@ export const TerminalView = ({ terminal, screens, focusKey }: { terminal: Termin
     return () => {
       isHere = false
       watch?.disconnect()
+      setDrawn(null)
     }
-  }, [terminal.id, screens, focusKey, tries])
+  }, [terminal.id, screens, tries])
+  useEffect(() => {
+    if (focusKey === 0 || drawn === null) return
+    drawn.focus()
+    onFocused()
+  }, [drawn, focusKey])
   if (isFailed) {
     return (
       <Failed

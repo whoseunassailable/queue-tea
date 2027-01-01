@@ -21,10 +21,12 @@ import type { Talk, TalkAsk, Talked } from '../../models/data/local_talk'
 import { makeTask } from '../../tasks/api/fixtures'
 import type { ProcessRequest } from '../../../core/stream_process'
 import { claudeTalk } from '../data/claude_talk'
-import type { ClaudeAsk, ClaudeTalk } from '../data/claude_talk'
+import { CloudProblem } from '../data/cloud_talk'
+import type { CloudAsk, CloudTalk } from '../data/cloud_talk'
 import { chatStore } from '../data/chat_store'
 import { CHAT_TEXT } from '../domain/chat_text'
 import { chatApi } from './chat_api'
+import { chatSides, cloudOf } from './chat_fixtures'
 
 const KEY = 'demo-abc123'
 const NOW = Date.parse('2026-12-30T12:00:00Z')
@@ -35,8 +37,9 @@ const BUSY_COMPUTER = { timeout: 4_000 }
 let home: string
 let folder: string
 let talks: TalkAsk[]
-let claudeAsks: ClaudeAsk[]
-let claude: ClaudeTalk
+let claudeAsks: CloudAsk[]
+let claude: CloudTalk
+let whoAnswered: string[]
 let answersOf: (ask: TalkAsk) => Partial<Talked> | Promise<Partial<Talked>>
 let sent: unknown[][]
 let shown: (Answering | null)[]
@@ -90,8 +93,12 @@ const make = () => {
     store: chatStore({ host, home, log, now: () => NOW, write: writeWhole }, CHAT_TEXT),
     newChatId: () => `c-${start}-${id++}`,
     models: async () => models,
-    claude: one => claude(one),
-    notes: async () => ({ ok: true, data: [] }),
+    ...chatSides(deps),
+    cloud: cloudOf((one, who) => {
+      whoAnswered.push(who)
+
+      return claude(one)
+    }),
     tellQuest: async () => ({ ok: true, data: null }),
     helpers: {
       readHelpers: async () => ({ ok: true, data: [] }),
@@ -126,6 +133,7 @@ beforeEach(async () => {
   ])
   talks = []
   claudeAsks = []
+  whoAnswered = []
   claude = async one => {
     claudeAsks.push(one)
 
@@ -187,7 +195,7 @@ describe('words that begin like a request', () => {
   it.each(['explain how the retry logic works', 'start by reading the README', 'open a pull request for this?'])('“%s” goes to the model when nothing here is called that', async words => {
     expect(await ask(words)).toMatchObject({ text: 'Hello.', by: 'gpt-oss:20b' })
     expect(talks).toHaveLength(1)
-    expect(talks[0]?.messages.at(-1)).toEqual({ role: 'user', content: words })
+    expect(talks[0]?.messages.at(-1)?.content.endsWith(words)).toBe(true)
   })
 
   it('a question that only shares a word with a quest goes to the model too', async () => {
@@ -215,7 +223,7 @@ describe('words that begin like a request', () => {
 describe('a card', () => {
   it('changes nothing until it is agreed to, and then only once', async () => {
     const { card } = await ask('set paint the shed to urgent')
-    expect(card).toMatchObject({ state: 'waiting', title: 'Set Paint the shed to urgent' })
+    expect(card).toMatchObject({ state: 'waiting', title: 'Set “Paint the shed” to urgent' })
     expect((await tasksNow()).find(task => task.id === 'c')?.priority).toBe('mid')
     const both = await Promise.all([chat.doCard(KEY, card?.id), chat.doCard(KEY, card?.id)])
     expect(both.map(one => one.ok).sort()).toEqual([false, true])
@@ -323,6 +331,40 @@ describe('a model’s answer', () => {
     expect(user).toEqual({ role: 'user', content: 'How is it going?' })
   })
 
+  it('comes from ChatGPT once that was picked, and says so', async () => {
+    expect(data(await chat.readChat(KEY)).brains).toEqual(expect.arrayContaining([{ kind: 'claude' }, { kind: 'chatgpt' }]))
+    data(await chat.pickBrain(KEY, { kind: 'chatgpt' }))
+    expect(await ask('How is it going?')).toMatchObject({ text: 'From Claude.', by: 'ChatGPT' })
+    expect(whoAnswered).toEqual(['chatgpt'])
+    expect(talks).toEqual([])
+  })
+
+  it('says when a limit ends, where the program said so', async () => {
+    data(await chat.pickBrain(KEY, { kind: 'claude' }))
+    claude = async () => { throw new CloudProblem('limit', "You've hit your 5-hour limit · resets 9:30am (America/Chicago)") }
+    expect((await ask('How is it going?')).text).toBe('Your Claude plan has reached its limit until 9:30am. Pick who else answers, above the box, or ask me again then.')
+  })
+
+  it.each([['claude', 'signedOut'], ['claude', 'missing'], ['chatgpt', 'limit'], ['chatgpt', 'failed']] as const)('says what to do when %s is %s', async (kind, why) => {
+    data(await chat.pickBrain(KEY, { kind }))
+    claude = async () => { throw new CloudProblem(why, 'inside words') }
+    expect(await ask('How is it going?')).toMatchObject({ text: CHAT_TEXT.cloud[kind][why], isFailed: true })
+  })
+
+  it('is shown while it is written, without the line that asks for a tool', async () => {
+    data(await chat.pickBrain(KEY, { kind: 'chatgpt' }))
+    claude = async one => {
+      one.onHeard()
+      one.onText('Let me see.')
+      one.onText('Let me see.\nDO {"name": "rec')
+
+      return 'Let me see.'
+    }
+    await ask('How is it going?')
+    expect(shown.map(one => one?.text)).toContain('Let me see.')
+    expect(JSON.stringify(shown)).not.toContain('DO {')
+  })
+
   it('never goes to Claude unless that was picked, not even when Ollama is off', async () => {
     models = null
     expect((await ask('How is it going?')).text).toBe(CHAT_TEXT.pickModel)
@@ -381,7 +423,7 @@ describe('a model’s answer', () => {
   })
 
   it('can offer a change but not make it', async () => {
-    const said = [{ calls: [call('set_priority', { quest: 'Paint the shed', to: 'low' }), call('finish_quest', { quest: 'Paint the shed' })] }, { text: 'I can lower it.' }]
+    const said = [{ calls: [call('edit_quest', { quest: 'Paint the shed', priority: 'low' }), call('finish_quest', { quest: 'Paint the shed' })] }, { text: 'I can lower it.' }]
     answersOf = () => said.shift() ?? {}
     expect((await ask('Is the shed urgent? If not, lower it.')).card).toMatchObject({ state: 'waiting', action: { kind: 'priority', questId: 'c', to: 'low' } })
     expect((await tasksNow()).find(task => task.id === 'c')).toMatchObject({ priority: 'mid', state: 'current' })
@@ -407,8 +449,8 @@ describe('a model’s answer', () => {
 
   it('stops going round after a fixed number of steps', async () => {
     answersOf = () => ({ calls: [call('search_files', { text: 'parse' })] })
-    expect((await ask('Look for parse, please, everywhere.')).text).toBe(CHAT_TEXT.empty)
-    expect(talks).toHaveLength(13)
+    expect((await ask('Look for parse, please, everywhere.')).text).toBe(CHAT_TEXT.noAnswer)
+    expect(talks).toHaveLength(9)
   })
 
   it('can be stopped', async () => {
@@ -450,6 +492,17 @@ describe('what is kept', () => {
     chat = make()
     expect(await messages()).toHaveLength(2)
     expect((await last()).card).toMatchObject({ id: card?.id, state: 'failed', outcome: CHAT_TEXT.closedMidway })
+  })
+
+  it('from before plans, notes and ChatGPT is read whole, and its card still does what it says', async () => {
+    const card = { id: 'old', action: { kind: 'add', title: 'Fix the gate', description: null }, title: 'Add this quest', lines: ['Fix the gate'], state: 'waiting', outcome: null }
+    const old = [{ id: 'm-1', at: 1, from: 'you', to: 'brewquest', text: 'add quest Fix the gate' }, { id: 'm-2', at: 2, from: 'brewquest', to: null, text: 'Here.', card }]
+    await mkdir(join(home, '.queue-tea/chat'), { recursive: true })
+    await writeFile(join(home, '.queue-tea/chat', `${KEY}.json`), JSON.stringify({ version: 1, messages: old, memories: { 'tea-dd': [{ id: 'k', text: 'tests first', at: 1 }] }, expecting: ['b'], brain: { kind: 'claude' } }))
+    expect(data(await chat.readChat(KEY))).toMatchObject({ messages: old, brain: { kind: 'claude' } })
+    expect(data(await chat.readMemories(KEY))).toMatchObject({ 'tea-dd': [{ text: 'tests first' }] })
+    data(await chat.doCard(KEY, 'old'))
+    expect((await tasksNow()).at(-1)).toMatchObject({ title: 'Fix the gate', priority: 'mid', criteria: [], state: 'queued' })
   })
 
   it('sets a chat it can’t read aside instead of writing over it', async () => {

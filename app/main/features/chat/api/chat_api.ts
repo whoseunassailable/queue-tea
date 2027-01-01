@@ -1,52 +1,53 @@
 import type { HelperJob, Reply } from '../../../../shared/engine_api'
 import { CHAT_CHARS, CHAT_HELPERS, isBrain, isModelName } from '../../../../shared/chat'
-import type { Answering, Brain, CardState, ChatAction, ChatCard, ChatHelper, ChatMessage, ChatView, HelperMemories, StartOn } from '../../../../shared/chat'
-import { FILE_LIMITS } from '../../../../shared/files'
-import { dayKey } from '../../../../../hooks/shared/time/domain/services/time'
+import type { Answering, Brain, CardState, ChatAction, ChatCard, ChatHelper, ChatMessage, ChatView, HelperMemories, Looking, NewQuestLine, StartOn, Waiting } from '../../../../shared/chat'
+import { dayKey, minutesKept } from '../../../../../hooks/shared/time/domain/services/time'
 import { currentTask } from '../../../../../hooks/shared/records/domain/services/queue_rules'
 import { childrenOf } from '../../../../../hooks/shared/backlog/domain/services/families'
 import type { Task } from '../../../../../types'
-import { inGameWords, MESSAGES } from '../../../core/messages'
+import { MESSAGES } from '../../../core/messages'
 import { Refusal, reply } from '../../../core/reply'
-import type { FilesApi } from '../../files/api/files_api'
 import type { HelpersApi } from '../../helpers/api/helpers_api'
 import type { LocalModels } from '../../models/data/local_models'
 import { ModelQuiet } from '../../models/data/local_talk'
-import type { Talk, TalkMessage, ToolCall } from '../../models/data/local_talk'
-import { putBackQuest } from '../../tasks/api/back_api'
+import type { Talk, Talked, TalkMessage, Tool } from '../../models/data/local_talk'
+import { sessionsRepositoryImpl } from '../../../../../hooks/shared/sessions/data/repositories/sessions_repository_impl'
+import { sessionFor } from '../../projects/domain/project_views'
 import { readQuestFacts } from '../../tasks/api/detail_api'
 import { scopeOf } from '../../tasks/api/scope'
 import type { Scope, TasksDeps } from '../../tasks/api/scope'
-import { startQuest } from '../../tasks/api/start_api'
-import { fileQuest, setPriority } from '../../tasks/api/tasks_api'
 import { CLAUDE_TALK } from '../data/claude_talk'
 import type { ClaudeTalk } from '../data/claude_talk'
-import type { ChatRecord, ChatStore } from '../data/chat_store'
+import { jobMessageId } from '../data/chat_store'
+import type { ChatRecord } from '../data/chat_store'
 import { canWork, PERSONAS } from '../domain/chat_helpers'
-import { asOnePrompt, doGuide, doLines, historyOf, systemPrompt } from '../domain/chat_prompt'
+import { asOnePrompt, doGuide, doLines, goOnPrompt, historyOf, systemPrompt, TALK_ROOM, WIDE_ROOM } from '../domain/chat_prompt'
 import { CHAT_TEXT as T } from '../domain/chat_text'
-import { TOOLS, wishOf } from '../domain/chat_tools'
-import type { KnownQuest, Look } from '../domain/chat_tools'
-import { filesNamed, holdsSecrets } from '../domain/file_names'
+import { READING, TOOLS, wishOf } from '../domain/chat_tools'
+import type { KnownQuest } from '../domain/chat_tools'
+import { helpersNamed, isSmallTalk, isStop, meansCard, onlyAsks, opinionOf, replacedBy, waitingCards, wantsView, yesOrNo } from '../domain/chat_turns'
+import { buildsOnIt, claimsCard, claimsDone, withoutThinking } from '../domain/claims'
+import { filesNamed } from '../domain/file_names'
 import { looksSecret, matching, remembered, without } from '../domain/memory'
 import { questNamed } from '../domain/quest_names'
 import { linesOf, planFor, questsOf, workedOn } from '../domain/realm_facts'
-import { readWords } from '../domain/read_words'
+import { readWords, withoutName } from '../domain/read_words'
 import type { Asked } from '../domain/read_words'
+import { chatAct } from './chat_act'
+import type { ActDeps, Done } from './chat_act'
+import { chatLook } from './chat_look'
+import type { LookDeps } from './chat_look'
 
-export type ChatDeps = TasksDeps & {
-  store: ChatStore
-  newChatId: () => string
+export type ChatDeps = TasksDeps & LookDeps & ActDeps & {
   models: LocalModels
   talk: Talk
   claude: ClaudeTalk
-  helpers: Pick<HelpersApi, 'sendHelper'>
-  files: Pick<FilesApi, 'readFile' | 'realOf' | 'searchFiles' | 'readChanges' | 'listFiles'>
+  helpers: Pick<HelpersApi, 'readHelpers' | 'sendHelper' | 'carryOn' | 'tellHelper' | 'answerHelper' | 'stopHelper'>
   changed: (realm: string) => void
   answering: (realm: string, answering: Answering | null) => void
 }
 
-export const CHAT_LIMITS = { atOnce: 6, rounds: 8, cards: 3, readChars: 60_000, fileChars: 24_000, hits: 60, doneQuests: 12 } as const
+export const CHAT_LIMITS = { atOnce: 6, rounds: 12, cards: 3, readChars: 60_000, doneQuests: 12, waiting: 5, helpers: 3, steps: 12 } as const
 const DAY = 86_400_000
 // Tried first when nobody has picked a model, in this order.
 const LIKED = [/^gpt-oss/, /qwen3/i]
@@ -55,15 +56,28 @@ type Said = Omit<ChatMessage, 'id' | 'at' | 'from' | 'to'>
 // isGuess: the words had the shape of a request, but nothing here is called
 // that. A model that is there answers them instead.
 type Plain = Said & { isGuess?: true }
-type Done = { state: CardState; outcome: string }
+// What came with the words: what a start should run on, if the person picked
+// that on the card, and what they have open.
+// card: the one that waited on the screen when the words were sent.
+type More = { on: StartOn; looking: Looking | null; card: string | null }
+// What was looked up, for an answer that is asked for a second time.
+const FOUND_CHARS = 40_000
+type Later = Waiting & { more: More }
 
 export const chatApi = (d: ChatDeps) => {
   const answers = new Map<string, { stop: AbortController; now: Answering }>()
-  const seenJobs = new Set<string>()
+  const later = new Map<string, Later[]>()
+  // What was kept of each helper's work, so each change is kept once.
+  const keptJobs = new Map<ChatHelper, string>()
 
   const show = (realm: string, answering: Answering | null) => d.answering(realm, answering)
   const add = async (key: string, ...messages: Omit<ChatMessage, 'id' | 'at'>[]): Promise<void> => {
-    await d.store.change(key, from => ({ ...from, messages: [...from.messages, ...messages.map(message => ({ ...message, id: d.newChatId(), at: d.now() }))] }))
+    await d.store.change(key, from => {
+      const old = new Set(messages.flatMap(({ card }) => (card === undefined ? [] : replacedBy(from.messages, card.action))))
+      const kept = old.size === 0 ? from.messages : from.messages.map(message => (message.card !== undefined && old.has(message.card.id) ? { ...message, card: { ...message.card, state: 'dropped' as const, outcome: T.replaced } } : message))
+
+      return { ...from, messages: [...kept, ...messages.map(message => ({ ...message, id: d.newChatId(), at: d.now() }))] }
+    })
     d.changed(key)
   }
   const helperOf = (value: unknown): ChatHelper => {
@@ -82,12 +96,27 @@ export const chatApi = (d: ChatDeps) => {
     return LIKED.map(like => local.find(brain => like.test(brain.model))).find(brain => brain !== undefined) ?? local[0] ?? null
   }
 
+  // Its last words came from work that can go on.
+  const isResting = (record: ChatRecord, helper: ChatHelper): boolean => canWork(helper) && record.sessions?.[helper] !== undefined && record.messages.findLast(message => message.from === helper)?.job?.canGoOn === true
+  const jobsIn = async (key: string): Promise<HelperJob[]> => {
+    const read = await d.helpers.readHelpers()
+
+    return read.ok ? read.data.filter(job => job.realm === key && job.status === 'working' && job.merge === null) : []
+  }
+
   const readChat = (key: unknown): Promise<Reply<ChatView>> =>
     reply(d.log, MESSAGES.readChat, async () => {
       const scope = await scopeOf(d, key)
       const [record, brains] = [await d.store.read(scope.key), await brainsNow()]
 
-      return { messages: record.messages, answering: answers.get(scope.key)?.now ?? null, brains, brain: brainOf(record, brains) }
+      return {
+        messages: record.messages,
+        answering: answers.get(scope.key)?.now ?? null,
+        waiting: (later.get(scope.key) ?? []).map(({ id, text, to }) => ({ id, text, to })),
+        resting: CHAT_HELPERS.filter(helper => isResting(record, helper)),
+        brains,
+        brain: brainOf(record, brains),
+      }
     })
 
   const pickBrain = (key: unknown, brain: unknown): Promise<Reply<null>> =>
@@ -106,12 +135,30 @@ export const chatApi = (d: ChatDeps) => {
   const titlesOf = ({ record }: Scope, ids: readonly string[]): string[] => ids.map(id => record.tasks.find(task => task.id === id)?.title ?? id)
   // Where a helper that is sent now would work.
   const helperFolder = (scope: Scope): string => currentTask(scope.record.tasks)?.worktreePath ?? scope.ctx.projectPath
+  const aboutNew = (quest: { description: string | null; priority?: NewQuestLine['priority']; criteria?: string[] }): string[] => [
+    quest.description ?? '',
+    quest.priority === undefined || quest.priority === 'mid' ? '' : T.newPriority(quest.priority),
+    quest.criteria === undefined || quest.criteria.length === 0 ? '' : T.doneWhen(quest.criteria),
+  ]
   // The card for something a person or a model asked for, in Queue-tea's words.
   const cardFor = (scope: Scope, action: ChatAction, extra: string[] = []): ChatCard => {
     if (action.kind === 'start') return card(action, T.startTitle(action.questIds.length), [...titlesOf(scope, action.questIds), ...extra])
     if (action.kind === 'putBack') return card(action, T.putBackTitle(action.questIds.length), titlesOf(scope, action.questIds), T.putBackLine)
     if (action.kind === 'priority') return card(action, T.priorityTitle(titlesOf(scope, [action.questId])[0] ?? '', action.to), [])
-    if (action.kind === 'add') return card(action, T.addTitle, [action.title, action.description ?? ''])
+    if (action.kind === 'add') return card(action, T.addTitle, [action.title, ...aboutNew(action)])
+    if (action.kind === 'addMany') return card(action, T.addManyTitle(action.quests.length), action.quests.map(quest => [quest.title, ...aboutNew(quest)].filter(part => part !== '').join('\n')))
+    if (action.kind === 'tell') return card(action, T.tellTitle(titlesOf(scope, [action.questId])[0] ?? ''), [action.words], T.tellLine)
+    if (action.kind === 'remember') return card(action, T.rememberTitle, [action.text])
+    if (action.kind === 'edit') {
+      const now = scope.record.tasks.find(task => task.id === action.questId)
+      const list = (lines: readonly string[]) => (lines.length === 0 ? T.editLine.empty : lines.map(line => `- ${line}`).join('\n'))
+
+      return card(action, T.editTitle(now?.title ?? ''), [
+        ...(action.title === undefined ? [] : [T.editLine.title(now?.title ?? '', action.title)]),
+        ...(action.description === undefined ? [] : [T.editLine.was(T.editLine.description, now?.description ?? T.editLine.empty), T.editLine.to(T.editLine.description, action.description)]),
+        ...(action.criteria === undefined ? [] : [T.editLine.was(T.editLine.criteria, list(now?.criteria ?? [])), T.editLine.to(T.editLine.criteria, list(action.criteria))]),
+      ])
+    }
 
     const folder = helperFolder(scope)
 
@@ -129,10 +176,19 @@ export const chatApi = (d: ChatDeps) => {
 
   const statusOf = async (scope: Scope): Promise<Said> => {
     const running = questsOf(scope.record).filter(task => task.state === 'current')
-    if (running.length === 0) return { text: T.nothingRuns }
+    const names = (await jobsIn(scope.key)).map(job => PERSONAS[job.helper].name)
+    const helping = names.length === 0 ? '' : T.helpersAt(names)
+    if (running.length === 0) return { text: `${T.nothingRuns}${helping}` }
     const today = dayKey(d.now(), d.offsetMinutes())
+    const sessions = await sessionsRepositoryImpl(d.host, d.home).list()
+    const whereOf = (task: Task): string => {
+      const session = sessionFor(sessions, task.worktreePath ?? scope.ctx.projectPath, task.id, d.now())
+      if (session === null) return T.whereSession[task.codexSince === null ? 'none' : 'codex']
 
-    return { text: T.running(running.length), quests: running.map(task => ({ id: task.id, title: task.title, state: 'running', note: T.runningNote(task.minutesByDay[today] ?? 0, task.codexSince === null ? null : T.whereSession.codex) })) }
+      return T.whereSession[session.cup.mood === 'attention' ? 'needsYou' : session.isTurnRunning ? 'working' : 'open']
+    }
+
+    return { text: `${T.running(running.length)}${helping}`, quests: running.map(task => ({ id: task.id, title: task.title, state: 'running', note: T.runningNote(minutesKept(task.minutesByDay[today]), whereOf(task)) })) }
   }
 
   const readyOf = (scope: Scope): Said => {
@@ -276,55 +332,32 @@ export const chatApi = (d: ChatDeps) => {
     ]
   }
 
-  // What a model reads: the project's own files, through the same calls the
-  // editor uses, so nothing outside the folder.
-  const look = async (scope: Scope, want: Look): Promise<string> => {
-    const place = { realm: scope.key, questId: null }
-    if (want.kind === 'file') {
-      // By where it leads: a link or a short name can stand for such a file.
-      if ([want.path, await d.files.realOf(place, want.path) ?? ''].some(holdsSecrets)) return 'This file can hold passwords or keys, so Queue-tea does not read it.'
-      const read = await d.files.readFile(place, want.path)
-      if (!read.ok) return read.error.message
-      if (read.data.kind !== 'text') return 'This is not a text file.'
-      const { text } = read.data
+  const nameOf = (scope: Scope, id: string): string => titlesOf(scope, [id])[0] ?? id
+  const { look, doingOf, firstSight } = chatLook(d, nameOf, (scope, id) => {
+    const task = scope.record.tasks.find(one => one.id === id)
 
-      return text.length > CHAT_LIMITS.fileChars ? `${text.slice(0, CHAT_LIMITS.fileChars)}\n(The file goes on: ${text.length} characters in all.)` : text
-    }
-    if (want.kind === 'search') {
-      const found = await d.files.searchFiles(place, { text: want.text.slice(0, FILE_LIMITS.searchChars), isRegex: false, isCaseSensitive: false, isWholeWord: false })
-      if (!found.ok) return found.error.message
-      const hits = found.data.hits.filter(hit => !holdsSecrets(hit.path)).slice(0, CHAT_LIMITS.hits)
+    return task === undefined ? null : whyNot(scope, task)
+  })
+  const act = chatAct(d, { titleOf: nameOf, helperFolder })
+  // Who works here now, in a line each, for a mind that is asked about it.
+  const workLines = async (key: string): Promise<string[]> =>
+    (await jobsIn(key)).map(job => `${PERSONAS[job.helper].name}, on this order: ${job.order.slice(0, 300)}. ${job.steps} steps so far${job.changed.length === 0 ? '' : `, changed ${job.changed.slice(0, 10).join(', ')}`}${job.asks.length === 0 ? '' : '. It waits for an answer from the person'}${job.said === null ? '' : `. Its last words: ${job.said.slice(0, 300)}`}`)
+  const lookingLine = (scope: Scope, { questId, path }: Looking): string | null => {
+    const quest = questId === null ? undefined : scope.record.tasks.find(task => task.id === questId)
+    const parts = [...(path === null ? [] : [`the file ${path}`]), ...(quest === undefined ? [] : [`the quest "${quest.title}"`])]
 
-      return hits.length === 0 ? 'Nothing found.' : hits.map(hit => `${hit.path}:${hit.line}: ${hit.text.trim().slice(0, 200)}`).join('\n')
-    }
-    const task = scope.record.tasks.find(one => one.id === want.questId)
-    if (task === undefined) return 'That quest is gone.'
-    if (want.kind === 'changes') {
-      const changes = await d.files.readChanges({ realm: scope.key, questId: task.id })
-      if (!changes.ok) return changes.error.message
-
-      return changes.data.files.length === 0 ? 'Nothing has changed yet.' : changes.data.files.map(file => `${file.kind} ${file.path}${file.added === null ? '' : ` +${file.added} -${file.removed}`}`).join('\n')
-    }
-    const facts = await readQuestFacts(d, scope.key, task.id)
-    const recipe = facts.ok ? facts.data.recipe : null
-
-    return JSON.stringify({
-      title: task.title, state: task.state, priority: task.priority, description: task.description, criteria: task.criteria, branch: task.branch,
-      waits: whyNot(scope, task), checks: recipe?.checks ?? [], next: task.checkpoint?.nextAction ?? null, blockers: task.checkpoint?.blockers ?? [], helpers: task.helpers.on,
-    })
+    return parts.length === 0 ? null : parts.join(' and ')
   }
 
-  const doingOf = (scope: Scope, want: Look): string => (want.kind === 'file' ? T.readingFile(want.path) : want.kind === 'search' ? T.searching(want.text) : T.lookingAt(titlesOf(scope, [want.questId])[0] ?? ''))
-
-  type Mind = { ask: (messages: TalkMessage[]) => Promise<{ text: string; thinking: string; calls: ToolCall[]; isCut: boolean }>; name: string }
+  type Mind = { ask: (messages: TalkMessage[], tools: Tool[]) => Promise<Talked>; name: string }
   const mindOf = async (scope: Scope, brain: Brain, system: string, signal: AbortSignal, tell: (over: Partial<Answering>) => void): Promise<Mind> => {
     if (brain.kind === 'claude') {
       return {
         name: 'Claude Code',
-        ask: async messages => {
+        ask: async (messages, tools) => {
           const text = await d.claude({
             signal,
-            system: `${system}\n\n${doGuide(TOOLS)}`,
+            system: tools.length > 0 ? `${system}\n\n${doGuide(tools)}` : system,
             prompt: asOnePrompt(messages, CLAUDE_TALK.promptChars),
             onDoing: () => tell({ doing: T.thinking }),
           })
@@ -338,10 +371,10 @@ export const chatApi = (d: ChatDeps) => {
 
     return {
       name: model.name,
-      ask: async messages => {
+      ask: async (messages, tools) => {
         // Until its first sign it may be loading, or at work for something else.
         tell({ doing: T.waitingFor(model.name) })
-        const said = await d.talk({ model: model.name, tools: model.knowsTools ? TOOLS : [], messages: [{ role: 'system', content: model.knowsTools ? system : `${system}\n\n${doGuide(TOOLS)}` }, ...messages], signal, onHeard: () => tell({ doing: T.thinking }), onText: text => tell({ text, doing: null }) })
+        const said = await d.talk({ model: model.name, tools: model.knowsTools ? tools : [], messages: [{ role: 'system', content: model.knowsTools || tools.length === 0 ? system : `${system}\n\n${doGuide(tools)}` }, ...messages], signal, onHeard: () => tell({ doing: T.thinking }), onText: text => tell({ text, doing: null }) })
         const written = doLines(said.text)
 
         return { ...said, text: written.text, calls: [...said.calls, ...written.calls] }
@@ -349,31 +382,76 @@ export const chatApi = (d: ChatDeps) => {
     }
   }
 
-  const think = async (scope: Scope, helper: ChatHelper, brain: Brain, signal: AbortSignal, tell: (over: Partial<Answering>) => void): Promise<Said[]> => {
+  // What it wrote can come out garbled; asked again, it rarely does twice.
+  const askTwice = async (mind: Mind, talk: TalkMessage[], signal: AbortSignal, tools: Tool[]): Promise<Talked> => {
+    try {
+      return await mind.ask(talk, tools)
+    } catch (err) {
+      if (signal.aborted || !(err instanceof Error) || !/pars(e|ing)|unmarshal|invalid character/i.test(err.message)) throw err
+      d.log.warn(`${mind.name} wrote a call that couldn't be read, so it is asked again`)
+
+      return mind.ask(talk, tools)
+    }
+  }
+
+  const think = async (scope: Scope, helper: ChatHelper, others: ChatHelper[], more: More, brain: Brain, signal: AbortSignal, tell: (over: Partial<Answering>) => void): Promise<{ said: Said[]; next: ChatHelper[] }> => {
     const record = await d.store.read(scope.key)
     const branch = await d.host.run(['git', 'symbolic-ref', '--short', '-q', 'HEAD'], scope.ctx.projectPath)
-    const system = systemPrompt({ helper, realm: scope.ctx.projectName, branch: branch.exitCode === 0 ? branch.stdout.trim() : null, day: dayKey(d.now(), d.offsetMinutes()), quests: questLines(scope), memories: (record.memories[helper] ?? []).map(memory => memory.text) })
+    const system = systemPrompt({ helper, realm: scope.ctx.projectName, branch: branch.exitCode === 0 ? branch.stdout.trim() : null, day: dayKey(d.now(), d.offsetMinutes()), quests: questLines(scope), memories: (record.memories[helper] ?? []).map(memory => memory.text), ...(await firstSight(scope)), working: await workLines(scope.key), looking: more.looking === null ? null : lookingLine(scope, more.looking), others })
     const mind = await mindOf(scope, brain, system, signal, tell)
-    const talk = historyOf(record.messages, helper)
+    const history = historyOf(record.messages, helper, brain.kind === 'claude' ? WIDE_ROOM : TALK_ROOM)
+    const talk = [...history]
     const known = knownOf(scope)
     const cards: ChatCard[] = []
     const files = new Set<string>()
     let open: string | undefined
     let room: number = CHAT_LIMITS.readChars
     let text = ''
-    for (let round = 0; round < CHAT_LIMITS.rounds; round += 1) {
-      const said = await mind.ask(talk)
+    const next: ChatHelper[] = []
+    // What it says happened did, if a card was pressed or work was done lately.
+    const isLately = record.messages.slice(-6).some(({ card, job }) => job !== undefined || card?.state === 'done' || card?.state === 'partly')
+    let wasTold = false
+    // What the person's own words leave room for. Work is offered only when
+    // something was asked for.
+    const asked = withoutName(record.messages.findLast(message => message.from === 'you')?.text ?? '')
+    const canOffer = !onlyAsks(asked)
+    const tools = isSmallTalk(asked) ? [] : (canOffer ? TOOLS : READING).filter(one => one.function.name !== 'ask_helper' || wantsView(asked))
+    const onCard = record.messages.findLast(({ card }) => card?.state === 'waiting')?.card?.action
+    const planned = onCard?.kind === 'addMany' ? onCard.quests : onCard?.kind === 'add' ? [{ title: onCard.title, description: onCard.description, priority: onCard.priority ?? 'mid', criteria: onCard.criteria ?? [] }] : []
+    let wentWrong = false
+    const found: string[] = []
+    // The last round is for answering with what was found.
+    for (let round = 0; round <= CHAT_LIMITS.rounds; round += 1) {
+      const isLast = round === CHAT_LIMITS.rounds
+      // Told anew without its calls, or it goes on calling out of habit.
+      const said = isLast
+        ? await askTwice(mind, [...history, { role: 'user', content: `You looked this up to answer me:\n\n${found.join('\n\n').slice(-FOUND_CHARS)}\n\nAnswer now, in words, with what you found. Say what you did not find.` }], signal, [])
+        : await askTwice(mind, talk, signal, tools)
       text = said.text === '' ? text : said.text
       if (said.isCut) text = `${text}\n\n${T.cutOff}`.trim()
-      if (said.calls.length === 0 || said.isCut) break
+      if (said.calls.length === 0 && said.text === '' && cards.length === 0 && !wasTold && !isLast) {
+        wasTold = true
+        talk.push({ role: 'user', content: 'You wrote nothing. Answer in words.' })
+        continue
+      }
+      if (said.calls.length === 0 && cards.length === 0 && !wasTold && !isLast && (wentWrong || (canOffer && !isLately && claimsDone(said.text)))) {
+        wasTold = true
+        talk.push({ role: 'assistant', content: said.text }, { role: 'user', content: 'Nothing was done: you called no tool, so no card was shown. If the person asked for it, call the tool now. If not, answer without saying that it happened.' })
+        continue
+      }
+      if (said.calls.length === 0 || said.isCut || isLast) break
       talk.push({ role: 'assistant', content: said.text, ...(said.thinking === '' ? {} : { thinking: said.thinking }), tool_calls: said.calls })
       let hasRead = false
       for (const call of said.calls) {
-        const wish = wishOf(call, known)
+        const wish = wishOf(call, known, planned)
         let result: string
-        if (wish.kind === 'wrong') {
+        if (wish.kind === 'act' && !canOffer) {
+          result = 'The person only asked. No card was shown. Answer in words; they can ask for it next.'
+          hasRead = true
+        } else if (wish.kind === 'wrong') {
           result = `${wish.why} No card was shown.`
           hasRead = true
+          wentWrong = true
         } else if (wish.kind === 'look') {
           tell({ doing: doingOf(scope, wish.look), text: '' })
           result = room <= 0 ? T.roomFull : (await look(scope, wish.look)).slice(0, room)
@@ -387,30 +465,45 @@ export const chatApi = (d: ChatDeps) => {
           if (found === undefined) hasRead = true
           else files.add(found)
           result = found === undefined ? T.noFile(wish.path) : `${found} is open in the editor now.`
+        } else if (wish.kind === 'ask') {
+          const isNew = wish.helper !== helper && !others.includes(wish.helper)
+          if (isNew && !next.includes(wish.helper)) next.push(wish.helper)
+          result = isNew ? 'They answer right after you. Do not answer for them.' : 'They have spoken in this turn already.'
+          if (!isNew) hasRead = true
         } else {
-          const next = cardFor(scope, wish.action)
-          const isNew = !cards.some(one => JSON.stringify(one.action) === JSON.stringify(next.action))
+          const shown = cardFor(scope, wish.action)
+          const isNew = !cards.some(one => JSON.stringify(one.action) === JSON.stringify(shown.action))
           const hasRoom = !isNew || cards.length < CHAT_LIMITS.cards
-          if (isNew && hasRoom) cards.push(next)
+          if (isNew && hasRoom) cards.push(shown)
           if (!hasRoom) hasRead = true
           result = hasRoom ? 'Shown to the person as a card. It has not happened: they decide.' : `No card was shown: one answer has room for ${CHAT_LIMITS.cards}. Tell the person what is left.`
         }
         talk.push({ role: 'tool', tool_name: call.function.name, content: result })
+        if (wish.kind === 'look') found.push(`${call.function.name} ${JSON.stringify(call.function.arguments)}:\n${result}`)
       }
+      if (next.length > 0 && cards.length === 0) break
       signal.throwIfAborted()
       // Only cards, with words beside them: there is nothing left to answer.
       if (!hasRead && said.text !== '') break
     }
     const read = [...files].slice(0, 8)
-    const [first, ...more] = cards
+    const [first, ...rest] = cards
+    text = withoutThinking(text)
+    if (next.length > 0 && text === '') text = T.asks(next.map(one => PERSONAS[one].name))
+    // The work itself is for the helper the card would send.
+    if (first !== undefined && (claimsCard(text) || (first.action.kind === 'send' && /```(?!mermaid)/.test(text)))) text = T.changes
+    else if (first === undefined && wasTold && canOffer && !isLately && claimsDone(text)) text = T.notDone
+    else if (first === undefined && onCard !== undefined && buildsOnIt(text)) text = `${text}\n\n${T.stillWaits}`
 
-    return [
+    const said: Said[] = [
       { text: text !== '' ? text : first !== undefined ? T.changes : open !== undefined ? T.opening(open) : T.empty, by: mind.name, ...(first === undefined ? {} : { card: first }), ...(open === undefined ? {} : { open }), ...(read.length === 0 ? {} : { files: read }) },
-      ...more.map(one => ({ text: '', by: mind.name, card: one })),
+      ...rest.map(one => ({ text: '', by: mind.name, card: one })),
     ]
+
+    return { said, next }
   }
 
-  const answerInWords = async (scope: Scope, helper: ChatHelper, brain: Brain, stop: AbortController): Promise<void> => {
+  const answerInWords = async (scope: Scope, helper: ChatHelper, others: ChatHelper[], more: More, brain: Brain, stop: AbortController): Promise<ChatHelper[]> => {
     let last = 0
     const tell = (over: Partial<Answering>) => {
       const mine = answers.get(scope.key)
@@ -424,57 +517,169 @@ export const chatApi = (d: ChatDeps) => {
       }
     }
     let said: Said[]
+    let next: ChatHelper[] = []
     try {
-      said = await think(scope, helper, brain, stop.signal, tell)
+      ({ said, next } = await think(scope, helper, others, more, brain, stop.signal, tell))
     } catch (err) {
       const isStopped = stop.signal.aborted
       if (!isStopped && !(err instanceof Refusal)) d.log.error(`${helper} couldn't answer`, err)
       const written = answers.get(scope.key)?.now.text ?? ''
-      said = [{ text: isStopped ? `${written}\n\n${T.stopped}`.trim() : err instanceof Refusal ? err.message : brain.kind === 'claude' ? T.claudeGone : err instanceof ModelQuiet ? T.modelQuiet(brain.model) : (await d.models()) === null ? T.ollamaGone : T.noAnswer, ...(isStopped ? {} : { isFailed: true }) }]
+      said = [{ text: isStopped ? `${written}\n\n${T.stopped}`.trim() : err instanceof Refusal ? err.message : brain.kind === 'claude' ? T.claudeGone : err instanceof ModelQuiet ? T.modelQuiet(brain.model) : (await d.models()) === null ? T.ollamaGone : T.noAnswer, ...(isStopped ? {} : { isFailed: true }), by: brain.kind === 'claude' ? 'Claude Code' : brain.model }]
     }
     // Before the message is shown, so the window never shows both.
-    answers.delete(scope.key)
     show(scope.key, null)
     await add(scope.key, ...said.map(one => ({ ...one, from: helper, to: null })))
+
+    return next
+  }
+  // Each one that was asked, one after another: the next sees what was said.
+  const answerInTurn = async (scope: Scope, asked: ChatHelper[], more: More, brain: Brain, stop: AbortController): Promise<void> => {
+    const helpers = [...asked]
+    // One may bring in another, so the list can grow while it is gone through.
+    for (let i = 0; i < helpers.length; i += 1) {
+      const helper = helpers[i] as ChatHelper
+      if (i > 0) {
+        if (stop.signal.aborted) return
+        const now: Answering = { realm: scope.key, from: helper, text: '', doing: T.thinking }
+        answers.set(scope.key, { stop, now })
+        show(scope.key, now)
+      }
+      const next = await answerInWords(scope, helper, helpers.slice(0, i), more, brain, stop)
+      helpers.push(...next.filter(one => !helpers.includes(one)).slice(0, Math.max(0, CHAT_LIMITS.helpers - helpers.length)))
+    }
+  }
+  // An answer is over: what was said meanwhile has its turn.
+  const free = (key: string): void => {
+    answers.delete(key)
+    const [next, ...rest] = later.get(key) ?? []
+    if (next === undefined) return
+    later.set(key, rest)
+    say(key, next.text, next.to, next.more).then(async answer => {
+      // It can't be asked any more; the chat says why, under the words.
+      if (!answer.ok) await add(key, { from: 'you', to: next.to, text: next.text }, { from: next.to, to: null, text: answer.error.message, isFailed: true })
+    }).catch(err => d.log.error('a message that waited its turn failed', err))
   }
 
-  const say = (key: unknown, typed: unknown, to?: unknown): Promise<Reply<null>> =>
+  const moreOf = (value: unknown): More => {
+    const { on, looking, card } = (value ?? {}) as { on?: unknown; card?: unknown; looking?: { questId?: unknown; path?: unknown } | null }
+    const text = (one: unknown): string | null => (typeof one === 'string' && one !== '' && one.length <= 1_000 && !/[\r\n]/.test(one) ? one : null)
+
+    return { on: startOnOf(on), looking: looking === undefined || looking === null ? null : { questId: text(looking.questId), path: text(looking.path) }, card: text(card) }
+  }
+
+  // Words for a helper at work go into its session. They answer its one
+  // question, if it asked one, and never give it leave to do something.
+  const sayToWorker = async (key: string, job: HelperJob, words: string): Promise<Reply<unknown> | { ok: true; said: string }> => {
+    if (isStop(words)) {
+      const stopped = await d.helpers.stopHelper(job.helper)
+
+      return stopped.ok ? { ok: true, said: T.stopping(PERSONAS[job.helper].name) } : stopped
+    }
+    if (yesOrNo(words) !== null && job.asks.some(ask => ask.kind === 'permission')) return { ok: true, said: T.pressThere }
+    const [only, ...more] = job.asks
+    if (only?.kind === 'question' && more.length === 0 && only.questions.length === 1) return d.helpers.answerHelper(job.helper, only.id, { kind: 'said', answers: [words] })
+
+    return d.helpers.tellHelper(key, job.helper, words)
+  }
+
+  const say = (key: unknown, typed: unknown, to?: unknown, given?: unknown): Promise<Reply<null>> =>
     reply(d.log, MESSAGES.sayInChat, async () => {
       if (typeof typed !== 'string' || typed.trim() === '') throw new Refusal(MESSAGES.chatEmpty)
       if (typed.length > CHAT_CHARS) throw new Refusal(MESSAGES.chatLong(CHAT_CHARS))
+      const more = moreOf(given)
+      const text = typed.trim()
       const read = readWords(typed)
-      const helper: ChatHelper = read.to ?? (to === undefined || to === null ? 'brewquest' : helperOf(to))
+      const helper: ChatHelper = read.to ?? opinionOf(typed) ?? (to === undefined || to === null ? 'brewquest' : helperOf(to))
+      const asked = [helper, ...helpersNamed(typed).filter(one => one !== helper)].slice(0, CHAT_LIMITS.helpers)
+      // The words without the name in front, line breaks kept.
+      const words = withoutName(text)
       const scope = await scopeOf(d, key)
+      // What it won't remember it doesn't keep in the talk either.
+      const keep = () => add(scope.key, { from: 'you', to: helper, text: read.asked?.kind === 'remember' && looksSecret(read.asked.what) ? T.notKept : text })
+      const isMemory = read.asked !== null && ['remember', 'forget', 'memories'].includes(read.asked.kind)
+      const job = isMemory ? undefined : (await jobsIn(scope.key)).find(one => one.helper === helper)
       const record = await d.store.read(scope.key)
+      const agreed = yesOrNo(words)
+      // Only a card that was on the screen can be agreed to, and never with words
+      // for a helper at work.
+      const waiting = job === undefined ? waitingCards(record.messages) : []
+      const [only] = waiting.length === 1 ? waiting : []
+      const isSeen = only !== undefined && only.id === more.card
+      const meant = isSeen && (agreed !== null || meansCard(words, only)) ? only : null
+      if (job !== undefined && words !== '') {
+        const taken = await sayToWorker(scope.key, job, words)
+        if (!taken.ok) throw new Refusal(taken.error.message)
+        await keep()
+        if ('said' in taken) await add(scope.key, { from: helper, to: null, text: taken.said })
+
+        return null
+      }
       let brain = record.brain !== undefined ? record.brain : read.asked !== null ? null : brainOf(record, await brainsNow())
       // After the last await, so two quick sends can't both start an answer.
-      if (answers.has(scope.key)) throw new Refusal(MESSAGES.chatBusy)
+      if (answers.has(scope.key)) {
+        const waiting = later.get(scope.key) ?? []
+        if (waiting.length >= CHAT_LIMITS.waiting) throw new Refusal(MESSAGES.chatFull)
+        later.set(scope.key, [...waiting, { id: d.newChatId(), text: typed, to: helper, more }])
+        d.changed(scope.key)
+
+        return null
+      }
       const stop = new AbortController()
       const now: Answering = { realm: scope.key, from: helper, text: '', doing: T.thinking }
       answers.set(scope.key, { stop, now })
-      try {
-        // What it won't remember it doesn't keep in the talk either.
-        await add(scope.key, { from: 'you', to: read.to, text: read.asked?.kind === 'remember' && looksSecret(read.asked.what) ? T.notKept : typed.trim() })
-        if (read.asked !== null || brain === null || read.words === '') {
-          const { isGuess, ...said }: Plain = read.asked !== null ? await answerPlainly(scope, helper, read.asked, record.brain !== null) : { text: brain === null ? T.pickModel : T.help }
-          if (isGuess === true) brain ??= brainOf(record, await brainsNow())
-          if (isGuess !== true || brain === null) {
-            answers.delete(scope.key)
-            await add(scope.key, { ...said, from: helper, to: null })
+      const answerWith = async (said: Said): Promise<null> => {
+        await add(scope.key, { ...said, from: helper, to: null })
+        free(scope.key)
 
-            return null
-          }
+        return null
+      }
+      try {
+        await keep()
+        if (meant !== null) return await answerWith({ text: await settle(scope.key, meant, agreed === 'no' ? null : more.on) })
+        // Shown anew under these words, so the next yes is about it.
+        if (agreed !== null && only !== undefined) return await answerWith({ text: T.cardIsNew, card: { ...only, id: d.newChatId() } })
+        if (agreed !== null && waiting.length > 1) return await answerWith({ text: T.whichCard })
+        let guess: string | null = null
+        if (read.asked !== null) {
+          const { isGuess, ...said }: Plain = await answerPlainly(scope, helper, read.asked, record.brain !== null)
+          if (isGuess !== true) return await answerWith(said)
+          guess = said.text
+          brain ??= brainOf(record, await brainsNow())
+        }
+        if (words === '') return await answerWith({ text: T.help })
+        const session = record.sessions?.[helper]
+        if (canWork(helper) && session !== undefined && asked.length === 1 && isResting(record, helper)) {
+          const gone = await d.helpers.carryOn(scope.key, helper, { session: session.session, folder: session.folder }, words, goOnPrompt(historyOf(record.messages, helper, WIDE_ROOM), words))
+          if (!gone.ok) return await answerWith({ text: gone.error.message, isFailed: true })
+          free(scope.key)
+
+          return null
+        }
+        if (brain === null) {
+          if (guess !== null) return await answerWith({ text: guess })
+          if (agreed !== null) return await answerWith({ text: T.nothingToAgree })
+
+          return await answerWith(canWork(helper) ? { text: T.changes, card: cardFor(scope, { kind: 'send', helper, order: words }) } : { text: T.pickModel })
         }
       } catch (err) {
-        answers.delete(scope.key)
+        free(scope.key)
         throw err
       }
       show(scope.key, now)
-      answerInWords(scope, helper, brain, stop).catch(err => {
+      answerInTurn(scope, asked, more, brain, stop).catch(err => {
         d.log.error(`keeping ${helper}'s answer failed`, err)
-        answers.delete(scope.key)
         show(scope.key, null)
-      })
+      }).finally(() => free(scope.key))
+
+      return null
+    })
+
+  // Words that still wait their turn, taken back.
+  const takeBack = (key: unknown, id: unknown): Promise<Reply<null>> =>
+    reply(d.log, MESSAGES.stopAnswer, async () => {
+      if (typeof key !== 'string') throw new Refusal(MESSAGES.unknownProject)
+      later.set(key, (later.get(key) ?? []).filter(one => one.id !== id))
+      d.changed(key)
 
       return null
     })
@@ -498,49 +703,6 @@ export const chatApi = (d: ChatDeps) => {
     return { local }
   }
 
-  const act = async (key: string, action: ChatAction, on: StartOn): Promise<Done> => {
-    const scope = await scopeOf(d, key)
-    const nameOf = (id: string) => titlesOf(scope, [id])[0] ?? id
-    if (action.kind === 'start') {
-      const started: string[] = []
-      const unseen: string[] = []
-      const problems: string[] = []
-      // One after another: each makes its own folder with git.
-      for (const id of action.questIds) {
-        const ran = await startQuest(d, key, id, on)
-        if (!ran.ok) problems.push(T.notStarted(nameOf(id), ran.error.message))
-        else if (ran.data.kind === 'held') problems.push(T.notStarted(nameOf(id), inGameWords(ran.data.hold.reason)))
-        else {
-          started.push(nameOf(id))
-          if (ran.data.handover.kind === 'failed' || ran.data.handover.kind === 'notFound') unseen.push(nameOf(id))
-        }
-      }
-      const where = typeof on === 'string' ? T.startedIn[on] : T.startedIn.local
-
-      return { state: problems.length === 0 ? 'done' : started.length === 0 ? 'failed' : 'partly', outcome: [...(started.length === 0 ? [] : [T.started(started, where)]), ...(unseen.length === 0 ? [] : [T.noTerminal(unseen)]), ...problems].join(' ') }
-    }
-    if (action.kind === 'putBack') {
-      const [back, asked, problems]: [string[], string[], string[]] = [[], [], []]
-      for (const id of action.questIds) {
-        const ran = await putBackQuest(d, key, id, null)
-        if (!ran.ok) problems.push(T.notBack(nameOf(id), ran.error.message))
-        else (ran.data.went === 'back' ? back : asked).push(nameOf(id))
-      }
-
-      return { state: problems.length === 0 ? 'done' : back.length + asked.length === 0 ? 'failed' : 'partly', outcome: [...(back.length === 0 ? [] : [T.putBack(back)]), ...(asked.length === 0 ? [] : [T.askedBack(asked)]), ...problems].join(' ') }
-    }
-    // The card named a folder. By now another quest may be in hand.
-    if (action.kind === 'send' && action.folder !== helperFolder(scope)) return { state: 'failed', outcome: T.folderChanged }
-    const [ran, outcome] =
-      action.kind === 'priority'
-        ? [await setPriority(d, key, action.questId, action.to), T.prioritySet(nameOf(action.questId), action.to)]
-        : action.kind === 'add'
-          ? [await fileQuest(d, key, { title: action.title, priority: 'mid', difficulty: 'medium', parent: { kind: 'none' }, description: action.description, criteria: [], criteriaByParent: null }), T.added(action.title)]
-          : [canWork(action.helper) ? await d.helpers.sendHelper(key, action.helper, action.order) : { ok: false as const, error: { message: T.teacide } }, T.sent(PERSONAS[action.helper].name)]
-
-    return ran.ok ? { state: 'done', outcome } : { state: 'failed', outcome: ran.error.message }
-  }
-
   const setCard = async (key: string, id: string, from: CardState, over: { state: CardState; outcome: string | null }): Promise<ChatCard | null> => {
     let found: ChatCard | null = null
     await d.store.change(key, record => {
@@ -555,27 +717,41 @@ export const chatApi = (d: ChatDeps) => {
     return found
   }
 
-  // Do it. The card is taken first, so a second press finds nothing waiting.
+  // The card is taken first, so a second press finds nothing waiting.
+  const carryOut = async (key: string, id: string, on: StartOn): Promise<Done> => {
+    const from = (await d.store.read(key)).messages.find(message => message.card?.id === id)?.from
+    const card = await setCard(key, id, 'waiting', { state: 'doing', outcome: null })
+    if (card === null) throw new Refusal(MESSAGES.cardGone)
+    let done: Done
+    try {
+      done = await act(key, card.action, on, from === undefined || from === 'you' ? 'brewquest' : from)
+    } catch (err) {
+      if (!(err instanceof Refusal)) d.log.error('doing what a card says failed', err)
+      done = { state: 'failed', outcome: err instanceof Refusal ? err.message : MESSAGES.doCard }
+    }
+    await setCard(key, id, 'doing', done)
+    if (card.action.kind === 'start' && card.action.thenAsk === true && done.state !== 'failed') {
+      const { record } = await scopeOf(d, key)
+      const waiting = planFor(record).waiting.filter(({ why }) => why.kind === 'after').map(quest => quest.id)
+      await d.store.change(key, kept => ({ ...kept, expecting: [...new Set([...kept.expecting, ...waiting])] }))
+    }
+
+    return done
+  }
+  // A typed yes or no, for the one card that waits. null is a no.
+  const settle = async (key: string, card: ChatCard, on: StartOn | null): Promise<string> => {
+    if (on !== null) return (await carryOut(key, card.id, on)).outcome
+    await setCard(key, card.id, 'waiting', { state: 'dropped', outcome: T.dropped })
+
+    return T.dropped
+  }
+
   const doCard = (key: unknown, id: unknown, on?: unknown): Promise<Reply<null>> =>
     reply(d.log, MESSAGES.doCard, async () => {
       const platform = startOnOf(on)
       const scope = await scopeOf(d, key)
       if (typeof id !== 'string') throw new Refusal(MESSAGES.badValue)
-      const card = await setCard(scope.key, id, 'waiting', { state: 'doing', outcome: null })
-      if (card === null) throw new Refusal(MESSAGES.cardGone)
-      let done: Done
-      try {
-        done = await act(scope.key, card.action, platform)
-      } catch (err) {
-        if (!(err instanceof Refusal)) d.log.error('doing what a card says failed', err)
-        done = { state: 'failed', outcome: err instanceof Refusal ? err.message : MESSAGES.doCard }
-      }
-      await setCard(scope.key, id, 'doing', done)
-      if (card.action.kind === 'start' && card.action.thenAsk === true && done.state !== 'failed') {
-        const { record } = await scopeOf(d, scope.key)
-        const waiting = planFor(record).waiting.filter(({ why }) => why.kind === 'after').map(quest => quest.id)
-        await d.store.change(scope.key, from => ({ ...from, expecting: [...new Set([...from.expecting, ...waiting])] }))
-      }
+      await carryOut(scope.key, id, platform)
 
       return null
     })
@@ -616,17 +792,29 @@ export const chatApi = (d: ChatDeps) => {
     }
   }
 
-  // A helper that was sent to work answers in the realm's chat, once.
+  // A helper that was sent to work answers in the realm's chat, once. Its
+  // session is kept, so the talk about it can go on, after a restart too.
   const hearHelpers = async (jobs: readonly HelperJob[]): Promise<void> => {
     for (const job of jobs) {
-      const id = `job-${job.helper}-${job.started}`
-      if (job.status === 'working' || job.merge !== null || seenJobs.has(id)) continue
-      seenJobs.add(id)
-      const text = job.status === 'done' ? (job.reply ?? T.empty) : job.status === 'stopped' ? T.helperStopped : (job.error ?? T.noAnswer)
+      if (job.merge !== null) continue
+      const isWorking = job.status === 'working'
+      const mark = `${job.realm} ${job.started} ${job.status} ${job.session}`
+      if (keptJobs.get(job.helper) === mark || (isWorking && job.session === null)) continue
+      keptJobs.set(job.helper, mark)
+      const id = jobMessageId(job.helper, job.started)
+      const text = job.status === 'done' ? (job.reply === null || job.reply === '' ? T.empty : job.reply) : job.status === 'stopped' ? T.helperStopped : (job.error ?? T.noAnswer)
+      const ended = { order: job.order, steps: job.steps, did: job.did.slice(-CHAT_LIMITS.steps), changed: job.changed, started: job.started, finished: job.finished ?? d.now(), canGoOn: job.session !== null, folder: job.folder }
       try {
-        await d.store.change(job.realm, from => (from.messages.some(message => message.id === id) ? from : { ...from, messages: [...from.messages, { id, at: d.now(), from: job.helper, to: null, text, by: 'Claude Code' }] }))
+        await d.store.change(job.realm, from => {
+          if (from.messages.some(message => message.id === id)) return from
+          const sessions = job.session === null ? from.sessions : { ...from.sessions, [job.helper]: { session: job.session, folder: job.folder, order: job.order, started: job.started, isWorking } }
+          const kept = { ...from, ...(sessions === undefined ? {} : { sessions }) }
+
+          return job.status === 'working' ? kept : { ...kept, messages: [...from.messages, { id, at: d.now(), from: job.helper, to: null, text, by: 'Claude Code', job: { ...ended, status: job.status } }] }
+        })
         d.changed(job.realm)
       } catch (err) {
+        keptJobs.delete(job.helper)
         d.log.error(`keeping ${job.helper}'s answer failed`, err)
       }
     }
@@ -658,7 +846,7 @@ export const chatApi = (d: ChatDeps) => {
 
   const isBusy = (): boolean => answers.size > 0
 
-  return { readChat, pickBrain, say, stopAnswer, doCard, dropCard, readMemories, forgetMemory, clearChat, lookAgain, hearHelpers, isBusy }
+  return { readChat, pickBrain, say, takeBack, stopAnswer, doCard, dropCard, readMemories, forgetMemory, clearChat, lookAgain, hearHelpers, isBusy }
 }
 
 const withoutThe = (words: string): string => words.trim().replace(/^the\s+/i, '')

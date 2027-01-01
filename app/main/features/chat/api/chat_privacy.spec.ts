@@ -59,14 +59,22 @@ beforeEach(async () => {
   const deps = { host, home, log, now: () => 1_000, offsetMinutes: () => 0, newId: () => `t${id++}`, terminal: async () => 'terminal' as const, launcher: mac, copy: () => {}, inside: undefined }
   chat = chatApi({
     ...deps,
-    store: chatStore({ host, home, log, now: () => 1_000, write: writeWhole }, CHAT_TEXT.closedMidway),
+    store: chatStore({ host, home, log, now: () => 1_000, write: writeWhole }, CHAT_TEXT),
     newChatId: () => `c${id++}`, models: async () => null, talk: async () => { throw new Error('not here') },
     claude: async ask => {
       asks.push(ask)
 
       return replies.shift() ?? 'Done.'
     },
-    helpers: { sendHelper: async (...args) => {
+    notes: async () => ({ ok: true, data: [] }),
+    tellQuest: async () => ({ ok: true, data: null }),
+    helpers: {
+      readHelpers: async () => ({ ok: true, data: [] }),
+      carryOn: async () => ({ ok: true, data: {} as HelperJob }),
+      tellHelper: async () => ({ ok: true, data: {} as HelperJob }),
+      answerHelper: async () => ({ ok: true, data: null }),
+      stopHelper: async () => ({ ok: true, data: null }),
+      sendHelper: async (...args) => {
       sent.push(args)
 
       return { ok: true, data: {} as HelperJob }

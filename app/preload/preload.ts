@@ -176,6 +176,7 @@ const engine: EngineApi = {
   readHelpers: () => ipcRenderer.invoke(CHANNELS.readHelpers),
   sendHelper: (key, helper, order) => ipcRenderer.invoke(CHANNELS.sendHelper, key, helper, order),
   concileMerge: (key, helper, operationId) => ipcRenderer.invoke(CHANNELS.concileMerge, key, helper, operationId),
+  answerHelper: (helper, asked, answer) => ipcRenderer.invoke(CHANNELS.answerHelper, helper, asked, answer),
   stopHelper: helper => ipcRenderer.invoke(CHANNELS.stopHelper, helper),
   onHelpers: listener => {
     const heard = (_: unknown, jobs: Parameters<typeof listener>[0]) => listener(jobs)
@@ -215,7 +216,8 @@ const engine: EngineApi = {
   readSides: (place, path, from) => ipcRenderer.invoke(CHANNELS.readSides, place, path, from),
   readChat: key => ipcRenderer.invoke(CHANNELS.readChat, key),
   pickBrain: (key, brain) => ipcRenderer.invoke(CHANNELS.pickBrain, key, brain),
-  sayInChat: (key, text, to) => ipcRenderer.invoke(CHANNELS.sayInChat, key, text, to),
+  sayInChat: (key, text, to, more) => ipcRenderer.invoke(CHANNELS.sayInChat, key, text, to, more),
+  takeBack: (key, waiting) => ipcRenderer.invoke(CHANNELS.takeBack, key, waiting),
   stopAnswer: key => ipcRenderer.invoke(CHANNELS.stopAnswer, key),
   doCard: (key, card, on) => ipcRenderer.invoke(CHANNELS.doCard, key, card, on),
   dropCard: (key, card) => ipcRenderer.invoke(CHANNELS.dropCard, key, card),

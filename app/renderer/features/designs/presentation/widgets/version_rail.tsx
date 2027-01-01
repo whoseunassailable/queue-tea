@@ -1,6 +1,8 @@
 import { useState } from 'preact/hooks'
 
 import type { DesignsView, VersionRow } from '../../../../../shared/designs'
+import { keyLabel } from '../../../../core/domain/key_label'
+import { useOnMac } from '../../../../core/widgets/on_mac'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
 import { t } from '../../../../l10n/en'
 
@@ -57,6 +59,7 @@ export const VersionRail = ({ view, current, onPick }: Props) => (
 // A narrow window's history: one button naming the version, opening a list
 // that ↑↓ move through, ↩ opens and Esc closes.
 export const VersionMenu = ({ view, current, onPick }: Props) => {
+  const onMac = useOnMac()
   const [isOpen, setOpen] = useState(false)
   const at = Math.max(0, view.versions.findIndex(row => row.folder === current))
   const [focus, setFocus] = useState(at)
@@ -113,7 +116,7 @@ export const VersionMenu = ({ view, current, onPick }: Props) => {
               <Badge row={row} />
             </button>
           ))}
-          <p class="sub">{t.designs.menuKeys}</p>
+          <p class="sub">{keyLabel(t.designs.menuKeys, onMac)}</p>
         </div>
       )}
     </div>

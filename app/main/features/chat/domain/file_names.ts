@@ -18,11 +18,23 @@ export const filesNamed = (words: string, paths: readonly string[]): string[] =>
   return []
 }
 
+const SECRET_NAMES = [
+  /^\.env([._~-].*)?$|^\.envrc$|\.env$|^\.dev\.vars/,
+  /\.(pem|key|p8|p12|pfx|keystore|jks|kdbx|ppk)$/,
+  /^id_(rsa|dsa|ecdsa|ed25519)(?!.*\.(pub|md)$)/,
+  /^(\.npmrc|\.yarnrc\.yml|\.netrc|\.pgpass|\.pypirc|\.htpasswd|\.git-credentials|\.vault-token)$/,
+  /^credentials(\.(json|ya?ml|toml|ini))?$|^secrets?([._-].*)?\.(json|ya?ml|toml)$/,
+  /^(client_secret|service[-_]?account).*\.json$|firebase-adminsdk.*\.json$/,
+  /\.tfstate(\..+)?$|\.tfvars(\.json)?$/,
+]
+
 // Files that usually hold passwords or keys. No model reads one, not even one
 // on this computer: what it reads can end up in its answer and be kept.
 export const holdsSecrets = (path: string): boolean => {
   const lower = path.toLowerCase()
   const name = lower.slice(lower.lastIndexOf('/') + 1)
 
-  return (/^\.env(\..+)?$|^\.envrc$|\.env$/.test(name) && !/\.(example|sample|template)$/.test(name)) || /\.(pem|key|p12|pfx|keystore|jks|kdbx|ppk)$/.test(name) || /^(id_(rsa|dsa|ecdsa|ed25519)|\.npmrc|\.netrc|\.pypirc|\.htpasswd|\.git-credentials|\.vault-token|credentials(\.json)?|service[-_]?account.*\.json|secrets?\.(json|ya?ml|toml))$/.test(name) || /\.tfstate(\..+)?$/.test(name) || /(^|\/)\.docker\/config\.json$/.test(lower)
+  if (/^(\.env|credentials|secrets?)\b.*[.-](example|sample|template)$/.test(name)) return false
+
+  return SECRET_NAMES.some(one => one.test(name)) || /(^|\/)(\.docker\/config\.json|\.kube\/config)$/.test(lower)
 }

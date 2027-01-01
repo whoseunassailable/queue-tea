@@ -143,7 +143,7 @@ test('an empty board says how to fill it', async () => {
 
   await expect(page.getByText('Add one here, or file it in Claude Code with /steep.')).toBeVisible()
   await shot('empty-board')
-  await page.getByRole('button', { name: 'File a quest…' }).click()
+  await page.locator('.empty-board').getByRole('button', { name: 'New quest' }).click()
   await expect(page.getByRole('dialog', { name: /New quest/ })).toBeVisible()
   await page.keyboard.press('Escape')
   await realm('mine').click()
@@ -234,7 +234,7 @@ test('a new realm asks which account it belongs to', async () => {
 test('Settings has one GitHub row, listing the accounts and opening the same sheet', async () => {
   await page.getByRole('link', { name: 'Settings' }).click()
 
-  await expect(page.getByText(`On this Mac: ${FIRST}, ${SECOND}.`)).toBeVisible()
+  await expect(page.getByText(`On this computer: ${FIRST}, ${SECOND}.`)).toBeVisible()
   await expect(page.getByRole('region', { name: 'GitHub accounts' })).toHaveCount(0)
   await expect(page.locator('main').getByText(`@${FIRST}`)).toBeVisible()
   await shot('settings-github')

@@ -48,7 +48,7 @@ it('places an enabled close control in the dialog header', async () => {
 it('draws real history and pulses only observed working tasks, while both terminals remain usable', async () => {
   const { engine } = await open()
   expect(await screen.findByRole('img', { name: /actual commit parents/ })).toBeTruthy()
-  expect(screen.getByText('2 in progress')).toBeTruthy()
+  expect(screen.getByText('a · 2 quests in progress')).toBeTruthy()
   const working = screen.getByRole('article', { name: one.title })
   const unobserved = screen.getByRole('article', { name: two.title })
   expect(working.querySelector('.observed-working')).toBeTruthy()
@@ -74,21 +74,44 @@ it('titles the commit graph like every other panel: a serif h2 in a .sec-row, wi
   expect(t.branches.graphSub(12, 3)).toBe('12 commits · 3 branches')
 })
 
+it("says a folder without git has no branches, with nothing to try again", async () => {
+  await open({ readBranches: async () => ({ ok: true, data: { at: 1, integration: '', heads: [], commits: [], tasks: [], limited: false, noRepository: true } }) })
+
+  const slot = (await screen.findByRole('heading', { name: 'No branches here' })).closest('.state-slot') as HTMLElement
+  expect(within(slot).getByText("This folder isn't a git repository, so quests have no branches.")).toBeTruthy()
+  expect(screen.queryByRole('button', { name: t.failed.tryAgain })).toBeNull()
+  expect(screen.queryByRole('button', { name: t.branches.space.open })).toBeNull()
+  expect(screen.queryByRole('combobox', { name: t.branches.filter })).toBeNull()
+})
+
+it('says what a quest in hand is doing by its session, and counts one commit as one', async () => {
+  const graph = branchGraph()
+  graph.tasks = [{ ...graph.tasks[0]!, state: 'paused', commits: 1, changed: 1 }, { ...graph.tasks[0]!, id: 'two', title: 'Settings option', state: 'open', commits: 2, changed: null }]
+  await open({ readBranches: async () => ({ ok: true, data: graph }) })
+
+  const first = within(await screen.findByRole('article', { name: graph.tasks[0]!.title }))
+  expect(first.getByText('No session open')).toBeTruthy()
+  expect(first.getByText('1 commit ahead · 1 changed file')).toBeTruthy()
+  const second = within(screen.getByRole('article', { name: 'Settings option' }))
+  expect(second.getByText('Session open')).toBeTruthy()
+  expect(second.getByText('2 commits ahead · — changed files')).toBeTruthy()
+})
+
 describe("the Branches page's header", () => {
   const header = () => document.querySelector('header.page-h') as HTMLElement
   const actionNames = () => [...header().querySelectorAll('.page-h-actions button')].map(button => button.textContent)
 
-  it('is named for its tab, leads with what the page is for, and counts the quests in progress once the branches read', async () => {
+  it('is named for its tab, leads with what the page is for, and names its realm and counts the quests in progress once the branches read', async () => {
     await open()
     await screen.findByRole('img', { name: /actual commit parents/ })
     expect(within(header()).getByRole('heading', { level: 1 }).textContent).toBe(t.nav.branches)
-    expect(header().querySelector('.page-h-meta')!.textContent).toBe(t.branches.active(2))
+    expect(header().querySelector('.page-h-meta')!.textContent).toBe(t.branches.meta('a', 2))
     expect(within(header()).getByText(t.branches.line)).toBeTruthy()
     expect(actionNames()).toEqual([t.branches.space.open, t.branches.reread])
     expect(within(header()).queryByRole('link')).toBeNull()
   })
 
-  it("says the history didn't read in the page's place, with Try again and Show in Finder, and no count or Refresh above it", async () => {
+  it("says the history didn't read in the page's place, with Try again and Show in Finder, and only the realm's name above it, with no count or Refresh", async () => {
     let reads = 0
     const { engine } = await open({ readBranches: async () => (++reads === 1 ? { ok: false as const, error: { message: 'disk gone' } } : { ok: true as const, data: branchGraph() }) })
     const slot = await screen.findByRole('alert')
@@ -96,10 +119,10 @@ describe("the Branches page's header", () => {
     expect(within(slot).getByRole('heading', { name: t.branches.failedTitle })).toBeTruthy()
     expect(within(slot).getByText(t.branches.failedLine)).toBeTruthy()
     expect(screen.queryByText('disk gone')).toBeNull()
-    expect(header().querySelector('.page-h-meta')).toBeNull()
+    expect(header().querySelector('.page-h-meta')!.textContent).toBe('a')
     expect(actionNames()).toEqual([t.branches.space.open])
 
-    await click(within(slot).getByRole('button', { name: t.branches.showInFinder }))
+    await click(within(slot).getByRole('button', { name: t.branches.showInFinder(true) }))
     expect(engine.showBranchFolder).toHaveBeenCalledWith(KEY)
     await click(within(slot).getByRole('button', { name: t.failed.tryAgain }))
     expect(await screen.findByRole('img', { name: /actual commit parents/ })).toBeTruthy()
@@ -109,7 +132,7 @@ describe("the Branches page's header", () => {
   it("says why Show in Finder couldn't open the folder", async () => {
     await open({ readBranches: async () => ({ ok: false as const, error: { message: 'disk gone' } }), showBranchFolder: async () => ({ ok: false as const, error: { message: 'The folder moved.' } }) })
     const slot = await screen.findByRole('alert')
-    await click(within(slot).getByRole('button', { name: t.branches.showInFinder }))
+    await click(within(slot).getByRole('button', { name: t.branches.showInFinder(true) }))
     expect(await within(slot).findByText('The folder moved.')).toBeTruthy()
   })
 
@@ -308,6 +331,16 @@ describe('Tea-Concile on a merge with conflicts', () => {
     expect((screen.getByRole('button', { name: 'Use destination version' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
+  it('asks beside the merge for what it may not do by itself', async () => {
+    const { engine, tellHelpers } = await conflicted()
+    await act(() => tellHelpers([helperJob({ helper: 'tea-concile', merge: OP, asks: [{ id: 'r1', kind: 'permission', tool: 'Bash', what: 'git add a.ts', why: null, detail: null, also: null, isCut: false }] })]))
+    const ask = within(screen.getByRole('group', { name: 'Tea-Concile asks for permission' }))
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1_000)
+    expect(ask.getByText('git add a.ts')).toBeTruthy()
+    await click(ask.getByRole('button', { name: 'Allow once' }))
+    expect(engine.answerHelper).toHaveBeenCalledWith('tea-concile', 'r1', { kind: 'allow' })
+  })
+
   it('marks each choice it left on its file, with its recommendation as the main button', async () => {
     const { tellHelpers } = await conflicted()
     await act(() => tellHelpers([helperJob({ helper: 'tea-concile', merge: OP, status: 'done', reply: `Resolved what fit.\n\n${decisions([CHOICE, { ...CHOICE, file: 'gone.ts' }])}` })]))
@@ -317,7 +350,7 @@ describe('Tea-Concile on a merge with conflicts', () => {
     expect(choice.getByText('Fade or blink?')).toBeTruthy()
     expect(choice.getByText(/The task fades it in/)).toBeTruthy()
     expect(choice.getByText(`${t.branches.recommends(t.branches.recommendChoice.source)} The quest says never flash.`)).toBeTruthy()
-    expect(file.getByRole('button', { name: 'Use task version' }).className).toBe('btn primary')
+    expect(file.getByRole('button', { name: 'Use quest version' }).className).toBe('btn primary')
     expect(file.getByRole('button', { name: 'Save resolved file' }).className).toBe('btn')
     expect(document.querySelector('.bench-bot .bot')?.classList.contains('asking')).toBe(true)
   })

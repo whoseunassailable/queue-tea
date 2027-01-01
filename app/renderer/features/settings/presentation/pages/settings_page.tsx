@@ -7,6 +7,7 @@ import { useEngineRead } from '../../../../core/api/use_engine_read'
 import { DEFAULT_LOG_PATH } from '../../../../core/constants/constants'
 import { Dialog } from '../../../../core/widgets/dialog'
 import { Field } from '../../../../core/widgets/field'
+import { useOnMac } from '../../../../core/widgets/on_mac'
 import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
 import { Spinner } from '../../../../core/widgets/states'
@@ -86,7 +87,7 @@ const Motion = ({ settings, onChange }: Pick<Sections, 'settings' | 'onChange'>)
     <div class="set-row">
       <span>{t.settings.calm}</span>
       <Switch label={t.settings.calm} isOn={settings.isCalm} onToggle={() => onChange({ isCalm: !settings.isCalm })} />
-      <span class="sub">{t.settings.calmLine}</span>
+      <span class="sub">{t.settings.calmLine(useOnMac())}</span>
     </div>
   </section>
 )
@@ -123,23 +124,28 @@ const FromClaude = ({ page, onCopy }: Pick<Sections, 'page' | 'onCopy'>) => {
   )
 }
 
-const Terminals = ({ settings, onChange }: Pick<Sections, 'settings' | 'onChange'>) => (
-  <section class="panel panel-pad" aria-labelledby="set-terminal">
-    <div class="sec-row">
-      <h2 id="set-terminal">{t.settings.terminal}</h2>
-    </div>
-    <div class="set-row">
-      <div class="seg" role="group" aria-label={t.settings.terminal}>
-        {TERMINALS.map(terminal => (
-          <button key={terminal} type="button" class={settings.terminal === terminal ? 'on' : ''} aria-pressed={settings.terminal === terminal} onClick={() => onChange({ terminal })}>
-            {t.terminal[terminal]}
-          </button>
-        ))}
+const Terminals = ({ settings, onChange }: Pick<Sections, 'settings' | 'onChange'>) => {
+  const onMac = useOnMac()
+
+  return (
+    <section class="panel panel-pad" aria-labelledby="set-terminal">
+      <div class="sec-row">
+        <h2 id="set-terminal">{t.settings.terminal}</h2>
       </div>
-      <span class="sub">{t.settings.terminalLine}</span>
-    </div>
-  </section>
-)
+      <div class="set-row">
+        <div class="seg" role="group" aria-label={t.settings.terminal}>
+          {/* iTerm2 is a Mac app. */}
+          {TERMINALS.filter(terminal => onMac || terminal !== 'iterm').map(terminal => (
+            <button key={terminal} type="button" class={settings.terminal === terminal ? 'on' : ''} aria-pressed={settings.terminal === terminal} onClick={() => onChange({ terminal })}>
+              {terminal === 'terminal' ? t.settings.ownWindow : t.terminal[terminal]}
+            </button>
+          ))}
+        </div>
+        <span class="sub">{t.settings.terminalLine}</span>
+      </div>
+    </section>
+  )
+}
 
 const copyText = (realm: RealmLine): string => {
   if (!realm.isReadable) return t.settings.cantRead
@@ -210,7 +216,7 @@ const ThisRealm = ({ engine, realm, account, onShow, onEdit, onConnect, onSaved 
         {t.settings.record} · <span class="mono">{realm.file}</span>
       </span>
       <button type="button" class="chip-btn" onClick={() => onShow(realm.key)}>
-        {t.settings.showInFinder}
+        {t.settings.showInFinder(useOnMac())}
       </button>
       <span class="sub">{copyText(realm)}</span>
     </div>
@@ -239,19 +245,22 @@ const Opening = ({ page, onInstall }: { page: PageData; onInstall: () => void })
     <div class="sec-row">
       <h2 id="set-opening">{t.settings.opening}</h2>
     </div>
-    <div class="set-row">
-      <span class="copy-line">
-        <code>queue-tea open</code> {t.settings.commandLine}
-      </span>
-      {page.command === null ? (
-        <button type="button" class="chip-btn" onClick={onInstall}>
-          {t.settings.install}
-        </button>
-      ) : (
-        <span class="val mono">{page.command.path}</span>
-      )}
-      {page.command?.needsPath === true && <span class="sub">{t.settings.installedPath(page.command.path)}</span>}
-    </div>
+    {/* The command line tool is for the Mac only, as in the app menu. */}
+    {(useOnMac() || page.command !== null) && (
+      <div class="set-row">
+        <span class="copy-line">
+          <code>queue-tea open</code> {t.settings.commandLine}
+        </span>
+        {page.command === null ? (
+          <button type="button" class="chip-btn" onClick={onInstall}>
+            {t.settings.install}
+          </button>
+        ) : (
+          <span class="val mono">{page.command.path}</span>
+        )}
+        {page.command?.needsPath === true && <span class="sub">{t.settings.installedPath(page.command.path)}</span>}
+      </div>
+    )}
     <div class="set-row">
       <span class="copy-line">
         <code>queue-tea://open?path=…</code>

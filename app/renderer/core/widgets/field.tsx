@@ -1,6 +1,8 @@
 import type { ComponentChildren } from 'preact'
 import { useId } from 'preact/hooks'
 
+import { isCommand } from '../domain/command_key'
+
 type FieldProps = {
   label: string
   value: string
@@ -46,7 +48,7 @@ export const Field = ({ label, value, error, isRequired, isLong, type = 'text', 
           type={type}
           list={list}
           onKeyDown={event => {
-            if (event.key === 'Enter' && !event.metaKey && onEnter !== undefined) {
+            if (event.key === 'Enter' && !isCommand(event) && onEnter !== undefined) {
               event.preventDefault()
               onEnter()
             }

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { dirname, join } from 'node:path'
 import type { Task } from '../../../../../types'
 import { sessionsRepositoryImpl } from '../../../../../hooks/shared/sessions/data/repositories/sessions_repository_impl'
 import { isFresh } from '../../../../../hooks/shared/sessions/domain/services/session_rules'
@@ -52,9 +53,24 @@ export const taskReads = async <T, R>(items: T[], read: (item: T) => Promise<R>)
   for (const worker of workers) if (worker.status === 'rejected') throw worker.reason
   return result
 }
+// Whether the folder is there but no repository holds it. It looks for .git
+// rather than reading git's message, which is in the system's language.
+const isOutsideGit = async (d: TasksDeps, root: string): Promise<boolean> => {
+  if (!(await d.host.exists(root))) return false
+  for (let folder = root; ; folder = dirname(folder)) {
+    if (await d.host.exists(join(folder, '.git'))) return false
+    if (dirname(folder) === folder) return true
+  }
+}
 export const graphOf = async (d: TasksDeps, scope: Scope): Promise<BranchGraph> => {
   const root = scope.ctx.projectPath; const git = gitIn(d, root)
-  const allHeads = await headsOf(d, root)
+  let allHeads: Awaited<ReturnType<typeof headsOf>>
+  try { allHeads = await headsOf(d, root) }
+  catch (err) {
+    // A folder without a repository has no branches, which isn't a failure.
+    if (await isOutsideGit(d, root)) return { at: d.now(), integration: '', heads: [], commits: [], tasks: [], limited: false, noRepository: true }
+    throw err
+  }
   const integration = allHeads.find(h => h.branch === 'main')?.branch ?? allHeads.find(h => h.branch === 'master')?.branch ?? allHeads[0]?.branch ?? ''
   const relevant = new Set([integration, ...scope.record.tasks.filter(t => t.state !== 'removed').flatMap(t => [t.branch, t.baseBranch])])
   const heads = allHeads.filter(h => relevant.has(h.branch))

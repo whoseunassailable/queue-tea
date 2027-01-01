@@ -359,7 +359,7 @@ describe('Back to the board', () => {
   })
 
   it('tells of the checkpoint it missed, beside the quest', async () => {
-    const { flows, workspace } = await open({ putBackQuest: async key => ({ ok: true, data: { view: projectView(key), went: 'back', missedCheckpoint: { lastAt: '2026-10-26T16:35:00+01:00' }, isCodexTimeLost: false } }) })
+    const { flows, workspace } = await open({ putBackQuest: async key => ({ ok: true, data: { view: projectView(key), went: 'back', missedCheckpoint: { lastAt: '2026-10-26T16:35:00' }, isCodexTimeLost: false } }) })
 
     await flows.back(KEY, ACTIVE)
 

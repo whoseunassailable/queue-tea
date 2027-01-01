@@ -10,7 +10,8 @@ import type { Badge, BadgeId, GameState, Stage } from '../../../../../shared/eng
 const XP: Record<Difficulty, number> = { light: 10, medium: 25, hard: 50 }
 const DAY_MS = 86_400_000
 
-export const xpOf = (difficulty: Difficulty): number => XP[difficulty]
+// A difficulty it doesn't know earns nothing, rather than turning every total into NaN.
+export const xpOf = (difficulty: Difficulty): number => (Object.hasOwn(XP, difficulty) ? XP[difficulty] : 0)
 
 const actualOf = (task: Task): Difficulty => task.difficulty.actual ?? task.difficulty.expected
 

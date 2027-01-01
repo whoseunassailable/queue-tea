@@ -133,8 +133,8 @@ test("Settings' cards stack with no hole under a short one", async () => {
       for (let i = 1; i < column.length; i++) expect(column[i]!.top - column[i - 1]!.bottom, `${w} column at ${left}`).toBeLessThan(20)
     }
   }
-  // Show in Finder and Connect GitHub are the same level of action, at one size.
-  const finder = await page.getByRole('button', { name: 'Show in Finder' }).boundingBox()
+  // Show in Finder (File Explorer on Windows) and Connect GitHub are the same level of action, at one size.
+  const finder = await page.getByRole('button', { name: /^Show in (Finder|File Explorer)$/ }).boundingBox()
   const connect = await github().boundingBox()
   expect(connect!.height).toBe(finder!.height)
   await shot('settings')
@@ -154,7 +154,7 @@ test("Branches' filter and its time sit in the header, not on the sky", async ()
   await width(1440)
   await go('#/branches')
   const header = page.locator('header.page-h')
-  await expect(header.getByText(/^Local observation/)).toBeVisible()
+  await expect(header.getByText(/^Looked at /)).toBeVisible()
   await expect(header.getByLabel('Show branches')).toBeVisible()
   await shot('branches')
 })
@@ -172,7 +172,7 @@ test("a quest row's + Child shows on the row you point at", async () => {
   await width(1440)
   await go('#/quests')
   const row = page.locator('.qrow').filter({ hasText: 'Fix cut-off text in diagrams' })
-  const add = row.getByRole('button', { name: /Add a child task/ })
+  const add = row.getByRole('button', { name: /Add a child quest/ })
   await page.mouse.move(0, 0)
   await expect(add).toHaveCSS('opacity', '0')
   await row.hover()

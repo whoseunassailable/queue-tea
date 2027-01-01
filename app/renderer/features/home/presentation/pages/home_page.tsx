@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 
 import type { EngineApi, GameView, HomeGroup, HomeNav, LiveFacts, SessionState } from '../../../../../shared/engine_api'
+import { isCommand } from '../../../../core/domain/command_key'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
 import { GROWS_AT, HOME_BADGES } from '../../../../core/constants/constants'
 import { dayOf, formatMinutes } from '../../../../core/domain/format'
@@ -131,11 +132,13 @@ type HomeProps = {
   onPet: () => void
   onSheet: (sheet: Sheet) => void
   onSwitch: (branch: string) => Promise<boolean>
+  // A quest in hand's own view, in Companion.
+  onWork: (id: string) => void
 }
 
 const FIRST_PAGES: Record<HomeGroup, number> = { active: 1, ready: 1, sealed: 1 }
 
-export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes, savedQuest, nav, folds, isSheetOpen, letterKeys, onNav, onFold, onPet, onSheet, onSwitch }: HomeProps) => {
+export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes, savedQuest, nav, folds, isSheetOpen, letterKeys, onNav, onFold, onPet, onSheet, onSwitch, onWork }: HomeProps) => {
   const read = useEngineRead(engine, () => engine.readLive(view.key), [view.key, view.active?.id, view.active?.branch])
   const [dismissed, setDismissed] = useState<string | null>(null)
   const live = read.load.status === 'ready' ? read.load.data : null
@@ -192,7 +195,7 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
 
   const searchBox = useRef<HTMLInputElement>(null)
   useWindowKeys(event => {
-    if (event.key === 'f' && event.metaKey) {
+    if (event.key === 'f' && isCommand(event)) {
       event.preventDefault()
       searchBox.current?.focus()
     }
@@ -323,7 +326,7 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
           <Glory view={view} game={game} />
         </>
       }
-      detail={<HomeDetail engine={engine} view={view} picked={picked} flow={flow} actions={homeActions} edits={edits} questNotes={questNotes} savedQuest={savedQuest} onSheet={onSheet} liveNotice={isNoticeInCard ? gitNoticeOf(t.live.couldntCheck) : null} />}
+      detail={<HomeDetail engine={engine} view={view} picked={picked} flow={flow} actions={homeActions} edits={edits} questNotes={questNotes} savedQuest={savedQuest} onSheet={onSheet} onWork={onWork} liveNotice={isNoticeInCard ? gitNoticeOf(t.live.couldntCheck) : null} />}
     />
   )
 }

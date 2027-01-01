@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChatMessage } from '../../../../../shared/chat'
 import type { EngineApi, Settings } from '../../../../../shared/engine_api'
 import type { TerminalInfo } from '../../../../../shared/terminal'
-import { activeQuest, fakeEngine, helperJob, projectView, quest, terminal } from '../../../../test_support'
+import { activeQuest, fakeEngine, helperJob, projectView, quest, QUEST_FACTS, terminal } from '../../../../test_support'
 import { benches as makeBenches } from '../../../files/presentation/state_management/bench'
 import { fileStores } from '../../../files/presentation/state_management/file_store'
 import type { QuestActions } from '../../../quests/presentation/state_management/flow_keys'
@@ -35,7 +35,7 @@ const Host = ({ engine, view, first }: { engine: EngineApi; view: ReadableView; 
   const benches = useMemo(makeBenches, [])
   const drafts = useMemo(() => new Map<string, string>(), [])
 
-  return <RealmPage engine={engine} view={view} settings={settings} flow={undefined} actions={actions} terminals={terminals} stores={stores} benches={benches} drafts={drafts} mission={<h1>Home as it was</h1>} arriving={arriving} onArrived={() => setArriving(null)} onQuest={id => quests.push(id)} onSettings={patch => setSettings(was => ({ ...was, ...patch }))} onNotes={() => {}} onSheet={() => {}} onProblem={message => problems.push(message)} />
+  return <RealmPage engine={engine} view={view} settings={settings} flow={undefined} actions={actions} terminals={terminals} stores={stores} benches={benches} drafts={drafts} mission={onWork => <><h1>Home as it was</h1><button type="button" onClick={() => onWork('q-1')}>To its work</button></>} arriving={arriving} onArrived={() => setArriving(null)} onQuest={id => quests.push(id)} onSettings={patch => setSettings(was => ({ ...was, ...patch }))} onNotes={() => {}} onSheet={() => {}} onProblem={message => problems.push(message)} />
 }
 const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 5)) })
 const press = async (work: () => unknown) => {
@@ -55,7 +55,7 @@ const show = async ({ over = {}, view = {}, first = {}, width = 1_440 }: { over?
 const parser = activeQuest({ id: 'q-1', title: 'Parser', worktreePath: '/code/demo-parser' })
 const claude = terminal({ id: 'c', questId: 'q-1', kind: 'claude', name: 'Claude Code' })
 const has = (...terminals: TerminalInfo[]) => ({ readTerminals: async () => ({ ok: true as const, data: terminals }) })
-const said = (over: Partial<ChatMessage>): Pick<EngineApi, 'readChat'> => ({ readChat: async () => ({ ok: true, data: { messages: [{ id: 'm-1', at: 0, from: 'brewquest', to: null, text: 'Here', ...over }], answering: null, brains: [{ kind: 'claude' }], brain: null } }) })
+const said = (over: Partial<ChatMessage>): Pick<EngineApi, 'readChat'> => ({ readChat: async () => ({ ok: true, data: { messages: [{ id: 'm-1', at: 0, from: 'brewquest', to: null, text: 'Here', ...over }], answering: null, waiting: [], resting: [], brains: [{ kind: 'claude' }], brain: null } }) })
 const run = () => screen.getByRole('region', { name: 'Parser' })
 const openParser = () => click('button', /Parser/, within(screen.getByRole('complementary', { name: 'Quests' })))
 
@@ -83,8 +83,52 @@ describe('a realm’s workspace', () => {
     expect(screen.queryByRole('textbox', { name: 'Message to the realm’s helpers' })).toBeNull()
     await click('button', 'Developer')
     expect(screen.getByRole('complementary', { name: 'Files' })).toBeTruthy()
-    await click('button', 'Hide the chat')
+    await click('button', 'Hide the side panel')
     expect(screen.queryByRole('textbox', { name: 'Message to the realm’s helpers' })).toBeNull()
+    await click('button', 'Show the side panel')
+    expect(screen.getByRole('textbox', { name: 'Message to the realm’s helpers' })).toBeTruthy()
+  })
+
+  it('Mission Control leads to what a quest did, in Companion', async () => {
+    await show({ view: { activeQuests: [parser] }, first: { workspaces: { demo: { mode: 'mission', isDockOpen: false } } } })
+    await click('button', 'To its work')
+    expect(screen.getByRole('button', { name: 'Companion' }).getAttribute('aria-pressed')).toBe('true')
+    expect(within(run()).getByRole('tab', { name: 'Activity' })).toBeTruthy()
+  })
+
+  it('says first which quests need you, and opens them one after the other', async () => {
+    const asks = activeQuest({ id: 'q-2', title: 'Lamp', review: { at: '2026-12-30T10:00:00+01:00', checked: null } })
+    await show({ over: has(claude), view: { activeQuests: [parser, asks, activeQuest({ id: 'q-3', title: 'Gate' })] }, first: { workspaces: { demo: { mode: 'mission', isDockOpen: false } } } })
+    expect(screen.queryByText(/none running/)).toBeNull()
+    await click('button', '2 need you')
+    // What is done and waits for a yes comes before a session that waits.
+    expect(screen.getByRole('region', { name: 'Lamp' })).toBeTruthy()
+    await click('button', '2 need you')
+    expect(run()).toBeTruthy()
+  })
+
+  it('counts the helpers at work, and leads to one that asks', async () => {
+    const ask = { id: 'r', kind: 'permission' as const, tool: 'Bash', what: 'npm test', why: null, detail: null, also: null, isCut: false }
+    const jobs = [helperJob({ realm: 'demo', helper: 'tea-dd' }), helperJob({ realm: 'elsewhere', helper: 'chai-pter' })]
+    const { tellHelpers } = await show({ over: { readHelpers: async () => ({ ok: true, data: jobs }) }, first: { workspaces: { demo: { mode: 'mission', isDockOpen: false } } } })
+    expect(screen.queryByText('Nothing running')).toBeNull()
+    expect(screen.getByRole('button', { name: '1 helper at work' })).toBeTruthy()
+    await press(() => tellHelpers([{ ...jobs[0]!, asks: [ask] }]))
+    await click('button', '1 helper asks you')
+    expect(screen.getByRole('group', { name: 'Tea-DD asks for permission' })).toBeTruthy()
+  })
+
+  it('says it for one quest, beside what runs', async () => {
+    await show({ over: has(claude, terminal({ id: 'l', questId: 'q-2', kind: 'local' })), view: { activeQuests: [parser, activeQuest({ id: 'q-2', title: 'Lamp' })] } })
+    expect(screen.getByRole('button', { name: '1 needs you' })).toBeTruthy()
+    expect(screen.getByText('1 quest running')).toBeTruthy()
+  })
+
+  it('says a quest’s priority and difficulty in full, and where the rest is', async () => {
+    await show({ view: { ready: [{ kind: 'quest', quest: quest({ id: 'q-3', title: 'Gate', priority: 'high', difficulty: 'medium' }) }], sealedCount: 1 } })
+    expect(screen.getByText('High priority · medium difficulty')).toBeTruthy()
+    await click('button', 'See all in Mission Control')
+    expect(screen.getByRole('heading', { name: 'Home as it was' })).toBeTruthy()
   })
 
   it('shows one column at a time where three don’t fit', async () => {
@@ -94,6 +138,17 @@ describe('a realm’s workspace', () => {
     await click('button', /^Talk to Tea-DD/)
     // Calling a helper leads back to the chat it is called in.
     expect((screen.getByRole('textbox', { name: 'Message to the realm’s helpers' }) as HTMLTextAreaElement).value).toBe('@Tea-DD ')
+  })
+
+  it('the list of columns names what is in front of the chat', async () => {
+    await show({ width: 900, view: { activeQuests: [parser] } })
+    const shown = () => (screen.getByRole('combobox', { name: 'What to show' }) as HTMLSelectElement).selectedOptions[0]?.textContent
+    expect(shown()).toBe('Chat')
+    await click('tab', 'Notes')
+    expect(shown()).toBe('Notes')
+    await press(() => fireEvent.change(screen.getByRole('combobox', { name: 'What to show' }), { target: { value: 'quests' } }))
+    await openParser()
+    expect(shown()).toBe('Parser')
   })
 
   it('begins with the files in Developer and with the chat in Companion, where one column shows', async () => {
@@ -354,7 +409,7 @@ describe('a quest while it runs', () => {
   it('pauses at once, but asks before it stops', async () => {
     const { engine } = await show({ over: has(claude), view: { activeQuests: [parser] } })
     await openParser()
-    await click('button', 'Pause')
+    await click('button', 'Pause this turn')
     expect(engine.pauseSession).toHaveBeenCalledWith('c')
     await click('button', 'Stop', within(run()))
     expect(engine.closeTerminal).not.toHaveBeenCalled()
@@ -369,6 +424,15 @@ describe('a quest while it runs', () => {
     expect(screen.getByRole('tab', { name: 'Terminal' }).getAttribute('aria-selected')).toBe('true')
     await vi.waitFor(() => expect(focused).toContain('Claude Code'))
     expect(screen.getByText('This terminal is shown above, with its quest.')).toBeTruthy()
+  })
+
+  it('its terminal comes to the dock once the panel that showed it is away', async () => {
+    await show({ over: has(claude), view: { activeQuests: [parser] }, first: { workspaces: { demo: { mode: 'developer', isDockOpen: true } } } })
+    await click('button', '1 needs you')
+    await click('button', 'Take over')
+    expect(screen.getByText('This terminal is shown above, with its quest.')).toBeTruthy()
+    await click('button', 'Hide the side panel')
+    expect(screen.queryByText('This terminal is shown above, with its quest.')).toBeNull()
   })
 
   it('without a session it opens one inside, and says when that didn’t work', async () => {
@@ -410,6 +474,70 @@ describe('a quest while it runs', () => {
     expect(screen.getByRole('tab', { name: 'parser.ts' })).toBeTruthy()
   })
 
+  it('that looks done asks for it once, with one main button', async () => {
+    const attention = [{ kind: 'looksDone' as const, text: '' }, { kind: 'question' as const, text: 'Which colour?' }]
+    const readQuestFacts = async () => ({ ok: true as const, data: { ...QUEST_FACTS, recipe: { stages: [], steps: [], checks: [], attention } as never } })
+    const asks = { ...parser, review: { at: '2026-12-30T10:00:00+01:00', checked: null } }
+    const { drawAgain } = await show({ over: { readQuestFacts }, view: { activeQuests: [asks] } })
+    await openParser()
+    expect(within(run()).queryByText(/looks done\. Check it/)).toBeNull()
+    expect(within(run()).getByText(/Which colour\?/)).toBeTruthy()
+    expect([...run().querySelectorAll('.btn.primary')].map(one => one.textContent)).toEqual(['Yes, finish it…'])
+    expect(screen.getByRole('button', { name: 'Open Claude Code here' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Open in Claude Code' })).toBeNull()
+    await drawAgain({ activeQuests: [parser] })
+    expect(within(run()).getByText(/looks done\. Check it/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Open Claude Code here' }).className).toBe('btn primary')
+  })
+
+  const change = (path: string) => ({ path, from: null, kind: 'changed' as const, added: 2, removed: 1 })
+  const changes = (...paths: string[]) => ({ ok: true as const, data: { branch: 'main', base: 'main', files: paths.map(change) } })
+  const developer = { workspaces: { demo: { mode: 'developer' as const, isDockOpen: false } } }
+  const sides = () => within(screen.getByRole('group', { name: 'Files, search or changes' }))
+  const pickFolder = (id: string) => press(() => fireEvent.change(screen.getByRole('combobox', { name: 'Which folder' }), { target: { value: id } }))
+
+  it('shows its changes once when they are open beside the files too', async () => {
+    await show({ over: { readChanges: async () => changes('src/parser.ts') }, view: { activeQuests: [parser] } })
+    await openParser()
+    await click('tab', 'Changes')
+    await click('button', 'Developer')
+    await click('button', 'Changes', sides())
+    expect(screen.getAllByRole('button', { name: /src\/parser\.ts/ })).toHaveLength(1)
+    expect(screen.getByText('These changes are shown beside this, with their quest.')).toBeTruthy()
+    // Another folder's are another list, and so are these with the panel away.
+    await pickFolder('')
+    await click('button', 'Changes', sides())
+    expect(screen.getAllByRole('button', { name: /src\/parser\.ts/ })).toHaveLength(2)
+    await pickFolder('q-1')
+    await click('button', 'Hide the side panel')
+    expect(screen.getAllByRole('button', { name: /src\/parser\.ts/ })).toHaveLength(1)
+  })
+
+  it('shows nothing of the folder before when the next one’s changes can’t be read', async () => {
+    const readChanges: EngineApi['readChanges'] = async place => (place.questId === null ? changes('a.ts') : { ok: false, error: { message: 'Git is busy.' } })
+    await show({ over: { readChanges }, view: { activeQuests: [parser] }, first: developer })
+    // Each folder keeps its own side, so both are left on their changes.
+    await pickFolder('q-1')
+    await click('button', 'Changes', sides())
+    await pickFolder('')
+    await click('button', 'Changes', sides())
+    expect(screen.getByRole('button', { name: /a\.ts/ })).toBeTruthy()
+    await pickFolder('q-1')
+    expect(screen.queryByRole('button', { name: /a\.ts/ })).toBeNull()
+    expect(screen.getByText('Git is busy.')).toBeTruthy()
+  })
+
+  it('shows no other file’s change under the name of one that can’t be read', async () => {
+    const readSides: EngineApi['readSides'] = async (_place, path) => (path === 'a.ts' ? { ok: true, data: { before: 'x', after: 'y', isBinary: false } } : { ok: false, error: { message: 'Gone.' } })
+    await show({ over: { readChanges: async () => changes('a.ts', 'b.ts'), readSides }, first: developer })
+    await click('button', 'Changes', sides())
+    await click('button', /a\.ts/)
+    expect(screen.getByRole('group', { name: 'What changed in a.ts' })).toBeTruthy()
+    await click('button', /b\.ts/)
+    expect(screen.queryByRole('group', { name: /^What changed in/ })).toBeNull()
+    expect(screen.getByText('Gone.')).toBeTruthy()
+  })
+
   it('comes to the front with its terminal when its session starts', async () => {
     const { showTerminal, tellTerminals } = await show({ view: { activeQuests: [parser] } })
     await press(() => { tellTerminals([claude]); showTerminal(claude) })
@@ -425,7 +553,7 @@ describe('a quest while it runs', () => {
 
   it('comes to the front in Developer with the chat hidden', async () => {
     const { showTerminal, tellTerminals } = await show({ view: { activeQuests: [parser] }, first: { workspaces: { demo: { mode: 'developer', isDockOpen: false } } } })
-    await click('button', 'Hide the chat')
+    await click('button', 'Hide the side panel')
     await press(() => { tellTerminals([claude]); showTerminal(claude) })
     expect(within(run()).getByRole('tab', { name: 'Terminal' }).getAttribute('aria-selected')).toBe('true')
   })

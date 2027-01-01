@@ -77,7 +77,15 @@ describe('the line that keeps you going', () => {
       { id: 'dragonSlayer', need: 5, have: 1, earnedOn: null },
     ]
 
-    expect(momentumOf(game({ badges }), null).hook).toBe(t.hud.nearBadge(1, t.badges.tenTales))
+    expect(momentumOf(game({ badges }), null).hook).toBe('1 more quest for Ten Tales')
+  })
+
+  it('says which quests a badge counts, and a streak by the best one', () => {
+    const near = (badge: GameState['badges'][number]) => momentumOf(game({ badges: [badge] }), null).hook
+
+    expect(near({ id: 'dragonSlayer', need: 5, have: 2, earnedOn: null })).toBe('3 more Hard quests for Dragon Slayer')
+    expect(near({ id: 'dragonSlayer', need: 5, have: 4, earnedOn: null })).toBe('1 more Hard quest for Dragon Slayer')
+    expect(near({ id: 'weekOfFire', need: 7, have: 5, earnedOn: null })).toBe('Beat your best streak by 2 days for Week of Fire')
   })
 
   it('ignores a badge already earned, or with nothing to count', () => {

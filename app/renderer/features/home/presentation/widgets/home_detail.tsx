@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact'
 
 import type { EngineApi } from '../../../../../shared/engine_api'
+import { t } from '../../../../l10n/en'
 import type { Row } from '../../../quests/domain/board'
 import type { Sheet } from '../../../quests/presentation/pages/quests_page'
 import type { QuestActions } from '../../../quests/presentation/state_management/flow_keys'
@@ -25,12 +26,14 @@ type Props = {
   onSheet: (sheet: Sheet) => void
   // Git couldn't be read for the quest in hand: shown in its card, under its status.
   liveNotice?: ComponentChildren
+  // To what it did, what it changed and its terminal.
+  onWork: (id: string) => void
 }
 
 // The picked quest's details, in the same panes Quests shows: a quest in hand
 // with its card and actions over its details, any other quest in the quest
 // details pane.
-export const HomeDetail = ({ engine, view, picked, flow, actions, edits, questNotes, savedQuest, onSheet, liveNotice }: Props) => {
+export const HomeDetail = ({ engine, view, picked, flow, actions, edits, questNotes, savedQuest, onSheet, liveNotice, onWork }: Props) => {
   if (picked?.kind === 'active') {
     const { quest } = picked
     const session = quest.session ?? view.session
@@ -38,7 +41,8 @@ export const HomeDetail = ({ engine, view, picked, flow, actions, edits, questNo
     return (
       <>
         {quest.review === null ? <ActiveCard active={quest} session={session} actions={actions} kind="full" notice={liveNotice} /> : <JudgementCard active={quest} session={session} actions={actions} kind="full" />}
-        <ActiveDetail engine={engine} realm={view.key} active={quest} isSaved={quest.id === savedQuest} edits={edits} />
+        <button type="button" class="btn home-work" title={t.home.showWorkTitle} onClick={() => onWork(quest.id)}>{t.home.showWork}</button>
+        <ActiveDetail engine={engine} realm={view.key} active={quest} isSaved={quest.id === savedQuest} edits={edits} hasTitle={false} />
       </>
     )
   }

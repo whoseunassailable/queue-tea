@@ -3,6 +3,8 @@ import { useRef, useState } from 'preact/hooks'
 import { noteFileUrl } from '../../../../../shared/note_attachments'
 import type { Evidence } from '../../../../../shared/teacide'
 import { TEACIDE_LIMITS } from '../../../../../shared/teacide'
+import { keyLabel } from '../../../../core/domain/key_label'
+import { useOnMac } from '../../../../core/widgets/on_mac'
 import { Spinner } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 import { SHOT_ACCEPT } from '../../domain/screenshots'
@@ -25,6 +27,7 @@ type Props = {
 // with ⌥⌘T. Each one is ticked to go into the next audit, labelled E1, E2…
 // in the order the brief will give them.
 export const EvidenceTray = ({ realm, tray, picked, busy, problem, error, isLocked, onPick, onFiles, onRemove, onZoom }: Props) => {
+  const onMac = useOnMac()
   const input = useRef<HTMLInputElement>(null)
   const [isOver, setOver] = useState(false)
   const labels = new Map(tray.filter(shot => picked.has(shot.id)).map((shot, at) => [shot.id, `E${at + 1}`]))
@@ -54,7 +57,7 @@ export const EvidenceTray = ({ realm, tray, picked, busy, problem, error, isLock
         </span>
       </legend>
       {tray.length === 0 ? (
-        <p class="tc-tray-empty">{t.teacide.noScreens}</p>
+        <p class="tc-tray-empty">{keyLabel(t.teacide.noScreens, onMac)}</p>
       ) : (
         <ul class="tc-shots">
           {tray.map(shot => (
@@ -91,7 +94,7 @@ export const EvidenceTray = ({ realm, tray, picked, busy, problem, error, isLock
         </p>
       )}
       <div class="tc-tray-actions">
-        {tray.length > 0 && <span class="card-note">{t.teacide.pasteHint}</span>}
+        {tray.length > 0 && <span class="card-note">{keyLabel(t.teacide.pasteHint, onMac)}</span>}
         <input
           ref={input}
           type="file"

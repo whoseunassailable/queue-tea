@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChatHelper, ChatMessage, ChatView } from '../../../../../shared/chat'
 import type { EngineApi, Reply } from '../../../../../shared/engine_api'
 import { fakeEngine } from '../../../../test_support'
+import { useHelperJobs } from '../../../guild/presentation/state_management/helper_jobs'
 import { useChat } from '../state_management/use_chat'
 import { ChatPane } from './chat_pane'
 
@@ -18,10 +19,11 @@ let call: (helper: ChatHelper) => void = () => {}
 
 const Host = ({ engine }: { engine: EngineApi }) => {
   const chat = useChat(engine, 'demo')
+  const jobs = useHelperJobs(engine)
   const [calling, setCalling] = useState<{ helper: ChatHelper; key: number } | null>(null)
   call = helper => setCalling({ helper, key: Math.random() })
 
-  return <ChatPane chat={chat} realm="Demo" onNewQuest={isEmpty ? () => opened.push('new') : null} calling={calling} onCalled={() => setCalling(null)} draft={drafts.get('demo') ?? ''} onDraft={text => drafts.set('demo', text)} onOpenQuest={id => opened.push(id)} onOpenFile={path => files.push(path)} onWeb={() => {}} onProblem={message => problems.push(message)} />
+  return <ChatPane chat={chat} jobs={jobs} realm={{ key: 'demo', name: 'Demo' }} looking={{ questId: null, path: null }} onNewQuest={isEmpty ? () => opened.push('new') : null} calling={calling} onCalled={() => setCalling(null)} draft={drafts.get('demo') ?? ''} onDraft={text => drafts.set('demo', text)} onOpenQuest={id => opened.push(id)} onOpenFile={path => files.push(path)} onWeb={() => {}} onProblem={message => problems.push(message)} />
 }
 const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 5)) })
 const press = async (work: () => unknown) => {
@@ -29,7 +31,7 @@ const press = async (work: () => unknown) => {
   await settle()
 }
 const message = (over: Partial<ChatMessage> & { id: string }): ChatMessage => ({ at: 0, from: 'brewquest', to: null, text: 'Hello', ...over })
-const view = (over: Partial<ChatView> = {}): Reply<ChatView> => ({ ok: true, data: { messages: [], answering: null, brains: [{ kind: 'local', model: 'gpt-oss:20b' }, { kind: 'claude' }], brain: null, ...over } })
+const view = (over: Partial<ChatView> = {}): Reply<ChatView> => ({ ok: true, data: { messages: [], answering: null, waiting: [], resting: [], brains: [{ kind: 'local', model: 'gpt-oss:20b' }, { kind: 'claude' }], brain: null, ...over } })
 const show = async (over: Partial<EngineApi> = {}) => {
   const fake = fakeEngine(over)
   const drawn = render(<Host engine={fake.engine} />)
@@ -58,7 +60,7 @@ describe('the realm’s chat', () => {
     isEmpty = true
     await show()
     expect(screen.queryByRole('button', { name: 'What can start?' })).toBeNull()
-    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Add a quest' })))
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'New quest' })))
     expect(opened).toEqual(['new'])
   })
 
@@ -116,7 +118,7 @@ describe('the realm’s chat', () => {
     await press(() => fireEvent.keyDown(box(), { key: 'Enter', shiftKey: true }))
     expect(engine.sayInChat).not.toHaveBeenCalled()
     await press(() => fireEvent.keyDown(box(), { key: 'Enter' }))
-    expect(engine.sayInChat).toHaveBeenCalledWith('demo', 'start the parser', null)
+    expect(engine.sayInChat).toHaveBeenCalledWith('demo', 'start the parser', null, expect.anything())
     expect(box().value).toBe('')
   })
 
@@ -210,7 +212,7 @@ describe('the realm’s chat', () => {
     expect(opened).toEqual(['q-1'])
   })
 
-  it('a card does nothing until Do it, and starts on what you picked', async () => {
+  it('a card does nothing until you press it, and starts on what you picked', async () => {
     const card = { id: 'c-1', action: { kind: 'start' as const, questIds: ['q-1'] }, title: 'Start 1 quest', lines: ['Mend the gate'], note: 'It keeps its branch.', state: 'waiting' as const, outcome: null }
     const { engine } = await show({ readChat: async () => view({ messages: [message({ id: 'm1', card })] }) })
     expect(engine.doCard).not.toHaveBeenCalled()
@@ -218,7 +220,7 @@ describe('the realm’s chat', () => {
     expect(screen.getByText('It keeps its branch.')).toBeTruthy()
     await press(() => fireEvent.change(screen.getByRole('combobox', { name: 'Run on' }), { target: { value: 'local:gpt-oss:20b' } }))
     expect(screen.getByText(/Start one at a time/)).toBeTruthy()
-    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Do it' })))
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Start' })))
     expect(engine.doCard).toHaveBeenCalledWith('demo', 'c-1', { local: 'gpt-oss:20b' })
   })
 
@@ -241,7 +243,7 @@ describe('the realm’s chat', () => {
 
   it('changes who answers, and shows a picked model Ollama no longer lists', async () => {
     const { engine } = await show({ readChat: async () => view({ brain: { kind: 'local', model: 'gone:7b' } }) })
-    const pick = screen.getByRole('combobox', { name: 'Who answers in your own words' }) as HTMLSelectElement
+    const pick = screen.getByRole('combobox', { name: 'Answers by' }) as HTMLSelectElement
     expect(pick.value).toBe('local:gone:7b')
     await press(() => fireEvent.change(pick, { target: { value: 'claude' } }))
     expect(engine.pickBrain).toHaveBeenCalledWith('demo', { kind: 'claude' })

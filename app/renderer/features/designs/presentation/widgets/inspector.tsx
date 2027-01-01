@@ -2,6 +2,8 @@ import { useEffect, useId, useState } from 'preact/hooks'
 
 import { isFrame, isText, LIMITS } from '../../../../../shared/designs'
 import type { Layer, Scene } from '../../../../../shared/designs'
+import { keyLabel } from '../../../../core/domain/key_label'
+import { useOnMac } from '../../../../core/widgets/on_mac'
 import { t } from '../../../../l10n/en'
 import { colourError, numberError } from '../../domain/design_forms'
 import { DESIGN_FRAME, layerOf } from '../../domain/scene_edits'
@@ -68,6 +70,7 @@ const round = (text: string) => Math.round(Number(text))
 export type InspectorProps = { scene: Scene; selected: string | null; onChange: (patch: Partial<Layer>) => void; onDuplicate: () => void; onRemove: () => void }
 
 export const Inspector = ({ scene, selected, onChange, onDuplicate, onRemove }: InspectorProps) => {
+  const onMac = useOnMac()
   const w = t.designs.what
   if (selected === null) {
     return (
@@ -148,10 +151,10 @@ export const Inspector = ({ scene, selected, onChange, onDuplicate, onRemove }: 
       )}
       <div class="dz-actions">
         <button type="button" class="chip-btn" onClick={onDuplicate}>
-          {t.designs.duplicate} <kbd>⌘D</kbd>
+          {t.designs.duplicate} <kbd>{keyLabel('⌘D', onMac)}</kbd>
         </button>
         <button type="button" class="chip-btn" onClick={onRemove}>
-          {t.designs.remove} <kbd>⌫</kbd>
+          {t.designs.remove} <kbd>{keyLabel('⌫', onMac)}</kbd>
         </button>
       </div>
     </section>

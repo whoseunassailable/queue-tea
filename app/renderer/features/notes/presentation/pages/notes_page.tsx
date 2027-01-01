@@ -7,8 +7,11 @@ import { ask } from '../../../../core/api/engine_client'
 import type { Answer } from '../../../../core/api/engine_client'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
 import { DETAIL_FLOATS_BELOW, DETAIL_IS_PAGE_BELOW, NEW_NOTE_SHORTCUT } from '../../../../core/constants/constants'
+import { isCommand } from '../../../../core/domain/command_key'
+import { keyLabel } from '../../../../core/domain/key_label'
 import { Dialog } from '../../../../core/widgets/dialog'
 import { Field } from '../../../../core/widgets/field'
+import { useOnMac } from '../../../../core/widgets/on_mac'
 import { PageHeader } from '../../../../core/widgets/page_header'
 import { ShowInFinder } from '../../../../core/widgets/show_in_finder'
 import { ActionLine, Empty, Failed, Loading, Spinner } from '../../../../core/widgets/states'
@@ -127,6 +130,7 @@ const stepRows = (list: HTMLElement, by: number) => {
 // are the realm's own, kept outside its repository; quests filed from them go
 // into this realm's queue.
 export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, onSay }: Props) => {
+  const onMac = useOnMac()
   const read = useEngineRead(engine, () => engine.readNotes(realm.key), [realm.key])
   const [openId, setOpenId] = useState<string | null>(null)
   const [newId, setNewId] = useState<string | null>(null)
@@ -285,7 +289,7 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
 
   useWindowKeys(event => {
     // BrewQuest's sheet and the delete dialog are this page's own cover.
-    if (isCovered || !event.metaKey || document.querySelector('[role="dialog"]') !== null) return
+    if (isCovered || !isCommand(event) || document.querySelector('[role="dialog"]') !== null) return
     if (event.key !== 'f' && event.key !== 'j') return
     event.preventDefault()
     const field = event.key === 'f' ? search : captureBox
@@ -350,7 +354,7 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
           }
         >
           <button type="button" class="btn" onClick={() => void ask(engine, () => engine.showNotes(realm.key)).then(answer => setShowFailure(answer.ok ? null : answer.message))}>
-            {t.notebook.showInFinder}
+            {t.notebook.showInFinder(onMac)}
           </button>
         </Failed>
       </main>
@@ -496,7 +500,7 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
             id="nt-capture"
             class="input"
             value={capture}
-            placeholder={t.notebook.capturePlaceholder}
+            placeholder={t.notebook.capturePlaceholder(onMac)}
             aria-invalid={captureError === null ? undefined : 'true'}
             aria-describedby={captureError === null ? undefined : 'nt-capture-error'}
             onInput={event => {
@@ -504,7 +508,7 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
               setCaptureError(null)
             }}
             onKeyDown={event => {
-              if (event.key !== 'Enter' || !event.metaKey) return
+              if (event.key !== 'Enter' || !isCommand(event)) return
               event.preventDefault()
               event.stopPropagation()
               jot(true)
@@ -626,7 +630,7 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
       {groups.length === 0 && query.trim() === '' && shown === 'journal' && <p class="hint">{t.notebook.noJournal}</p>}
       {view.unreadable.length > 0 && (
         <p class="hint" role="status">
-          {t.notebook.unreadable(view.unreadable)} <ShowInFinder engine={engine} label={t.notebook.showInFinder} onShow={() => engine.showNotes(realm.key)} />
+          {t.notebook.unreadable(view.unreadable)} <ShowInFinder engine={engine} label={t.notebook.showInFinder(onMac)} onShow={() => engine.showNotes(realm.key)} />
         </p>
       )}
       <div class="nt-list-foot">
@@ -654,7 +658,16 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
     </nav>
   )
 
-  const empty = <Empty isSlot art={<Robot size={64} />} title={t.notebook.emptyTitle(realm.name)} line={<ActionLine parts={t.notebook.emptyLine} />} hint={t.notebook.emptyHint} />
+  const newNoteButton = (
+    <button type="button" class="btn primary" title={keyLabel(t.notebook.newNoteTitle, onMac)} aria-keyshortcuts={onMac ? NEW_NOTE_SHORTCUT.mac : NEW_NOTE_SHORTCUT.windows} onClick={newNote}>
+      {t.notebook.newNote}
+    </button>
+  )
+  const empty = (
+    <Empty isSlot art={<Robot size={64} />} title={t.notebook.emptyTitle(realm.name)} line={<ActionLine parts={t.notebook.emptyLine} />} hint={t.notebook.emptyHint}>
+      {newNoteButton}
+    </Empty>
+  )
   const isEmptySlot = isEmpty && !isBoard
 
   return (
@@ -669,9 +682,8 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
                 {t.notebook.todayNote}
               </button>
             )}
-            <button type="button" class="btn primary" title={t.notebook.newNoteTitle} aria-keyshortcuts={NEW_NOTE_SHORTCUT} onClick={newNote}>
-              {t.notebook.newNote}
-            </button>
+            {/* With no notes it sits under the empty text instead. */}
+            {!isEmptySlot && newNoteButton}
           </>
         }
       />
@@ -680,7 +692,7 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
           {read.note}
         </p>
       )}
-      <div class={['nt-grid', layout === 'narrow' ? 'narrow' : '', isEmptySlot ? 'is-empty' : ''].filter(name => name !== '').join(' ')}>
+      <div class={['nt-grid', layout === 'narrow' ? 'narrow' : '', layout === 'wide' && !isEmptySlot ? 'wide' : '', isEmptySlot ? 'is-empty' : ''].filter(name => name !== '').join(' ')}>
         {(!isDrawer || isDrawerOpen) && noteList}
         {isDrawer && isDrawerOpen && <div class="nt-scrim" aria-hidden="true" onClick={closeDrawer} />}
         {isBoard ? (

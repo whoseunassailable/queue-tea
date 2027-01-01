@@ -1,7 +1,7 @@
 /* The realm calendar: a month grid, a week of hours and an agenda. */
 /* Plan's header tools row: the realm it shows, ‹ Today › and the stretch's
    name, the views, Import and Export, and the clock. */
-.rm .cal-scope { flex: none; padding: var(--space-1) var(--space-2h); border: 1px solid var(--line-soft); border-radius: 999px; font-size: var(--text-small); font-weight: var(--weight-heavy); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink2); white-space: nowrap; }
+.rm .cal-scope { flex: none; padding: var(--space-1) var(--space-2h); border: 1px solid var(--line-soft); border-radius: 999px; font-size: var(--text-small); font-weight: var(--weight-heavy); color: var(--ink2); white-space: nowrap; }
 .rm .cal-bar { display: flex; align-items: center; gap: var(--space-1h); margin-right: auto; min-width: 0; }
 .rm .cal-bar .icon-btn { min-width: var(--control); min-height: var(--control); font-size: 20px; line-height: 1; }
 .rm .cal-title { margin: 0 0 0 var(--space-2); font-family: var(--font-title); font-size: var(--text-title); line-height: var(--leading-title); font-weight: var(--weight-regular); white-space: nowrap; }
@@ -54,8 +54,11 @@
 .rm .cal-month:has(.cal-dots) .cal-day { min-height: 64px; }
 
 /* week */
-.rm .cal-week { container: cal-week / inline-size; display: flex; flex-direction: column; overflow: hidden; }
+/* Inside the panel's inner line, which the solid day heads would cover. */
+.rm .cal-week { container: cal-week / inline-size; display: flex; flex-direction: column; overflow: hidden; padding: 5px; }
 .rm .cal-week-head, .rm .cal-week-all, .rm .cal-week-grid { display: grid; grid-template-columns: 56px repeat(7, minmax(0, 1fr)); }
+/* The day heads and the all-day row stay at the top while the hours scroll under them. */
+.rm .cal-week-top { position: sticky; top: 0; z-index: 1; background: var(--pn-solid); }
 .rm .cal-week-day { padding: 8px 6px; border: none; background: transparent; color: var(--ink2); font: inherit; font-size: 12px; font-weight: 800; text-align: left; }
 .rm .cal-week-day:hover { background: var(--hov); }
 .rm .cal-week-day.today { color: var(--ink); box-shadow: inset 0 -3px 0 var(--line); }

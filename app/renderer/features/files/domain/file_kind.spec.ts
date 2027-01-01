@@ -24,6 +24,7 @@ describe('what a file is, from its ending', () => {
     ['pages and Markdown', [['html htm', 'page', 'html', 'HTML'], ['md markdown mdx', 'markdown', 'markdown', 'Markdown']]],
     ['images and PDF', [['svg', 'image', 'xml', 'SVG'], ['png jpg jpeg gif webp bmp ico avif', 'image', 'plaintext', 'Image'], ['pdf', 'pdf', 'plaintext', 'PDF']]],
     ['tables, notebooks and logs', [['csv', 'table', 'plaintext', 'CSV'], ['tsv', 'table', 'plaintext', 'TSV'], ['ipynb', 'notebook', 'json', 'Notebook'], ['log', 'log', 'plaintext', 'Log']]],
+    ['Mermaid diagrams', [['mmd mermaid', 'diagram', 'plaintext', 'Mermaid diagram']]],
   ])('knows %s', (_, lines) => {
     for (const [endings, kind, language, label] of lines) {
       const paths = endings.split(' ').map(e => `src/thing.${e}`)

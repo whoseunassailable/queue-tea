@@ -320,3 +320,58 @@ describe('what changed', () => {
     expect(data(await api.readChanges(HERE))).toMatchObject({ base: 'HEAD', files: [{ path: 'src/a.ts', added: 1, removed: 2 }] })
   })
 })
+
+describe('history, for a helper that answers', () => {
+  const none = () => false
+
+  it('lists the newest commits with their day and subject', async () => {
+    const [first] = data(await api.readCommits(HERE, 5))
+    expect(first).toMatchObject({ subject: 'first' })
+    expect(first?.hash).toMatch(/^[0-9a-f]{7,}$/)
+    expect(first?.day).toMatch(/^\d{4}-\d\d-\d\d$/)
+  })
+
+  it('shows what a commit changed, or one file of it', async () => {
+    const { hash } = data(await api.readCommits(HERE, 1))[0]!
+    const whole = data(await api.readDiff(HERE, { commit: hash, path: null }, none))
+    expect(whole.files).toContain('src/a.ts')
+    expect(whole.text).toContain('+export const a = 1')
+    const one = data(await api.readDiff(HERE, { commit: hash, path: 'src/old.ts' }, none))
+    expect(one.text).toContain('+three')
+    expect(one.text).not.toContain('const a')
+  })
+
+  it("shows a quest's changes since its branch left, and names a new file git doesn't know", async () => {
+    await writeFile(join(tree, 'src/a.ts'), 'export const a = 9\n')
+    await writeFile(join(tree, 'src/new.ts'), 'new\n')
+    const { text, files } = data(await api.readDiff(QUEST, { commit: null, path: null }, none))
+    expect(text).toContain('+export const a = 9')
+    expect(files).toEqual(['src/a.ts', 'src/new.ts'])
+  })
+
+  it('never shows the lines of a file that is to be left out', async () => {
+    await writeFile(join(tree, '.env'), 'TOKEN=hunter2\n')
+    await git(tree, 'add', '.env')
+    const { text, left } = data(await api.readDiff(QUEST, { commit: null, path: null }, path => path === '.env'))
+    expect(text).not.toContain('hunter2')
+    expect(left).toBe(1)
+    expect(data(await api.readDiff(QUEST, { commit: null, path: '.env' }, path => path === '.env')).text).not.toContain('hunter2')
+  })
+
+  it('never shows such a file through the folder that took another file’s place', async () => {
+    await rm(join(tree, 'src/old.ts'))
+    await mkdir(join(tree, 'src/old.ts'))
+    await writeFile(join(tree, 'src/old.ts/.env'), 'KEY=hunter2\n')
+    await git(tree, 'add', '-A')
+    for (const path of [null, 'src/old.ts']) {
+      const { text } = data(await api.readDiff(QUEST, { commit: null, path }, name => name.endsWith('.env')))
+      expect(text).toContain('-three')
+      expect(text).not.toContain('hunter2')
+    }
+  })
+
+  it('takes only a commit for a commit', async () => {
+    for (const commit of ['--output=x', 'main', 'abc', '../x']) expect(refused(await api.readDiff(HERE, { commit, path: null }, none)), commit).toBe(MESSAGES.noCommit)
+    expect(refused(await api.readDiff(HERE, { commit: 'deadbeef', path: null }, none))).toBe(MESSAGES.noCommit)
+  })
+})

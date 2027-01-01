@@ -5,8 +5,11 @@ import { noteFileUrl } from '../../../../../shared/note_attachments'
 import type { Audit, AuditMode, AuditSetup, Evidence, FindingDecision, Perspective } from '../../../../../shared/teacide'
 import { AUDIT_MODES, PERSPECTIVES } from '../../../../../shared/teacide'
 import { hrefOf, ROUTES } from '../../../../config/routing/routes'
+import { isCommand } from '../../../../core/domain/command_key'
+import { keyLabel } from '../../../../core/domain/key_label'
 import { Dialog } from '../../../../core/widgets/dialog'
 import { Field } from '../../../../core/widgets/field'
+import { useOnMac } from '../../../../core/widgets/on_mac'
 import { PageHeader } from '../../../../core/widgets/page_header'
 import { Empty, Failed, Loading, Spinner } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
@@ -50,7 +53,7 @@ export const TeacidePage = ({ engine, realm, onSent }: Props) =>
   realm === null ? (
     <main class="page tc-page">
       <Header realm={null} isRunning={false} />
-      <Empty title={t.empty.pickTitle} line={t.teacide.pickRealm} />
+      <Empty isSlot title={t.empty.pickTitle} line={t.teacide.pickRealm} />
     </main>
   ) : (
     <Workspace key={realm.key} engine={engine} realm={realm} onSent={sent => onSent(realm.key, sent)} />
@@ -62,6 +65,7 @@ type Pane = 'setup' | 'findings' | 'history'
 const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 
 const Workspace = ({ engine, realm, onSent }: { engine: EngineApi; realm: TeacideRealm; onSent: (sent: Sent) => void }) => {
+  const onMac = useOnMac()
   const flows = useTeacide(engine, realm.key)
   const { read, view, progress, isRunning } = flows
   const [unpicked, setUnpicked] = useState<ReadonlySet<string>>(new Set())
@@ -186,7 +190,7 @@ const Workspace = ({ engine, realm, onSent }: { engine: EngineApi; realm: Teacid
   // ⌘↩ starts the audit; ↑ and ↓ walk the findings; A, R, D, X and I decide, U undoes.
   useWindowKeys(event => {
     if (event.defaultPrevented || document.querySelector('[role="dialog"]') !== null) return
-    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+    if (isCommand(event) && event.key === 'Enter') {
       event.preventDefault()
       submit()
 
@@ -234,6 +238,19 @@ const Workspace = ({ engine, realm, onSent }: { engine: EngineApi; realm: Teacid
         <p class="card-note">{t.teacide.modeLines[mode]}</p>
       </fieldset>
       <Field label={t.teacide.area} value={area} error={areaError(area)} isLong onInput={setArea} />
+      <EvidenceTray
+        realm={realm.key}
+        tray={tray}
+        picked={new Set(picked.map(e => e.id))}
+        busy={adding}
+        problem={trayProblem}
+        error={evidenceProblem}
+        isLocked={isRunning}
+        onPick={id => setUnpicked(was => (was.has(id) ? new Set([...was].filter(one => one !== id)) : new Set([...was, id])))}
+        onFiles={files => void addFiles(files, 'file')}
+        onRemove={shot => void flows.remove(shot.id).then(setTrayProblem)}
+        onZoom={setZoomed}
+      />
       <fieldset class="tc-field" disabled={isRunning}>
         <legend class="tc-label">
           <span>{t.teacide.perspectives}</span>
@@ -249,19 +266,6 @@ const Workspace = ({ engine, realm, onSent }: { engine: EngineApi; realm: Teacid
         </div>
         {perspectives.length === 0 && <p class="card-note">{t.teacide.perspectivesHint}</p>}
       </fieldset>
-      <EvidenceTray
-        realm={realm.key}
-        tray={tray}
-        picked={new Set(picked.map(e => e.id))}
-        busy={adding}
-        problem={trayProblem}
-        error={evidenceProblem}
-        isLocked={isRunning}
-        onPick={id => setUnpicked(was => (was.has(id) ? new Set([...was].filter(one => one !== id)) : new Set([...was, id])))}
-        onFiles={files => void addFiles(files, 'file')}
-        onRemove={shot => void flows.remove(shot.id).then(setTrayProblem)}
-        onZoom={setZoomed}
-      />
       {isRunning && <p class="card-note">{t.teacide.locked}</p>}
       {runProblem !== null && (
         <p class="field-error" role="alert">
@@ -284,7 +288,7 @@ const Workspace = ({ engine, realm, onSent }: { engine: EngineApi; realm: Teacid
             <button type="submit" class={hasFindings ? 'btn' : 'btn primary'}>
               {t.teacide.run(mode)}
             </button>
-            <kbd class="card-note">{t.teacide.runKeys}</kbd>
+            <kbd class="card-note">{keyLabel(t.teacide.runKeys, onMac)}</kbd>
           </>
         )}
       </footer>

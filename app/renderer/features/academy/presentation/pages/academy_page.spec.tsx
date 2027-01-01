@@ -97,10 +97,48 @@ afterEach(async () => {
   await rm(home, { recursive: true, force: true, maxRetries: 5 })
 })
 
+describe('an empty Academy while learning is off', () => {
+  const learning = { isOn: false, isPaused: false, isDamaged: false, sortedAt: null, kept: [], review: [], fine: 0, waiting: 0 }
+  const slot = () => document.querySelector<HTMLElement>('.ac-page .state-slot')!
+
+  it('says so, and turns it on from there with the switch’s own action', async () => {
+    const setAcademyLearning = vi.fn(async () => ({ ok: true as const, data: { ...learning, isOn: true } }))
+    await show({ ...realAcademy(), setAcademyLearning })
+    expect(await screen.findByRole('heading', { name: t.academy.emptyOffTitle('a') })).toBeTruthy()
+    expect(screen.getByText(t.academy.line('a', true))).toBeTruthy()
+    expect(screen.queryByText(t.academy.emptyTitle)).toBeNull()
+
+    const turnOn = within(slot()).getByRole('button', { name: t.academy.learning.turnOn('a') })
+    expect(turnOn.className).toBe('btn primary')
+    await act(async () => void fireEvent.click(turnOn))
+    expect(setAcademyLearning).toHaveBeenCalledWith(KEY, 'on')
+    await statusSays(t.academy.learning.nowOn('a'))
+    expect(screen.getByRole('heading', { name: t.academy.emptyTitle })).toBeTruthy()
+    expect(screen.getByText(t.academy.line('a'))).toBeTruthy()
+    expect(within(slot()).queryByRole('button', { name: t.academy.learning.turnOn('a') })).toBeNull()
+    // The switch at the foot of the page knows it too.
+    expect(document.querySelector('details.ac-learning > summary')!.textContent).toBe(t.academy.learning.summary('on', 0))
+  })
+
+  it('says why on the page when it couldn’t be turned on', async () => {
+    await show({ ...realAcademy(), setAcademyLearning: async () => ({ ok: false as const, error: { message: 'The disk is full.' } }) })
+    await screen.findByRole('heading', { name: t.academy.emptyOffTitle('a') })
+    await act(async () => void fireEvent.click(within(slot()).getByRole('button', { name: t.academy.learning.turnOn('a') })))
+    await waitFor(() => expect(document.querySelector('.ac-problem')?.textContent).toContain('The disk is full.'))
+    expect(screen.getByRole('heading', { name: t.academy.emptyOffTitle('a') })).toBeTruthy()
+  })
+
+  it('on, it only says there is nothing to learn from yet', async () => {
+    await show({ ...realAcademy(), readAcademyLearning: async () => ({ ok: true as const, data: { ...learning, isOn: true } }) })
+    expect(await screen.findByRole('heading', { name: t.academy.emptyTitle })).toBeTruthy()
+    expect(within(slot()).queryByRole('button', { name: t.academy.learning.turnOn('a') })).toBeNull()
+  })
+})
+
 describe('the practice loop, by its buttons', () => {
   it('goes from an empty Academy to a result that can’t be approved, and says why', async () => {
     await show(realAcademy())
-    expect(await screen.findByText(t.academy.emptyLine)).toBeTruthy()
+    expect(await screen.findByText(t.academy.emptyOffLine)).toBeTruthy()
     const first = await button(t.academy.importOpen)
     await waitFor(() => expect(document.activeElement).toBe(first))
 
@@ -172,7 +210,7 @@ describe('the practice loop, by its buttons', () => {
     await press(t.academy.run)
     await button(t.academy.stop)
     await act(async () => void (await workspace.pick(OTHER)))
-    await screen.findByText(t.academy.emptyLine)
+    await screen.findByRole('heading', { name: t.academy.emptyOffTitle('b') })
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
     expect(screen.getByText(new RegExp(t.academy.busyHere('a')))).toBeTruthy()
     expect(screen.queryByText('L-1', { exact: false })).toBeNull()

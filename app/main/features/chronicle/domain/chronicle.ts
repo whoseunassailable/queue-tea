@@ -1,5 +1,5 @@
 import type { Difficulty, ProjectRecord, Task } from '../../../../../types'
-import { dayKey } from '../../../../../hooks/shared/time/domain/services/time'
+import { dayKey, minutesKept, totalMinutes } from '../../../../../hooks/shared/time/domain/services/time'
 import { realmDayTime } from '../../../../../hooks/shared/time/domain/services/realm_time'
 import { finishedTasks, weekOf } from '../../../../../hooks/shared/time/domain/services/week_stats'
 import type { ChronicleWeek, DayTime, VictoryLine } from '../../../../shared/engine_api'
@@ -11,15 +11,15 @@ const DAY_MS = 86_400_000
 // The day before, by the calendar: the text holds no time zone to get wrong.
 export const dayBefore = (day: string): string => dayKey(Date.parse(`${day}T00:00:00Z`) - DAY_MS, 0)
 
-const minutesOf = (task: Task): number => Object.values(task.minutesByDay).reduce((sum, m) => sum + m, 0)
+const minutesOf = (task: Task): number => totalMinutes(task.minutesByDay)
 
-const minutesIn = (task: Task, days: string[]): number => days.reduce((sum, d) => sum + (task.minutesByDay[d] ?? 0), 0)
+const minutesIn = (task: Task, days: string[]): number => days.reduce((sum, d) => sum + minutesKept(task.minutesByDay[d]), 0)
 
 // Any time at all: a quest's, elsewhere, or a period kept for the realm. A
 // day the realm keeps with no minutes in it is no time.
 const hasTimeIn = (record: ProjectRecord): boolean =>
   record.tasks.some(task => minutesOf(task) > 0) ||
-  Object.values(record.unassignedMinutesByDay).some(m => m > 0) ||
+  Object.values(record.unassignedMinutesByDay).some(m => minutesKept(m) > 0) ||
   Object.keys(record.realmTime?.days ?? {}).some(day => {
     const time = realmDayTime(record, day)
 

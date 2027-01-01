@@ -1,4 +1,5 @@
 import type { ProjectView } from '../../../../../shared/engine_api'
+import { useOnMac } from '../../../../core/widgets/on_mac'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
 import { t } from '../../../../l10n/en'
 import { isLetterKey, isTyping } from '../../../quests/presentation/state_management/quest_keys'
@@ -11,8 +12,9 @@ const sentenceOf = (reason: string): string => `${reason.charAt(0).toUpperCase()
 // Stands in for every tab of a realm whose record doesn't read. The reason is
 // the engine's own, and the record stays exactly as it is.
 export const FailedRecord = ({ view, letterKeys, isSheetOpen, onRestore, onRetry, onShow, onCopy }: Props) => {
+  const onMac = useOnMac()
   useWindowKeys(event => {
-    if (isSheetOpen || isTyping(event.target) || event.metaKey || (!letterKeys && isLetterKey(event.key))) return
+    if (isSheetOpen || isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey || (!letterKeys && isLetterKey(event.key))) return
     if (event.key === 'l' && view.canRestore) onRestore()
     else if (event.key === 'r') onRetry()
   })
@@ -43,7 +45,7 @@ export const FailedRecord = ({ view, letterKeys, isSheetOpen, onRestore, onRetry
             {t.failed.tryAgain}
           </button>
           <button type="button" class="btn" onClick={onShow}>
-            {t.settings.showInFinder}
+            {t.settings.showInFinder(onMac)}
           </button>
         </div>
         <p class="card-note">{`${t.failedRecord.noChange(view.name)} ${t.failedRecord.others}`}</p>

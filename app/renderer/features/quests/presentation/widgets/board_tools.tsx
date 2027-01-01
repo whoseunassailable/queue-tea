@@ -3,6 +3,7 @@ import type { RefObject } from 'preact'
 
 import type { Difficulty, Priority } from '../../../../../../types'
 import { budgetLabel } from '../../../../../../hooks/shared/backlog/domain/services/ranking'
+import { Funnel } from '../../../../core/widgets/funnel'
 import { t } from '../../../../l10n/en'
 import type { BoardSection, BoardView, Filters } from '../../domain/search'
 
@@ -63,12 +64,6 @@ const chipsOf = (f: Filters): Chip[] => [
   ...(f.onlySaga ? [{ key: 'saga', label: t.filters.onlySaga, drop: { onlySaga: false } }] : []),
   ...(f.fitsTime ? [{ key: 'time', label: t.filters.fitsTime, drop: { fitsTime: false } }] : []),
 ]
-
-const Funnel = () => (
-  <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
-    <path d="M2 3h12l-4.5 5.5V13l-3 1.5v-6z" />
-  </svg>
-)
 
 type ToolsProps = { view: BoardView; hasTime: boolean; searchBox: RefObject<HTMLInputElement>; onChange: (patch: Partial<BoardView>) => void; onClear: () => void }
 

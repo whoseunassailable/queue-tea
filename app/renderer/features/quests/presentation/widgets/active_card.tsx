@@ -5,7 +5,7 @@ import { dayAndTime, formatMinutes } from '../../../../core/domain/format'
 import { MenuButton } from '../../../../core/widgets/menu_button'
 import type { MenuItem } from '../../../../core/widgets/menu_button'
 import { Spinner } from '../../../../core/widgets/states'
-import { GoldReward, XpReward } from '../../../../core/widgets/tags'
+import { GoldReward, NoSessionRing, XpReward } from '../../../../core/widgets/tags'
 import { t } from '../../../../l10n/en'
 import { askingLine, openLabel } from '../../domain/flow_lines'
 import { ClaudeOut } from './claude_out'
@@ -42,7 +42,8 @@ export const ActiveCard = ({ active, session, actions, kind, onDetail, notice }:
         </div>
       )}
       <div class="q-top">
-        <span class={active.isBoss ? 'tag boss' : 'tag plain'}>{active.isBoss ? t.quest.boss : t.quest.active}</span>
+        {/* The short card's heading already says Active quest. */}
+        {(active.isBoss || kind === 'full') && <span class={active.isBoss ? 'tag boss' : 'tag plain'}>{active.isBoss ? t.quest.boss : t.quest.active}</span>}
         <span class="q-meta">{t.quest.inProgress(formatMinutes(active.minutes), started)}</span>
       </div>
       {kind === 'full' ? (
@@ -64,13 +65,13 @@ export const ActiveCard = ({ active, session, actions, kind, onDetail, notice }:
         <div class="q-reward">
           <XpReward xp={active.xp} />
           <GoldReward gold={active.xp} />
-          <span class="q-saga">{t.quest.effort(active.improvingMessages, active.filesChanged)}</span>
+          <span class="q-saga">{t.home.effort(active.improvingMessages)}</span>
         </div>
       )}
       {isWithCodex ? (
         <p class="q-status">{t.quest.withCodex(dayAndTime(active.codexSince!))}</p>
       ) : waiting === null ? (
-        <p class="q-status">{t.session[session.state]}</p>
+        <p class="q-status">{session.state === 'none' && <NoSessionRing />}{t.session[session.state]}</p>
       ) : (
         <ul class="steps" role="status">
           <li>

@@ -15,6 +15,13 @@ export const accrue = (prevMs: number | null, nowMs: number, gapMinutes: number)
   return minutes < 0 || minutes > gapMinutes ? 0 : minutes
 }
 
+// A minute count as a record keeps it. One that isn't a finite number, from a
+// file edited by hand say, counts as nothing, so it can't spoil a whole total.
+export const minutesKept = (minutes: unknown): number => (typeof minutes === 'number' && Number.isFinite(minutes) ? minutes : 0)
+
+// All the minutes a record keeps by day.
+export const totalMinutes = (byDay: Record<string, number>): number => Object.values(byDay).reduce((sum, minutes) => sum + minutesKept(minutes), 0)
+
 const round2 = (n: number) => Math.round(n * 100) / 100
 
 export const addMinutes = (

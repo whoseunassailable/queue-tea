@@ -1,13 +1,14 @@
 import type { Task } from '../../../../../types'
 import type { SessionFile } from '../../../../../hooks/shared/sessions/domain/entities/session_file'
 import { isFresh } from '../../../../../hooks/shared/sessions/domain/services/session_rules'
+import { totalMinutes } from '../../../../../hooks/shared/time/domain/services/time'
 import type { ManaActive, ManaAllowance } from '../../../../shared/engine_api'
 
 // The quest in hand, with all its time and what it took so far.
 export const activeOf = (task: Task): ManaActive => ({
   title: task.title,
   isBoss: task.priority === 'urgent',
-  minutes: Object.values(task.minutesByDay).reduce((sum, m) => sum + m, 0),
+  minutes: totalMinutes(task.minutesByDay),
   understandingMessages: task.effort.understandingMessages,
   improvingMessages: task.effort.improvingMessages,
   filesRead: task.effort.filesRead,

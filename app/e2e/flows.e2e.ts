@@ -223,7 +223,7 @@ test('with no session, Back to the board goes at once and keeps the branch', asy
   await page.keyboard.press('s')
   await expect(questHeading('Second quest')).toBeVisible()
   await noRequests()
-  await expect(page.getByText('No Claude Code session', { exact: true })).toBeVisible()
+  await expect(page.locator('.q-status', { hasText: /^No session open$/ })).toBeVisible()
   const { branch, startCommit } = await stored('two')
 
   await page.keyboard.press('b')
@@ -417,7 +417,7 @@ test('starts another quest in Codex and shows both branches beside Quests', asyn
 
   await page.getByRole('link', { name: 'Branches', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Branches' })).toBeVisible()
-  await expect(page.getByText('2 in progress', { exact: true })).toBeVisible()
+  await expect(page.getByText(/ · 2 quests in progress$/)).toBeVisible()
   const second = page.getByRole('article', { name: 'Second quest' })
   await expect(second.getByText('task/second-quest → main', { exact: true })).toBeVisible()
   const before = await terminals()

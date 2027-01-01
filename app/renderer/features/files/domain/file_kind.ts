@@ -7,6 +7,7 @@ export type FileKind =
   | 'table'
   | 'notebook'
   | 'log'
+  | 'diagram'
 
 export type FileType = { kind: FileKind; language: string; label: string }
 
@@ -93,6 +94,9 @@ const BY_ENDING: Record<string, FileType> = {
   md:   { kind: 'markdown', language: 'markdown', label: 'Markdown' },
   markdown:{ kind: 'markdown', language: 'markdown', label: 'Markdown' },
   mdx:  { kind: 'markdown', language: 'markdown', label: 'Markdown' },
+
+  mmd:  { kind: 'diagram', language: 'plaintext', label: 'Mermaid diagram' },
+  mermaid:{ kind: 'diagram', language: 'plaintext', label: 'Mermaid diagram' },
 
   svg:  { kind: 'image', language: 'xml', label: 'SVG' },
 

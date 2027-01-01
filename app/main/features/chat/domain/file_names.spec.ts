@@ -42,3 +42,6 @@ it.each(['prod.env', '.envrc', '.git-credentials', '.vault-token', 'home/.docker
 it.each(['environment.ts', 'src/config.json', 'env.d.ts', 'token.ts', '.env.example', 'keyboard.key.md'])('a model may read %s', path => {
   expect(holdsSecrets(path)).toBe(false)
 })
+
+it.each(['infra/terraform.tfvars', 'prod.tfvars.json', '.env-prod', '.env~', '.env_old', '.dev.vars', '.pgpass', '.yarnrc.yml', 'AuthKey_X1.p8', 'id_ed25519_work', 'id_rsa.bak', 'client_secret_1.json', 'demo-firebase-adminsdk-x.json', '.kube/config', 'credentials.yml', 'secrets.local.json'])('no model reads %s either', path => expect(holdsSecrets(path)).toBe(true))
+it.each(['id_ed25519.pub', '.env-example', 'src/kube/config.ts', 'variables.tf', 'environment-notes.md'])('a model may read %s still', path => expect(holdsSecrets(path)).toBe(false))

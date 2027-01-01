@@ -110,6 +110,10 @@ describe('the week and the agenda', () => {
     const block = within(thursday).getByRole('button', { name: c.editEvent('Call with Ana') }).parentElement!
     expect(block.style.top).toBe(`${9 * 44}px`)
     expect(block.style.height).toBe('22px')
+    // The day heads and the all-day row share the hours' scrollbar, so their columns line up.
+    const scroller = document.querySelector<HTMLElement>('.cal-week-scroll')!
+    expect(scroller.querySelectorAll('.cal-week-day')).toHaveLength(7)
+    expect(within(scroller).getByRole('group', { name: c.allDayRow })).toBeTruthy()
     expect(within(screen.getByRole('group', { name: c.allDayRow })).getByRole('button', { name: c.editEvent('Lisbon trip') })).toBeTruthy()
     expect(within(screen.getByRole('group', { name: c.allDayRow })).getByRole('button', { name: c.openQuest('Ship the parser', c.states.waiting) })).toBeTruthy()
   })
@@ -248,7 +252,7 @@ describe('every state', () => {
 
     const line = await screen.findByText(c.unreadable(2))
     expect(screen.getByRole('button', { name: c.editEvent('Call with Ana') })).toBeTruthy()
-    const show = within(line).getByRole('button', { name: c.showInFinder })
+    const show = within(line).getByRole('button', { name: c.showInFinder(true) })
     expect(show.className).toBe('chip-btn')
     await act(async () => void fireEvent.click(show))
     // Calendar.json sits in the realm's notes folder, which Notes shows the same way.
@@ -260,7 +264,7 @@ describe('every state', () => {
     await open({ over: { readCalendar: vi.fn(async () => ok<CalendarView>({ events: [CALL], unreadable: 1 })), showNotes } })
 
     const line = await screen.findByText(c.unreadable(1))
-    await act(async () => void fireEvent.click(within(line).getByRole('button', { name: c.showInFinder })))
+    await act(async () => void fireEvent.click(within(line).getByRole('button', { name: c.showInFinder(true) })))
     expect((await within(line).findByRole('alert')).textContent).toBe("Couldn't show the folder.")
   })
 })

@@ -116,7 +116,7 @@
   cursor: pointer;
 }
 
-/* The focus ring goes round the whole row, chips and Pause too, not just
+/* The focus ring goes round the whole row, chips and Put back too, not just
    the title inside it. */
 .rm .hc-pick:focus-visible {
   outline: none;
@@ -144,4 +144,9 @@
 
 .rm .hc-fold {
   flex: none;
+}
+
+.rm .home-work {
+  flex: none;
+  align-self: flex-start;
 }

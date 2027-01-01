@@ -464,7 +464,10 @@ describe('the Notes page', () => {
     expect(await screen.findByText(t.notebook.emptyTitle('a'))).toBeTruthy()
     const slot = screen.getByText(t.notebook.emptyTitle('a')).closest('.state-slot') as HTMLElement
     expect(within(slot).getByText(t.notebook.emptyHint)).toBeTruthy()
-    expect(within(slot).getByText(t.notebook.emptyLine.action).tagName).toBe('B')
+    expect(within(slot).getByText(t.notebook.emptyLine.action, { selector: 'b' })).toBeTruthy()
+    // The line names the box by what it says, and New note sits under it, not in the header too.
+    expect(t.notebook.emptyLine.before).toContain(t.notebook.capture)
+    expect(screen.getAllByRole('button', { name: t.notebook.newNote })).toEqual([within(slot).getByRole('button', { name: t.notebook.newNote })])
     expect(slot.textContent).not.toContain(FOLDER)
     expect(slot.closest('.nt-grid')?.classList.contains('is-empty')).toBe(true)
     expect(screen.getByText(t.notebook.captureHint)).toBeTruthy()
@@ -1199,7 +1202,7 @@ describe('the Notes page', () => {
     await open({ ...notes, readNotes, showNotes })
 
     expect(await screen.findByText(t.notebook.failedTitle('a'))).toBeTruthy()
-    await press(t.notebook.showInFinder)
+    await press(t.notebook.showInFinder(true))
     expect(showNotes).toHaveBeenCalledWith(KEY)
   })
 
@@ -1210,7 +1213,7 @@ describe('the Notes page', () => {
     await open({ ...notes, readNotes, showNotes })
 
     const line = await screen.findByText(t.notebook.unreadable(['Broken note.md']))
-    const show = within(line).getByRole('button', { name: t.notebook.showInFinder })
+    const show = within(line).getByRole('button', { name: t.notebook.showInFinder(true) })
     expect(show.className).toBe('chip-btn')
     await act(async () => void fireEvent.click(show))
     expect(showNotes).toHaveBeenCalledWith(KEY)

@@ -74,7 +74,7 @@ const Card = ({ card, ctx, isBusy, isOpen, onDrag, onTry, onInspect, onOpenRealm
       </button>
       <p class="pl-meta">
         <PriorityTag priority={quest.priority} />
-        <span class="pl-points">{quest.points === null ? t.plan.row.noPoints : t.plan.row.points(quest.points)}</span>
+        {quest.points !== null && <span class="pl-points">{t.plan.row.points(quest.points)}</span>}
         {quest.tags.map(tag => (
           <span key={tag} class="pl-tag">
             {tag}

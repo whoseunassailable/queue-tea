@@ -162,6 +162,8 @@ describe('Chronicle', () => {
 
     const byQuest = await screen.findByRole('region', { name: t.chronicle.byQuest })
     expect([...byQuest.querySelectorAll('.bar-row > span:first-child')].map(el => el.textContent)).toEqual(['Big', 'Small', t.chronicle.elsewhereRow])
+    // Only the time not on a quest has the chart's colour for it.
+    expect([...byQuest.querySelectorAll('.track > span')].map(el => el.className)).toEqual(['', '', 'out'])
   })
 
   it('names the realm after each quest across all realms, so two of one title stay apart', async () => {

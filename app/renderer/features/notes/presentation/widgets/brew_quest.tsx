@@ -6,8 +6,10 @@ import type { DraftAsk, EffortPoints } from '../../../../../shared/brew_draft'
 import type { EngineApi, HelperDoing } from '../../../../../shared/engine_api'
 import type { Note, NoteFiled } from '../../../../../shared/notes'
 import { ask } from '../../../../core/api/engine_client'
+import { keyLabel } from '../../../../core/domain/key_label'
 import { Dialog } from '../../../../core/widgets/dialog'
 import { Field } from '../../../../core/widgets/field'
+import { useOnMac } from '../../../../core/widgets/on_mac'
 import { Spinner } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 import { countOf, errorsOf, filedIn, filedKeysOf, hasErrors, mergedInto, mergeTargetsOf, parentTitleError, proposalFrom, reviewOf, rowError, rowsOf, withGroup, withRow } from '../../domain/brew_review'
@@ -51,6 +53,7 @@ const NO_ERRORS: ReviewErrors = { rows: {}, parents: {} }
 // the checklist draft is shown with the reason, and "Use the checklist instead"
 // skips the reading.
 export const BrewSheet = ({ engine, realm, realmName, note, quests, onFiled, onRefresh, returnFocus, onClose }: SheetProps) => {
+  const onMac = useOnMac()
   const [withLinked, setWithLinked] = useState(true)
   const [phase, setPhase] = useState<Phase>(() => {
     const kept = keptDraft(engine, realm, note)
@@ -297,7 +300,7 @@ export const BrewSheet = ({ engine, realm, realmName, note, quests, onFiled, onR
           <>
             {rows.length > 0 && (
               <span class="sub nt-keys" aria-hidden="true">
-                {t.notebook.brew.keys}
+                {keyLabel(t.notebook.brew.keys, onMac)}
               </span>
             )}
             {phase.kind !== 'reading' && (

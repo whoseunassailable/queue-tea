@@ -54,7 +54,7 @@ export const QuestsColumn = ({ realm, active, next, waiting, terminals, opened, 
       {next.length === 0 && (
         <p class="hint">
           {waiting === 0 ? t.realm.noneNext : t.realm.allWait(waiting)}{' '}
-          {waiting === 0 && <button type="button" class="link-btn" onClick={onNew}>{t.realm.addOne}</button>}
+          {waiting === 0 && <button type="button" class="link-btn" onClick={onNew}>{t.actions.newQuest}</button>}
         </p>
       )}
       <ul>

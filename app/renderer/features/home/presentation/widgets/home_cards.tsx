@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact'
 import type { ActiveQuest, QuestRow, SessionInfo } from '../../../../../shared/engine_api'
 import { HOME_GROUP_PAGE } from '../../../../core/constants/constants'
 import { formatMinutes, formatSpan } from '../../../../core/domain/format'
-import { PriorityTag } from '../../../../core/widgets/tags'
+import { NoSessionRing, PriorityTag } from '../../../../core/widgets/tags'
 import { t } from '../../../../l10n/en'
 import type { Row } from '../../../quests/domain/board'
 import type { QuestActions } from '../../../quests/presentation/state_management/flow_keys'
@@ -42,13 +42,14 @@ const Body = ({ title, isStar, status, progress }: { title: string; isStar: bool
       {title}
     </span>
     <span class="hc-sub">
+      {status === t.home.status.none && <NoSessionRing />}
       {status} · {progress}
     </span>
   </>
 )
 
-// A quest in hand, compact: picking it shows its details; Pause puts it back
-// on the board, keeping its branch.
+// A quest in hand, compact: picking it shows its details; Put back returns it
+// to the board, keeping its branch.
 export const ActiveHomeCard = ({ quest, session, actions, isPicked, onPick }: { quest: ActiveQuest; session: SessionInfo; actions: QuestActions } & Pick) => (
   <li class={isPicked ? 'hcard on' : 'hcard'}>
     <button type="button" class="hc-pick" aria-current={isPicked ? 'true' : undefined} aria-label={t.home.pick(quest.title)} onClick={() => onPick(quest.id)}>
@@ -56,8 +57,8 @@ export const ActiveHomeCard = ({ quest, session, actions, isPicked, onPick }: { 
     </button>
     <PriorityTag priority={quest.priority} />
     {quest.review === null && (
-      <button type="button" class="chip-btn" aria-label={t.home.pauseNamed(quest.title)} disabled={quest.asking === 'putBack'} onClick={() => actions.onBack(quest)}>
-        {t.home.pause}
+      <button type="button" class="chip-btn" aria-label={t.home.putBackNamed(quest.title)} disabled={quest.asking === 'putBack'} onClick={() => actions.onBack(quest)}>
+        {t.home.putBack}
       </button>
     )}
   </li>
@@ -129,7 +130,7 @@ export const NextUp = ({ next, hasActive, hasWaiting, session, isBusy, actions }
       </h2>
       <p class="q-line">{hasActive && next !== null ? next.title : line}</p>
       {next?.why != null && <p class="hint">★ {next.why}</p>}
-      {!hasActive && <p class="q-status">{t.session[session.state]}</p>}
+      {!hasActive && <p class="q-status">{session.state === 'none' && <NoSessionRing />}{t.session[session.state]}</p>}
       {next !== null && (
         <div class="q-actions">
           <button type="button" class="btn primary" aria-label={next.isStar ? t.actions.startNamed(next.title) : t.home.startNext(next.title)} disabled={isBusy} onClick={() => actions.onStart(next)}>

@@ -123,7 +123,7 @@ test('a version in the history rail shows its designs, and one that does not rea
   await expect(page.locator('.dz-cards').getByRole('button')).toHaveCount(1)
 
   await rail.getByRole('button', { name: /^5\.4\.2/ }).click()
-  await expect(page.getByRole('heading', { name: "5.4.2 doesn't read" })).toBeVisible()
+  await expect(page.getByRole('heading', { name: "5.4.2 can't be opened" })).toBeVisible()
   await expect(page.getByText('It has a mistake near line 3.', { exact: false })).toBeVisible()
 
   await rail.getByRole('button', { name: /^5\.4\.3/ }).click()
@@ -282,7 +282,7 @@ test('Next design saves the edit waiting on Welcome to Welcome and leaves Pair y
 test('the last design, which does not read, has Next off, and Previous goes back one', async () => {
   await page.getByRole('button', { name: 'Next design ›' }).click()
 
-  await expect(page.getByRole('heading', { name: "live-walk doesn't read" })).toBeVisible()
+  await expect(page.getByRole('heading', { name: "live-walk can't be opened" })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Next design ›' })).toBeDisabled()
   await expect(page.getByRole('button', { name: '‹ Previous design' })).toBeEnabled()
 

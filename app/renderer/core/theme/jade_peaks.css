@@ -59,7 +59,9 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .icon-btn:hover{background:var(--hov)}
 /* Disabled, the shared buttons dim to the quiet ink: a dead arrow never reads as live beside a live one. */
 .rm .icon-btn:disabled{color:var(--ink3);opacity:.7;background:transparent;cursor:default}
-.rm .icon-btn.big{width:42px;height:42px;border-radius:999px}
+/* The round buttons at the window's edge sit on the sky itself, so they keep the panel's ground. */
+.rm .icon-btn.big{width:42px;height:42px;box-sizing:border-box;border:1px solid var(--line);border-radius:999px;background:var(--pn)}
+.rm .icon-btn.big:hover{background:var(--pn-solid)}
 .rm .realm{width:100%;min-height:50px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:6px 12px;border:none;border-radius:8px;background:transparent;color:var(--ink);text-align:left;text-decoration:none}
 .rm .realm:hover{background:var(--hov)}
 .rm .realm.sel{background:linear-gradient(90deg,rgba(232,190,90,.28),rgba(232,190,90,.06));box-shadow:inset 3px 0 0 var(--line)}
@@ -339,6 +341,7 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .d-chips,.rm .d-reward{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .rm .d-est{font-size:12px;font-weight:800;color:var(--ink2)}
 .rm .d-star{margin:0;font-weight:800;color:var(--link)}
+.rm .d-sealed{margin:0;font-size:12px;color:var(--ink2)}
 .rm .ph{margin:0;color:var(--ink3)}
 .rm .chapters{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .rm .chapters li{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;background:var(--card);font-weight:700}
@@ -499,14 +502,17 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .helper-chips{display:flex;flex-wrap:wrap;gap:8px}
 .rm .helper-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 12px 3px 6px;border:0;border-radius:999px;background:var(--mb);color:var(--m);font:inherit;font-size:12px;font-weight:800;cursor:pointer}
 .rm .helper-chip img{display:block;width:20px;height:20px}
-.rm .helper-chip[aria-pressed="false"]{background:transparent;box-shadow:inset 0 0 0 1px var(--m)}
+/* A chosen chip has its colour and a tick, which isn't read out; the rest stay a quiet grey. */
+.rm .helper-chip[aria-pressed="true"]::after{content:'✓' / ''}
+.rm .helper-chip[aria-pressed="false"]{background:transparent;color:var(--ink2);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink3) 60%,transparent)}
 .rm .helper-chip[aria-pressed="false"] img{opacity:.5}
 .rm .profile-chips{margin-bottom:6px}.rm .profile-chips .helper-chip{padding:3px 12px}
 /* Tea-cide's workspace, after Mocha Mockup's "Tea-cide 1": its card on top, then
    setup or history | findings | the finding shown. A narrow window shows one pane. */
 .rm .tc-page{--m:#1D4ED8;--mb:#E3ECFF}.rm.t-night .tc-page{--m:#93C5FD;--mb:#172554}
 .rm .page-h-meta .m-class,.rm .page-h-meta .m-state{margin-top:0;vertical-align:middle}
-.rm .tc-panes{display:none;align-self:flex-start}
+/* On the bare sky, so it's solid, as the workspace's own switch is. */
+.rm .tc-panes{display:none;align-self:flex-start;background:var(--pn-solid)}
 .rm .tc-grid{display:grid;grid-template-columns:minmax(300px,340px) minmax(0,1fr);gap:16px;align-items:stretch;min-height:0}
 .rm .tc-grid.has-detail{grid-template-columns:minmax(300px,340px) minmax(280px,360px) minmax(0,1fr)}
 .rm .tc-left,.rm .tc-list,.rm .tc-detail,.rm .tc-stage{display:flex;flex-direction:column;gap:12px;padding:16px 18px;min-width:0}

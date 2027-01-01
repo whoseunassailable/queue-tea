@@ -272,3 +272,10 @@ describe('telling a session', () => {
     expect(refused(await api.pauseSession(info.id))).toBe(MESSAGES.terminalEnded)
   })
 })
+
+describe('words for the session of a quest', () => {
+  it('says so when that quest has no session open here', async () => {
+    await open('q-1')
+    expect(refused(await api.tellQuest(KEY, 'q-1', 'Use the parser'))).toBe(MESSAGES.noSessionOpen)
+  })
+})

@@ -222,12 +222,13 @@ export const filesApi = (d: FilesDeps) => {
       return { paths: paths.slice(0, FILE_LIMITS.names), isCut: paths.length > FILE_LIMITS.names }
     })
 
-  const searchFiles = (place: unknown, wanted: unknown): Promise<Reply<SearchFound>> =>
+  // perFile: fewer lines of each file, so a common word reaches more files.
+  const searchFiles = (place: unknown, wanted: unknown, perFile: number = HITS_PER_FILE, most?: number): Promise<Reply<SearchFound>> =>
     reply(d.log, MESSAGES.searchFiles, async () => {
       const ask = askOf(wanted)
       const { folder } = await at(place)
       const [name, ...args] = grepArgs(ask)
-      const plain = [name ?? 'grep', '-m', String(HITS_PER_FILE), ...args]
+      const plain = [name ?? 'grep', '-m', String(perFile), ...args]
       // Outside a repository git grep reads the folder as it is.
       const ran = (await isRepo(folder)) ? await git(folder, ...plain) : await git(folder, ...plain.map(arg => (arg === '--untracked' ? '--no-index' : arg)), '--', '.', ':(exclude,glob)**/node_modules/**')
       if (ran.exitCode > 1) {
@@ -235,7 +236,7 @@ export const filesApi = (d: FilesDeps) => {
         throw new Error(ran.stderr)
       }
 
-      return hitsOf(byCharacters(ran.stdout))
+      return hitsOf(byCharacters(ran.stdout), most)
     })
 
   // What a quest's changes are counted from: where its branch left its base.
@@ -266,6 +267,46 @@ export const filesApi = (d: FilesDeps) => {
       return { branch: branch.exitCode === 0 ? branch.stdout.trim() : null, base: base?.name ?? null, files: changesOf(numbers, names, untracked) }
     })
 
+  // The newest commits here, for a helper that is asked about them.
+  const readCommits = (place: unknown, most: number): Promise<Reply<{ hash: string; day: string; subject: string }[]>> =>
+    reply(d.log, MESSAGES.readChanges, async () => {
+      const { folder } = await at(place)
+      const ran = await git(folder, 'log', `-${Math.max(1, Math.min(50, Math.round(most)))}`, '--format=%h%x09%as%x09%s', '--')
+      if (ran.exitCode !== 0) return []
+
+      return ran.stdout.split('\n').filter(line => line !== '').map(line => {
+        const [hash = '', day = '', ...subject] = line.split('\t')
+
+        return { hash, day, subject: subject.join(' ') }
+      })
+    })
+
+  // What one commit changed, or a quest since its branch left its base, as
+  // text. leaveOut names the files whose lines stay out of it.
+  const readDiff = (place: unknown, want: { commit: string | null; path: string | null }, leaveOut: (path: string) => boolean): Promise<Reply<{ files: string[]; left: number; text: string }>> =>
+    reply(d.log, MESSAGES.readChanges, async () => {
+      const here = await at(place)
+      const { folder } = here
+      if (!(await isRepo(folder))) return { files: [], left: 0, text: '' }
+      const isHash = want.commit !== null && /^[0-9a-f]{4,40}$/i.test(want.commit)
+      const found = want.commit === null ? null : isHash ? await git(folder, 'rev-parse', '--verify', '-q', '--end-of-options', `${want.commit}^{commit}`) : null
+      if (want.commit !== null && found?.exitCode !== 0) throw new Refusal(MESSAGES.noCommit)
+      const from = found?.stdout.trim() ?? (await baseOf(here))?.commit ?? null
+      const kind = found === null ? ['diff'] : ['show', '--format=']
+      const ask = (...args: string[]) => (from === null ? Promise.resolve('') : need(folder, ...kind, '--relative', '--no-ext-diff', '--no-textconv', '--no-color', '--submodule=short', ...args))
+      const named = (await ask('--name-only', '-z', '--end-of-options', from ?? '', '--')).split('\0').map(name => name.trim()).filter(name => name !== '')
+      // Git doesn't know a new file yet, so its lines aren't in the text.
+      const fresh = found === null ? (await need(folder, 'ls-files', '--others', '--exclude-standard', '-z')).split('\0').filter(name => name !== '') : []
+      const fits = (name: string) => want.path === null || name === want.path
+      const files = [...new Set([...named, ...fresh])].filter(fits)
+      const shown = named.filter(name => fits(name) && !leaveOut(name)).slice(0, DIFF_FILES)
+      // A name can be a file before and a folder after: then it means all in it.
+      const under = named.filter(name => leaveOut(name) && shown.some(one => name.startsWith(`${one}/`)))
+      const text = shown.length === 0 ? '' : await ask('--end-of-options', from ?? '', '--', ...shown.map(name => `:(literal)${name}`), ...under.map(name => `:(exclude,literal)${name}`))
+
+      return { files, left: files.filter(leaveOut).length, text }
+    })
+
   // A changed file before and after, for the side-by-side view.
   const readSides = (place: unknown, path: unknown, from: unknown): Promise<Reply<FileSides>> =>
     reply(d.log, MESSAGES.readChanges, async () => {
@@ -292,8 +333,10 @@ export const filesApi = (d: FilesDeps) => {
     return { folder, full, realmFolder: scope.ctx.projectPath }
   }
 
-  return { locate, readPlace, readFolder, readFile, realOf, readStamps, firstThere, saveFile, makeFile, moveFile, trashFile, showFile, listFiles, searchFiles, readChanges, readSides }
+  return { locate, readPlace, readFolder, readFile, realOf, readStamps, firstThere, saveFile, makeFile, moveFile, trashFile, showFile, listFiles, searchFiles, readChanges, readCommits, readDiff, readSides }
 }
+
+const DIFF_FILES = 80
 
 // Git counts a column in bytes and the editor in characters, which differ
 // after an accented letter.

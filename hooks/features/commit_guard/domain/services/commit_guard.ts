@@ -1,3 +1,6 @@
+// Which shell reads it: in PowerShell \ is a letter and ` the escape.
+export type Shell = 'Bash' | 'PowerShell'
+
 // Reads a shell command the way a shell splits it, closely enough to find
 // every git or gh call that commits or pushes. Quoted text is one word, so
 // `grep "git push"` is a grep; command substitutions and `sh -c` scripts are
@@ -19,6 +22,10 @@ const WRAPPER_VALUES: Record<string, readonly string[]> = {
 // Shell words that come before a command without being one.
 const RESERVED = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{', '}', 'fi', 'done'])
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh'])
+const POWERSHELLS = new Set(['pwsh', 'powershell'])
+const STARTS = new Set(['start-process', 'saps', 'start'])
+// Start-Process's own options that take the next word as their value.
+const START_VALUES = new Set(['-workingdirectory', '-verb', '-windowstyle', '-credential', '-redirectstandardoutput', '-redirectstandarderror', '-redirectstandardinput'])
 const GIT_OPTIONS_WITH_VALUE = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace'])
 
 type Lexed = { commands: string[][]; subs: string[] }
@@ -71,7 +78,8 @@ const lex = (s: string): Lexed => {
       add('')
       while (i < s.length && s[i] !== '"') {
         if (s[i] === '\\') {
-          add(s[i + 1] ?? '')
+          // Before any other letter it stands for itself, as in "C:\Git".
+          add(/^[$`"\\\n]?$/.test(s[i + 1] ?? '') ? (s[i + 1] ?? '') : s.slice(i, i + 2))
           i += 2
         } else if (s.slice(i, i + 2) === '$(') {
           const [inside, after] = readParens(s, i + 2)
@@ -125,6 +133,8 @@ const isRefused = (words: string[]): boolean => {
     const w = words[i]!
     if (RESERVED.has(w) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(w)) {
       i += 1
+    } else if (/^\$[\w:]+$/.test(w) && words[i + 1] === '=') {
+      i += 2
     } else if (WRAPPERS.has(w)) {
       wrapper = w
       i += 1
@@ -137,7 +147,8 @@ const isRefused = (words: string[]): boolean => {
       break
     }
   }
-  const name = (words[i] ?? '').split('/').pop() ?? ''
+  // As Windows finds it too: C:\Git\cmd\GIT.EXE is git.
+  const name = ((words[i] ?? '').split(/[\\/]/).pop() ?? '').toLowerCase().replace(/\.(exe|cmd|bat)$/, '')
   const rest = words.slice(i + 1)
 
   if (SHELLS.has(name)) {
@@ -146,6 +157,23 @@ const isRefused = (words: string[]): boolean => {
     const script = after[0] === '--' ? after[1] : after[0]
 
     return script !== undefined && isCommitOrPush(script)
+  }
+  if (name === 'cmd') {
+    const flag = rest.findIndex(w => /^\/\/?[ck]$/i.test(w))
+
+    return flag >= 0 && isCommitOrPush(rest.slice(flag + 1).join(' '), 'PowerShell')
+  }
+  if (POWERSHELLS.has(name)) {
+    if (rest.some(w => /^-f(ile?)?$|^-fil$/i.test(w))) return false
+    const flag = rest.findIndex(w => w.length > 1 && '-command'.startsWith(w.toLowerCase()))
+
+    return isCommitOrPush((flag >= 0 ? rest.slice(flag + 1) : rest.slice(Math.max(0, rest.findIndex(w => !w.startsWith('-'))))).join(' '), 'PowerShell')
+  }
+  if (name === 'iex' || name === 'invoke-expression') return isCommitOrPush(rest.join(' '), 'PowerShell')
+  if (STARTS.has(name)) {
+    const given = rest.filter((w, j) => !/^-[a-z]+$/i.test(w) && !START_VALUES.has((rest[j - 1] ?? '').toLowerCase()))
+
+    return given.length > 0 && isRefused(given.flatMap(w => w.split(/[\s,]+/)).filter(w => w !== ''))
   }
   if (name === 'find') {
     const exec = rest.findIndex(w => w === '-exec' || w === '-execdir' || w === '-ok')
@@ -160,6 +188,8 @@ const isRefused = (words: string[]): boolean => {
   if (name === 'git') {
     let j = 0
     while (j < rest.length && rest[j]!.startsWith('-')) {
+      // A name made up for this one call could stand for any of them.
+      if (rest[j] === '-c' && /^alias\./i.test(rest[j + 1] ?? '')) return true
       j += GIT_OPTIONS_WITH_VALUE.has(rest[j]!) ? 2 : 1
     }
 
@@ -175,8 +205,8 @@ const isRefused = (words: string[]): boolean => {
   return false
 }
 
-export const isCommitOrPush = (command: string): boolean => {
-  const { commands, subs } = lex(command)
+export const isCommitOrPush = (command: string, shell: Shell = 'Bash'): boolean => {
+  const { commands, subs } = lex(shell === 'Bash' ? command : command.replace(/`(.)/g, '$1').replaceAll('\\', '/'))
 
-  return commands.some(isRefused) || subs.some(isCommitOrPush)
+  return commands.some(isRefused) || subs.some(sub => isCommitOrPush(sub, shell))
 }

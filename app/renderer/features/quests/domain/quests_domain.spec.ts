@@ -199,6 +199,12 @@ describe('the keys', () => {
     expect(questKeyOf(press('0'))).toBe(null)
   })
 
+  it('open the session with ⌘ or Ctrl and Return', () => {
+    expect(questKeyOf(press('Enter', { metaKey: true }))).toEqual({ kind: 'open' })
+    expect(questKeyOf(press('Enter', { ctrlKey: true }))).toEqual({ kind: 'open' })
+    expect(questKeyOf(press('Enter'))).toEqual({ kind: 'detail' })
+  })
+
   it('leave anything with ⌘ alone', () => {
     expect(questKeyOf(press('k', { metaKey: true }))).toBe(null)
     expect(questKeyOf(press('1', { ctrlKey: true }))).toBe(null)

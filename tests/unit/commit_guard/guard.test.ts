@@ -32,7 +32,34 @@ const refused = [
   '/usr/bin/git push',
   'sudo git push',
   'eval "git push"',
+  'git.exe push',
+  'GIT.EXE commit -m x',
+  '"C:\\Program Files\\Git\\cmd\\git.exe" push',
+  'cmd /c git push',
+  'cmd.exe /d /s /c "git push"',
+  'cmd //c git push',
+  'pwsh -Command "git commit -m x"',
+  'powershell.exe -NoProfile -c "git push"',
+  'powershell git push',
+  'git -c alias.z=push z',
+  'gh.exe pr merge 12',
 ]
+// As PowerShell reads them: \\ is a letter there and ` is its escape.
+const refusedInPowerShell = [
+  'git push',
+  'git.exe commit -m "x"',
+  '& "C:\\Program Files\\Git\\cmd\\git.exe" push',
+  'C:\\git\\bin\\git.exe push origin main',
+  'if ($true) { git push }',
+  '$out = git push',
+  'iex "git push"',
+  'Invoke-Expression "git commit -m x"',
+  'Start-Process git -ArgumentList "push","origin" -Wait',
+  'cmd /c "git push"',
+  'bash -c "git push"',
+  'git status; git p`ush',
+]
+const allowedInPowerShell = ['git status', 'Get-Content C:\\x\\push.txt', 'Write-Output "git push"', '$a = git log', 'Start-Process notepad']
 
 const allowed = [
   'git status',
@@ -47,6 +74,10 @@ const allowed = [
   'gh repo create a/b',
   'ls -la',
   'git -C /r status --porcelain=v2 --branch',
+  'cmd /c dir',
+  'pwsh -File build.ps1',
+  'git.exe status',
+  'git -c color.ui=never log',
 ]
 
 test('refuses every commit and push', () => {
@@ -59,6 +90,25 @@ test('allows the rest', () => {
   for (const command of allowed) {
     expect([command, isCommitOrPush(command)]).toEqual([command, false])
   }
+})
+
+test('reads PowerShell as PowerShell does', () => {
+  for (const command of refusedInPowerShell) expect([command, isCommitOrPush(command, 'PowerShell')]).toEqual([command, true])
+  for (const command of allowedInPowerShell) expect([command, isCommitOrPush(command, 'PowerShell')]).toEqual([command, false])
+})
+
+test('the hook holds in PowerShell too', async ($, on) => {
+  let ran = 0
+  on('tool.call', () => {
+    ran += 1
+
+    return { result: {} }
+  })
+  const answer = await $.tool.call({ tool: 'PowerShell', command: 'git.exe push' })
+  await $.tool.call({ tool: 'PowerShell', command: 'git status' })
+
+  expect(JSON.stringify(answer)).toContain(TEXT)
+  expect(ran).toBe(1)
 })
 
 test('the hook denies with the spec text', async ($, on) => {

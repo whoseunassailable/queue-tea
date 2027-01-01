@@ -61,7 +61,7 @@ const FinishedBook = ({ book, onRemove }: { book: Book; onRemove: (book: Book) =
 
 const isEmpty = (view: LibraryView): boolean => view.reading.length === 0 && view.finished.length === 0
 
-// Beside the title once there's a book: what's finished, and the pace.
+// Beside the title, after the realms, once there's a book: what's finished, and the pace.
 const Stats = ({ view }: { view: LibraryView }) => (
   <>
     <span>{t.library.stats(view.finishedCount, view.pagesRead)}</span>
@@ -70,8 +70,20 @@ const Stats = ({ view }: { view: LibraryView }) => (
   </>
 )
 
-const Shelf = ({ view, actions }: { view: LibraryView; actions: ShelfActions }) => {
-  if (isEmpty(view)) return <Empty isSlot title={t.library.emptyTitle} line={<ActionLine parts={t.library.emptyLine} />} />
+const AddBook = ({ onAdd }: { onAdd: () => void }) => (
+  <button type="button" class="btn primary" onClick={onAdd}>
+    {t.library.add}
+  </button>
+)
+
+const Shelf = ({ view, actions, onAdd }: { view: LibraryView; actions: ShelfActions; onAdd: () => void }) => {
+  if (isEmpty(view)) {
+    return (
+      <Empty isSlot title={t.library.emptyTitle} line={<ActionLine parts={t.library.emptyLine} />}>
+        <AddBook onAdd={onAdd} />
+      </Empty>
+    )
+  }
 
   return (
     <>
@@ -105,6 +117,10 @@ export const LibraryPage = ({ engine }: { engine: EngineApi }) => {
   const [isAdding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<Book | null>(null)
 
+  // An empty shelf has the button under its text, so the header leaves it out.
+  const hasNoBooks = read.load.status === 'ready' && isEmpty(read.load.data)
+  const add = () => setAdding(true)
+
   const change = async (call: () => ReturnType<EngineApi['readLibrary']>): Promise<Answer<LibraryView>> => {
     const answer = await ask(engine, call)
     if (answer.ok) read.adopt(answer.data)
@@ -121,15 +137,21 @@ export const LibraryPage = ({ engine }: { engine: EngineApi }) => {
     <main class="page lib">
       <PageHeader
         title={t.library.title}
-        meta={read.load.status === 'ready' && !isEmpty(read.load.data) ? <Stats view={read.load.data} /> : undefined}
-        actions={
-          <button type="button" class="btn primary" onClick={() => setAdding(true)}>
-            {t.library.add}
-          </button>
+        meta={
+          <>
+            {t.pageMeta.acrossRealms}
+            {read.load.status === 'ready' && !isEmpty(read.load.data) && (
+              <>
+                {' · '}
+                <Stats view={read.load.data} />
+              </>
+            )}
+          </>
         }
+        actions={!hasNoBooks && <AddBook onAdd={add} />}
       />
       <ReadView read={read} line={t.loading.library}>
-        {view => <Shelf view={view} actions={actions} />}
+        {view => <Shelf view={view} actions={actions} onAdd={add} />}
       </ReadView>
       {isAdding && <AddBookSheet onAdd={(book: BookInput) => change(() => engine.addBook(book))} onClose={() => setAdding(false)} />}
       {removing !== null && <RemoveBook book={removing} onRemove={book => change(() => engine.removeBook(book.id))} onClose={() => setRemoving(null)} />}

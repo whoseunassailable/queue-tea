@@ -19,9 +19,11 @@ beforeAll(async () => {
 })
 
 let edits: [string, string][]
+let cursors: [number, number][]
 let screens: EditorScreen[]
 beforeEach(() => {
   edits = []
+  cursors = []
   screens = []
 })
 afterEach(() => {
@@ -31,7 +33,7 @@ afterEach(() => {
 const pane = () => {
   const box = document.createElement('div')
   document.body.append(box)
-  const screen = made.makeEditor(box, PLACE, { onEdit: (path, text) => edits.push([path, text]), onSave: () => {}, onCursor: () => {}, onGoTo: () => {}, onFocus: () => {}, onAsk: () => {}, onTell: () => {}, onUses: async () => ({ files: [], isAll: true }) })
+  const screen = made.makeEditor(box, PLACE, { onEdit: (path, text) => edits.push([path, text]), onSave: () => {}, onCursor: (line, column) => cursors.push([line, column]), onGoTo: () => {}, onFocus: () => {}, onAsk: () => {}, onTell: () => {}, onUses: async () => ({ files: [], isAll: true }) })
   screens.push(screen)
 
   return screen
@@ -75,6 +77,19 @@ describe('a file’s own line endings and byte order mark', () => {
     pane().show(shown(text))
     pane().show(shown(text))
     expect(edits).toEqual([])
+  })
+})
+
+describe('where the cursor is', () => {
+  it('is said of each file as it comes to the front, not only once it moves', () => {
+    const screen = pane()
+    screen.show(shown('one\ntwo\n'))
+    expect(cursors.at(-1)).toEqual([1, 1])
+    screen.reveal(2, 3)
+    screen.show(shown('other\n', 1, 'src/b.ts'))
+    expect(cursors.at(-1)).toEqual([1, 1])
+    screen.show(shown('one\ntwo\n'))
+    expect(cursors.at(-1)).toEqual([2, 3])
   })
 })
 

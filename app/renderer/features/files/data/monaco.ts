@@ -355,6 +355,9 @@ export const makeEditor = (box: HTMLElement, place: Place, on: EditorEvents): Ed
         path = doc.path
         editor.setModel(model)
         editor.restoreViewState(views.get(doc.path) ?? null)
+        // A file that comes to the front moves no cursor, so it is said here.
+        const at = editor.getPosition()
+        if (at !== null) on.onCursor(at.lineNumber, at.column)
       }
       editor.updateOptions({ readOnly: doc.isReadOnly })
     },

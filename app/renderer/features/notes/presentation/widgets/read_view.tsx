@@ -12,7 +12,11 @@ import { isInPlay, questLineOf } from '../../domain/notes_view'
 import type { QuestLine } from '../../domain/notes_view'
 
 type Props = { engine: EngineApi; realm: string; body: string; notes: readonly Note[]; quests: Map<string, QuestLine>; isLive: boolean; onToggle: (index: number) => void; onOpenNote: (id: string) => void; onOpenQuest: (id: string) => void; onOpenLink: (url: string) => void }
+import { keyLabel } from '../../../../core/domain/key_label'
+import { Diagram } from '../../../../core/widgets/diagram'
+import { isDiagram } from '../../../../core/widgets/draw_diagram'
 import { NoteAttachment } from '../../../../core/widgets/note_attachment'
+import { useOnMac } from '../../../../core/widgets/on_mac'
 import { NoteBookmark } from './note_bookmark'
 
 const CALLOUT = /^\[!(\w+)\][+-]?[ \t]*(.*)$/
@@ -59,6 +63,7 @@ markdown.use({ extensions: [{ name: 'bookmark', level: 'block', start(text) {
 // becomes an element here, so nothing in a note is ever run as HTML: a tag in
 // the text shows as the text it is.
 export const ReadView = ({ engine, realm, body, notes, quests, isLive, onToggle, onOpenNote, onOpenQuest, onOpenLink }: Props) => {
+  const onMac = useOnMac()
   // The boxes are numbered in the order they're drawn, which is the order
   // toggleTaskAt counts the lines in.
   let box = -1
@@ -209,7 +214,9 @@ export const ReadView = ({ engine, realm, body, notes, quests, isLive, onToggle,
         case 'text':
           return 'tokens' in token && token.tokens !== undefined ? <span key={i}>{inline(token.tokens)}</span> : <span key={i}>{wiki(token.text)}</span>
         case 'code':
-          return (
+          return isDiagram((token as Tokens.Code).lang) ? (
+            <Diagram key={i} text={token.text} />
+          ) : (
             <pre key={i} class="nt-md-code">
               <code>{token.text}</code>
             </pre>
@@ -274,5 +281,5 @@ export const ReadView = ({ engine, realm, body, notes, quests, isLive, onToggle,
 
   const tokens = markdown.lexer(body)
 
-  return <article class="nt-read">{body.trim() === '' ? <p class="hint">{t.notebook.readEmpty}</p> : blocks(tokens, true)}</article>
+  return <article class="nt-read">{body.trim() === '' ? <p class="hint">{keyLabel(t.notebook.readEmpty, onMac)}</p> : blocks(tokens, true)}</article>
 }

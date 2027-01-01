@@ -1,6 +1,6 @@
 import type { ProjectRecord, RealmTime, WorkPeriod } from '../../../../../types'
 import { TIME } from '../constants/time'
-import { dayKey, mergeMinutes } from './time'
+import { dayKey, mergeMinutes, minutesKept } from './time'
 
 // Copies before merging so reporting never changes the saved evidence.
 export const mergePeriods = (periods: WorkPeriod[]): WorkPeriod[] => {
@@ -66,8 +66,8 @@ type TimedRecord = Pick<ProjectRecord, 'tasks' | 'unassignedMinutesByDay' | 'rea
 const rounded = (minutes: number) => Math.round(minutes * 100) / 100
 
 export const realmDayTime = (record: TimedRecord, day: string): { onQuests: number; elsewhere: number } => {
-  const rawOnQuests = record.tasks.reduce((sum, task) => sum + (task.minutesByDay[day] ?? 0), 0)
-  const rawElsewhere = record.unassignedMinutesByDay[day] ?? 0
+  const rawOnQuests = record.tasks.reduce((sum, task) => sum + minutesKept(task.minutesByDay[day]), 0)
+  const rawElsewhere = minutesKept(record.unassignedMinutesByDay[day])
   const tracked = record.realmTime
   if (tracked === undefined) return { onQuests: rawOnQuests, elsewhere: rawElsewhere }
   const periods = tracked.days[day] ?? { onQuests: [], elsewhere: [] }
@@ -75,8 +75,8 @@ export const realmDayTime = (record: TimedRecord, day: string): { onQuests: numb
   const total = minutesOf([...periods.onQuests, ...periods.elsewhere])
 
   // Old or older-writer totals have no timing evidence; retain them as recorded.
-  const earlierOnQuests = Math.max(0, rawOnQuests - (tracked.accountedOnQuests[day] ?? 0))
-  const earlierElsewhere = Math.max(0, rawElsewhere - (tracked.accountedElsewhere[day] ?? 0))
+  const earlierOnQuests = Math.max(0, rawOnQuests - minutesKept(tracked.accountedOnQuests[day]))
+  const earlierElsewhere = Math.max(0, rawElsewhere - minutesKept(tracked.accountedElsewhere[day]))
 
   return {
     onQuests: rounded(earlierOnQuests + onQuests),

@@ -2,6 +2,8 @@ import { useRef, useState } from 'preact/hooks'
 
 import type { Priority } from '../../../../../../types'
 import type { ActiveQuest, EngineApi } from '../../../../../shared/engine_api'
+import { ROUTES, hrefOf } from '../../../../config/routing/routes'
+import { isCommand } from '../../../../core/domain/command_key'
 import { dayOf } from '../../../../core/domain/format'
 import { ListDetail, useListDetail } from '../../../../core/widgets/list_detail'
 import { PageHeader } from '../../../../core/widgets/page_header'
@@ -107,7 +109,7 @@ export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, sa
     if (from !== null && from.quest.id !== row.quest.id) onSheet({ kind: 'move', quest: from.quest, preset: { id: row.quest.id, title: row.quest.title } })
   }
   useWindowKeys(event => {
-    if (event.key === 'f' && event.metaKey) {
+    if (event.key === 'f' && isCommand(event)) {
       event.preventDefault()
       searchBox.current?.focus()
     }
@@ -222,8 +224,8 @@ export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, sa
         {!hasNoQuests && !showsSection(filters, 'ready') && tools}
         {hasNoQuests && (
           <Empty isSlot title={t.empty.boardTitle} line={t.empty.boardLine}>
-            <button type="button" class="btn" onClick={() => onSheet({ kind: 'new', parentId: null })}>
-              {t.empty.fileOne}
+            <button type="button" class="btn primary" onClick={() => onSheet({ kind: 'new', parentId: null })}>
+              {t.actions.newQuest}
             </button>
           </Empty>
         )}
@@ -270,10 +272,12 @@ export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, sa
           <section class="fold panel" aria-label={t.board.victories}>
             <h2>{t.board.victories}</h2>
             <span class="sec-sub">{t.board.victoriesLine(view.victoryCount, last === null ? null : dayOf(last))}</span>
+            {view.victoryCount > 0 && <a class="link-btn" href={hrefOf(ROUTES.chronicle)}>{t.board.victoriesLink}</a>}
           </section>
         )}
       </>}
-      detail={activeOpen !== null ? <ActiveDetail engine={engine} realm={view.key} active={activeOpen} isSaved={activeOpen.id === savedQuest} edits={edits} /> : <QuestDetail
+      // With no quest at all there is none to pick, so the empty text takes the width.
+      detail={hasNoQuests ? null : activeOpen !== null ? <ActiveDetail engine={engine} realm={view.key} active={activeOpen} isSaved={activeOpen.id === savedQuest} edits={edits} /> : <QuestDetail
         engine={engine}
         realm={view.key}
         row={open}

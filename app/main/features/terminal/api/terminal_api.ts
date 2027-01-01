@@ -196,6 +196,13 @@ export const terminalApi = (d: TerminalDeps) => {
       throw new Refusal(MESSAGES.sessionAsks)
     })
 
+  // The same for the newest session of a quest that runs here.
+  const tellQuest = async (key: unknown, questId: unknown, text: unknown): Promise<Reply<null>> => {
+    const session = list().filter(info => info.realm === key && info.questId === questId && info.kind !== 'shell' && info.state === 'running').pop()
+
+    return session === undefined ? { ok: false, error: { message: MESSAGES.noSessionOpen } } : tellSession(session.id, text)
+  }
+
   // Esc, which is how both Claude Code and Codex stop a turn and wait.
   const pauseSession = (id: unknown): Promise<Reply<null>> =>
     reply(d.log, MESSAGES.pauseSession, async () => {
@@ -211,7 +218,7 @@ export const terminalApi = (d: TerminalDeps) => {
     for (const live of all.values()) live.pty?.kill()
   }
 
-  return { readShells, readTerminals, openTerminal, readTerminal, typeInTerminal, sizeTerminal, closeTerminal, openLine, showSession, tellSession, pauseSession, list, working, hasOpen, endAll }
+  return { readShells, readTerminals, openTerminal, readTerminal, typeInTerminal, sizeTerminal, closeTerminal, openLine, showSession, tellSession, tellQuest, pauseSession, list, working, hasOpen, endAll }
 }
 
 const SESSION_NAMES: Record<TerminalKind, string> = { shell: 'Terminal', claude: 'Claude Code', codex: 'Codex', local: 'Local model' }

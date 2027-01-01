@@ -1,3 +1,4 @@
+import { minutesKept } from '../../../../../hooks/shared/time/domain/services/time'
 import type { ProjectRecord, Task } from '../../../../../types'
 import { blockersOf, rankBacklog } from '../../../../../hooks/shared/backlog/domain/services/ranking'
 import { childrenOf } from '../../../../../hooks/shared/backlog/domain/services/families'
@@ -47,6 +48,6 @@ export const linesOf = (plan: Plan): QuestLine[] => [
 // What was worked on in these days, the most time first, and what was finished.
 export const workedOn = (record: Pick<ProjectRecord, 'tasks'>, days: readonly string[]): { id: string; title: string; minutes: number; isDone: boolean }[] =>
   questsOf(record)
-    .map(task => ({ id: task.id, title: task.title, minutes: days.reduce((sum, day) => sum + (task.minutesByDay[day] ?? 0), 0), isDone: task.finished !== null && days.includes(task.finished.slice(0, 10)) }))
+    .map(task => ({ id: task.id, title: task.title, minutes: days.reduce((sum, day) => sum + minutesKept(task.minutesByDay[day]), 0), isDone: task.finished !== null && days.includes(task.finished.slice(0, 10)) }))
     .filter(row => row.minutes >= 1 || row.isDone)
     .sort((a, b) => b.minutes - a.minutes)

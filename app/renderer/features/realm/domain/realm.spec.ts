@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { TerminalInfo } from '../../../../shared/terminal'
+import { t } from '../../../l10n/en'
 import { activeQuest, helperJob, terminal } from '../../../test_support'
 import { helperNow, jobIdOf, NEWS_MS } from './helper_state'
 import { isRunning, runStateOf, sessionOf, workspaceOf } from './realm_view'
@@ -39,6 +40,15 @@ describe('what a helper is doing', () => {
 
   it('BrewQuest and Tea-ch take no orders of their own', () => {
     expect([jobIdOf('brewquest'), jobIdOf('tea-ch'), jobIdOf('tea-dd')]).toEqual([null, null, 'tea-dd'])
+  })
+})
+
+describe('when something happened', () => {
+  const midday = new Date(2026, 11, 31, 12, 0).getTime()
+
+  it('is the time today, and the day too before that', () => {
+    expect(t.realm.at(new Date(2026, 11, 31, 9, 5).getTime(), midday)).toBe('09:05')
+    expect(t.realm.at(new Date(2026, 11, 30, 23, 50).getTime(), midday)).toBe('30 Dec 23:50')
   })
 })
 

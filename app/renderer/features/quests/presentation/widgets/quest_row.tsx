@@ -28,6 +28,7 @@ const Title = ({ title, search }: { title: string; search: string }) => (
 
 export const QuestRowView = ({ row, isOpen, isSaved, onOpen, onFold, onAddChild, onPriority, search, isDropTarget, onDragStart, onDragEnd, onDragOver, onDrop }: RowProps) => {
   const { quest, isChapter, sagaOf, isFolded, foldedStar } = row
+  const addLabel = sagaOf === null ? t.actions.addChildTo(quest.title) : t.actions.addChapterTo(quest.title)
   const parts = ['qrow', isChapter ? 'child' : '', isOpen ? 'sel' : '', quest.sealedBecause === null ? '' : 'sealed', isDropTarget ? 'drop' : ''].filter(part => part !== '')
 
   return (
@@ -67,11 +68,14 @@ export const QuestRowView = ({ row, isOpen, isSaved, onOpen, onFold, onAddChild,
           <PriorityControl title={quest.title} priority={quest.priority} isSaved={isSaved} onPick={priority => onPriority(row, priority)} />
           <XpReward xp={quest.xp} />
         </span>
-        {!isChapter && (
-          <button type="button" class="chip-btn quest-add-child" aria-label={t.actions.addChildTask(quest.title)} title={t.actions.addChildTask(quest.title)} onClick={() => onAddChild(quest.id)}>
-            {t.actions.addChild}
-          </button>
-        )}
+        {/* As wide on every row as the longer of its two buttons, so the priorities end at one place. */}
+        <span class="quest-add-room" data-room={t.actions.addChapterShort}>
+          {!isChapter && (
+            <button type="button" class="chip-btn quest-add-child" aria-label={addLabel} title={addLabel} onClick={() => onAddChild(quest.id)}>
+              {sagaOf === null ? t.actions.addChild : t.actions.addChapterShort}
+            </button>
+          )}
+        </span>
       </div>
     </li>
   )

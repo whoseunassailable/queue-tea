@@ -30,6 +30,11 @@ const DIM = 0.18
 const DONE_ALPHA = 0.45
 const QUEST_SIZE = 6
 const RING_GAP = 3
+// A title's line, and the room kept between two beside each other.
+const LABEL_HEIGHT = 14
+const LABEL_GAP = 4
+// How far a title keeps from its dot.
+const LABEL_OFF = 3
 const LABEL_FONT = '600 11px "Nunito Sans", system-ui, sans-serif'
 
 // A note grows a little with its links, so hubs stand out.
@@ -56,6 +61,9 @@ export const graphColoursOf = (element: Element): GraphColours => {
 }
 
 const shortTitleOf = (title: string): string => (title.length > GRAPH_LABEL_CHARS ? `${title.slice(0, GRAPH_LABEL_CHARS - 1).trimEnd()}…` : title)
+
+type TitleBox = { left: number; right: number; top: number }
+const isOver = (a: TitleBox, b: TitleBox): boolean => a.left < b.right + LABEL_GAP && b.left < a.right + LABEL_GAP && Math.abs(a.top - b.top) < LABEL_HEIGHT
 
 const shapeOf = (ctx: CanvasRenderingContext2D, node: GraphNode, at: Point) => {
   const r = radiusOf(node)
@@ -141,17 +149,28 @@ export const drawGraph = (ctx: CanvasRenderingContext2D, frame: GraphFrame) => {
   ctx.lineWidth = 3
   ctx.strokeStyle = colours.halo
   ctx.fillStyle = colours.label
-  for (const id of shown) {
-    if (!isLabelled && id !== openId && id !== hot) continue
+  // The open note and the one pointed at always have their titles, then what
+  // is bright. A title sits below its dot, or above it when one already drawn
+  // is in the way there; one that fits neither is left out.
+  const always = [openId, hot].filter((id): id is string => id !== null && shown.has(id))
+  const others = isLabelled ? [...shown].filter(id => id !== openId && id !== hot) : []
+  const drawn: TitleBox[] = []
+  for (const id of new Set([...always, ...others.filter(isBright), ...others])) {
     const node = graph.nodes.get(id)
     const at = points.get(id)
     if (node === undefined || at === undefined) continue
     const x = at.x * view.zoom + view.x
-    const y = (at.y + radiusOf(node)) * view.zoom + view.y + 3
+    const below = (at.y + radiusOf(node)) * view.zoom + view.y + LABEL_OFF
     // Off screen, a title costs time and shows nothing.
-    if (x < -200 || x > width + 200 || y < -20 || y > height + 20) continue
-    ctx.globalAlpha = isBright(id) ? 1 : DIM
+    if (x < -200 || x > width + 200 || below < -20 || below > height + 20) continue
     const title = shortTitleOf(node.title ?? goneQuest)
+    const half = ctx.measureText(title).width / 2
+    const above = (at.y - radiusOf(node)) * view.zoom + view.y - LABEL_OFF - LABEL_HEIGHT
+    const free = [below, above].find(top => !drawn.some(other => isOver({ left: x - half, right: x + half, top }, other)))
+    if (free === undefined && !always.includes(id)) continue
+    const y = free ?? below
+    drawn.push({ left: x - half, right: x + half, top: y })
+    ctx.globalAlpha = isBright(id) ? 1 : DIM
     ctx.strokeText(title, x, y)
     ctx.fillText(title, x, y)
   }

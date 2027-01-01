@@ -70,7 +70,9 @@ const Row = ({ row, picked, opened, dragging, setDragging, actions, onAdding }: 
         actions.onRank(realm, dragged, dropBefore(realm.quests, dragged, quest, container))
       }}
     >
-      <input type="checkbox" class="pl-pick" aria-label={t.plan.row.pick(quest.title)} checked={isPicked} disabled={row.isContext && !isPicked} onChange={() => actions.onPick(realm.key, quest.id)} />
+      <label class="pl-pick-box">
+        <input type="checkbox" class="pl-pick" aria-label={t.plan.row.pick(quest.title)} checked={isPicked} disabled={row.isContext && !isPicked} onChange={() => actions.onPick(realm.key, quest.id)} />
+      </label>
       {canRank ? (
         <button
           type="button"
@@ -109,7 +111,7 @@ const Row = ({ row, picked, opened, dragging, setDragging, actions, onAdding }: 
         {quest.parentQuest !== null && <span class="tag plain">{t.plan.row.child}</span>}
         <span class={`pl-status ${quest.status}`}>{t.plan.status[quest.status]}</span>
         <PriorityTag priority={quest.priority} />
-        <span class="pl-points">{quest.points === null ? t.plan.row.noPoints : t.plan.row.points(quest.points)}</span>
+        {quest.points !== null && <span class="pl-points">{t.plan.row.points(quest.points)}</span>}
         {quest.tags.map(tag => (
           <span key={tag} class="pl-tag">
             {tag}
@@ -123,10 +125,13 @@ const Row = ({ row, picked, opened, dragging, setDragging, actions, onAdding }: 
           {quest.blockedReason !== null && t.plan.row.sealed(quest.blockedReason)}
         </span>
       )}
-      {canHaveChild && (
+      {canHaveChild ? (
         <button type="button" class="link-btn pl-add-child" onClick={() => onAdding(quest.id)}>
           {t.plan.child.add}
         </button>
+      ) : (
+        // The link's room, so every row's labels end at the same place.
+        <span class="link-btn pl-add-none" aria-hidden="true" data-room={t.plan.child.add} />
       )}
     </li>
   )

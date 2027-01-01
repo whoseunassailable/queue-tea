@@ -1,9 +1,11 @@
 import type { TerminalInfo } from '../../../../shared/terminal'
 
-// The dock's height in pixels, and the most of the window it may take.
-export const DOCK = { height: 260, least: 140, mostPart: 0.7, stepPx: 24 } as const
+// The dock's height in pixels, and the most of the window it may take: less
+// where one column shows, or the chat over it would be a line or two.
+export const DOCK = { height: 260, least: 140, mostPart: 0.7, mostPartNarrow: 0.4, stepPx: 24 } as const
 
-export const dockHeight = (wanted: number, room: number): number => Math.round(Math.max(DOCK.least, Math.min(wanted, Math.max(DOCK.least, room * DOCK.mostPart))))
+export const mostOf = (room: number, isNarrow = false): number => Math.round(Math.max(DOCK.least, room * (isNarrow ? DOCK.mostPartNarrow : DOCK.mostPart)))
+export const dockHeight = (wanted: number, room: number, isNarrow = false): number => Math.round(Math.max(DOCK.least, Math.min(wanted, mostOf(room, isNarrow))))
 
 // A realm's terminals, in the order they were opened.
 export const tabsOf = (all: readonly TerminalInfo[], realm: string): TerminalInfo[] => all.filter(terminal => terminal.realm === realm)
@@ -18,6 +20,6 @@ export const tabNames = (tabs: readonly TerminalInfo[], questTitle: (id: string)
     const count = (seen.get(name) ?? 0) + 1
     seen.set(name, count)
 
-    return [tab.id, count === 1 ? name : `${name} ${count}`]
+    return [tab.id, count === 1 ? name : `${name} (${count})`]
   }))
 }

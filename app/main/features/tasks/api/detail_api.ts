@@ -1,6 +1,6 @@
 import type { Task } from '../../../../../types'
 import { slugBranch } from '../../../../../hooks/shared/git/domain/services/branch_rules'
-import { dayKey } from '../../../../../hooks/shared/time/domain/services/time'
+import { dayKey, minutesKept, totalMinutes } from '../../../../../hooks/shared/time/domain/services/time'
 import type { ActiveFacts, ManaLines, QuestFacts, Reply } from '../../../../shared/engine_api'
 import { MESSAGES } from '../../../core/messages'
 import { Refusal, reply } from '../../../core/reply'
@@ -55,8 +55,8 @@ const gitOf = (d: TasksDeps, { deps }: Scope): Promise<ActiveFacts['git']> =>
   )
 
 const activeOf = async (d: TasksDeps, scope: Scope, task: Task): Promise<ActiveFacts> => ({
-  minutes: Object.values(task.minutesByDay).reduce((sum, m) => sum + m, 0),
-  today: task.minutesByDay[dayKey(d.now(), d.offsetMinutes())] ?? 0,
+  minutes: totalMinutes(task.minutesByDay),
+  today: minutesKept(task.minutesByDay[dayKey(d.now(), d.offsetMinutes())]),
   started: task.started,
   understandingMessages: task.effort.understandingMessages,
   improvingMessages: task.effort.improvingMessages,

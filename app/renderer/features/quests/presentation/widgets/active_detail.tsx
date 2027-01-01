@@ -63,10 +63,11 @@ const NotCommitted = ({ git }: { git: NonNullable<ActiveFacts['git']> }) => {
   )
 }
 
-type Props = { engine: EngineApi; realm: string; active: ActiveQuest; isSaved: boolean; edits: QuestEdits }
+type Props = { engine: EngineApi; realm: string; active: ActiveQuest; isSaved: boolean; edits: QuestEdits; hasTitle?: boolean }
 
-// The quest in hand, in full. Its actions stay on the card beside it.
-export const ActiveDetail = ({ engine, realm, active, isSaved, edits }: Props) => {
+// The quest in hand, in full. Its actions stay on the card beside it. hasTitle:
+// false under a card that has just said its name.
+export const ActiveDetail = ({ engine, realm, active, isSaved, edits, hasTitle = true }: Props) => {
   const read = useEngineRead(engine, () => engine.readQuestFacts(realm, active.id), [realm, active.id])
   // Codex events arrive outside the record watcher; keep that feed live.
   useEffect(() => {
@@ -78,8 +79,8 @@ export const ActiveDetail = ({ engine, realm, active, isSaved, edits }: Props) =
 
   return (
     <aside class="detail panel" aria-label={t.detail.label}>
-      <p class="d-kind">{active.isBoss ? t.quest.boss : t.quest.active}</p>
-      <h2 class="d-title" tabIndex={-1}>{active.title}</h2>
+      {hasTitle && <p class="d-kind">{active.isBoss ? t.quest.boss : t.quest.active}</p>}
+      {hasTitle && <h2 class="d-title" tabIndex={-1}>{active.title}</h2>}
       <div class="d-chips">
         <PriorityControl title={active.title} priority={active.priority} isSaved={isSaved} onPick={priority => void edits.setPriority(realm, active, priority)} />
         <span class="d-est">{t.difficulty[active.difficulty]}</span>

@@ -32,7 +32,7 @@ On a quest and in an audit, Tea-cide checks that one pattern behaves the same on
 
 1. Rohan picks a realm in the sidebar and opens Tea-cide's audit workspace from its **⋯** menu on Home. (The decisions below date from when the helpers had a page of their own, the Guild Hall.)
 2. He adds the screens to look at: image files, a picture pasted from the clipboard, or **View ▸ Capture screen for Tea-cide** (⌥⌘T) on any page of Queue-tea, which captures the window and names the page it was on.
-3. He picks a mode (Quick Audit or Design Critique), writes what to look at, ticks the perspectives to take, and starts the audit.
+3. He picks a mode (Quick audit or Design critique), writes what to look at, ticks the perspectives to take, and starts the audit.
 4. Tea-cide runs in Claude Code in the realm's folder, with tools that can only read. It reads each screenshot and the realm's docs, and answers with a findings block the app checks field by field. While it works, the page shows what it is doing; Stop ends it.
 5. Each finding shows three things first: what's wrong, why it matters, what should change. The rest (evidence, kind, confidence, alternatives, criteria, a suggested test) opens on demand. Rohan approves, rejects, defers, dismisses or asks for a closer look.
 6. **Send to BrewQuest** writes one note with every approved finding, its screenshots and its criteria, opens it in Notes and starts BrewQuest's review on it, when the realm picked in the sidebar is still the one they came from (otherwise a message says where the note went). Nothing is filed until Rohan presses File there.
@@ -102,14 +102,14 @@ A finding that points to no screenshot it was given is kept only as an unverifie
 | One audit at a time per realm | Yes |
 | Audit duration | 10 minutes, then it stops and says so |
 | Screenshots per audit | 8 |
-| Findings per audit | 12, or 6 for a Quick Audit; any past that are left out and counted |
+| Findings per audit | 12, or 6 for a Quick audit; any past that are left out and counted |
 | Screenshots waiting in the tray | 24 |
 | Audits kept per realm | 30, newest first |
 | What to look at | 600 characters |
 
 ## The first real run
 
-On 2026-12-01 Tea-cide ran for real, through Claude Code with the same brief, refused tools and reply check the app uses, on three screenshots of its own workspace from the end-to-end test: setup before a run, findings with the detail open, and the page at 900 px. Design Critique, through the eyes of a first-time user, a designer and an accessibility reviewer. It took 100 seconds and 9 turns, read all three screenshots and the page's code, and its answer passed the app's check whole: 10 findings, none dropped.
+On 2026-12-01 Tea-cide ran for real, through Claude Code with the same brief, refused tools and reply check the app uses, on three screenshots of its own workspace from the end-to-end test: setup before a run, findings with the detail open, and the page at 900 px. Design critique, through the eyes of a first-time user, a designer and an accessibility reviewer. It took 100 seconds and 9 turns, read all three screenshots and the page's code, and its answer passed the app's check whole: 10 findings, none dropped.
 
 | Severity | Finding | Kind |
 | --- | --- | --- |
@@ -162,7 +162,7 @@ High, hard, 5 points. Waits for Q13.1. Built.
 - [x] A later audit leaves out a finding that matches a dismissed or rejected one, and says how many it left out.
 - [x] Records, notes and quests from before this change load as they did.
 
-### Q13.4 Run a Quick Audit or Design Critique on screenshots, with progress and stop
+### Q13.4 Run a Quick audit or Design critique on screenshots, with progress and stop
 
 High, hard, 8 points. Waits for Q13.2 and Q13.3. Built.
 

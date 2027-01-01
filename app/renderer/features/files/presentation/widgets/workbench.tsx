@@ -14,7 +14,7 @@ import { typeOf } from '../../domain/file_kind'
 import { RECENT_KEPT, useBench } from '../state_management/bench'
 import type { Benches, Side } from '../state_management/bench'
 import { editorModule } from '../state_management/editor_module'
-import { isDirty } from '../state_management/file_store'
+import { isDirty, keyOfPlace } from '../state_management/file_store'
 import type { Doc, FileStores } from '../state_management/file_store'
 import { LOOK_MS, useDocs, useWatched } from '../state_management/use_place'
 import type { Order, Spot } from './code_editor'
@@ -40,6 +40,8 @@ type Props = {
   onPlace: (questId: string | null) => void
   onAutoSave: (isOn: boolean) => void
   onProblem: (message: string) => void
+  // The file in front, whenever another one is.
+  onFront?: (path: string | null) => void
 }
 
 const SIDES: readonly Side[] = ['files', 'search', 'changes']
@@ -72,12 +74,13 @@ const addressed = (href: string): string => {
 
 // The files of one place: the tree, find in files and what changed on the
 // left, and up to two panes of open files.
-export const Workbench = ({ engine, place, places, stores, kept: keptBenches, wanted, onWanted, isAutoSaving, changes, onPlace, onAutoSave, onProblem }: Props) => {
+export const Workbench = ({ engine, place, places, stores, kept: keptBenches, wanted, onWanted, isAutoSaving, changes, onPlace, onAutoSave, onProblem, onFront }: Props) => {
   const store = stores.of(place)
   const docs = useDocs(store)
   const [bench, change] = useBench(keptBenches, place)
   const [spot, setSpot] = useState<Spot | null>(null)
-  const [cursor, setCursor] = useState<{ line: number; column: number } | null>(null)
+  // Where the cursor is in each pane.
+  const [cursors, setCursors] = useState<Readonly<Record<number, { line: number; column: number }>>>({})
   // What the bar below asked of the editor in one pane, until it is done.
   const [order, setOrder] = useState<{ pane: number; what: Order } | null>(null)
   const [isFinding, setFinding] = useState(false)
@@ -85,8 +88,14 @@ export const Workbench = ({ engine, place, places, stores, kept: keptBenches, wa
   // How often the search was asked for.
   const [asked, setAsked] = useState(0)
   const [closing, setClosing] = useState<{ pane: number; path: string; why: 'unsaved' | 'running' } | null>(null)
-  const about = useEngineRead(engine, () => engine.readPlace(place), [place.realm, place.questId])
-  const view = about.load.status === 'ready' ? about.load.data : null
+  const placeKey = keyOfPlace(place)
+  // With the place it is about: the folder before says nothing of this one.
+  const about = useEngineRead(engine, async () => {
+    const answer = await engine.readPlace(place)
+
+    return answer.ok ? { ok: true, data: { ...answer.data, of: placeKey } } : answer
+  }, [place.realm, place.questId])
+  const view = about.load.status === 'ready' && about.load.data.of === placeKey ? about.load.data : null
   // A session may start here, or the branch change, at any time.
   useEffect(() => {
     const timer = setInterval(() => document.visibilityState === 'visible' && about.refresh(), 2 * LOOK_MS)
@@ -175,6 +184,9 @@ export const Workbench = ({ engine, place, places, stores, kept: keptBenches, wa
   })
 
   const front = docs.get(tabs.panes[tabs.focused]?.active ?? '') ?? null
+  const frontPath = front?.path ?? null
+  useEffect(() => onFront?.(frontPath), [frontPath])
+  const cursor = cursors[tabs.focused]
 
   return (
     <div class="fl-bench">
@@ -266,7 +278,7 @@ export const Workbench = ({ engine, place, places, stores, kept: keptBenches, wa
                         on={{
                           onEdit: (path, text) => { store.edit(path, text); if (pane.tabs.some(tab => tab.path === path && tab.isPreview)) setTabs(was => kept(was, path)) },
                           onSave: path => void store.save(path),
-                          onCursor: (line, column) => setCursor({ line, column }),
+                          onCursor: (line, column) => setCursors(was => ({ ...was, [i]: { line, column } })),
                           onGoTo: (path, line, column) => show(path, false, { line, column }),
                           onFocus: () => i !== tabs.focused && pane.active !== null && setTabs(was => picked(was, i, pane.active!)),
                         }}
@@ -292,10 +304,10 @@ export const Workbench = ({ engine, place, places, stores, kept: keptBenches, wa
                 <>
                   {!front.read.isReadOnly && <button type="button" class="link-btn" onClick={() => setOrder({ pane: tabs.focused, what: 'change' })}>{t.code.changeOpen}</button>}
                   <button type="button" class="link-btn" onClick={() => setOrder({ pane: tabs.focused, what: 'format' })}>{t.code.format}</button>
-                  {cursor !== null && <span>{t.code.at(cursor.line, cursor.column)}</span>}
+                  {cursor !== undefined && <span title={t.code.at(cursor.line, cursor.column)}><span aria-hidden="true">{t.code.atShort(cursor.line, cursor.column)}</span><span class="sr">{t.code.at(cursor.line, cursor.column)}</span></span>}
                 </>
               )}
-              <span>{typeOf(front.path).label} · UTF-8</span>
+              <span>{typeOf(front.path).label}</span>
             </>
           )}
           <label class="fl-auto"><input type="checkbox" checked={isAutoSaving} onChange={event => onAutoSave(event.currentTarget.checked)} /> {t.code.autoSave}</label>

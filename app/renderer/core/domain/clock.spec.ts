@@ -26,7 +26,7 @@ describe("the app's one clock", () => {
   })
 
   it('is the clock Branches tells the time on, like Notes and the mana card', () => {
-    expect(t.branches.observed(EVENING)).toBe('Local observation · 21:50')
+    expect(t.branches.observed(EVENING)).toBe('Looked at 21:50')
     expect(t.branches.space.measured(EVENING)).toBe('Measured 21:50')
     expect(t.designs.savedAt(EVENING)).toBe('Saved 21:50')
     expect(t.branches.logAt(MORNING)).toBe('09:05:07')

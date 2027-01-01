@@ -31,6 +31,8 @@ export const useTerminals = (engine: EngineApi, onProblem: (message: string) => 
   const [load, setLoad] = useState<Load<TerminalInfo[]>>({ status: 'loading' })
   const [splits, setSplits] = useState<Record<string, Split>>({})
   const known = useRef<TerminalInfo[]>([])
+  // How often main has said the list; a read that began before is older.
+  const said = useRef(0)
   const heard = useRef({ onProblem, onShown })
   heard.current = { onProblem, onShown }
   const screens = useMemo(() => terminalScreens(engine, message => heard.current.onProblem(message)), [engine])
@@ -47,14 +49,19 @@ export const useTerminals = (engine: EngineApi, onProblem: (message: string) => 
     setLoad({ status: 'ready', data: terminals })
   }
   const read = async () => {
+    const before = said.current
     const answer = await ask(engine, () => engine.readTerminals())
+    if (said.current !== before) return
     if (answer.ok) adopt(answer.data)
     else setLoad({ status: 'failed', message: answer.message })
   }
 
   useEffect(() => {
     const stops = [
-      engine.onTerminals(adopt),
+      engine.onTerminals(terminals => {
+        said.current += 1
+        adopt(terminals)
+      }),
       engine.onTerminalPiece(piece => void screens.print(piece)),
       engine.onTerminalShown(terminal => {
         pick(terminal.realm, terminal.id)

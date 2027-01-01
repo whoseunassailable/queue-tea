@@ -87,11 +87,19 @@ const make = () => {
 
   return chatApi({
     ...deps, talk,
-    store: chatStore({ host, home, log, now: () => NOW, write: writeWhole }, CHAT_TEXT.closedMidway),
+    store: chatStore({ host, home, log, now: () => NOW, write: writeWhole }, CHAT_TEXT),
     newChatId: () => `c-${start}-${id++}`,
     models: async () => models,
     claude: one => claude(one),
-    helpers: { sendHelper: async (...args) => {
+    notes: async () => ({ ok: true, data: [] }),
+    tellQuest: async () => ({ ok: true, data: null }),
+    helpers: {
+      readHelpers: async () => ({ ok: true, data: [] }),
+      carryOn: async () => ({ ok: true, data: {} as HelperJob }),
+      tellHelper: async () => ({ ok: true, data: {} as HelperJob }),
+      answerHelper: async () => ({ ok: true, data: null }),
+      stopHelper: async () => ({ ok: true, data: null }),
+      sendHelper: async (...args) => {
       sent.push(args)
 
       return { ok: true, data: {} as HelperJob }
@@ -135,7 +143,7 @@ afterEach(() => rm(home, { recursive: true, force: true, maxRetries: 5 }))
 describe('plain words, with no model asked', () => {
   it('says what runs, with the time kept today', async () => {
     const answer = await ask('status')
-    expect(answer).toMatchObject({ from: 'brewquest', text: '1 quest is in hand.', quests: [{ id: 'c', state: 'running', note: '42 min' }] })
+    expect(answer).toMatchObject({ from: 'brewquest', text: '1 quest is in hand.', quests: [{ id: 'c', state: 'running', note: '42 min · no session open' }] })
     expect(talks).toEqual([])
   })
 
@@ -400,16 +408,15 @@ describe('a model’s answer', () => {
   it('stops going round after a fixed number of steps', async () => {
     answersOf = () => ({ calls: [call('search_files', { text: 'parse' })] })
     expect((await ask('Look for parse, please, everywhere.')).text).toBe(CHAT_TEXT.empty)
-    expect(talks).toHaveLength(8)
+    expect(talks).toHaveLength(13)
   })
 
-  it('can be stopped, and takes no second question meanwhile', async () => {
+  it('can be stopped', async () => {
     answersOf = one => new Promise((_, reject) => {
       one.onText('Half an ans')
       one.signal.addEventListener('abort', () => reject(new Error('aborted')))
     })
     data(await chat.say(KEY, 'Tell me a long story'))
-    expect(refused(await chat.say(KEY, 'And another'))).toBe(MESSAGES.chatBusy)
     await vi.waitFor(() => expect(shown.some(one => one?.text === 'Half an ans')).toBe(true))
     data(await chat.stopAnswer(KEY))
     await vi.waitFor(async () => expect((await last()).text).toBe('Half an ans\n\nStopped.'))
@@ -453,7 +460,7 @@ describe('what is kept', () => {
   })
 
   it('takes a helper’s report once', async () => {
-    const job: HelperJob = { helper: 'tea-dd', realm: KEY, folder, order: 'x', merge: null, status: 'done', doing: null, steps: 1, reply: 'All green.', error: null, started: 5, finished: 9 }
+    const job: HelperJob = { helper: 'tea-dd', realm: KEY, folder, order: 'x', merge: null, status: 'done', doing: null, steps: 1, did: [], changed: [], said: null, asks: [], unread: 0, session: null, reply: 'All green.', error: null, started: 5, finished: 9 }
     await chat.hearHelpers([{ ...job, status: 'working', reply: null }])
     await chat.hearHelpers([job])
     chat = make()

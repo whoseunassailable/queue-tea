@@ -11,8 +11,8 @@ export const AUDIT_BRIEF_LIMITS = { held: 20, investigate: 8, files: 12 } as con
 export const TEACIDE_CONTEXT_FILES = ['CLAUDE.md', 'README.md', 'docs/spec.md', 'docs/workspace-app-design.md', 'docs/architecture.md'] as const
 
 const MODES: Record<AuditMode, string> = {
-  quick: 'Quick Audit: look for the obvious problems on these screens, the ones a person would trip on today. Stay light: no deep code reading, and at most {n} findings.',
-  critique: 'Design Critique: judge the visual design and interaction: hierarchy, spacing, alignment, type, colour, consistency with the rest of the app, affordances and feedback. At most {n} findings.',
+  quick: 'Quick audit: look for the obvious problems on these screens, the ones a person would trip on today. Stay light: no deep code reading, and at most {n} findings.',
+  critique: 'Design critique: judge the visual design and interaction: hierarchy, spacing, alignment, type, colour, consistency with the rest of the app, affordances and feedback. At most {n} findings.',
 }
 
 const PERSPECTIVE_LINES: Record<Perspective, string> = {

@@ -6,6 +6,7 @@ import type { AcademyKept, AcademyLearning } from '../../../../../shared/academy
 import type { EngineApi, Reply } from '../../../../../shared/engine_api'
 import { t } from '../../../../l10n/en'
 import { fakeEngine } from '../../../../test_support'
+import { useLearning } from '../state_management/learning_store'
 import { LearningPanel } from './learning_panel'
 
 const words = t.academy.learning
@@ -14,10 +15,14 @@ const row = (quest: string, title: string | null = `Quest ${quest}`): AcademyKep
 const ON: AcademyLearning = { ...OFF, isOn: true, sortedAt: '2026-12-29T10:00:00Z', kept: [row('t-1'), row('t-2', null), row('t-3')], review: [{ ...row('t-1'), reason: 'Its last check failed.' }], fine: 1, waiting: 1 }
 const ok = (data: AcademyLearning): Reply<AcademyLearning> => ({ ok: true, data })
 
+const REALM = { key: 'a-000001', name: 'alpha' }
+// The page holds the switch's state, so its empty text and this panel agree.
+const Held = ({ engine, onImport }: { engine: EngineApi; onImport: (quest: string) => void }) => <LearningPanel engine={engine} realm={REALM} learning={useLearning(engine, REALM.key)} blockedImport={null} onImport={onImport} onBlocked={() => {}} />
+
 const show = async (first: AcademyLearning, over: Partial<EngineApi> = {}) => {
   const onImport = vi.fn()
   const { engine } = fakeEngine({ readAcademyLearning: async () => ok(first), ...over })
-  await act(async () => void render(<div class="rm"><LearningPanel engine={engine} realm={{ key: 'a-000001', name: 'alpha' }} blockedImport={null} onImport={onImport} onBlocked={() => {}} /></div>))
+  await act(async () => void render(<div class="rm"><Held engine={engine} onImport={onImport} /></div>))
   const box = (await waitFor(() => { const one = document.querySelector('details.ac-learning'); if (one === null) throw new Error('not yet'); return one })) as HTMLDetailsElement
   box.open = true
   return { box, onImport }
@@ -91,7 +96,7 @@ it('a change that failed says why and keeps what was there; a damaged file is of
   const setAcademyLearning = vi.fn(async () => ({ ok: false as const, error: { message: 'The disk is full.' } }))
   const { box } = await show(ON, { setAcademyLearning })
   await press(words.turnOff)
-  expect(within(box).getByRole('alert').textContent).toContain('The disk is full.')
+  expect((await within(box).findByRole('alert')).textContent).toContain('The disk is full.')
   expect(summary()).toBe(words.summary('on', 1))
   cleanup()
   const damaged = await show({ ...OFF, isDamaged: true })

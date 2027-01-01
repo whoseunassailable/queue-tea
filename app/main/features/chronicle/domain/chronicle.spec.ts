@@ -163,3 +163,14 @@ describe('the week by quest, and whether there is anything yet', () => {
     expect(hasTimeThisWeek(record('a', [], { '2026-10-25': 5 }), TODAY)).toBe(false)
   })
 })
+
+it('counts a minute that is not a number, and a difficulty it does not know, as nothing', () => {
+  const bad = { '2026-10-27': 'ten' } as unknown as Record<string, number>
+  const odd = { expected: 'medium', actual: 'epic' } as unknown as Task['difficulty']
+  const view = chronicleOf([record('a', [won('x', '2026-10-27'), won('y', '2026-10-27', { minutesByDay: bad, difficulty: odd })], bad), record('b', [], { '2026-10-28': 10 })], TODAY, TODAY)
+
+  expect(view).toMatchObject({ minutes: 40, onQuests: 30, elsewhere: 10, xp: 25 })
+  expect(view.victories.map(v => v.minutes).sort()).toEqual([0, 30])
+  expect(view.byQuest).toEqual([{ title: 'x', realm: 'a', minutes: 30 }])
+  expect(chronicleOf([record('a', [], bad)], TODAY, TODAY).hasTime).toBe(false)
+})

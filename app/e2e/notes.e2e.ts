@@ -400,7 +400,7 @@ test('the palette offers New note from Quests and opens a title match with ⌘Re
   let palette = page.getByRole('dialog', { name: 'Command palette' })
   await palette.getByRole('combobox').fill('new note')
   const newNote = palette.getByRole('option', { name: /^New note/ })
-  await expect(newNote).toContainText('⇧⌘N')
+  await expect(newNote).toContainText(process.platform === 'darwin' ? '⇧⌘N' : 'Ctrl+Shift+N')
   await newNote.click()
   await expect(page.getByLabel('Title *')).toHaveValue('Untitled 2')
 

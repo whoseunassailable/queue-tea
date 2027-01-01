@@ -223,7 +223,7 @@ test('the detail pane keeps a description and criteria', async () => {
 test('the plus inside a newly filed quest saves its first child under that quest', async () => {
   const parent = (await titled('Filed from the app'))!
   const row = page.locator('.qrow').filter({ has: page.getByText(parent.title, { exact: true }) })
-  const add = row.getByRole('button', { name: `Add a child task to ${parent.title}`, exact: true })
+  const add = row.getByRole('button', { name: `Add a child quest to ${parent.title}`, exact: true })
   await expect(add).toHaveText('+ Child')
   await add.click()
   // A quest without chapters yet is picked in the select, and becomes a saga.
@@ -235,11 +235,13 @@ test('the plus inside a newly filed quest saves its first child under that quest
   const child = page.locator('.qrow.child').filter({ hasText: 'First child from the card' })
   await expect(child).toBeVisible()
   await expect.poll(() => titled('First child from the card')).toMatchObject({ parentIds: [parent.id], state: 'queued', started: null, branch: null })
-  await expect(child.getByRole('button', { name: /Add a child task/ })).toHaveCount(0)
-  await expect(add).toBeVisible()
+  await expect(child.getByRole('button', { name: /Add a (child quest|chapter)/ })).toHaveCount(0)
+  // With a chapter it is a saga, and its button says so.
+  const addChapter = row.getByRole('button', { name: `Add a chapter to ${parent.title}`, exact: true })
+  await expect(addChapter).toBeVisible()
   await row.getByRole('button', { name: `Fold ${parent.title}`, exact: true }).click()
   await expect(child).toHaveCount(0)
-  await expect(add).toBeVisible()
+  await expect(addChapter).toBeVisible()
   await row.getByRole('button', { name: `Unfold ${parent.title}`, exact: true }).click()
   await expect(child).toBeVisible()
 })

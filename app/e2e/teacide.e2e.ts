@@ -89,8 +89,8 @@ test('Tea-cide’s menu beside the chat opens its workspace', async () => {
   await page.getByRole('menuitem', { name: 'Audits without a quest' }).click()
 
   await expect(page.getByRole('heading', { level: 1, name: 'Tea-cide' })).toBeVisible()
-  await expect(page.getByText('Drop pictures here, paste one with ⌘V, or capture any page with ⌥⌘T.')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Ready for a Quick Audit' })).toBeVisible()
+  await expect(page.getByText(process.platform === 'darwin' ? 'Drop pictures here, paste one with ⌘V, or capture any page with ⌥⌘T.' : 'Drop pictures here, paste one with Ctrl+V, or capture any page with Ctrl+Alt+T.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Ready for a Quick audit' })).toBeVisible()
   await shot('teacide-2-empty')
 })
 
@@ -99,7 +99,7 @@ test('Tea-cide fits the window: Start in reach, its labels whole, and Home still
     await page.setViewportSize({ width, height })
 
     // Start sits inside the window, without scrolling the page.
-    const start = await page.getByRole('button', { name: 'Start Quick Audit' }).boundingBox()
+    const start = await page.getByRole('button', { name: 'Start Quick audit' }).boundingBox()
     expect(start!.y + start!.height, `at ${width}×${height}`).toBeLessThanOrEqual(height)
     // The Evidence row's button keeps its label on one line.
     const add = page.getByRole('button', { name: /^Add images/ })
@@ -113,7 +113,7 @@ test('Tea-cide fits the window: Start in reach, its labels whole, and Home still
 })
 
 test('a run with no screenshot is caught before anything runs', async () => {
-  await page.getByRole('button', { name: 'Start Quick Audit' }).click()
+  await page.getByRole('button', { name: 'Start Quick audit' }).click()
 
   await expect(page.getByText('Add at least one screenshot for Tea-cide to look at. It only judges what it can see.')).toBeVisible()
 })
@@ -133,12 +133,12 @@ test('the window captures itself into the tray from the View menu', async () => 
 })
 
 test('an audit runs with read-only tools, shows its progress, and lists what it found', async () => {
-  await page.getByRole('button', { name: 'Design Critique' }).click()
+  await page.getByRole('button', { name: 'Design critique' }).click()
   await page.getByLabel('What to look at').fill('The setup panel')
   await page.getByRole('button', { name: 'First-time user' }).click()
   await expect(page.getByText('Seen as a First-time user')).toBeVisible()
   await shot('teacide-3b-ready')
-  await page.getByRole('button', { name: 'Start Design Critique' }).click()
+  await page.getByRole('button', { name: 'Start Design critique' }).click()
 
   await expect(page.getByText('Reading shot.png…')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Tea-cide is auditing 1 screenshot' })).toBeVisible()

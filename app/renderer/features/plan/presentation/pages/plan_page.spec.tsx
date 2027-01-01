@@ -45,7 +45,57 @@ afterEach(() => {
   window.innerWidth = 1024
 })
 
+describe('a realm with nothing to plan', () => {
+  const empty = planRealm(KEY, [])
+  const other = planRealm('b-000002', [planQuest({ id: 'other', title: 'Other quest' })])
+
+  it.each(['#/plan', '#/plan/board'])('offers a new quest at %s, with no filters over it', async route => {
+    await open(route, { readPlan: async () => ok({ realms: [empty], unreadable: [] }) })
+
+    const slot = screen.getByRole('heading', { name: p.emptyTitle }).closest('.state-slot') as HTMLElement
+    expect(screen.queryByRole('searchbox')).toBeNull()
+    expect(screen.queryByRole('button', { name: p.showAllRealms })).toBeNull()
+    const make = within(slot).getByRole('button', { name: t.actions.newQuest })
+    expect(make.className).toContain('primary')
+    await act(() => void fireEvent.click(make))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+
+  it("keeps a way to the other realms' quests", async () => {
+    await open('#/plan', { readPlan: async () => ok({ realms: [empty, other], unreadable: [] }) })
+
+    await act(() => void fireEvent.click(screen.getByRole('button', { name: p.showAllRealms })))
+
+    expect(rowOf('Other quest')).toBeTruthy()
+    expect(screen.getByRole('searchbox')).toBeTruthy()
+  })
+
+  it('offers a new quest under the filters when every quest is done', async () => {
+    await open('#/plan', { readPlan: async () => ok({ realms: [planRealm(KEY, [planQuest({ id: 'won', status: 'done' })])], unreadable: [] }) })
+
+    const slot = screen.getByRole('heading', { name: p.emptyTitle }).closest('.state-slot') as HTMLElement
+    expect(within(slot).getByRole('button', { name: t.actions.newQuest }).className).toContain('primary')
+    expect(screen.getByRole('searchbox')).toBeTruthy()
+  })
+})
+
 describe('the backlog', () => {
+  it('says nothing of effort points on a quest that has none', async () => {
+    await open('#/plan', { readPlan: async () => ok({ realms: [planRealm(KEY, [planQuest({ id: 'one', title: 'Sized', points: 3 }), planQuest({ id: 'two', title: 'Unsized', points: null })])], unreadable: [] }) })
+
+    expect(rowOf('Sized').querySelector('.pl-points')!.textContent).toBe(p.row.points(3))
+    expect(rowOf('Unsized').querySelector('.pl-points')).toBeNull()
+  })
+
+  it('offers to save a view only once something is filtered', async () => {
+    await open('#/plan')
+    expect(screen.queryByRole('button', { name: p.views.save })).toBeNull()
+
+    await act(() => void fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'invoice' } }))
+
+    expect(screen.getByRole('button', { name: p.views.save })).toBeTruthy()
+  })
+
   it('opens on ⌘2, nested saga, quest and child quest, with its effort points', async () => {
     window.location.hash = '#/home'
     const { engine } = fakeEngine({ readProject: async key => ok(projectView(key, VIEW)) })

@@ -7,7 +7,7 @@ export const HELPER_LIMITS = { orderChars: HELPER_ORDER_CHARS, runMinutes: 30, t
 export type Seen = { kind: 'doing'; doing: HelperDoing } | { kind: 'done'; reply: string } | { kind: 'failed'; detail: string } | { kind: 'missing' }
 
 type Block = { type?: unknown; name?: unknown; input?: unknown }
-type StreamEvent = { type?: unknown; subtype?: unknown; agents?: unknown; is_error?: unknown; result?: unknown; message?: { content?: unknown } }
+export type StreamEvent = { type?: unknown; subtype?: unknown; agents?: unknown; is_error?: unknown; result?: unknown; message?: { content?: unknown } }
 
 const clip = (text: unknown): string | null => {
   if (typeof text !== 'string' || text.trim() === '') return null
@@ -16,7 +16,7 @@ const clip = (text: unknown): string | null => {
   return line.length > HELPER_LIMITS.targetChars ? `${line.slice(0, HELPER_LIMITS.targetChars - 1)}…` : line
 }
 
-const fileOf = (path: unknown): string | null => (typeof path === 'string' ? (path.split('/').filter(Boolean).pop() ?? null) : null)
+const fileOf = (path: unknown): string | null => (typeof path === 'string' ? (path.split(/[\\/]/).filter(Boolean).pop() ?? null) : null)
 
 const siteOf = (url: unknown): string | null => {
   try {
@@ -42,7 +42,7 @@ export const doingOf = (tool: string, input: Record<string, unknown>): HelperDoi
   return { kind: 'working', target: tool }
 }
 
-const parse = (line: string): StreamEvent | null => {
+export const parse = (line: string): StreamEvent | null => {
   try {
     const event: unknown = JSON.parse(line)
 

@@ -48,8 +48,8 @@ export const TOP_BAR_COMPACT_BELOW = DETAIL_FLOATS_BELOW
 // The sky dial's popover, which its button names as what it opens.
 export const SKY_POPOVER_ID = 'sky-popover'
 
-// The keys of ⇧⌘N, which makes a new note on any screen, for aria-keyshortcuts.
-export const NEW_NOTE_SHORTCUT = 'Shift+Meta+N'
+// The keys of ⇧⌘N, Ctrl+Shift+N on Windows, which makes a new note on any screen, for aria-keyshortcuts.
+export const NEW_NOTE_SHORTCUT = { mac: 'Shift+Meta+N', windows: 'Control+Shift+N' }
 
 // How often the active quest's pane measures its lines again.
 export const LINES_REFRESH_MS = 30_000

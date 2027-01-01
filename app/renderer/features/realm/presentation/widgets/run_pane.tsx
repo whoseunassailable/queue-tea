@@ -51,7 +51,8 @@ const Activity = ({ engine, realm, active, isLive }: { engine: EngineApi; realm:
   return (
     <div class="rw-activity">
       {read.note !== null && <Notice line={read.note} onRetry={read.refresh} />}
-      {facts.recipe?.attention.map((one, i) => (
+      {/* The card above asks that one already, with its buttons. */}
+      {facts.recipe?.attention.filter(one => one.kind !== 'looksDone' || active.review === null).map((one, i) => (
         <p key={i} class="warning-strip panel" role="status">
           <span class="grow">
             <b>{t.recipe.attentionLabel}</b> {one.kind === 'looksDone' ? t.recipe.attention.looksDone : `${t.recipe.attention[one.kind]}: ${one.text}`}
@@ -134,6 +135,8 @@ export const RunPane = ({ engine, realm, active, session, recordSession, termina
   const now = useClock(session !== null)
   const tabsId = useId()
   const state = runStateOf(active, session)
+  // One main button: while it asks whether it is done, that is the card's.
+  const mainButton = active.review === null ? 'btn primary' : 'btn'
   const isOutside = session === null && (active.session?.state ?? recordSession.state) !== 'none'
   // What main answered, or null with the reason under the box.
   const work = async <T,>(run: () => Promise<Reply<T>>): Promise<{ data: T } | null> => {
@@ -197,7 +200,7 @@ export const RunPane = ({ engine, realm, active, session, recordSession, termina
         />
       </header>
       <div class={active.review === null ? 'rw-run-mid' : 'rw-run-mid asks'}>
-        {active.review !== null && <JudgementCard active={active} session={active.session ?? recordSession} actions={actions} kind="compact" />}
+        {active.review !== null && <JudgementCard active={active} session={active.session ?? recordSession} actions={actions} kind="compact" hasOpen={false} />}
         <div class="rw-tabs" role="tablist" aria-label={t.realm.runTabs}>
           {RUN_TABS.map((one, i) => (
             <button
@@ -236,7 +239,7 @@ export const RunPane = ({ engine, realm, active, session, recordSession, termina
             {isOutside ? (
               <button type="button" class="btn" disabled={isBusy} onClick={() => actions.onOpenClaude(active)}>{t.realm.bringForward}</button>
             ) : (
-              <button type="button" class="btn primary" disabled={isBusy} onClick={() => void openHere()}>
+              <button type="button" class={mainButton} disabled={isBusy} onClick={() => void openHere()}>
                 {isBusy && <Spinner />} {active.codexSince === null ? t.realm.openHere : t.realm.openCodexHere}
               </button>
             )}
@@ -260,7 +263,7 @@ export const RunPane = ({ engine, realm, active, session, recordSession, termina
           />
           {problem !== null && <p class="field-error" role="alert">{problem}</p>}
           <div class="rw-buttons">
-            <button type="submit" class="btn primary" disabled={isBusy}>{t.realm.send}</button>
+            <button type="submit" class={mainButton} disabled={isBusy}>{t.realm.send}</button>
             <span class="grow" />
             <button type="button" class="btn" disabled={isBusy} title={t.realm.pauseTitle} onClick={() => void work(() => engine.pauseSession(session.id))}>{t.realm.pause}</button>
             <button type="button" class="btn" onClick={() => setStopping(true)}>{t.realm.stop}</button>

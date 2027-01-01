@@ -18,7 +18,8 @@ const CRYSTAL = 'M8 1.5 12.5 6 8 14.5 3.5 6zM3.5 6h9M8 1.5 6.5 6 8 14.5 9.5 6z'
 const percent = (share: number): string => `${share * 100}%`
 
 // The road to the next level: how far you've come, the stretch the quest ahead
-// would add, and a pearl at the front of it.
+// would add as a dashed outline, so it never looks earned, and a pearl at the
+// front of what is.
 const Road = ({ momentum, label }: { momentum: Momentum; label: string }) => (
   <span class="bar xp road" role="img" aria-label={label}>
     <span class="fill" style={{ transform: `scaleX(${momentum.share})` }} />
@@ -29,9 +30,10 @@ const Road = ({ momentum, label }: { momentum: Momentum; label: string }) => (
 
 const Level = ({ game, quest }: { game: GameView; quest: QuestAhead | null }) => {
   const momentum = momentumOf(game, quest)
+  const tip = quest !== null && momentum.gain > 0 ? `${momentum.hook}. ${t.hud.gainLine(quest.title, quest.xp)}.` : momentum.hook
 
   return (
-    <a class={momentum.isClose ? 'hud-chip panel lvl close' : 'hud-chip panel lvl'} href={hrefOf(ROUTES.hoard)} aria-label={t.hud.levelLink(game.level, momentum.headline, momentum.hook)} title={momentum.hook}>
+    <a class={momentum.isClose ? 'hud-chip panel lvl close' : 'hud-chip panel lvl'} href={hrefOf(ROUTES.hoard)} aria-label={t.hud.levelLink(game.level, momentum.headline, momentum.hook)} title={tip}>
       <span class="lvl-badge">{t.hud.level(game.level)}</span>
       <span class="road-stack">
         <span class="road-head">

@@ -13,6 +13,7 @@ import { AttachmentInput } from '../../../../core/widgets/attachment_input'
 import { Dialog } from '../../../../core/widgets/dialog'
 import { Field } from '../../../../core/widgets/field'
 import { NoteAttachment } from '../../../../core/widgets/note_attachment'
+import { useOnMac } from '../../../../core/widgets/on_mac'
 import { Spinner } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 import { boundsOf, cardOf, linePathOf, withCard, withLine, withoutCard, withoutLine, withPlace } from '../../domain/note_canvas'
@@ -128,6 +129,7 @@ const AddLink = ({ onAdd, returnFocus, onClose }: { onAdd: (card: NewCard) => vo
 // and joined by lines. It saves itself a moment after each change, over the
 // file it read; a file changed meanwhile stops the saving and asks what to keep.
 export const NoteCanvasView = ({ engine, realm, notes, quests, layout, kept, onShowList, onOpenNote, onOpenQuest, onOpenLink }: Props) => {
+  const onMac = useOnMac()
   const read = useEngineRead(engine, () => engine.readCanvas(realm), [realm])
   const held = useRef(kept.current.held).current
   const [canvas, setCanvas] = useState<NoteCanvas | null>(held?.canvas ?? null)
@@ -442,7 +444,7 @@ export const NoteCanvasView = ({ engine, realm, notes, quests, layout, kept, onS
                 {t.failed.tryAgain}
               </button>
               <button type="button" class="nt-link" onClick={() => void ask(engine, () => engine.showNotes(realm))}>
-                {t.notebook.showInFinder}
+                {t.notebook.showInFinder(onMac)}
               </button>
             </div>
           </div>
@@ -682,7 +684,7 @@ export const NoteCanvasView = ({ engine, realm, notes, quests, layout, kept, onS
         </div>
       </AttachmentInput>
       <p class="hint" id="nc-keys">
-        {t.notebook.canvas.cardKeys}
+        {t.notebook.canvas.cardKeys(onMac)}
       </p>
       {adding === 'card' && (
         <AddCard

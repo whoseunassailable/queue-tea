@@ -253,7 +253,22 @@ describe('reading a realm', () => {
     expect(view.ready.map(e => e.quest.id)).toEqual(expected.ready.map(idsOf))
     const star = view.ready.flatMap(e => (e.kind === 'saga' ? [e.quest, ...e.chapters] : [e.quest])).find(q => q.isStar)
     expect(star?.why).toBe(ranked[0]?.why)
-    expect(view.canStart).toBe(4)
+    expect(view.canStart).toBe(3)
+  })
+
+  it('counts the quests that can start and the sealed ones without the sagas above them', async () => {
+    await putRecord('a-000001', record('a', [
+      task({ id: 'open', title: 'Open saga' }),
+      task({ id: 'one', parentIds: ['open'] }),
+      task({ id: 'two', parentIds: ['open'], blockedReason: 'later' }),
+      task({ id: 'shut', title: 'Sealed saga', blockedReason: 'later' }),
+      task({ id: 'three', parentIds: ['shut'], blockedReason: 'later' }),
+      task({ id: 'alone' }),
+    ]))
+
+    const view = await read('a-000001')
+
+    expect([view.canStart, view.sealedCount]).toEqual([2, 2])
   })
 
   it('a saga carries its chapters, the sealed ones too, and its progress', async () => {

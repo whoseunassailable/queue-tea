@@ -23,4 +23,6 @@ export const runStateOf = (quest: ActiveQuest, session: TerminalInfo | null): Qu
 
   return quest.codexSince === null ? 'none' : 'codex'
 }
+// What waits for Rohan: an answer first, then a session with nothing to do.
+export const needOf = (state: QuestRunState): number => (state === 'judge' ? 2 : state === 'waiting' ? 1 : 0)
 export const isRunning = (state: QuestRunState): boolean => state === 'working' || state === 'codex' || state === 'local'

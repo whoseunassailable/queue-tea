@@ -308,6 +308,10 @@ export const register: Register = (on, options) => {
     isCommitOrPush(e.command) ? { deny: guardText(await getView($, 'record')) } : next(e),
   ).catch(($, e, next) => (next.called ? next(e) : { deny: GUARD_TEXT.manual }))
 
+  on('tool.call', { tool: 'PowerShell' }, async ($, e, next) =>
+    isCommitOrPush(e.command, 'PowerShell') ? { deny: guardText(await getView($, 'record')) } : next(e),
+  ).catch(($, e, next) => (next.called ? next(e) : { deny: GUARD_TEXT.manual }))
+
   on('tool.call', { tool: 'Monitor' }, async ($, e, next) =>
     e.command !== undefined && isCommitOrPush(e.command) ? { deny: guardText(await getView($, 'record')) } : next(e),
   ).catch(($, e, next) => (next.called ? next(e) : { deny: GUARD_TEXT.manual }))

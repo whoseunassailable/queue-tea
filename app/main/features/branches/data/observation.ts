@@ -22,6 +22,6 @@ export const observeTask = async (d: TasksDeps, root: string, task: Task): Promi
   if (task.codexSince) return { ...codex, step }
   const sessions = (await sessionsRepositoryImpl(d.host, d.home).list()).filter(s => (s.workingPath ?? s.projectPath) === folder && isFresh(s, d.now()))
   const seenAt = sessions.length ? Math.max(...sessions.map(s => s.heartbeat)) : null
-  const state: BranchState = sessions.some(s => s.isTurnRunning) ? 'working' : sessions.some(s => s.cup.mood === 'attention') ? 'needsYou' : task.review ? 'review' : 'paused'
+  const state: BranchState = sessions.some(s => s.isTurnRunning) ? 'working' : sessions.some(s => s.cup.mood === 'attention') ? 'needsYou' : task.review ? 'review' : sessions.length > 0 ? 'open' : 'paused'
   return { state, seenAt, step }
 }

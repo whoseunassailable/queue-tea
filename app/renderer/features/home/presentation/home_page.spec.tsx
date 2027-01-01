@@ -135,11 +135,11 @@ describe('groups', () => {
 })
 
 describe('quick actions', () => {
-  it('Pause puts a quest in hand back on the board', async () => {
+  it('Put back puts a quest in hand back on the board', async () => {
     const putBackQuest = vi.fn<EngineApi['putBackQuest']>(async () => ({ ok: true, data: { view: inHand([MANA]), went: 'asked', missedCheckpoint: null, isCodexTimeLost: false } }))
     const { engine } = await open(inHand([MANA, RECIPE]), { putBackQuest })
 
-    await press(t.home.pauseNamed('Recipe panel'))
+    await press(t.home.putBackNamed('Recipe panel'))
 
     await waitFor(() => expect(engine.putBackQuest).toHaveBeenCalledWith(KEY, 'recipe', null))
   })
@@ -154,10 +154,33 @@ describe('quick actions', () => {
     await waitFor(() => expect(engine.saveSettings).toHaveBeenCalledWith({ homeNav: { [KEY]: { open: 'second', folded: ['sealed'] } } }))
   })
 
-  it('offers no Pause on a quest asking whether it is done', async () => {
+  it('Show its work opens the quest’s own view in Companion', async () => {
+    await open(inHand([MANA, RECIPE]))
+    await press(t.home.pick('Recipe panel'))
+    await press('Show its work')
+
+    expect(button(t.realm.modes.companion).getAttribute('aria-pressed')).toBe('true')
+    const run = within(await screen.findByRole('region', { name: 'Recipe panel' }))
+    expect(run.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Activity', 'Changes', 'Terminal'])
+  })
+
+  it('has no Show its work for a quest that isn’t in hand', async () => {
+    await open(BOARD)
+
+    expect(screen.queryByRole('button', { name: 'Show its work' })).toBeNull()
+  })
+
+  it('names the picked quest once in its details', async () => {
+    await open(inHand([MANA]))
+
+    const details = document.querySelector<HTMLElement>('.ld-detail')!
+    expect(within(details).getAllByRole('heading', { name: 'Mana tracking' })).toHaveLength(1)
+  })
+
+  it('offers no Put back on a quest asking whether it is done', async () => {
     await open(inHand([activeQuest({ id: 'asks', title: 'Asks', review: { at: 'now', checked: null } })]))
 
-    expect(screen.queryByRole('button', { name: t.home.pauseNamed('Asks') })).toBeNull()
+    expect(screen.queryByRole('button', { name: t.home.putBackNamed('Asks') })).toBeNull()
     expect(screen.getByRole('heading', { name: t.judgement.ask('Asks') })).toBeTruthy()
   })
 })

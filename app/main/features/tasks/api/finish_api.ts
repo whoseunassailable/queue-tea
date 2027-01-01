@@ -5,13 +5,14 @@ import { setReviewUseCase } from '../../../../../hooks/features/tasks/domain/use
 import type { FinishOutcome, LogOutcome, Reply, Victory } from '../../../../shared/engine_api'
 import { MESSAGES } from '../../../core/messages'
 import { Refusal, reply } from '../../../core/reply'
+import { totalMinutes } from '../../../../../hooks/shared/time/domain/services/time'
 import { victoryOf } from '../../game/domain/services/victory'
 import { scanRecords, splitScanned } from '../../projects/data/projects_source'
 import { difficultyOf, logPathIn, questIdOf } from '../domain/task_input'
 import { edit, realmView, scopeOf } from './scope'
 import type { Scope, TasksDeps } from './scope'
 
-const minutesOf = (record: ProjectRecord, id: string): number => Object.values(record.tasks.find(t => t.id === id)?.minutesByDay ?? {}).reduce((sum, m) => sum + m, 0)
+const minutesOf = (record: ProjectRecord, id: string): number => totalMinutes(record.tasks.find(t => t.id === id)?.minutesByDay ?? {})
 
 export const notYet = (d: TasksDeps, key: unknown, taskId: unknown) => edit(d, key, MESSAGES.notYet, ({ deps }) => setReviewUseCase(deps, questIdOf(taskId), null))
 

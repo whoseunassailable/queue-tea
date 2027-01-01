@@ -2,17 +2,17 @@ import { useRef, useState } from 'preact/hooks'
 
 import type { AcademyKept, AcademyLearning } from '../../../../../shared/academy'
 import type { EngineApi, Reply } from '../../../../../shared/engine_api'
-import { ask } from '../../../../core/api/engine_client'
-import { useEngineRead } from '../../../../core/api/use_engine_read'
 import { clockTime } from '../../../../core/domain/clock'
 import { t } from '../../../../l10n/en'
 import { dayOf } from '../../domain/academy_text'
+import type { Learning, LearningSwitch } from '../state_management/learning_store'
 import { Act } from './act'
 import { Confirm } from './confirm'
 
 type Props = {
   engine: EngineApi
   realm: { key: string; name: string }
+  learning: Learning
   blockedImport: string | null
   onImport: (quest: string) => void
   onBlocked: (reason: string) => void
@@ -21,39 +21,36 @@ type Props = {
 // Learning from finished quests: the switch, what is kept, and what the daily
 // sorting found worth a look. It only lists; importing one goes through the
 // same sheet, with the same preview, as any other quest.
-export const LearningPanel = ({ engine, realm, blockedImport, onImport, onBlocked }: Props) => {
+export const LearningPanel = ({ engine, realm, learning, blockedImport, onImport, onBlocked }: Props) => {
   const words = t.academy.learning
-  const { load, adopt, refresh } = useEngineRead(engine, () => engine.readAcademyLearning(realm.key), [realm.key])
-  const [isBusy, setBusy] = useState(false)
+  const { load, isBusy } = learning
   const [isAsking, setAsking] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [said, setSaid] = useState('')
   const status = useRef<HTMLParagraphElement>(null)
 
-  const change = async (call: () => Promise<Reply<AcademyLearning>>, done: string) => {
+  const run = async (work: () => ReturnType<Learning['change']>, done: string) => {
     if (isBusy) return
-    setBusy(true)
     setProblem(null)
-    const answer = await ask(engine, call)
-    setBusy(false)
+    const answer = await work()
+    if (answer === null) return
     if (!answer.ok) {
       setProblem(answer.message)
-      refresh()
 
       return
     }
-    adopt(answer.data)
     setAsking(false)
     setSaid(done)
     // The button that was pressed may be gone.
     setTimeout(() => status.current?.focus(), 0)
   }
+  const change = (call: () => Promise<Reply<AcademyLearning>>, done: string) => run(() => learning.change(call), done)
 
   if (load.status === 'loading') return null
   if (load.status === 'failed') return <p class="note panel">{load.message}</p>
   const { isOn, isPaused, isDamaged, sortedAt, kept, review, fine, waiting } = load.data
   const titleOf = (one: AcademyKept) => one.title ?? words.gone
-  const set = (to: 'on' | 'off' | 'pause' | 'resume', done: string) => void change(() => engine.setAcademyLearning(realm.key, to), done)
+  const set = (to: LearningSwitch, done: string) => void run(() => learning.set(to), done)
   const facts = (one: AcademyKept, reason?: string) => (
     <div class="ac-learned">
       <b>{titleOf(one)}</b>

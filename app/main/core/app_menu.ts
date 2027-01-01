@@ -77,7 +77,8 @@ export const appMenu = (appName: string, isDev: boolean, isMac: boolean, send: S
         { type: 'separator' },
         command('Command palette', 'K', send),
         { label: 'Capture screen for Tea-cide', accelerator: 'Alt+CmdOrCtrl+T', click: () => send({ kind: 'captureTeacide' }) },
-        { label: 'Show realms', accelerator: 'Ctrl+Cmd+S', click: () => send({ kind: 'toggleRealms' }) },
+        // Windows has no ⌘ key, and Ctrl+S is the files'.
+        { label: 'Show realms', ...(isMac ? { accelerator: 'Ctrl+Cmd+S' } : {}), click: () => send({ kind: 'toggleRealms' }) },
         ...(isDev ? ([{ type: 'separator' }, { role: 'reload' }, { role: 'toggleDevTools' }] satisfies MenuItemConstructorOptions[]) : []),
       ],
     },

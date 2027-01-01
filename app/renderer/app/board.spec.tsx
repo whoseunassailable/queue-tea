@@ -512,7 +512,25 @@ describe('the Quests page header', () => {
     expect(within(slot).getByText(t.empty.boardLine)).toBeTruthy()
     expect(screen.queryByRole('searchbox', { name: t.filters.search })).toBeNull()
     expect(screen.queryByRole('region', { name: t.board.title })).toBeNull()
-    await act(() => void fireEvent.click(within(slot).getByRole('button', { name: t.empty.fileOne })))
+    expect(screen.queryByText(t.detail.pick)).toBeNull()
+    expect(within(slot).getByRole('button', { name: t.actions.newQuest }).className).toBe('btn primary')
+    await act(() => void fireEvent.click(within(slot).getByRole('button', { name: t.actions.newQuest })))
     expect(await screen.findByRole('dialog')).toBeTruthy()
+  })
+
+  it('says Active quest once on the small card, and still marks a boss', async () => {
+    await open('/quests', projectView(KEY, { activeQuests: [activeQuest({ id: 'one', title: 'Plain', isBoss: false }), activeQuest({ id: 'two', title: 'Big one', isBoss: true })] }))
+
+    const cards = [...document.querySelectorAll<HTMLElement>('.active-q')].map(card => within(card))
+    expect(cards.map(card => [card.getAllByText(t.quest.active).length, card.queryAllByText(t.quest.boss).length])).toEqual([[1, 0], [1, 1]])
+  })
+
+  it('leads from its victories to the Chronicle, once there are some', async () => {
+    await open('/quests', projectView(KEY, { ready: [{ kind: 'quest', quest: quest({ id: 'a' }) }], victoryCount: 4 }))
+    expect(within(screen.getByRole('region', { name: t.board.victories })).getByRole('link', { name: t.board.victoriesLink }).getAttribute('href')).toBe('#/chronicle')
+    cleanup()
+
+    await open('/quests', projectView(KEY, { ready: [{ kind: 'quest', quest: quest({ id: 'a' }) }], victoryCount: 0 }))
+    expect(within(screen.getByRole('region', { name: t.board.victories })).queryByRole('link')).toBeNull()
   })
 })

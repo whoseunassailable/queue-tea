@@ -3,7 +3,10 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { EngineApi, Reply } from '../../../../../shared/engine_api'
 import type { NotesView } from '../../../../../shared/notes'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
+import { isCommand } from '../../../../core/domain/command_key'
+import { keyLabel } from '../../../../core/domain/key_label'
 import { useModalFocus } from '../../../../core/widgets/modal_focus'
+import { useOnMac } from '../../../../core/widgets/on_mac'
 import { Spinner } from '../../../../core/widgets/states'
 import { useModalKeys } from '../../../../core/widgets/window_keys'
 import { t } from '../../../../l10n/en'
@@ -22,6 +25,7 @@ type Props = { engine: EngineApi; input: Omit<PaletteInput, 'notes'>; onClose: (
 // The selected realm's notes are read while the palette is open, and the rest
 // of the list works while they're on their way.
 export const PaletteDialog = ({ engine, input, onClose }: Props) => {
+  const onMac = useOnMac()
   const [query, setQuery] = useState('')
   const [at, setAt] = useState(0)
   const box = useRef<HTMLInputElement>(null)
@@ -62,7 +66,7 @@ export const PaletteDialog = ({ engine, input, onClose }: Props) => {
       if (next >= 0 && next < found.length) setAt(next)
     } else if (event.key === 'Enter') {
       event.preventDefault()
-      if (event.metaKey) start(highlighted)
+      if (isCommand(event)) start(highlighted)
       else run(highlighted)
     }
   })
@@ -114,14 +118,14 @@ export const PaletteDialog = ({ engine, input, onClose }: Props) => {
                     {item.reason !== null && <span class="palette-reason"> · {item.reason}</span>}
                     {item.detail !== null && <span class="palette-detail">{item.detail}</span>}
                   </span>
-                  {item.keys !== null && <kbd>{item.keys}</kbd>}
+                  {item.keys !== null && <kbd>{keyLabel(item.keys, onMac)}</kbd>}
                 </li>
               </>
             )
           })}
         </ul>
         {noNoteMatches && <p class="palette-hint" role="status">{t.palette.noNoteMatches}</p>}
-        <p class="palette-hint">{t.palette.hint}</p>
+        <p class="palette-hint">{keyLabel(t.palette.hint, onMac)}</p>
       </div>
     </div>
   )

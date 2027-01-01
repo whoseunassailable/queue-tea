@@ -4,6 +4,7 @@ import type { EngineApi } from '../../../../../shared/engine_api'
 import type { Note } from '../../../../../shared/notes'
 import { ask } from '../../../../core/api/engine_client'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
+import { useOnMac } from '../../../../core/widgets/on_mac'
 import { Failed, Loading } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 import { captureOf, changeOf, localDay, matches, toggleTaskAt, whenOf } from '../../domain/notes_view'
@@ -20,6 +21,7 @@ const newestFirst = (a: Note, b: Note): number => Number(b.isPinned) - Number(a.
 // The realm's notes beside its chat: find one, read it, tick a line, jot an
 // idea. Writing at length stays on the Notes page, one click away.
 export const NotesPane = ({ engine, realm, quests, opened, onOpened, onWholePage, onOpenQuest, onWeb }: Props) => {
+  const onMac = useOnMac()
   const read = useEngineRead(engine, () => engine.readNotes(realm), [realm])
   const [query, setQuery] = useState('')
   const [idea, setIdea] = useState('')
@@ -79,7 +81,7 @@ export const NotesPane = ({ engine, realm, quests, opened, onOpened, onWholePage
   return (
     <section class="np" aria-label={t.realm.columns.notes}>
       <form class="np-jot" onSubmit={event => { event.preventDefault(); void jot() }}>
-        <input class="input" aria-label={t.notebook.capture} placeholder={t.notebook.capturePlaceholder} value={idea} disabled={isBusy} aria-invalid={problem !== null} onInput={event => setIdea(event.currentTarget.value)} />
+        <input class="input" aria-label={t.notebook.capture} placeholder={t.notebook.capturePlaceholder(onMac)} value={idea} disabled={isBusy} aria-invalid={problem !== null} onInput={event => setIdea(event.currentTarget.value)} />
       </form>
       {failure}
       {all.length > 0 && <input class="input" type="search" aria-label={t.realm.findNote} placeholder={t.realm.findNote} value={query} onInput={event => setQuery(event.currentTarget.value)} />}

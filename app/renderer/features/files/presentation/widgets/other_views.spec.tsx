@@ -32,6 +32,13 @@ describe('a picture', () => {
     expect(screen.getByRole<HTMLImageElement>('img').src).toBe(`data:image/svg+xml;charset=utf-8,${encodeURIComponent('<svg>#</svg>')}`)
   })
 
+  it('is drawn once the damaged file was mended', () => {
+    const { rerender } = render(<PictureView path="a.png" read={bytes('bad')} />)
+    fireEvent.error(screen.getByRole('img'))
+    rerender(<PictureView path="a.png" read={bytes('good')} />)
+    expect(screen.getByRole('img', { name: 'a.png' })).toBeTruthy()
+  })
+
   it('a damaged one says nothing about the next one in its tab', () => {
     const { engine } = fakeEngine()
     const store = createFileStore(engine, { realm: 'demo', questId: null })
@@ -183,7 +190,7 @@ describe('a notebook', () => {
     render(<NotebookView {...at} runs={runsWith(null, { problemOf: () => 'Install ipykernel.' })} text={BOOK.replace('python', 'julia')} isReadOnly={false} onEdit={noop} onWeb={noop} />)
     expect(screen.getByRole('alert').textContent).toBe('Install ipykernel.')
     expect(screen.queryByRole('button', { name: /^Run/ })).toBeNull()
-    expect(screen.getByRole('status').textContent).toContain('run them in Jupyter')
+    expect(screen.getByRole('status').textContent).toBe('1 code cell in Julia. Cells can be read here; run them in Jupyter.')
   })
 
   it('shows text, code and what the code said', () => {
@@ -214,4 +221,12 @@ describe('a notebook', () => {
     rerender(<NotebookView {...at} text={BOOK} isReadOnly onEdit={noop} onWeb={noop} />)
     expect(screen.queryByRole('button')).toBeNull()
   })
+})
+
+it('draws a Mermaid file as its diagram', async () => {
+  const { engine } = fakeEngine()
+  const store = createFileStore(engine, { realm: 'demo', questId: null })
+  const doc: Doc = { path: 'flow.mmd', status: 'ready', message: null, read: { kind: 'text', text: 'flowchart LR\n  A --> B', stamp: 's', isReadOnly: false }, text: 'flowchart LR\n  A --> B', saved: '', stamp: 's', isSaving: false, problem: null, theirs: null, rev: 1, born: 1 }
+  render(<FileView engine={engine} store={store} runs={fileStores(engine).runs} doc={doc} look="view" spot={null} order={null} onOrder={noop} on={{ onEdit: noop, onSave: noop, onCursor: noop, onGoTo: noop, onFocus: noop }} onSpot={noop} onFile={noop} onProblem={noop} />)
+  await vi.waitFor(() => expect(document.querySelector<HTMLImageElement>('.dgm img')?.src).toMatch(/^data:image\/svg/), { timeout: 10_000 })
 })

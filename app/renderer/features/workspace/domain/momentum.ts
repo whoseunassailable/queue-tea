@@ -36,7 +36,7 @@ const nearestBadge = (badges: Badge[]): Badge | null => {
 
 const laterHook = (game: GameState): string => {
   const badge = nearestBadge(game.badges)
-  if (badge !== null) return t.hud.nearBadge(badge.need - badge.have, t.badges[badge.id])
+  if (badge !== null) return t.hud.nearBadge(badge.id, badge.need - badge.have, t.badges[badge.id])
   const growsAt = GROWS_AT[game.stage]
 
   return growsAt === null ? t.hud.elder : t.hud.grows(t.stage[game.stage], growsAt)

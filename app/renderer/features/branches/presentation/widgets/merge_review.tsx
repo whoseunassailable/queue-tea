@@ -110,7 +110,7 @@ export const MergeReview = ({ engine, realm, id, remotes, onChanged }: { engine:
         <p class="hint">{t.branches.isolation}</p>
         <p class="hint">{t.branches.checkIntegration}</p>
         {(op.stage === 'conflicts' || helpers.jobs.some(job => job.merge === op.id)) && <HelperBench jobs={helpers.jobs} mergeId={op.id} open={workspace.conflicts.map(file => file.path)} canSend={canSendHelper}
-          onSend={helper => void sendHelper(helper)} onStop={helper => void helpers.stop(helper).then(tell)} onRetry={job => void helpers.retry(job).then(tell)} />}
+          onSend={helper => void sendHelper(helper)} onStop={helper => void helpers.stop(helper).then(tell)} onRetry={job => void helpers.retry(job).then(tell)} onAnswer={helpers.reply} />}
         <button type="button" class="btn" disabled={held} onClick={async () => {
           const opened = await ask(engine, () => engine.openMergeFolder(realm, op.id))
           if (!opened.ok) setError(opened.message)

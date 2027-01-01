@@ -1,10 +1,11 @@
 import type { ProjectRecord, Task } from '../../../../../types'
 import { childrenOf, parentsOf } from '../../../../../hooks/shared/backlog/domain/services/families'
 import { blockedTasks, isBlocked, rankBacklog } from '../../../../../hooks/shared/backlog/domain/services/ranking'
+import { totalMinutes } from '../../../../../hooks/shared/time/domain/services/time'
 import { storedLinks, storedParentQuest, storedPoints, storedRank, storedTags } from '../../../../shared/plan'
 import type { PlanQuest, PlanRealm, PlanStatus } from '../../../../shared/plan'
 
-const minutesOf = (task: Task): number => Object.values(task.minutesByDay).reduce((sum, m) => sum + m, 0)
+const minutesOf = (task: Task): number => totalMinutes(task.minutesByDay)
 
 const statusOf = (task: Task, tasks: Task[]): PlanStatus => {
   if (task.state === 'done') return 'done'

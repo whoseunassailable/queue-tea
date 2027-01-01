@@ -4,6 +4,7 @@ import { useId, useState } from 'preact/hooks'
 import { PLAN_DIFFICULTIES, PLAN_PRIORITIES, PLAN_STATUSES } from '../../../../../shared/plan'
 import type { PlanFilters, PlanRealm, SavedPlanView } from '../../../../../shared/plan'
 import { Field, Group, Tick } from '../../../../core/widgets/field'
+import { Funnel } from '../../../../core/widgets/funnel'
 import { t } from '../../../../l10n/en'
 import { filterCount, isChanged, saveView } from '../../domain/saved_views'
 import type { ViewError, ViewState } from '../../domain/saved_views'
@@ -35,6 +36,7 @@ export const PlanFilterBar = ({ state, realms, openRealm, tags, views, viewId, o
   const { filters } = state
   const set = (patch: Partial<PlanFilters>) => onState({ ...state, filters: { ...filters, ...patch } })
   const count = filterCount(filters)
+  const isNarrowed = count > 0 || state.search !== ''
   const open = views.find(v => v.id === viewId) ?? null
   const errorText = (error: ViewError | null) => (error === null ? undefined : t.plan.views[error])
 
@@ -63,9 +65,10 @@ export const PlanFilterBar = ({ state, realms, openRealm, tags, views, viewId, o
         </label>
         <input id={searchId} class="input pl-search" type="search" placeholder={t.plan.searchHint} value={state.search} onInput={e => onState({ ...state, search: (e.target as HTMLInputElement).value })} />
         <button type="button" class={count > 0 ? 'chip-btn on' : 'chip-btn'} aria-expanded={isOpen} aria-controls={panelId} aria-label={t.filters.buttonLabel(count)} onClick={() => setOpen(!isOpen)}>
+          <Funnel />
           {t.filters.button(count)}
         </button>
-        {count > 0 || state.search !== '' ? (
+        {isNarrowed ? (
           <button type="button" class="link-btn" onClick={() => onState({ ...state, search: '', filters: { ...filters, statuses: [], priorities: [], difficulties: [], tags: [], realms: [] } })}>
             {t.filters.clearAll}
           </button>
@@ -101,9 +104,12 @@ export const PlanFilterBar = ({ state, realms, openRealm, tags, views, viewId, o
             {t.plan.views.remove}
           </button>
         )}
-        <button type="button" class="chip-btn" onClick={() => setNaming({ name: '', error: null, isTouched: false })} disabled={naming !== null}>
-          {t.plan.views.save}
-        </button>
+        {/* Swimlanes are kept in a view too, so picking some is worth saving. */}
+        {(isNarrowed || state.lanes !== 'none' || naming !== null) && (
+          <button type="button" class="chip-btn" onClick={() => setNaming({ name: '', error: null, isTouched: false })} disabled={naming !== null}>
+            {t.plan.views.save}
+          </button>
+        )}
       </div>
       {naming !== null && (
         <form

@@ -3,8 +3,10 @@ import { useRef, useState } from 'preact/hooks'
 import { PRIORITY_ORDER } from '../../../../../../hooks/shared/records/domain/services/queue_rules'
 import type { DesignComment } from '../../../../../shared/designs'
 import type { Answer } from '../../../../core/api/engine_client'
+import { keyLabel } from '../../../../core/domain/key_label'
 import { Dialog } from '../../../../core/widgets/dialog'
 import { Field, Group, Pick } from '../../../../core/widgets/field'
+import { useOnMac } from '../../../../core/widgets/on_mac'
 import { t } from '../../../../l10n/en'
 import { relabel, validateNext } from '../../domain/design_forms'
 import type { NextErrors, NextField, NextForm } from '../../domain/design_forms'
@@ -25,6 +27,7 @@ type Props = {
 }
 
 export const NextVersionSheet = ({ realm, first, taken, comments, names, uncommitted, onFile, onMarkAgain, onDone, onClose }: Props) => {
+  const onMac = useOnMac()
   const [form, setForm] = useState(first)
   const [touched, setTouched] = useState<Partial<Record<NextField, true>>>({})
   const [failure, setFailure] = useState<string | null>(null)
@@ -93,7 +96,7 @@ export const NextVersionSheet = ({ realm, first, taken, comments, names, uncommi
         </Group>
       </fieldset>
       <div class="sheet-actions">
-        <span class="sub">{t.designs.keys}</span>
+        <span class="sub">{keyLabel(t.designs.keys, onMac)}</span>
         <button type="button" class="btn" onClick={onClose}>
           {t.actions.cancel}
         </button>

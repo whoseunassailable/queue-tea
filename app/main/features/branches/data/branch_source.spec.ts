@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Task } from '../../../../../types'
 import type { Scope, TasksDeps } from '../../tasks/api/scope'
 import { graphOf } from './branch_source'
@@ -55,4 +55,22 @@ it('drains outstanding task reads after a failure before releasing a graph for r
   release(); await graph
   expect(settled).toBe(true)
   expect(startedTasks.size).toBe(4)
+})
+
+describe('a folder git cannot read', () => {
+  const graphWith = (there: string[]) => {
+    const host = { run: async () => ({ exitCode: 128, stdout: '', stderr: 'fatal: not a git repository' }), exists: async (path: string) => there.includes(path.replaceAll('\\', '/')) }
+
+    return graphOf({ host, now: () => 7 } as unknown as TasksDeps, { ctx: { projectPath: '/work/plain' }, record: { tasks: [] } } as unknown as Scope)
+  }
+
+  it('reads as no repository when neither it nor a folder above it has one', async () => {
+    expect(await graphWith(['/work/plain'])).toEqual({ at: 7, integration: '', heads: [], commits: [], tasks: [], limited: false, noRepository: true })
+  })
+
+  it('still fails when there is a repository, in it or above it, or when the folder has gone', async () => {
+    await expect(graphWith(['/work/plain', '/work/plain/.git'])).rejects.toThrow('for-each-ref')
+    await expect(graphWith(['/work/plain', '/work/.git'])).rejects.toThrow('for-each-ref')
+    await expect(graphWith([])).rejects.toThrow('for-each-ref')
+  })
 })

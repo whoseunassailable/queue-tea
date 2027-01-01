@@ -1,7 +1,7 @@
 import { useEffect } from 'preact/hooks'
 
 import type { HelperId } from '../../../../../../types'
-import type { EngineApi, HelperJob } from '../../../../../shared/engine_api'
+import type { EngineApi, HelperAnswer, HelperJob } from '../../../../../shared/engine_api'
 import { ask } from '../../../../core/api/engine_client'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
 
@@ -40,7 +40,16 @@ export const useHelperJobs = (engine: EngineApi) => {
     return answer.ok ? null : answer.message
   }
 
+  // The error to show, or null once the helper has its answer.
+  const reply = async (helper: HelperId, asked: string, answer: HelperAnswer): Promise<string | null> => {
+    const sent = await ask(engine, () => engine.answerHelper(helper, asked, answer))
+
+    return sent.ok ? null : sent.message
+  }
+
   const jobOf = (helper: HelperId): HelperJob | null => jobs.find(job => job.helper === helper) ?? null
 
-  return { read, jobs, jobOf, send, concile, retry, stop }
+  return { read, jobs, jobOf, send, concile, retry, stop, reply }
 }
+
+export type HelperJobs = ReturnType<typeof useHelperJobs>

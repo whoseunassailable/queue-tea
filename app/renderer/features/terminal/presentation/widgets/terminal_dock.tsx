@@ -8,7 +8,7 @@ import { MenuButton } from '../../../../core/widgets/menu_button'
 import type { MenuItem } from '../../../../core/widgets/menu_button'
 import { Loading, Notice } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
-import { DOCK, dockHeight, tabNames, tabsOf } from '../../domain/dock'
+import { DOCK, dockHeight, mostOf, tabNames, tabsOf } from '../../domain/dock'
 import { ONE, shownIn } from '../../domain/split'
 import type { Terminals } from '../state_management/use_terminals'
 import { TerminalView } from './terminal_view'
@@ -32,11 +32,12 @@ type Props = {
   onHeight: (height: number) => void
 }
 
-const Grip = ({ height, onHeight }: Pick<Props, 'height' | 'onHeight'>) => {
+const Grip = ({ height: picked, isNarrow, onHeight }: Pick<Props, 'height' | 'onHeight'> & { isNarrow: boolean }) => {
   const from = useRef<{ y: number; height: number } | null>(null)
   const [dragged, setDragged] = useState<number | null>(null)
   const room = window.innerHeight
-  const set = (wanted: number) => onHeight(dockHeight(wanted, room))
+  // What was picked in a larger window may be more than this one gives.
+  const height = dockHeight(picked, room, isNarrow)
 
   return (
     <div
@@ -45,7 +46,7 @@ const Grip = ({ height, onHeight }: Pick<Props, 'height' | 'onHeight'>) => {
       aria-orientation="horizontal"
       aria-label={t.dock.resize}
       aria-valuemin={DOCK.least}
-      aria-valuemax={Math.round(room * DOCK.mostPart)}
+      aria-valuemax={mostOf(room, isNarrow)}
       aria-valuenow={height}
       tabIndex={0}
       onPointerDown={event => {
@@ -56,7 +57,7 @@ const Grip = ({ height, onHeight }: Pick<Props, 'height' | 'onHeight'>) => {
       }}
       onPointerMove={event => {
         if (from.current === null) return
-        const next = dockHeight(from.current.height + from.current.y - event.clientY, room)
+        const next = dockHeight(from.current.height + from.current.y - event.clientY, room, isNarrow)
         setDragged(next)
         // The dock follows the pointer; the height is saved once it's let go.
         event.currentTarget.parentElement?.style.setProperty('--dock-height', `${next}px`)
@@ -70,7 +71,7 @@ const Grip = ({ height, onHeight }: Pick<Props, 'height' | 'onHeight'>) => {
       onKeyDown={event => {
         if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
         event.preventDefault()
-        set(height + (event.key === 'ArrowUp' ? DOCK.stepPx : -DOCK.stepPx))
+        onHeight(dockHeight(height + (event.key === 'ArrowUp' ? DOCK.stepPx : -DOCK.stepPx), room, isNarrow))
       }}
     />
   )
@@ -134,8 +135,8 @@ export const TerminalDock = ({ engine, realm, quests, terminals, inView = null, 
   ]
 
   return (
-    <section class={isOpen ? 'dock panel open' : 'dock panel'} aria-label={t.dock.title} style={{ '--dock-height': `${height}px` }}>
-      {isOpen && <Grip height={height} onHeight={onHeight} />}
+    <section class={isOpen ? 'dock panel open' : 'dock panel'} aria-label={t.dock.title} style={{ '--dock-height': `${height}px`, '--dock-most': `${(isNarrow ? DOCK.mostPartNarrow : DOCK.mostPart) * 100}vh` }}>
+      {isOpen && <Grip height={height} isNarrow={isNarrow} onHeight={onHeight} />}
       <div class="dock-bar">
         <button type="button" class="dock-toggle" aria-expanded={isOpen} onClick={toggle}>
           <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span> {t.dock.title}

@@ -107,7 +107,7 @@ describe('Settings', () => {
     const { engine } = await open('/settings')
 
     await screen.findByText('a-000001.json')
-    await press(t.settings.showInFinder)
+    await press(t.settings.showInFinder(true))
 
     await waitFor(() => expect(engine.showRecord).toHaveBeenCalledWith('a-000001'))
   })
@@ -475,7 +475,7 @@ describe('the failed record', () => {
   it('shows the record in Finder, by its key', async () => {
     const { engine } = await open('/home', failing())
 
-    await press(t.settings.showInFinder)
+    await press(t.settings.showInFinder(true))
 
     await waitFor(() => expect(engine.showRecord).toHaveBeenCalledWith(KEY))
   })

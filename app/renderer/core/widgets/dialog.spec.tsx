@@ -319,6 +319,17 @@ describe('a dialog', () => {
     expect(document.activeElement).toBe(opener())
   })
 
+  it.each([['⌘', { metaKey: true }], ['Ctrl', { ctrlKey: true }]])('submits with %s and Return, and not with AltGr', async (_name, held) => {
+    render(<Page />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+
+    fireEvent.keyDown(document.activeElement!, { key: 'Enter', ctrlKey: true, altKey: true })
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    fireEvent.keyDown(document.activeElement!, { key: 'Enter', ...held })
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
   it('on a submit that goes through, gives focus back to what opened it', async () => {
     render(<Page check={() => undefined} />)
     open()

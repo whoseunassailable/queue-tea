@@ -6,7 +6,10 @@ import type { EngineApi } from '../../../../../shared/engine_api'
 import { ask } from '../../../../core/api/engine_client'
 import type { Answer } from '../../../../core/api/engine_client'
 import { DETAIL_IS_PAGE_BELOW, DRAG_SLOP_PX, NUDGE_PX, ZOOM_RANGE } from '../../../../core/constants/constants'
+import { isCommand } from '../../../../core/domain/command_key'
+import { keyLabel } from '../../../../core/domain/key_label'
 import { Dialog } from '../../../../core/widgets/dialog'
+import { useOnMac } from '../../../../core/widgets/on_mac'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
 import { useWindowWidth } from '../../../../core/widgets/window_width'
 import { t } from '../../../../l10n/en'
@@ -106,7 +109,7 @@ const TextEdit = ({ layer, at, onDone }: { layer: TextLayer; at: { x: number; y:
       onInput={event => setValue((event.target as HTMLTextAreaElement).value)}
       onBlur={() => done(value)}
       onKeyDown={event => {
-        if (event.key === 'Escape' || (event.key === 'Enter' && event.metaKey)) {
+        if (event.key === 'Escape' || (event.key === 'Enter' && isCommand(event))) {
           event.preventDefault()
           event.stopPropagation()
           done(value)
@@ -156,6 +159,7 @@ export type EditorProps = {
 }
 
 export const DesignEditor = ({ engine, realm, folder, label, id, scene: first, stamp, comments, commentsProblem, onBack, onPrevious, onNext, onReload, onCopied, onAddComment, onSetComment }: EditorProps) => {
+  const onMac = useOnMac()
   const [history, setHistory] = useState<History>(() => historyOf(first))
   const [draft, setDraft] = useState<Scene | null>(null)
   const scene = draft ?? history.present
@@ -256,7 +260,7 @@ export const DesignEditor = ({ engine, realm, folder, label, id, scene: first, s
   useWindowKeys(event => {
     if (document.querySelector('[role="dialog"]') !== null || isTyping(event.target)) return
     const key = event.key.toLowerCase()
-    if (event.metaKey) {
+    if (isCommand(event)) {
       const zoomKeys: Record<string, () => void> = { '=': () => zoomTo(view.zoom * 1.25), '+': () => zoomTo(view.zoom * 1.25), '-': () => zoomTo(view.zoom / 1.25), '0': () => zoomTo(1) }
       if (key === 'z') step(event.shiftKey ? redo : undo)
       else if (key === 'd') duplicate()
@@ -442,7 +446,7 @@ export const DesignEditor = ({ engine, realm, folder, label, id, scene: first, s
               />
             )}
           </div>
-          <p class="dz-hint">{editing === null ? t.designs.hint : t.designs.editingText}</p>
+          <p class="dz-hint">{editing === null ? keyLabel(t.designs.hint, onMac) : t.designs.editingText}</p>
         </div>
         {!isNarrow && (
           <aside class="dz-side">

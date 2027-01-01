@@ -1,4 +1,5 @@
 import type { Priority } from '../../../../../../types'
+import { isCommand } from '../../../../core/domain/command_key'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
 
 export type QuestKey =
@@ -44,7 +45,7 @@ export const isTyping = (target: EventTarget | null): boolean => {
 // What a key does on the board, or null when it does nothing there. The
 // letters are the terminal's own.
 export const questKeyOf = (event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey'>): QuestKey | null => {
-  if (event.key === 'Enter' && event.metaKey) return { kind: 'open' }
+  if (event.key === 'Enter' && isCommand(event)) return { kind: 'open' }
   if (event.metaKey || event.ctrlKey || event.altKey) return null
   const priority = PRIORITY_KEYS[Number(event.key) - 1]
   if (priority !== undefined) return { kind: 'priority', priority }

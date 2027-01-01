@@ -7,7 +7,7 @@ export const EmptyBoard = ({ onNewQuest }: { onNewQuest: () => void }) => (
       {t.empty.boardTitle}. {t.empty.boardLine}
     </p>
     <button type="button" class="btn" onClick={onNewQuest}>
-      {t.empty.fileOne}
+      {t.actions.newQuest}
     </button>
   </div>
 )

@@ -4,8 +4,10 @@ import type { Difficulty } from '../../../../../../types'
 import type { ActiveQuest } from '../../../../../shared/engine_api'
 import { DEFAULT_LOG_PATH, XP_BY_DIFFICULTY } from '../../../../core/constants/constants'
 import { formatMinutes } from '../../../../core/domain/format'
+import { keyLabel } from '../../../../core/domain/key_label'
 import { Dialog } from '../../../../core/widgets/dialog'
 import { Field } from '../../../../core/widgets/field'
+import { useOnMac } from '../../../../core/widgets/on_mac'
 import { Spinner } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 import { logPathError } from '../../domain/quest_form'
@@ -19,6 +21,7 @@ export type OpenFiles = { unsaved: () => string[]; save: () => Promise<void> }
 type SheetProps = { realm: string; realmPath: string; quest: ActiveQuest; logPath: string | null; flows: QuestFlows; files: OpenFiles; onClose: () => void }
 
 export const FinishSheet = ({ realm, realmPath, quest, logPath, flows, files, onClose }: SheetProps) => {
+  const onMac = useOnMac()
   const [actual, setActual] = useState<Difficulty>(quest.difficulty)
   const [path, setPath] = useState(DEFAULT_LOG_PATH)
   const [isTouched, setTouched] = useState(false)
@@ -83,7 +86,7 @@ export const FinishSheet = ({ realm, realmPath, quest, logPath, flows, files, on
         </button>
         <button type="submit" class="btn go" disabled={isWorking}>
           {isWorking && <Spinner />}
-          {isWorking ? t.finish.going : t.finish.go}
+          {isWorking ? t.finish.going : keyLabel(t.finish.go, onMac)}
         </button>
       </div>
     </Dialog>

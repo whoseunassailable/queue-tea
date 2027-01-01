@@ -9,7 +9,7 @@
 }
 
 .rm .dock.open {
-  flex: 0 1 min(var(--dock-height), 70vh);
+  flex: 0 1 min(var(--dock-height), var(--dock-most));
   min-height: 140px;
   padding-bottom: var(--space-2h);
 }

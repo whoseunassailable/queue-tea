@@ -83,7 +83,7 @@ it('names a newer main at the running version by its short commit too', async ()
 })
 it('with nothing offered, keeps the idle line and a disabled Update', async () => {
   await setup(view({ available: null }))
-  expect(screen.getByRole('status').textContent).toBe('Updates follow a successful push to main.')
+  expect(screen.getByRole('status').textContent).toBe('A new version shows here once it reaches the main branch.')
   expect((screen.getByRole('button', { name: 'Update' }) as HTMLButtonElement).disabled).toBe(true)
 })
 it('a staged installer that can restart says it is ready, not installed, and its button says Restart', async () => {
@@ -111,7 +111,7 @@ it('keeps one status region through a failed build and back, empty while the fai
 it('a failed look at the update shows in the alert beside the same, empty status region, and a later read clears it', async () => {
   const { fire, readAppUpdate } = await setup()
   const status = screen.getByRole('status')
-  expect(status.textContent).toBe('Updates follow a successful push to main.')
+  expect(status.textContent).toBe('A new version shows here once it reaches the main branch.')
   readAppUpdate.mockRejectedValueOnce(new Error('IPC gone'))
   act(fire)
   expect((await screen.findByRole('alert')).textContent).not.toBe('')
@@ -120,5 +120,5 @@ it('a failed look at the update shows in the alert beside the same, empty status
   act(fire)
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   expect(screen.getByRole('status')).toBe(status)
-  expect(status.textContent).toBe('Updates follow a successful push to main.')
+  expect(status.textContent).toBe('A new version shows here once it reaches the main branch.')
 })

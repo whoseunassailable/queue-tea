@@ -1,7 +1,7 @@
 {
   "name": "queue-tea-app",
   "productName": "Queue-tea",
-  "version": "4.0.1",
+  "version": "4.1.0",
   "private": true,
   "description": "The Queue-tea workspace app: every project's queue, beside Claude Code.",
   "author": "Rohan Bhande",
@@ -40,6 +40,7 @@
     "electron-vite": "6.0.0",
     "jsdom": "27.0.1",
     "marked": "18.1.1",
+    "mermaid": "13.0.0",
     "monaco-editor": "0.58.0",
     "node-pty": "1.1.0",
     "preact": "10.29.8",

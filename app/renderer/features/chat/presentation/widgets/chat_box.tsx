@@ -14,6 +14,10 @@ type Props = {
   // onlyOver: these words, and only while the draft is still those.
   onDraft: (text: string, onlyOver?: string) => void
   isAnswering: boolean
+  // Who hears these words, and what that means. onOff gives them to BrewQuest
+  // instead; null where they name somebody, or it hears them already.
+  hearerOf: (text: string) => { name: string; note: string | null; onOff: (() => void) | null }
+  placeholder: string
   onSay: (text: string) => Promise<string | null>
   onStop: () => void
   // Why words weren't taken, once this box is gone.
@@ -22,7 +26,7 @@ type Props = {
 
 // Where you type to the realm's helpers. Enter sends, Shift+Enter starts a new
 // line, @ lists the helpers.
-export const ChatBox = ({ calling, onCalled, draft, onDraft, isAnswering, onSay, onStop, onProblem }: Props) => {
+export const ChatBox = ({ calling, onCalled, draft, onDraft, isAnswering, hearerOf, placeholder, onSay, onStop, onProblem }: Props) => {
   const [text, setText] = useState(draft)
   const [caret, setCaret] = useState(0)
   const [at, setAt] = useState(0)
@@ -66,7 +70,7 @@ export const ChatBox = ({ calling, onCalled, draft, onDraft, isAnswering, onSay,
     setAt(0)
   }
   const send = async () => {
-    if (isSending || isAnswering) return
+    if (isSending) return
     if (text.trim() === '') {
       box.current?.focus()
 
@@ -100,6 +104,8 @@ export const ChatBox = ({ calling, onCalled, draft, onDraft, isAnswering, onSay,
     setCaret(area.selectionStart)
   }
 
+  const to = hearerOf(text)
+
   return (
     <form class="chat-box" onSubmit={event => { event.preventDefault(); void send() }} noValidate>
       {fitting.length > 0 && (
@@ -111,11 +117,15 @@ export const ChatBox = ({ calling, onCalled, draft, onDraft, isAnswering, onSay,
           ))}
         </ul>
       )}
+      <p class="chat-to">
+        <span class="chat-to-chip"><b>{t.chat.to(to.name)}</b>{to.onOff !== null && <button type="button" class="fl-close" aria-label={t.chat.toBrew} title={t.chat.toBrew} onClick={() => { to.onOff?.(); box.current?.focus() }}>×</button>}</span>
+        {to.note !== null && <span>{to.note}</span>}
+      </p>
       <textarea
         ref={box}
         rows={1}
         value={text}
-        placeholder={t.chat.placeholder}
+        placeholder={placeholder}
         aria-label={t.chat.boxLabel}
         aria-autocomplete="list"
         aria-controls={fitting.length > 0 ? listId : undefined}
@@ -154,11 +164,8 @@ export const ChatBox = ({ calling, onCalled, draft, onDraft, isAnswering, onSay,
           }
         }}
       />
-      {isAnswering ? (
-        <button type="button" class="btn" onClick={onStop}>{t.chat.stop}</button>
-      ) : (
-        <button type="submit" class="btn primary" disabled={isSending}>{t.chat.send}</button>
-      )}
+      {isAnswering && <button type="button" class="btn" onClick={onStop}>{t.chat.stop}</button>}
+      <button type="submit" class="btn primary" disabled={isSending}>{t.chat.send}</button>
       {problem !== null && <p class="field-error" role="alert">{problem}</p>}
     </form>
   )

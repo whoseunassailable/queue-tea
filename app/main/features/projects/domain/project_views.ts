@@ -1,11 +1,12 @@
 import type { AppRequest, ProjectRecord, Task } from '../../../../../types'
-import { activeFeature, groupBacklog, homeOf, parentsOf, progressOf, sharedInto } from '../../../../../hooks/shared/backlog/domain/services/families'
+import { activeFeature, childrenOf, groupBacklog, homeOf, parentsOf, progressOf, sharedInto } from '../../../../../hooks/shared/backlog/domain/services/families'
 import type { Entry } from '../../../../../hooks/shared/backlog/domain/services/families'
 import { blockedTasks, blockedText, estimateMinutes, isBlocked, rankBacklog, suggest } from '../../../../../hooks/shared/backlog/domain/services/ranking'
 import type { Ranked } from '../../../../../hooks/shared/backlog/domain/services/ranking'
 import { currentTask } from '../../../../../hooks/shared/records/domain/services/queue_rules'
 import type { SessionFile } from '../../../../../hooks/shared/sessions/domain/entities/session_file'
 import { isFresh } from '../../../../../hooks/shared/sessions/domain/services/session_rules'
+import { totalMinutes } from '../../../../../hooks/shared/time/domain/services/time'
 import { finishedTasks } from '../../../../../hooks/shared/time/domain/services/week_stats'
 import { isOpenQuest } from '../../../../shared/plan'
 import { planRealmOf } from '../../plan/domain/plan_view'
@@ -15,7 +16,7 @@ import { xpOf } from '../../game/domain/services/game'
 const RECENT_VICTORIES = 3
 const BRANCH_ORDER = { current: 0, queued: 1, done: 2, removed: 3 } as const
 
-const minutesOf = (task: Task): number => Object.values(task.minutesByDay).reduce((sum, m) => sum + m, 0)
+const minutesOf = (task: Task): number => totalMinutes(task.minutesByDay)
 const difficultyOf = (task: Task) => task.difficulty.actual ?? task.difficulty.expected
 
 // The sessions in this project that are still alive, newest first.
@@ -170,6 +171,8 @@ export const viewOf = (key: string, record: ProjectRecord, sessions: SessionFile
   const current = currentTask(tasks)
   const wins = finishedTasks(tasks)
   const entry = (e: Entry) => entryOf(e, tasks, nowMs, ranked, playNext)
+  // A saga is worked on through its chapters, so the counts leave it out.
+  const isSaga = (task: Task) => childrenOf(task, tasks).length > 0
 
   return {
     kind: 'readable',
@@ -187,8 +190,8 @@ export const viewOf = (key: string, record: ProjectRecord, sessions: SessionFile
     }]),
     ready: ready.map(entry),
     sealed: stuck.map(entry),
-    canStart: ranked.length,
-    sealedCount: blocked.length,
+    canStart: ranked.filter(row => !isSaga(row.task)).length,
+    sealedCount: blocked.filter(task => !isSaga(task)).length,
     activeSaga: activeFeature(record)?.title ?? null,
     activeSagaId: activeFeature(record)?.id ?? null,
     victories: wins.slice(0, RECENT_VICTORIES).map(victoryOf),

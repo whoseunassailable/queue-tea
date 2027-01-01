@@ -1,6 +1,6 @@
 import type { Difficulty, Priority, ProjectRecord, Task } from '../../../../../types'
 import { PRIORITY_ORDER } from '../../../records/domain/services/queue_rules'
-import { formatMinutes } from '../../../time/domain/services/time'
+import { formatMinutes, totalMinutes } from '../../../time/domain/services/time'
 
 // What decides the order of the backlog: what blocks what, how long a task
 // needs, and which one to suggest. Pure; the panel and the flow call it.
@@ -13,7 +13,7 @@ const LEAST_MINUTES = 10
 export const formatSpan = (m: number): string => (m >= 60 && m % 60 === 0 ? `${m / 60}h` : formatMinutes(m))
 
 const isOpen = (t: Task) => t.state === 'queued' || t.state === 'current'
-const total = (t: Task) => Object.values(t.minutesByDay).reduce((a, b) => a + b, 0)
+const total = (t: Task) => totalMinutes(t.minutesByDay)
 
 // The unfinished tasks a task waits for. One done or removed stops blocking.
 export const blockersOf = (task: Task, tasks: Task[]): Task[] =>

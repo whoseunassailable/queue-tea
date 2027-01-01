@@ -29,3 +29,19 @@ it('bounds output and reports startup errors without hanging', async () => {
   expect(big.stdout.length).toBeLessThanOrEqual(64000)
   expect((await streamProcess(log, { argv: ['/missing-queue-tea-test-command'], cwd: process.cwd() })).exitCode).toBe(1)
 })
+
+it('keeps talking to a program that reads as it works, until the line is closed', async () => {
+  let line: { write: (text: string) => void; end: () => void } | null = null
+  const heard: string[] = []
+  const result = await streamProcess(log, {
+    argv: [process.execPath, '-e', "process.stdin.on('data',t=>process.stdout.write('got '+t));process.stdin.on('end',()=>process.exit(4))"],
+    cwd: process.cwd(),
+    talk: one => { line = one; one.write('first\n') },
+  }, chunk => {
+    heard.push(chunk)
+    if (chunk.includes('first')) line?.write('second\n')
+    if (chunk.includes('second')) { line?.end(); line?.write('too late\n') }
+  })
+  expect(heard.join('')).toBe('got first\ngot second\n')
+  expect(result.exitCode).toBe(4)
+})

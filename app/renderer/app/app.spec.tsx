@@ -102,7 +102,7 @@ describe('the sidebar', () => {
 })
 
 describe('Home', () => {
-  const active = { id: 'x', title: 'The boss', priority: 'urgent', difficulty: 'hard', xp: 50, branch: 'task/x', minutes: 43, started: '2026-10-20T22:17:00+02:00', isBoss: true, improvingMessages: 4, filesChanged: 40, review: null, criteria: [] as string[], criteriaByParent: null, helpers: [] as HelperId[], testProfile: null, due: null, testingMinutes: 0, minutesInChecks: 0, asking: null, codexSince: null, worktreePath: null, baseBranch: null, parentIds: [] as string[] } as const
+  const active = { id: 'x', title: 'The boss', priority: 'urgent', difficulty: 'hard', xp: 50, branch: 'task/x', minutes: 43, started: '2026-10-20T22:17:00', isBoss: true, improvingMessages: 4, filesChanged: 40, review: null, criteria: [] as string[], criteriaByParent: null, helpers: [] as HelperId[], testProfile: null, due: null, testingMinutes: 0, minutesInChecks: 0, asking: null, codexSince: null, worktreePath: null, baseBranch: null, parentIds: [] as string[] } as const
 
   it('shows the active quest with its reward and time', async () => {
     await open(withView(projectView('a-000001', { active, session: { state: 'working', allowance: null } })))
@@ -221,7 +221,7 @@ describe('a realm’s workspace, from the rest of the app', () => {
     const { engine } = await open({
       ...settings,
       ...withView(projectView('a-000001', { ready: [{ kind: 'quest', quest: quest({ id: 'first', title: 'First', isStar: true }) }, { kind: 'quest', quest: quest({ id: 'last', title: 'Last' }) }], canStart: 2 })),
-      readChat: async () => ({ ok: true, data: { messages: [{ id: 'm-1', at: 0, from: 'brewquest', to: null, text: 'Here', quests: [{ id: 'last', title: 'Last', state: 'ready', note: null }] }], answering: null, brains: [{ kind: 'claude' }], brain: null } }),
+      readChat: async () => ({ ok: true, data: { messages: [{ id: 'm-1', at: 0, from: 'brewquest', to: null, text: 'Here', quests: [{ id: 'last', title: 'Last', state: 'ready', note: null }] }], answering: null, waiting: [], resting: [], brains: [{ kind: 'claude' }], brain: null } }),
     })
     fireEvent.click(await within(await screen.findByRole('region', { name: t.chat.title })).findByRole('button', { name: 'Last' }))
 

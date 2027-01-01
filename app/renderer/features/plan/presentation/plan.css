@@ -123,6 +123,7 @@
 }
 
 .rm .pl-handle {
+  flex: none;
   width: 18px;
   height: 22px;
   padding: 0;
@@ -135,6 +136,7 @@
 }
 
 .rm .pl-fold {
+  flex: none;
   width: 22px;
   text-align: center;
 }
@@ -234,13 +236,52 @@
 .rm .pl-waits {
   order: 1;
   flex-basis: 100%;
-  padding-left: 52px;
+  /* Where the title starts: the box, the handle and the fold mark, each with its gap. */
+  padding-left: calc(24px + 18px + 22px + 3 * 6px);
   font-size: 12px;
-  color: var(--urg-t);
+  color: var(--ink2);
 }
 
+/* Add child quest shows on the row you point at, focus, pick or have open, as
+   "+ Child" does on Quests. It keeps its room, so nothing moves. */
 .rm .pl-add-child {
   font-size: 12px;
+  opacity: 0;
+}
+
+.rm .pl-row:is(:hover, :focus-within, .picked, .open) .pl-add-child {
+  opacity: 1;
+}
+
+/* A saga, a child quest or a done one takes no child, and keeps the link's
+   room, as wide as its words. */
+.rm .pl-add-none {
+  font-size: 12px;
+  visibility: hidden;
+}
+
+.rm .pl-add-none::before {
+  content: attr(data-room);
+}
+
+/* A box to tick and a link are small to draw, so each gets 24 px to press. */
+.rm .pl-pick-box {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
+
+.rm .pl-pick-box input {
+  margin: 0;
+}
+
+.rm :is(.pl-row, .pl-card, .pl-tools) .link-btn,
+.rm .pl-title,
+.rm .pl-card-title {
+  min-height: 24px;
 }
 
 .rm .pl-child-form form {
@@ -496,14 +537,15 @@
   padding: var(--space-2h) 0;
   border: none;
   border-radius: var(--radius);
-  background: transparent;
+  /* The board stands on the sky, so the rail brings its own ground to read on. */
+  background: var(--pn);
   color: var(--ink2);
   font: inherit;
   cursor: pointer;
 }
 
 .rm .pl-rail:hover {
-  background: var(--hov);
+  background: var(--pn-solid);
   color: var(--ink);
 }
 
@@ -622,30 +664,33 @@
 
 .rm .pl-blockers {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  flex-direction: column;
+  align-items: flex-start;
 }
 
+/* Why a quest waits is the same plain line here as in the backlog and on
+   Quests. A quest it waits for can be pressed, which its underline says. */
 .rm .pl-blocker {
-  padding: 2px 8px;
+  padding: 0;
   border: none;
-  border-radius: 999px;
-  background: var(--urg-b);
-  color: var(--urg-t);
+  background: none;
+  color: var(--ink2);
   font: inherit;
-  font-size: 11px;
-  font-weight: 800;
+  font-size: 12px;
   text-align: left;
+  overflow-wrap: anywhere;
 }
 
 .rm button.pl-blocker {
+  min-height: 24px;
+  text-decoration: underline;
+  text-decoration-color: var(--line-soft);
+  text-underline-offset: 2px;
   cursor: pointer;
 }
 
-.rm .pl-blocker.reason {
-  background: var(--pn);
-  color: var(--ink2);
-  box-shadow: inset 0 0 0 1px var(--line-soft);
+.rm button.pl-blocker:hover {
+  color: var(--link);
 }
 
 .rm .pl-card-foot {

@@ -72,10 +72,18 @@ const askedOf = (typed: string): Asked | null => {
   return null
 }
 
+const calledIn = (text: string, name: HelperName) => new RegExp(`^@${name.replaceAll('-', '[- ]?')}(?![\\p{L}\\p{N}_-])[\\s,:]*`, 'iu').exec(text)
+// The words as typed, without the name of the helper they begin with.
+export const withoutName = (typed: string): string => {
+  const text = typed.trimStart()
+
+  return text.slice(HELPERS.map(name => calledIn(text, name)?.[0].length ?? 0).find(length => length > 0) ?? 0).trim()
+}
+
 export const readWords = (typed: string): Read => {
   const text = typed.trimStart()
   for (const name of HELPERS) {
-    const called = new RegExp(`^@${name.replaceAll('-', '[- ]?')}(?![\\p{L}\\p{N}_-])[\\s,:]*`, 'iu').exec(text)
+    const called = calledIn(text, name)
     if (called === null) continue
     const rest = text.slice(called[0].length)
 

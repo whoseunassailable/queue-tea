@@ -6,7 +6,7 @@ import type { CalendarEventInput, CalendarExport, CalendarImport, CalendarImport
 import type { CanvasSave, CanvasView, NoteCanvas } from './note_canvas'
 import type { BrewDraft, DraftAsk } from './brew_draft'
 import type { ShellChoice, TerminalAsk, TerminalCaught, TerminalClosing, TerminalInfo, TerminalPiece } from './terminal'
-import type { Answering, Brain, ChatHelper, ChatView, HelperMemories, StartOn } from './chat'
+import type { Answering, Brain, ChatHelper, ChatView, HelperMemories, Looking, StartOn } from './chat'
 import type { FileRead, FileSave, FileSides, FolderRead, Place, PlaceChanges, PlaceView, SearchAsk, SearchFound, Rewrite, RewriteAsk } from './files'
 import type { KernelInfo, KernelNews, RunAsk } from './kernel'
 import type { Audit, AuditProgress, AuditSetup, Evidence, EvidenceSource, Finding, FindingDecision, TeacideView } from './teacide'
@@ -460,6 +460,16 @@ export type HelperDoing = { kind: HelperDoingKind; target: string | null }
 // What BrewQuest is doing while it reads a note for a draft, sent as it changes.
 // steps counts the files and searches it has opened so far.
 export type BrewProgress = { key: string; noteId: string; doing: HelperDoing | null; steps: number }
+// What a helper at work waits for a person to answer: leave to do one thing,
+// or a question of its own. detail is what would be written, when it is a file.
+export type HelperQuestion = { question: string; header: string; isMany: boolean; options: { label: string; description: string }[] }
+export type HelperAsk =
+  // also is every other part of what would run; isCut: it is too long to show
+  // whole, so it can't be allowed here.
+  | { id: string; kind: 'permission'; tool: string; what: string; why: string | null; detail: string | null; also: string | null; isCut: boolean }
+  | { id: string; kind: 'question'; questions: HelperQuestion[] }
+// One answer for each question, in their order.
+export type HelperAnswer = { kind: 'allow' } | { kind: 'deny' } | { kind: 'said'; answers: string[] }
 export type HelperJob = {
   helper: HelperId
   realm: string
@@ -470,6 +480,16 @@ export type HelperJob = {
   status: 'working' | 'done' | 'failed' | 'stopped'
   doing: HelperDoing | null
   steps: number
+  // The newest steps, oldest first, and the files it changed, from its folder.
+  did: HelperDoing[]
+  changed: string[]
+  // The last words it wrote while it works.
+  said: string | null
+  asks: HelperAsk[]
+  // Words sent to it that it hasn't read yet.
+  unread: number
+  // Claude Code's session, which can be carried on later.
+  session: string | null
   reply: string | null
   error: string | null
   started: number
@@ -659,6 +679,7 @@ export type EngineApi = {
   readHelpers: () => Promise<Reply<HelperJob[]>>
   sendHelper: (key: string, helper: HelperId, order: string) => Promise<Reply<HelperJob>>
   concileMerge: (key: string, helper: HelperId, operationId: string) => Promise<Reply<HelperJob>>
+  answerHelper: (helper: HelperId, ask: string, answer: HelperAnswer) => Promise<Reply<null>>
   stopHelper: (helper: HelperId) => Promise<Reply<null>>
   onHelpers: (listener: (jobs: HelperJob[]) => void) => () => void
   readShells: () => Promise<Reply<ShellChoice[]>>
@@ -701,7 +722,9 @@ export type EngineApi = {
   stopRewrite: () => Promise<Reply<null>>
   readChat: (key: string) => Promise<Reply<ChatView>>
   pickBrain: (key: string, brain: Brain | null) => Promise<Reply<null>>
-  sayInChat: (key: string, text: string, to: ChatHelper | null) => Promise<Reply<null>>
+  sayInChat: (key: string, text: string, to: ChatHelper | null, more?: { on?: StartOn; looking?: Looking; card?: string | null }) => Promise<Reply<null>>
+  // Words that wait for an answer to end, taken back.
+  takeBack: (key: string, waiting: string) => Promise<Reply<null>>
   stopAnswer: (key: string) => Promise<Reply<null>>
   doCard: (key: string, card: string, on: StartOn) => Promise<Reply<null>>
   dropCard: (key: string, card: string) => Promise<Reply<null>>
@@ -882,6 +905,7 @@ export const CHANNELS = {
   readHelpers: 'engine:read-helpers',
   sendHelper: 'engine:send-helper',
   concileMerge: 'engine:concile-merge',
+  answerHelper: 'engine:answer-helper',
   stopHelper: 'engine:stop-helper',
   helpers: 'engine:helpers',
   readShells: 'engine:read-shells',
@@ -916,6 +940,7 @@ export const CHANNELS = {
   readChat: 'engine:read-chat',
   pickBrain: 'engine:pick-brain',
   sayInChat: 'engine:say-in-chat',
+  takeBack: 'engine:take-back',
   stopAnswer: 'engine:stop-answer',
   doCard: 'engine:do-card',
   dropCard: 'engine:drop-card',

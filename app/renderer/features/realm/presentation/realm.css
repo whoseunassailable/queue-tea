@@ -69,6 +69,40 @@
   gap: var(--space-3);
 }
 
+.rm .rw-tally {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.rm .rw-running.needs {
+  border: none;
+  background: var(--success-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-family: inherit;
+  color: var(--success);
+  cursor: pointer;
+}
+
+.rm .rw-running.press {
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.rm .rw-running.press:hover {
+  background: linear-gradient(var(--hov), var(--hov)), var(--pn-solid);
+}
+
+.rm .rw-running.needs:hover {
+  background: linear-gradient(var(--hov), var(--hov)), var(--success-soft);
+}
+
+/* A quest's title in the list of columns is cut, not the bar. */
+.rm .rw-bar > .chip-select {
+  max-width: 220px;
+}
+
 /* Helpers. */
 .rm .rw-helpers {
   flex: 0 0 236px;
@@ -79,7 +113,8 @@
   padding: var(--space-3) var(--space-2h);
 }
 
-.rm :is(.rw-helpers, .rw-block) h2 {
+/* Their own only: a dialog opened from here is drawn inside too. */
+.rm :is(.rw-helpers, .rw-block) > h2 {
   margin: 0 0 var(--space-2);
   padding: 0 var(--space-1);
   font-family: var(--font-title);
@@ -87,7 +122,7 @@
   line-height: var(--leading-section);
 }
 
-.rm :is(.rw-helpers, .rw-block) ul {
+.rm :is(.rw-helpers, .rw-block) > ul {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -105,6 +140,11 @@
 
 .rm .rw-helper:is(.working, .thinking, .talking, .learning) {
   background: var(--sel);
+}
+
+.rm .rw-helper.asking {
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--line), inset 3px 0 0 var(--warning);
 }
 
 .rm .rw-call {
@@ -282,7 +322,7 @@
 }
 
 .rm .rw-tabs.outer [role='tab'][aria-selected='true'] {
-  background: var(--sel);
+  background: linear-gradient(var(--sel), var(--sel)), var(--pn-solid);
 }
 
 /* Quests in hand and next. */
@@ -642,7 +682,11 @@
   }
 }
 
-/* One column at a time, picked at the top. */
+/* One column at a time, picked at the top, with more room over the terminals. */
+.rm .rw.one {
+  --rw-least: max(240px, 42vh);
+}
+
 .rm .rw.one .rw-body > * {
   flex: 1 1 0;
   max-width: none;

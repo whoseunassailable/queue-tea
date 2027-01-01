@@ -85,6 +85,16 @@ describe('the HUD', () => {
     await open('/home')
 
     expect(document.querySelector('.bar .gain')).toBeTruthy()
+    // The tooltip says what the dashed stretch is, after the line it always had.
+    const level = within(hud()).getByRole('link', { name: /^Level 2/ })
+    expect(level.title).toContain(t.hud.gainLine('Fix the docs', 25))
+  })
+
+  it('says nothing of a dashed stretch with no quest ahead', async () => {
+    await open('/home', { readProject: async () => ({ ok: true, data: projectView(KEY) }) })
+
+    expect(document.querySelector('.bar .gain')).toBeNull()
+    expect(within(hud()).getByRole('link', { name: /^Level 2/ }).title).not.toContain('dashed')
   })
 })
 
@@ -144,7 +154,8 @@ describe('an empty board', () => {
   it('offers a way to fill it, on Home', async () => {
     await open('/home', empty)
 
-    await press(t.empty.fileOne)
+    const board = document.querySelector<HTMLElement>('.empty-board')!
+    await act(async () => void fireEvent.click(within(board).getByRole('button', { name: t.actions.newQuest })))
 
     expect(await screen.findByRole('dialog')).toBeTruthy()
   })
@@ -165,7 +176,7 @@ describe('an empty board', () => {
   it('shows no such offer on a board with quests', async () => {
     await open('/home')
 
-    expect(screen.queryByRole('button', { name: t.empty.fileOne })).toBeNull()
+    expect(document.querySelector('.empty-board')).toBeNull()
   })
 })
 
@@ -472,9 +483,10 @@ describe('the Library', () => {
 
     const { before, action, after } = t.library.emptyLine
     const line = await screen.findByText((_, el) => el?.classList.contains('state-line') === true && el.textContent === `${before}${action}${after}`)
-    // It names the header's button in bold, without repeating the button.
+    // It names its button in bold; the one button sits under the line.
     expect(line.querySelector('b')?.textContent).toBe(action)
     expect(screen.getAllByRole('button', { name: t.library.add })).toHaveLength(1)
+    expect(within(line.closest<HTMLElement>('.state-slot')!).getByRole('button', { name: t.library.add }).className).toBe('btn primary')
   })
 
   it('shows how far through a book you are', async () => {
@@ -491,6 +503,7 @@ describe('the Library', () => {
 
     expect(await screen.findByText(t.library.stats(3, 1200))).toBeTruthy()
     expect(screen.getByText(t.library.pace(20, 80))).toBeTruthy()
+    expect(document.querySelector('header.page-h .page-h-meta')!.textContent).toContain(t.pageMeta.acrossRealms)
   })
 
   it('lists finished books with when', async () => {

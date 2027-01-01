@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 
 import type { FileRead, Place } from '../../../../../shared/files'
 import { NOTE_FILE_SCHEME } from '../../../../../shared/note_attachments'
+import { Diagram } from '../../../../core/widgets/diagram'
 import { Dialog } from '../../../../core/widgets/dialog'
 import { MarkdownText } from '../../../../core/widgets/markdown_text'
 import { t } from '../../../../l10n/en'
@@ -32,6 +33,8 @@ export const PictureView = ({ path, read }: { path: string; read: FileRead }) =>
   const [isFailed, setFailed] = useState(false)
   const mime = MIMES[path.slice(path.lastIndexOf('.') + 1).toLowerCase()] ?? 'image/png'
   const src = read.kind === 'bytes' ? `data:${mime};base64,${read.data}` : read.kind === 'text' ? `data:${mime};charset=utf-8,${encodeURIComponent(read.text)}` : ''
+  // Another text or other bytes may well draw.
+  useEffect(() => setFailed(false), [src])
   if (isFailed) return <p class="hint fl-pad">{t.code.noPicture}</p>
 
   return (
@@ -56,6 +59,12 @@ export const PageView = ({ path, text }: { path: string; text: string }) => <ifr
 export const MarkdownView = ({ text, onWeb, onFile }: { text: string; onWeb: (url: string) => void; onFile: (href: string) => void }) => (
   <article class="fl-markdown">
     <MarkdownText text={text} onWeb={onWeb} onLink={onFile} />
+  </article>
+)
+
+export const DiagramView = ({ text }: { text: string }) => (
+  <article class="fl-markdown">
+    {text.trim() === '' ? <p class="hint">{t.code.emptyFile}</p> : <Diagram text={text} />}
   </article>
 )
 

@@ -3,14 +3,15 @@ import { useState } from 'preact/hooks'
 import type { Brain, ChatCard, StartOn } from '../../../../../shared/chat'
 import { Spinner } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
+import { CHAT_NAMES } from '../../domain/chat_people'
 
 export const startKey = (on: StartOn): string => (typeof on === 'string' ? on : `local:${on.local}`)
 
-type Props = { card: ChatCard; brains: readonly Brain[]; onDo: (on: StartOn) => Promise<string | null>; onDrop: () => Promise<string | null> }
+type Props = { card: ChatCard; brains: readonly Brain[]; onDo: (on: StartOn) => Promise<string | null>; onDrop: () => Promise<string | null>; onPick?: (on: StartOn) => void }
 
 // What would change, waiting for a yes. For a start it also asks what the
 // quests run on.
-export const ChatCardView = ({ card, brains, onDo, onDrop }: Props) => {
+export const ChatCardView = ({ card, brains, onDo, onDrop, onPick }: Props) => {
   const [on, setOn] = useState<StartOn>('claude')
   const [problem, setProblem] = useState<string | null>(null)
   const [isSending, setSending] = useState(false)
@@ -40,7 +41,7 @@ export const ChatCardView = ({ card, brains, onDo, onDrop }: Props) => {
       {isWaiting && card.action.kind === 'start' && (
         <label class="chat-card-on">
           {t.chat.startOn}
-          <select class="chip-select" value={startKey(on)} onChange={event => setOn(choices.find(one => startKey(one) === event.currentTarget.value) ?? 'claude')}>
+          <select class="chip-select" value={startKey(on)} onChange={event => { const next = choices.find(one => startKey(one) === event.currentTarget.value) ?? 'claude'; setOn(next); onPick?.(next) }}>
             {choices.map(one => <option key={startKey(one)} value={startKey(one)}>{typeof one === 'string' ? t.chat.runners[one] : t.chat.localRunner(one.local)}</option>)}
           </select>
         </label>
@@ -49,7 +50,7 @@ export const ChatCardView = ({ card, brains, onDo, onDrop }: Props) => {
       {problem !== null && <p class="field-error" role="alert">{problem}</p>}
       {isWaiting && (
         <div class="chat-card-actions">
-          <button type="button" class="btn go" disabled={isSending} onClick={() => void press(() => onDo(on))}>{t.chat.doIt}</button>
+          <button type="button" class="btn go" disabled={isSending} onClick={() => void press(() => onDo(on))}>{card.action.kind === 'send' ? t.chat.sendNamed(CHAT_NAMES[card.action.helper]) : t.chat.doNamed[card.action.kind]}</button>
           <button type="button" class="btn" disabled={isSending} onClick={() => void press(onDrop)}>{t.chat.notNow}</button>
         </div>
       )}

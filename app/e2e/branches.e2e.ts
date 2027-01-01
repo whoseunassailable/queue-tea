@@ -30,7 +30,7 @@ test('branch graph and review show actual local history through IPC', async ({},
     let merged = false
     try { await promisify(execFile)('git', ['merge-base', '--is-ancestor', 'refs/heads/task/task-description', 'refs/heads/main'], { cwd: repo }); merged = true }
     catch (err) { if ((err as { code?: number }).code !== 1) throw err }
-    await expect(card.getByText(merged ? 'Merged locally' : 'Paused', { exact: true })).toBeVisible()
+    await expect(card.getByText(merged ? 'Merged locally' : 'No session open', { exact: true })).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('branch-graph.png'), fullPage: true })
     await card.getByRole('button', { name: 'Review work' }).click()
     const review = page.getByRole('dialog', { name: 'Review work' })

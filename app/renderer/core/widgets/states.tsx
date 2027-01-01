@@ -69,9 +69,9 @@ export const Failed = ({ title, message, onRetry, isSlot = false, art, hint, chi
   </div>
 )
 
-// Nothing was found, and what to try next. In the slot form the line names a
-// header action in bold rather than repeating its button, and any buttons
-// passed as children sit centred under it.
+// Nothing was found, and what to try next. In the slot form the line can name
+// an action in bold, and its button, passed as a child, sits centred under it;
+// the header then leaves that button out.
 export const Empty = ({ title, line, isSlot = false, art, hint, children }: { title: string; line: ComponentChildren; children?: ComponentChildren } & Slot) => (
   <div class={classOf(isSlot)}>
     {isSlot && <Art art={art} />}

@@ -84,7 +84,8 @@
   background: var(--hov);
 }
 
-.rm .fl-row.on {
+.rm .fl-row.on,
+.rm .fl-row.on:is(.folder, .file):hover {
   background: var(--sel);
 }
 

@@ -769,6 +769,26 @@ body,
   opacity: 1;
 }
 
+/* The button's room, held open by the longer label even on a chapter, which
+   has no button: the label is there to measure, never seen. Its font, padding
+   and edge are .chip-btn's. */
+.rm .quest-add-room {
+  flex: none;
+  display: grid;
+  justify-items: end;
+}
+
+.rm .quest-add-room::before {
+  content: attr(data-room);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  padding: 0 13px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
 .rm .chapter-form {
   margin-left: 34px;
 }
@@ -1145,6 +1165,11 @@ body,
 
 .rm .bar-row .track span {
   background: linear-gradient(90deg, #8fe3c2, #2e9c7e);
+}
+
+/* Time not on a quest has the week chart's colour for it. */
+.rm .bar-row .track .out {
+  background: linear-gradient(90deg, #f4d58c, #e0af4e);
 }
 
 .rm .tbl .title-btn {
@@ -1678,13 +1703,16 @@ body,
   background-image: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), var(--line-soft) calc(25% - 1px) 25%);
 }
 
-/* What the quest ahead would add. */
+/* What the quest ahead would add: an outline with nothing in it, as none of it
+   is earned yet. */
 .rm .bar.road .gain {
   position: absolute;
   top: 0;
   bottom: 0;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--au-t);
+  border-left: 0;
   border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
-  background: repeating-linear-gradient(135deg, rgba(224, 175, 78, 0.85) 0 4px, rgba(255, 233, 168, 0.85) 4px 8px);
 }
 
 /* The pearl's sliding box runs past the bar's end, so the chip clips it
@@ -2085,13 +2113,16 @@ body,
 .history-graph g[role=button]:focus .commit-label-bg { stroke-width: 3; }
 .branch-cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 260px),1fr)); gap: var(--space-4); list-style: none; padding: 0; margin: 0; }
 .branch-state { display: inline-flex; align-items: center; gap: var(--gap-inline); font-size: var(--text-small); font-weight: var(--weight-bold); }
-.branch-state::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.branch-state::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+/* No session open: a hollow ring, the same wherever those words stand. */
+.rm .no-session { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink3); }
+.rm .hc-sub .no-session { margin-right: var(--space-1); }
+.branch-card.paused .branch-state::before { background: none; box-shadow: inset 0 0 0 2px var(--ink3); }
 .branch-card.working { border-color: var(--accent); }
 .branch-card.review { border-color: #b38a3e; }
 .branch-latest { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--text-small); }
 .branch-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .rm .branch-observed { margin: 0 0 0 auto; }
-.rm .page-h-tools .branch-filter select { height: var(--control-tab); padding-block: 0; }
 .sheet:has(.branch-review) { width: min(var(--width-wide-sheet), calc(100vw - 48px)); max-width: none; max-height: calc(100dvh - 88px); }
 .rm .sheet-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-shrink: 0; }
 .rm .sheet:has(.branch-review) > .sheet-actions { flex-shrink: 0; }
@@ -2125,7 +2156,7 @@ body,
 @keyframes observed-branch-work { 50% { opacity: .55; } }
 @media (max-width: 700px) { .three-way { grid-template-columns: 1fr; } .branch-tabs button { padding: var(--space-2); } }
 
-.rm .branch-review select, .rm .branch-review textarea, .rm .branch-filter select {
+.rm .branch-review select, .rm .branch-review textarea {
   box-sizing: border-box; padding: var(--space-2h) var(--space-3); border: 1px solid var(--line-soft);
   border-radius: var(--radius); background: var(--pn-solid); color: var(--ink); font: inherit;
 }

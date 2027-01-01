@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'preact/hooks'
 import { isOpen, layersOf } from '../../../../../shared/designs'
 import type { CommentInput, DesignComment, Layer, Problem, Scene } from '../../../../../shared/designs'
 import type { Answer } from '../../../../core/api/engine_client'
+import { isCommand } from '../../../../core/domain/command_key'
 import { t } from '../../../../l10n/en'
 import { commentError } from '../../domain/design_forms'
 
@@ -133,7 +134,7 @@ export const CommentsPanel = ({ scene, designId, comments, problem, about, onAdd
               }}
               onBlur={() => isTouched.current && setError(commentError(text))}
               onKeyDown={event => {
-                if (event.key === 'Enter' && event.metaKey) void submit(event)
+                if (event.key === 'Enter' && isCommand(event)) void submit(event)
               }}
             />
             {error !== undefined && (

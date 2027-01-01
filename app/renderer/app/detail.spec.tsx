@@ -18,7 +18,7 @@ const facts = (over: Partial<QuestFacts>) => async (): Promise<Reply<QuestFacts>
 const ACTIVE: QuestFacts['active'] = {
   minutes: 43,
   today: 19,
-  started: '2026-10-20T22:17:00+02:00',
+  started: '2026-10-20T22:17:00',
   understandingMessages: 1,
   improvingMessages: 4,
   filesRead: 33,

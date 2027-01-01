@@ -1,9 +1,10 @@
 import { isHelperId } from '../../../../../../hooks/shared/records/domain/services/helpers'
 import type { HelperId } from '../../../../../../types'
-import type { HelperJob } from '../../../../../shared/engine_api'
+import type { HelperAnswer, HelperJob } from '../../../../../shared/engine_api'
 import { Spinner } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 import { HELPERS, TEA_CONCILE } from '../../../guild/domain/helpers'
+import { HelperAsks } from '../../../guild/presentation/widgets/helper_asks'
 import { HelperBot } from '../../../guild/presentation/widgets/helper_bot'
 import { concileReport } from '../../domain/concile_report'
 import { HELPER_DRAG } from '../../domain/constants'
@@ -22,17 +23,20 @@ const choicesLeft = (job: HelperJob, open: readonly string[]): number => concile
 
 // What the helper sent to this merge is doing, then what it said, without its
 // list of choices: each of those shows on its own file.
-const Report = ({ job, open, onStop, onRetry }: { job: HelperJob; open: readonly string[]; onStop: () => void; onRetry: () => void }) => {
+const Report = ({ job, open, onStop, onRetry, onAnswer }: { job: HelperJob; open: readonly string[]; onStop: () => void; onRetry: () => void; onAnswer: (asked: string, answer: HelperAnswer) => Promise<string | null> }) => {
   const name = nameOf(job.helper)
   if (job.status === 'working') {
     return (
-      <div class="bench-now" role="status">
-        <Spinner />
-        <span>{t.branches.helperAt(name, job.doing === null ? t.guild.starting : t.guild.doing(job.doing.kind, job.doing.target))}</span>
-        <button type="button" class="btn" onClick={onStop}>
-          {t.guild.stop}
-        </button>
-      </div>
+      <>
+        <div class="bench-now" role="status">
+          {job.asks.length === 0 && <Spinner />}
+          <span>{t.branches.helperAt(name, job.asks.length > 0 ? t.realm.moods.asking : job.doing === null ? t.guild.starting : t.guild.doing(job.doing.kind, job.doing.target))}</span>
+          <button type="button" class="btn" onClick={onStop}>
+            {t.guild.stop}
+          </button>
+        </div>
+        <div aria-live="polite"><HelperAsks name={name} asks={job.asks} canType={false} onAnswer={onAnswer} /></div>
+      </>
     )
   }
   if (job.status === 'done') {
@@ -60,12 +64,12 @@ const Report = ({ job, open, onStop, onRetry }: { job: HelperJob; open: readonly
   )
 }
 
-type Props = { jobs: HelperJob[]; mergeId: string; open: readonly string[]; canSend: boolean; onSend: (helper: HelperId) => void; onStop: (helper: HelperId) => void; onRetry: (job: HelperJob) => void }
+type Props = { jobs: HelperJob[]; mergeId: string; open: readonly string[]; canSend: boolean; onSend: (helper: HelperId) => void; onStop: (helper: HelperId) => void; onRetry: (job: HelperJob) => void; onAnswer: (helper: HelperId, asked: string, answer: HelperAnswer) => Promise<string | null> }
 
 // Tea-Concile beside a merge. It is dragged onto the merge, or pressed, to
 // reconcile its conflicts; one order at a time, so two never edit the folder.
 // `open` is the files still in conflict, where its choices wait for Rohan.
-export const HelperBench = ({ jobs, mergeId, open, canSend, onSend, onStop, onRetry }: Props) => {
+export const HelperBench = ({ jobs, mergeId, open, canSend, onSend, onStop, onRetry, onAnswer }: Props) => {
   const here = jobs.filter(job => job.merge === mergeId).sort((a, b) => b.started - a.started)
   const atWork = here.find(job => job.status === 'working') ?? null
   const shown = atWork ?? here[0] ?? null
@@ -73,7 +77,7 @@ export const HelperBench = ({ jobs, mergeId, open, canSend, onSend, onStop, onRe
   const job = jobs.find(one => one.helper === helper.id)
   const isElsewhere = job?.status === 'working' && job.merge !== mergeId
   const isFree = canSend && atWork === null && !isElsewhere
-  const isAsking = job?.merge === mergeId && job.status === 'done' && choicesLeft(job, open) > 0
+  const isAsking = job?.merge === mergeId && (job.asks.length > 0 || (job.status === 'done' && choicesLeft(job, open) > 0))
   const mood = job?.merge !== mergeId ? 'idle' : isAsking ? 'asking' : job.status
 
   return (
@@ -97,7 +101,7 @@ export const HelperBench = ({ jobs, mergeId, open, canSend, onSend, onStop, onRe
           <span>{helper.name}</span>
         </button>
       </div>
-      {shown !== null && <Report job={shown} open={open} onStop={() => onStop(shown.helper)} onRetry={() => onRetry(shown)} />}
+      {shown !== null && <Report job={shown} open={open} onStop={() => onStop(shown.helper)} onRetry={() => onRetry(shown)} onAnswer={(asked, answer) => onAnswer(shown.helper, asked, answer)} />}
     </section>
   )
 }

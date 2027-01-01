@@ -1,9 +1,11 @@
 import type { CommitProposal, TaskStep } from '../../types'
 
-export type BranchState = 'queued' | 'working' | 'needsYou' | 'review' | 'paused' | 'unobserved' | 'merged'
+// 'open' is a session that is open and idle; 'paused' is a quest in hand with no session open.
+export type BranchState = 'queued' | 'working' | 'needsYou' | 'review' | 'open' | 'paused' | 'unobserved' | 'merged'
 export type BranchTip = { id: string; title: string; branch: string; base: string | null; head: string | null; fork: string | null; merged: boolean; state: BranchState; latest: string | null; seenAt: number | null; changed: number | null; commits: number | null }
 export type GraphCommit = { id: string; parents: string[]; message: string }
-export type BranchGraph = { at: number; integration: string; heads: { branch: string; head: string }[]; commits: GraphCommit[]; tasks: BranchTip[]; limited: boolean }
+// `noRepository` says the realm's folder isn't a git repository, so there is nothing to draw.
+export type BranchGraph = { at: number; integration: string; heads: { branch: string; head: string }[]; commits: GraphCommit[]; tasks: BranchTip[]; limited: boolean; noRepository?: true }
 export type ChangedFile = { path: string; previous: string | null; status: string }
 export type MergeEvent = { at: number; command: string; status: 'running' | 'succeeded' | 'failed'; output: string; finished?: number; exitCode?: number; truncated?: boolean }
 export type MergeStage = 'preparing' | 'conflicts' | 'ready' | 'committing' | 'applying' | 'merged' | 'abandoned' | 'failed'

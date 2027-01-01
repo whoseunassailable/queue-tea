@@ -1,10 +1,11 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks'
 
+import { isCommand } from '../domain/command_key'
 import { focusFirstError, focusFirstIn, useModalFocus } from './modal_focus'
 import { useModalKeys } from './window_keys'
 
-// A sheet (600 px) or a confirmation (480 px). Esc cancels; ⌘↩ confirms, which
+// A sheet (600 px) or a confirmation (480 px). Esc cancels; ⌘↩ or Ctrl+Enter confirms, which
 // is the form's own submit, so the same checks run. While it's open the page
 // behind is inert, and closing gives focus back to what opened it, or to
 // `returnFocus` where that names the control that stands for it.
@@ -68,7 +69,7 @@ export const Dialog = ({ title, isSheet, closeLabel, returnFocus, onCancel, onSu
     if (event.key === 'Escape') {
       event.stopPropagation()
       onCancel()
-    } else if (event.key === 'Enter' && event.metaKey) {
+    } else if (event.key === 'Enter' && isCommand(event)) {
       event.preventDefault()
       submit()
     }

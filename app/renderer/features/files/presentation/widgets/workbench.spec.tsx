@@ -371,6 +371,30 @@ describe('open files', () => {
     expect(engine.saveFile).not.toHaveBeenCalled()
   })
 
+  it('says nothing of the folder before when the next one can’t be read', async () => {
+    const readPlace: EngineApi['readPlace'] = async place => (place.questId === null ? { ok: true, data: { folder: '/code/demo', branch: 'main', isRepo: true, working: 'Claude Code' } } : { ok: false, error: { message: 'No.' } })
+    await show({ readPlace })
+    expect(screen.getByText('main')).toBeTruthy()
+    await press(() => fireEvent.change(screen.getByRole('combobox', { name: 'Which folder' }), { target: { value: 'q-1' } }))
+    expect(screen.queryByText('main')).toBeNull()
+    expect(screen.queryByText(/is working in this folder/)).toBeNull()
+  })
+
+  it('says in short where the cursor is, in the pane in front', async () => {
+    await show()
+    await openA()
+    await editorOf('src/a.ts')
+    await press(() => editors[0]!.on.onCursor(10, 3))
+    expect(screen.getByTitle('Line 10, column 3').textContent).toContain('10:3')
+    expect(screen.getByText('TypeScript')).toBeTruthy()
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Split the editor' })))
+    await settle()
+    await press(() => editors[1]!.on.onCursor(1, 1))
+    expect(screen.getByTitle('Line 1, column 1')).toBeTruthy()
+    await press(() => fireEvent.pointerDown(document.querySelector('.fl-pane:not(.on)')!))
+    expect(screen.getByTitle('Line 10, column 3')).toBeTruthy()
+  })
+
   it('saves what waited for a session once its turn ends, also after you went to another page', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {

@@ -166,3 +166,12 @@ describe('the game only reads', () => {
     await rm(dir, { recursive: true, force: true })
   })
 })
+
+it('counts a win of an unknown difficulty as a victory worth nothing, and keeps every other total', () => {
+  const odd = 'epic' as Difficulty
+  const game = gameOf([record([won('2026-10-20T11:00:00+02:00', 'light'), won('2026-10-21T11:00:00+02:00', odd)])], 60, NOW)
+
+  expect(xpOf(odd)).toBe(0)
+  expect(xpOf(undefined as unknown as Difficulty)).toBe(0)
+  expect(game).toMatchObject({ victories: 2, xp: 10, gold: 10, level: 1, xpIntoLevel: 10 })
+})

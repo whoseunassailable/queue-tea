@@ -10,9 +10,12 @@ import { backlinksOf, INBOX, linksOf, NOTE_TYPES, noteTitled, noteTypeOf, propos
 import type { Note, NoteChange, NoteFiled, NoteInput, NoteQuest, NotesView, NoteType } from '../../../../../shared/notes'
 import { ask } from '../../../../core/api/engine_client'
 import { NOTE_AUTOSAVE_MS, NOTE_PICKER_QUEST_ROWS, NOTE_PICKER_ROWS } from '../../../../core/constants/constants'
+import { isCommand } from '../../../../core/domain/command_key'
 import { dayOf } from '../../../../core/domain/format'
+import { keyLabel } from '../../../../core/domain/key_label'
 import { Field } from '../../../../core/widgets/field'
 import { escapeInDetails } from '../../../../core/widgets/list_detail'
+import { useOnMac } from '../../../../core/widgets/on_mac'
 import { Spinner } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
 import { t } from '../../../../l10n/en'
@@ -160,6 +163,7 @@ const QuestList = ({ note, quests, onOpen }: { note: Note; quests: Map<string, Q
 // change saves itself a moment after typing stops, over the file it was read
 // from; a file changed meanwhile stops the saving and asks what to keep.
 export const NoteWorkspace = ({ engine, realm, realmName, note, notes, folders, quests, isNew, held, layout, mode, onMode, graph, onGraph, kept, onShowList, onLeave, saveRef, actions, brewDrag, brewMood, isBrewRequested, onBrewHandled }: Props) => {
+  const onMac = useOnMac()
   const start = held?.change ?? changeOf(note)
   const [draft, setDraft] = useState<NoteChange>(start)
   const [titleText, setTitleText] = useState(start.title)
@@ -421,11 +425,11 @@ export const NoteWorkspace = ({ engine, realm, realmName, note, notes, folders, 
   useWindowKeys(event => {
     if (document.querySelector('[role="dialog"]') !== null) return
     if (event.key === 'Escape' && isDetailsOpen) closeDetails()
-    else if (event.key === 'e' && event.metaKey && isLive) {
+    else if (event.key === 'e' && isCommand(event) && isLive) {
       event.preventDefault()
       setPicker(null)
       onMode(view === 'write' ? 'read' : 'write')
-    } else if (event.key === 'g' && event.metaKey && isLive) {
+    } else if (event.key === 'g' && isCommand(event) && isLive) {
       event.preventDefault()
       setPicker(null)
       onMode('graph')
@@ -485,7 +489,7 @@ export const NoteWorkspace = ({ engine, realm, realmName, note, notes, folders, 
           {isLive && (
             <span class="nt-mode" role="group" aria-label={t.notebook.viewAs}>
               {(['write', 'read', 'graph'] as const).map(choice => (
-                <button key={choice} ref={choice === 'graph' ? graphButton : undefined} type="button" class={view === choice ? 'nt-mode-btn on' : 'nt-mode-btn'} aria-pressed={view === choice} title={choice === 'graph' ? t.notebook.graphKeys : t.notebook.modeKeys} onClick={() => onMode(choice)}>
+                <button key={choice} ref={choice === 'graph' ? graphButton : undefined} type="button" class={view === choice ? 'nt-mode-btn on' : 'nt-mode-btn'} aria-pressed={view === choice} title={keyLabel(choice === 'graph' ? t.notebook.graphKeys : t.notebook.modeKeys, onMac)} onClick={() => onMode(choice)}>
                   {t.notebook[choice]}
                 </button>
               ))}
@@ -640,7 +644,7 @@ export const NoteWorkspace = ({ engine, realm, realmName, note, notes, folders, 
                   ))}
                 </ul>
                 <p class="nt-picker-keys sub" aria-hidden="true">
-                  {t.notebook.pickerKeys}
+                  {keyLabel(t.notebook.pickerKeys, onMac)}
                 </p>
               </div>
             )}

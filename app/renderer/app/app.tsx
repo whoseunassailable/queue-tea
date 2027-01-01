@@ -6,9 +6,11 @@ import { TITLE_BAR_PX } from '../../shared/window_chrome'
 import { hrefOf, ROUTES, useRoute } from '../config/routing/routes'
 import type { Route } from '../config/routing/routes'
 import { DETAIL_IS_PAGE_BELOW, PET_MS, SKY_CHECK_MS, TOP_BAR_COMPACT_BELOW } from '../core/constants/constants'
+import { isCommand } from '../core/domain/command_key'
 import { skyOf } from '../core/domain/sky_time'
 import { Sky } from '../core/widgets/art'
 import { CalmContext } from '../core/widgets/calm'
+import { OnMacContext } from '../core/widgets/on_mac'
 import { Empty, Failed, Loading } from '../core/widgets/states'
 import { Toasts } from '../core/widgets/toasts'
 import { useWindowKeys } from '../core/widgets/window_keys'
@@ -254,7 +256,7 @@ const Content = ({ desk, state, workspace, engine, route, edits, flows, actionsF
     )
   }
 
-  const mission = (
+  const mission = (onWork: (id: string) => void) => (
     <HomePage
       engine={engine}
       view={view}
@@ -273,6 +275,7 @@ const Content = ({ desk, state, workspace, engine, route, edits, flows, actionsF
       onPet={onPet}
       onSheet={onSheet}
       onSwitch={branch => flows.switchBranch(view.key, branch)}
+      onWork={onWork}
     />
   )
 
@@ -319,7 +322,7 @@ const SheetView = ({ sheet, view, engine, edits, flows, stores, onClose }: Sheet
   return <RemoveDialog realm={view.key} quest={sheet.quest} chapters={sheet.chapters} edits={edits} onClose={onClose} />
 }
 
-export const App = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi }) => {
+const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi }) => {
   const state = useWorkspace(workspace)
   const edits = useMemo(() => questEdits(engine, workspace), [engine, workspace])
   const flows = useMemo(() => questFlows(engine, workspace), [engine, workspace])
@@ -402,13 +405,13 @@ export const App = ({ workspace, engine }: { workspace: Workspace; engine: Engin
     workspace.dismissBadges()
   }
 
-  // ⌘N and ⌘Z work from every screen. Inside a text field ⌘Z is the field's,
+  // ⌘N and ⌘Z, or Ctrl with them, work from every screen. Inside a text field ⌘Z is the field's,
   // and on Designs it's the editor's.
   useWindowKeys(event => {
     if (event.key === 'Escape' && state.won !== null) closeWon()
-    if (!event.metaKey || sheet !== null || isPaletteOpen) return
+    if (!isCommand(event) || sheet !== null || isPaletteOpen) return
     const tab = TABS[Number(event.key) - 1]
-    if (event.ctrlKey && event.key === 's') {
+    if (event.metaKey && event.ctrlKey && event.key === 's') {
       event.preventDefault()
       setSideOpen(!isSideOpen)
     } else if (tab !== undefined && /^[1-9]$/.test(event.key)) {
@@ -622,3 +625,10 @@ export const App = ({ workspace, engine }: { workspace: Workspace; engine: Engin
     </div>
   )
 }
+
+// The app, told whether it runs on the Mac, so its keys have the right names.
+export const App = (props: { workspace: Workspace; engine: EngineApi }) => (
+  <OnMacContext.Provider value={props.engine.onMac}>
+    <Frame {...props} />
+  </OnMacContext.Provider>
+)

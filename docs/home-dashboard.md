@@ -46,7 +46,7 @@ Rohan's note of 18 November names the two problems this fixes: an active quest's
 │ Gait-feedback · 3 active · 6 can start · 2 sealed    │  │ │ priority, helpers, test profile, due, │ │
 │ ▾ Active · 3                                         │  │ │ time, effort, files, notes            │ │
 │ ┃ Mana tracking overhaul        {High}   ⏱ 43m      │  │ └───────────────────────────────────────┘ │
-│ ┃ In progress · Claude Code working      [Pause]     │  │                                           │
+│ ┃ In progress · Claude Code working      [Put back]  │  │                                           │
 │ │ Recipe panel                  {High}   ⏱ 12m      │  │                                           │
 │ │ Judgement: is it done?                             │  │                                           │
 │ ▾ Up next · 6 can start            Time I have: any  │  │                                           │
@@ -108,7 +108,7 @@ The quest keys still work when Settings allows letters, and Tab moves through th
 1. Clicking an active, queued or sealed quest on Home shows that quest's details on the right, and clicking another replaces them.
 2. With many active quests, Next up and its Start are on screen without scrolling, and the Up next group is reachable by folding Active.
 3. Each group folds and unfolds on its own, and the counts in its header match what it holds.
-4. Pause and Start or Resume on a card do what Back to the board and Start do, and a sealed quest offers no Start.
+4. Put back and Start or Resume on a card do what Back to the board and Start do, and a sealed quest offers no Start.
 5. Search and the filters narrow every group, and nothing matching says so.
 6. The picked quest and the folded groups are as they were after leaving Home and after a restart, and a quest that has gone falls back.
 7. Five hundred quests render, filter and change selection within the budget in the speed test.
@@ -128,7 +128,7 @@ The quest keys still work when Settings allows letters, and Tab moves through th
 | Q06.3 Master-detail | Yes, with the floating and paged narrow windows |
 | Q06.4 Collapsible groups | Yes: Active, Up next and Sealed. A quest put back with its branch shows Resume in Up next rather than a group of its own |
 | Q06.5 Compact cards | Yes: title, priority, progress and status. Realm is the list's heading |
-| Q06.6 Quick actions | Yes: Pause, Start and Resume |
+| Q06.6 Quick actions | Yes: Put back, Start and Resume |
 | Q06.7 Search and filters | Yes: words, priority, difficulty, state, the active saga and Time I have. Realm is the sidebar |
 | Q06.8 Suggested next quest | Yes: Next up |
 | Q06.9 Persistent navigation | Yes: the pick and the folds, per realm, in the settings file |

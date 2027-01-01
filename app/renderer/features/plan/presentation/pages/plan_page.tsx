@@ -98,8 +98,10 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
   const shownKeys = realmsShown(state.filters, view.key, known)
   const shown = plan.realms.filter(r => shownKeys.includes(r.key))
   const tags = [...new Set(shown.flatMap(r => r.quests.flatMap(q => q.tags)))].sort()
-  const isEmpty = plan.realms.every(r => r.quests.length === 0)
   const isFilteredNow = isFiltered(state.filters, state.search)
+  // Nothing filed in the open realm, and no filter or realm picked that would need taking off.
+  const isEmpty = !isFilteredNow && state.filters.realms.length === 0 && shown.every(r => r.quests.length === 0)
+  const hasQuestsElsewhere = plan.realms.some(r => r.quests.length > 0)
   const realmOf = (key: string) => plan.realms.find(r => r.key === key)
   const say = (text: string, tone: 'warning' | 'success' = 'warning') => workspace.say({ tone, text })
 
@@ -199,6 +201,9 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
     closePlan()
   })
 
+  const clear = () => setState({ ...state, filters: NO_FILTERS, search: '' })
+  const newQuest = () => props.onSheet({ kind: 'new', parentId: null })
+
   // The backlog's tree, and its count beside the page's title.
   const tree = isBoard ? null : backlogOf(shown, state.filters, state.search, folded)
   const sum = tree === null ? null : pointsOf(tree.matches)
@@ -213,7 +218,7 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
       <>
         {pickedRealm !== undefined && pickedIds.length > 0 && <BulkBar realm={pickedRealm} picked={pickedIds} isBusy={isBusy} onBulk={(op, said) => void bulk(op, said)} onClear={() => setPicked(null)} />}
         {groups.length === 0 ? (
-          <NoMatch isFiltered={isFilteredNow} onClear={() => setState({ ...state, filters: NO_FILTERS, search: '' })} />
+          <NoMatch isFiltered={isFilteredNow} onClear={clear} onNew={newQuest} />
         ) : (
           <BacklogTree
             groups={groups}
@@ -287,7 +292,7 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
     return (
       <>
         {cards.length === 0 ? (
-          <NoMatch isFiltered={isFilteredNow} onClear={() => setState({ ...state, filters: NO_FILTERS, search: '' })} />
+          <NoMatch isFiltered={isFilteredNow} onClear={clear} onNew={newQuest} />
         ) : (
           <QuestBoard
             lanes={lanes}
@@ -331,7 +336,17 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
       <main class="page pl">
         {header}
         {unreadable}
-        <Empty isSlot title={t.plan.emptyTitle} line={t.plan.emptyLine} />
+        <Empty isSlot title={t.plan.emptyTitle} line={t.plan.emptyLine}>
+          <button type="button" class="btn primary" onClick={newQuest}>
+            {t.actions.newQuest}
+          </button>
+          {/* The filters are away, so this is the way to the other realms' quests. */}
+          {hasQuestsElsewhere && (
+            <button type="button" class="btn" onClick={() => setState({ ...state, filters: { ...NO_FILTERS, realms: known } })}>
+              {t.plan.showAllRealms}
+            </button>
+          )}
+        </Empty>
       </main>
     )
   }
@@ -359,16 +374,22 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
   )
 }
 
-const NoMatch = ({ isFiltered: isOn, onClear }: { isFiltered: boolean; onClear: () => void }) => (
-  <div class="state panel">
-    <p class="state-line">{isOn ? t.plan.noMatch : t.plan.emptyLine}</p>
-    {isOn && (
+// No quest to show: the filters hide them all, or every one is done.
+const NoMatch = ({ isFiltered: isOn, onClear, onNew }: { isFiltered: boolean; onClear: () => void; onNew: () => void }) =>
+  isOn ? (
+    <div class="state panel">
+      <p class="state-line">{t.plan.noMatch}</p>
       <button type="button" class="btn" onClick={onClear}>
         {t.plan.clearFilters}
       </button>
-    )}
-  </div>
-)
+    </div>
+  ) : (
+    <Empty isSlot title={t.plan.emptyTitle} line={t.plan.emptyLine}>
+      <button type="button" class="btn primary" onClick={onNew}>
+        {t.actions.newQuest}
+      </button>
+    </Empty>
+  )
 
 // The backlog and the quest board, across realms. Planning fields live in each
 // realm's own record; moves on the board go through the Quests page's flows.

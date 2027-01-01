@@ -2,6 +2,9 @@ import type { ComponentChildren } from 'preact'
 import { Marked } from 'marked'
 import type { Token, Tokens } from 'marked'
 
+import { Diagram } from './diagram'
+import { isDiagram } from './draw_diagram'
+
 const markdown = new Marked()
 const isWebLink = (href: string): boolean => /^https?:\/\//i.test(href)
 
@@ -9,7 +12,8 @@ const isWebLink = (href: string): boolean => /^https?:\/\//i.test(href)
 // and every token becomes an element here, so nothing in it runs as HTML: a
 // tag shows as the text it is, a picture as its description, and only a web
 // address is a link, opened in the browser by onWeb. onLink takes the links that aren't, such as a file's.
-export const MarkdownText = ({ text, onWeb, onLink }: { text: string; onWeb: (url: string) => void; onLink?: (href: string) => void }) => {
+// isWriting: the text is still coming, so a diagram in it may be half of one.
+export const MarkdownText = ({ text, isWriting = false, onWeb, onLink }: { text: string; isWriting?: boolean; onWeb: (url: string) => void; onLink?: (href: string) => void }) => {
   const inline = (tokens: readonly Token[] | undefined): ComponentChildren =>
     (tokens ?? []).map((token, i) => {
       switch (token.type) {
@@ -49,7 +53,7 @@ export const MarkdownText = ({ text, onWeb, onLink }: { text: string; onWeb: (ur
           return <Heading key={i}>{inline(token.tokens)}</Heading>
         }
         case 'paragraph': return <p key={i}>{inline(token.tokens)}</p>
-        case 'code': return <pre key={i} data-language={(token as Tokens.Code).lang || undefined}><code>{token.text}</code></pre>
+        case 'code': return isDiagram((token as Tokens.Code).lang, token.text) && !isWriting ? <Diagram key={i} text={token.text} /> : <pre key={i} data-language={(token as Tokens.Code).lang || undefined}><code>{token.text}</code></pre>
         case 'blockquote': return <blockquote key={i}>{blocks(token.tokens ?? [])}</blockquote>
         case 'hr': return <hr key={i} />
         case 'checkbox': return null

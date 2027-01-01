@@ -147,10 +147,11 @@ describe('the menu bar off the Mac', () => {
     expect(send).toHaveBeenCalledWith({ kind: 'showRecord' })
   })
 
-  it('keeps Edit, Quest and View with the same items and keys as on the Mac', () => {
+  it('keeps Edit, Quest and View with the same items and keys as on the Mac, but for the ⌘ of Show realms', () => {
     const keys = (template: MenuItemConstructorOptions[], top: string) => items(top, template).map(item => [item.label ?? item.role ?? item.type, item.accelerator])
 
-    for (const top of ['Edit', 'Quest', 'View']) expect(keys(offMac(), top), top).toEqual(keys(menu(), top))
+    expect(named('View', 'Show realms')?.accelerator).toBe('Ctrl+Cmd+S')
+    for (const top of ['Edit', 'Quest', 'View']) expect(keys(offMac(), top), top).toEqual(keys(menu(), top).map(([name, key]) => [name, name === 'Show realms' ? undefined : key]))
   })
 })
 

@@ -315,7 +315,7 @@ export const QuestDetail = ({ engine, realm, row, isBusy, isActiveSaga, isSaved,
       {note !== undefined && <p class="card-note">⚠ {note}</p>}
       <hr />
       {quest.why !== null && <p class="d-star">{t.detail.main(quest.why)}</p>}
-      {isSealed && <p class="d-star">⊘ {quest.sealedBecause}</p>}
+      {isSealed && <p class="d-sealed">⊘ {quest.sealedBecause}</p>}
       <h3>{t.detail.description}</h3>
       <Description key={quest.id} engine={engine} realm={realm} value={quest.description} onSave={description => edits.edit(realm, quest, { description })} />
       {quest.description === null && quest.goal !== null && (

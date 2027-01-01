@@ -3,7 +3,9 @@ import type { RunResult } from '../../../hooks/core/host/host'
 import type { Logger } from './logger'
 import { childEnv, safely } from './programs'
 
-export type ProcessRequest = { argv: string[]; cwd: string; env?: NodeJS.ProcessEnv; signal?: AbortSignal; timeoutMs?: number; input?: string }
+// Input that stays open, for a program you talk with while it works.
+export type ProcessLine = { write: (text: string) => void; end: () => void }
+export type ProcessRequest = { argv: string[]; cwd: string; env?: NodeJS.ProcessEnv; signal?: AbortSignal; timeoutMs?: number; input?: string; talk?: (line: ProcessLine) => void }
 export type ProcessResult = RunResult & { timedOut?: boolean }
 export type OutputSink = (chunk: string) => void
 const OUTPUT_LIMIT = 64_000
@@ -15,7 +17,7 @@ export const stopProcesses = () => { for (const stop of running) stop() }
 export const streamProcess = (log: Logger, request: ProcessRequest, output?: OutputSink): Promise<ProcessResult> => new Promise(resolve => {
   let stdout = ''; let stderr = ''; let stopped = false; let settled = false; let timedOut = false
   const [program, ...args] = safely(request.argv)
-  const child = spawn(program!, args, { cwd: request.cwd, env: { ...childEnv(process.env), ...request.env }, detached: process.platform !== 'win32', stdio: [request.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] })
+  const child = spawn(program!, args, { cwd: request.cwd, env: { ...childEnv(process.env), ...request.env }, detached: process.platform !== 'win32', stdio: [request.input === undefined && request.talk === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] })
   let force: ReturnType<typeof setTimeout> | undefined
   const kill = (signal: NodeJS.Signals) => {
     try {
@@ -41,7 +43,9 @@ export const streamProcess = (log: Logger, request: ProcessRequest, output?: Out
     try { output?.(text) } catch (err) { log.error('streaming process output failed', err); stop() }
   }
   // It may end before it has read all of its input; how it ended says why.
-  child.stdin?.on('error', err => log.debug(`a process stopped reading its input: ${err.message}`)).end(request.input)
+  child.stdin?.on('error', err => log.debug(`a process stopped reading its input: ${err.message}`))
+  if (request.talk === undefined) child.stdin?.end(request.input)
+  else request.talk({ write: text => { if (!settled && child.stdin?.writable === true) child.stdin.write(text) }, end: () => { child.stdin?.end() } })
   child.stdout!.setEncoding('utf8').on('data', (text: string) => chunk(text, false))
   child.stderr!.setEncoding('utf8').on('data', (text: string) => chunk(text, true))
   child.on('error', err => { log.error('starting a process failed', err); stderr = err.message; finish(1) })

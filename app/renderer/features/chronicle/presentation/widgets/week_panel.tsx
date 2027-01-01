@@ -36,12 +36,12 @@ const ByQuest = ({ view, showRealm }: { view: ChronicleView; showRealm: boolean 
   // A week with no time says so once, in its summary, so this part stays out.
   if (view.byQuest.length === 0 && view.elsewhere === 0) return null
   const most = Math.max(1, view.elsewhere, ...view.byQuest.map(row => row.minutes))
-  const bar = (key: string, label: string, minutes: number) => (
+  const bar = (key: string, label: string, minutes: number, isElsewhere = false) => (
     <div key={key} class="bar-row">
       <span>{label}</span>
       <span class="num">{formatMinutes(minutes)}</span>
       <span class="track">
-        <span style={{ width: `${(minutes / most) * 100}%` }} />
+        <span class={isElsewhere ? 'out' : undefined} style={{ width: `${(minutes / most) * 100}%` }} />
       </span>
     </div>
   )
@@ -50,7 +50,7 @@ const ByQuest = ({ view, showRealm }: { view: ChronicleView; showRealm: boolean 
     <section class="chron-byq" aria-labelledby="byq-h">
       <h3 id="byq-h">{t.chronicle.byQuest}</h3>
       {view.byQuest.map((row, i) => bar(`${i}-${row.title}`, showRealm ? t.chronicle.questIn(row.title, row.realm) : row.title, row.minutes))}
-      {view.elsewhere > 0 && bar('elsewhere', t.chronicle.elsewhereRow, view.elsewhere)}
+      {view.elsewhere > 0 && bar('elsewhere', t.chronicle.elsewhereRow, view.elsewhere, true)}
     </section>
   )
 }

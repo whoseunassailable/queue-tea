@@ -33,6 +33,7 @@ import { placeFileResponse } from './features/files/api/place_protocol'
 import { noteFileResponse } from './features/notes/api/note_protocol'
 import { designsApi } from './features/designs/api/designs_api'
 import { helpersApi } from './features/helpers/api/helpers_api'
+import { newAsks } from './features/helpers/domain/new_asks'
 import { brewquestApi } from './features/brewquest/api/brewquest_api'
 import { academyApi } from './features/teach/api/academy_api'
 import { learningApi } from './features/teach/api/learning_api'
@@ -41,6 +42,7 @@ import { chatApi } from './features/chat/api/chat_api'
 import { rewriteApi } from './features/chat/api/rewrite_api'
 import { chatStore } from './features/chat/data/chat_store'
 import { claudeTalk } from './features/chat/data/claude_talk'
+import { PERSONAS } from './features/chat/domain/chat_helpers'
 import { CHAT_TEXT } from './features/chat/domain/chat_text'
 import { localModels } from './features/models/data/local_models'
 import { localTalk } from './features/models/data/local_talk'
@@ -58,7 +60,6 @@ import { shellsOn } from './features/terminal/domain/shells'
 import type { FindProgram } from './features/terminal/domain/shells'
 import { teacideApi } from './features/teacide/api/teacide_api'
 import { judgementWatch } from './features/notify/domain/judgements'
-import type { Asked } from './features/notify/domain/judgements'
 import { installCommand, openedFromUrl } from './features/opening/api/opening_api'
 import { scanRecords } from './features/projects/data/projects_source'
 import { listProjects, readProject } from './features/projects/api/projects_api'
@@ -243,6 +244,7 @@ const notes = notesApi({ ...quests, newNoteId: () => `n-${randomBytes(4).toStrin
     return true
   },
 })
+const askingAnew = newAsks()
 // Each change to a helper's work goes to every window as it happens.
 const helpers = helpersApi({
   ...quests,
@@ -250,18 +252,27 @@ const helpers = helpersApi({
   tell: jobs => {
     for (const window of BrowserWindow.getAllWindows()) window.webContents.send(CHANNELS.helpers, jobs)
     void chat.hearHelpers(jobs)
+    // Away, you'd never see that it waits.
+    const asking = askingAnew(jobs)
+    if (BrowserWindow.getFocusedWindow() === null) for (const job of asking) notify(MESSAGES.helperAsks(PERSONAS[job.helper].name), job.realm)
   },
 })
 // The realm's chat: models on this computer through Ollama, or Claude Code when it was picked.
 const chat = chatApi({
   ...quests,
-  store: chatStore({ ...projects, write: writeWhole }, CHAT_TEXT.closedMidway),
+  store: chatStore({ ...projects, write: writeWhole }, CHAT_TEXT),
   newChatId: () => `c-${randomBytes(6).toString('hex')}`,
   models: localModels(OLLAMA_PORT, log),
   talk: localTalk(OLLAMA_PORT),
   claude: claudeTalk({ stream: streamProcess, log, home }),
   helpers,
   files,
+  notes: async realm => {
+    const read = await notes.readNotes(realm)
+
+    return read.ok ? { ok: true, data: read.data.notes } : read
+  },
+  tellQuest: (realm, questId, words) => terminals.tellQuest(realm, questId, words),
   changed: realm => everyWindow(CHANNELS.chat, realm),
   answering: (realm, answering) => everyWindow(CHANNELS.answering, { realm, answering }),
 })
@@ -525,10 +536,12 @@ const serveEngine = () => {
   handle(CHANNELS.readHelpers, () => helpers.readHelpers())
   handle(CHANNELS.sendHelper, (_, key: unknown, helper: unknown, order: unknown) => helpers.sendHelper(key, helper, order))
   handle(CHANNELS.concileMerge, (_, key: unknown, helper: unknown, operationId: unknown) => helpers.concileMerge(key, helper, operationId))
+  handle(CHANNELS.answerHelper, (_, helper: unknown, asked: unknown, answer: unknown) => helpers.answerHelper(helper, asked, answer))
   handle(CHANNELS.stopHelper, (_, helper: unknown) => helpers.stopHelper(helper))
   handle(CHANNELS.readChat, (_, key: unknown) => chat.readChat(key))
   handle(CHANNELS.pickBrain, (_, key: unknown, brain: unknown) => chat.pickBrain(key, brain))
-  handle(CHANNELS.sayInChat, (_, key: unknown, text: unknown, to: unknown) => chat.say(key, text, to))
+  handle(CHANNELS.sayInChat, (_, key: unknown, text: unknown, to: unknown, more: unknown) => chat.say(key, text, to, more))
+  handle(CHANNELS.takeBack, (_, key: unknown, waiting: unknown) => chat.takeBack(key, waiting))
   handle(CHANNELS.stopAnswer, (_, key: unknown) => chat.stopAnswer(key))
   handle(CHANNELS.doCard, (_, key: unknown, card: unknown, on: unknown) => chat.doCard(key, card, on))
   handle(CHANNELS.dropCard, (_, key: unknown, card: unknown) => chat.dropCard(key, card))
@@ -708,19 +721,20 @@ app.on('open-url', (event, url) => {
 // Held on to, or the click never comes back.
 const shown = new Set<Notification>()
 
-const notifyJudgement = (asked: Asked) => {
+// Pressing it opens the realm it is about.
+const notify = (body: string, realm: string) => {
   if (!Notification.isSupported()) return
-  const notification = new Notification({ title: app.getName(), body: MESSAGES.judgement(asked.title) })
+  const notification = new Notification({ title: app.getName(), body })
   shown.add(notification)
   notification.on('click', () => {
     shown.delete(notification)
-    deliver({ kind: 'judgement', key: asked.key })
+    deliver({ kind: 'judgement', key: realm })
   })
   notification.on('close', () => shown.delete(notification))
   notification.show()
 }
 
-const checkJudgements = judgementWatch({ scan: () => scanRecords(host, home, log), isAway: () => BrowserWindow.getFocusedWindow() === null, notify: notifyJudgement, log })
+const checkJudgements = judgementWatch({ scan: () => scanRecords(host, home, log), isAway: () => BrowserWindow.getFocusedWindow() === null, notify: asked => notify(MESSAGES.judgement(asked.title), asked.key), log })
 
 const tellWindows = () => {
   for (const window of BrowserWindow.getAllWindows()) window.webContents.send(CHANNELS.changed)

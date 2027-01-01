@@ -27,6 +27,7 @@ const line = (event: object) => `${JSON.stringify(event)}\n`
 const INIT = line({ type: 'system', subtype: 'init', agents: ['claude', 'queue-tea:tea-dd', 'queue-tea:chai-pter', 'queue-tea:tea-concile'] })
 const READ = line({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Read', input: { file_path: '/x/timer.ts' } }] } })
 const DONE = line({ type: 'result', subtype: 'success', is_error: false, result: 'Added three tests.' })
+const TALKING = ['claude', '-p', '--agent', 'queue-tea:tea-dd', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--replay-user-messages', '--permission-prompt-tool', 'stdio', '--permission-mode', 'auto']
 const ran = (exitCode: number, stderr = ''): RunResult => ({ exitCode, stdout: '', stderr })
 
 let home: string
@@ -85,7 +86,8 @@ describe('sending a helper an order', () => {
 
     expect(job).toMatchObject({ helper: 'tea-dd', realm: KEY, folder, order: 'Write tests for the timer', status: 'working' })
     await vi.waitFor(() => expect(jobOf('tea-dd')?.status).toBe('done'))
-    expect(requests[0]).toMatchObject({ cwd: folder, argv: ['claude', '-p', '--agent', 'queue-tea:tea-dd', '--output-format', 'stream-json', '--verbose', '--', 'Write tests for the timer'] })
+    expect(requests[0]).toMatchObject({ cwd: folder, argv: TALKING })
+    expect(requests[0]?.argv.join(' ')).not.toContain('Write tests')
     expect(told.some(jobs => jobs[0]?.doing?.target === 'timer.ts')).toBe(true)
     expect(jobOf('tea-dd')).toMatchObject({ reply: 'Added three tests.', steps: 1, doing: null, finished: NOW })
     expect(data(await api.readHelpers())).toEqual(last())
@@ -199,6 +201,189 @@ describe('sending a helper an order', () => {
     data(await api.sendHelper(KEY, 'tea-dd', 'Test it'))
 
     await vi.waitFor(() => expect(jobOf('tea-dd')).toMatchObject({ status: 'failed', error: MESSAGES.helperFailed }))
+  })
+})
+
+// A stand-in session that talks: it hands on what the app says, and ends once
+// its input is closed.
+const session = (first: string, on: (said: Record<string, unknown>, out: (text: string) => void) => void) => {
+  script = (request, out) =>
+    new Promise(done => {
+      request.signal?.addEventListener('abort', () => done(ran(130)), { once: true })
+      out(first)
+      let isOpen = true
+      request.talk?.({
+        write: text => {
+          if (isOpen) on(JSON.parse(text), out)
+        },
+        end: () => {
+          isOpen = false
+          done(ran(0))
+        },
+      })
+    })
+}
+const START = line({ type: 'system', subtype: 'init', session_id: 's-1', agents: ['queue-tea:tea-dd'] })
+const TOOK = line({ type: 'user', isReplay: true, message: { role: 'user', content: '' } })
+const wants = (id: string, tool_name: string, input: object) => line({ type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name, input } })
+const replied = (result: string) => line({ type: 'result', subtype: 'success', is_error: false, result })
+const wordsOf = (said: Record<string, unknown>) => (said.message as { content?: string } | undefined)?.content
+const now = () => jobOf('tea-dd')
+
+describe('talking with a helper while it works', () => {
+  it('asks in the app before it does what needs a yes, and does exactly that', async () => {
+    const answers: unknown[] = []
+    session(START, (said, out) => {
+      if (said.type === 'user') return out(TOOK + wants('r1', 'Bash', { command: 'npm install' }))
+      answers.push(said.response)
+      out(replied('Installed.'))
+    })
+    data(await api.sendHelper(KEY, 'tea-dd', 'Install it'))
+    await vi.waitFor(() => expect(now()?.asks).toMatchObject([{ id: 'r1', kind: 'permission', what: 'npm install' }]))
+
+    data(await api.answerHelper('tea-dd', 'r1', { kind: 'allow' }))
+
+    await vi.waitFor(() => expect(now()).toMatchObject({ status: 'done', reply: 'Installed.', asks: [] }))
+    expect(answers).toEqual([{ subtype: 'success', request_id: 'r1', response: { behavior: 'allow', updatedInput: { command: 'npm install' } } }])
+  })
+
+  it('says no by itself to a commit or a push, which are the person’s to make', async () => {
+    const answers: unknown[] = []
+    session(START, (said, out) => {
+      if (said.type === 'user') return out(TOOK + wants('r1', 'PowerShell', { command: 'git.exe push' }))
+      answers.push((said.response as { response: unknown }).response)
+      out(replied('I left it to you.'))
+    })
+    data(await api.sendHelper(KEY, 'tea-dd', 'Push it'))
+    await vi.waitFor(() => expect(now()).toMatchObject({ status: 'done', reply: 'I left it to you.' }))
+    expect(answers).toMatchObject([{ behavior: 'deny', message: expect.stringContaining('commits and pushes') }])
+    expect(told.some(jobs => jobs.some(job => job.asks.length > 0))).toBe(false)
+  })
+
+  it('answers each thing once', async () => {
+    session(START, (said, out) => {
+      if (said.type === 'user') out(TOOK + wants('r1', 'Bash', { command: 'npm install' }))
+    })
+    data(await api.sendHelper(KEY, 'tea-dd', 'Install it'))
+    await vi.waitFor(() => expect(now()?.asks).toHaveLength(1))
+
+    expect(await api.answerHelper('tea-dd', 'r1', { kind: 'maybe' })).toEqual({ ok: false, error: { message: MESSAGES.badValue } })
+    expect(await api.answerHelper('tea-dd', 'r1', { kind: 'said', answers: ['yes'] })).toEqual({ ok: false, error: { message: MESSAGES.badValue } })
+    data(await api.answerHelper('tea-dd', 'r1', { kind: 'deny' }))
+    expect(await api.answerHelper('tea-dd', 'r1', { kind: 'allow' })).toEqual({ ok: false, error: { message: MESSAGES.helperAskGone } })
+    data(await api.stopHelper('tea-dd'))
+  })
+
+  it('never takes typed words for a yes', async () => {
+    const heard: string[] = []
+    session(START, (said, out) => {
+      heard.push(String(said.type))
+      if (wordsOf(said) === 'Install it') out(TOOK + wants('r1', 'Bash', { command: 'npm install' }))
+    })
+    data(await api.sendHelper(KEY, 'tea-dd', 'Install it'))
+    await vi.waitFor(() => expect(now()?.asks).toHaveLength(1))
+
+    data(await api.tellHelper(KEY, 'tea-dd', 'yes'))
+
+    expect(heard).toEqual(['user', 'user'])
+    expect(now()).toMatchObject({ asks: [{ id: 'r1' }], unread: 1 })
+    data(await api.stopHelper('tea-dd'))
+    await vi.waitFor(() => expect(now()).toMatchObject({ status: 'stopped', asks: [] }))
+  })
+
+  it("hands on the answers to the helper's own questions", async () => {
+    let got: unknown
+    session(START, (said, out) => {
+      if (said.type === 'user') return out(TOOK + wants('r1', 'AskUserQuestion', { questions: [{ question: 'Which?', header: '', options: [{ label: 'A' }, { label: 'B' }] }] }))
+      got = (said.response as { response: { updatedInput: { answers: unknown } } }).response.updatedInput.answers
+      out(replied('B it is.'))
+    })
+    data(await api.sendHelper(KEY, 'tea-dd', 'Pick one'))
+    await vi.waitFor(() => expect(now()?.asks[0]?.kind).toBe('question'))
+
+    expect((await api.answerHelper('tea-dd', 'r1', { kind: 'said', answers: [] })).ok).toBe(false)
+    data(await api.answerHelper('tea-dd', 'r1', { kind: 'said', answers: ['B'] }))
+
+    await vi.waitFor(() => expect(now()?.reply).toBe('B it is.'))
+    expect(got).toEqual({ 'Which?': 'B' })
+  })
+
+  it('hands words on while it works, and waits for the answer to them too', async () => {
+    session(START, (said, out) => {
+      if (wordsOf(said) === 'Test it') return out(TOOK + READ)
+      out(replied('First part.') + TOOK + replied('And the second case.'))
+    })
+    data(await api.sendHelper(KEY, 'tea-dd', 'Test it'))
+    await vi.waitFor(() => expect(now()?.steps).toBe(1))
+
+    data(await api.tellHelper(KEY, 'tea-dd', 'Add the second case'))
+
+    await vi.waitFor(() => expect(now()).toMatchObject({ status: 'done', unread: 0, reply: 'First part.\n\nAnd the second case.' }))
+  })
+
+  it('keeps its steps and the files it really changed', async () => {
+    const edit = (id: string, path: string) => line({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: 'Write', input: { file_path: join(folder, path) } }] } })
+    const ended = (id: string, is_error: boolean) => line({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, is_error }] } })
+    session(START, (_, out) => out(TOOK + edit('t1', 'src/a.test.ts') + ended('t1', false) + edit('t2', 'no.ts') + ended('t2', true) + edit('t3', 'src/a.test.ts') + ended('t3', false) + replied('Done.')))
+    data(await api.sendHelper(KEY, 'tea-dd', 'Test it'))
+
+    await vi.waitFor(() => expect(now()).toMatchObject({ status: 'done', changed: ['src/a.test.ts'], session: 's-1' }))
+    expect(now()?.did.map(step => step.target)).toEqual(['a.test.ts', 'no.ts', 'a.test.ts'])
+  })
+
+  it('takes words only for a helper at work in that realm', async () => {
+    expect(await api.tellHelper(KEY, 'tea-dd', 'Hi')).toEqual({ ok: false, error: { message: MESSAGES.helperNotAtWork } })
+  })
+
+  it('takes back a question Claude Code no longer asks', async () => {
+    session(START, (_, out) => out(TOOK + wants('r1', 'Bash', { command: 'ls' }) + line({ type: 'control_cancel_request', request_id: 'r1' }) + replied('Never mind.')))
+    data(await api.sendHelper(KEY, 'tea-dd', 'Look'))
+
+    await vi.waitFor(() => expect(now()).toMatchObject({ status: 'done', asks: [] }))
+  })
+})
+
+describe('carrying a talk on', () => {
+  it('goes on with the session it had, in its folder', async () => {
+    const heard: unknown[] = []
+    session(START, (said, out) => {
+      heard.push(wordsOf(said))
+      out(TOOK + replied('Because of the clock.'))
+    })
+    data(await api.carryOn(KEY, 'tea-dd', { session: 's-1', folder }, 'Why did it fail?', 'the whole talk'))
+
+    await vi.waitFor(() => expect(now()).toMatchObject({ status: 'done', order: 'Why did it fail?', reply: 'Because of the clock.' }))
+    expect(requests[0]?.argv).toEqual([...TALKING, '--resume', 's-1'])
+    expect(heard).toEqual(['Why did it fail?'])
+  })
+
+  it('starts again with what was said when Claude Code no longer has that session', async () => {
+    const heard: unknown[] = []
+    script = async (request, out) => {
+      if (request.argv.includes('--resume')) return ran(1, 'No conversation found with session ID: s-1')
+      request.talk?.({ write: text => heard.push(wordsOf(JSON.parse(text))), end: () => {} })
+      out(START + TOOK + replied('Here again.'))
+
+      return ran(0)
+    }
+    data(await api.carryOn(KEY, 'tea-dd', { session: 's-1', folder }, 'Why?', 'the whole talk'))
+
+    await vi.waitFor(() => expect(now()).toMatchObject({ status: 'done', order: 'Why?', reply: 'Here again.' }))
+    expect(heard).toEqual(['the whole talk'])
+  })
+
+  it('goes on only in the realm’s folder or a quest’s own', async () => {
+    const [elsewhere, tree] = [join(home, 'elsewhere'), join(home, 'tree')]
+    for (const path of [elsewhere, tree]) await mkdir(path)
+    await seed([makeTask({ id: 'a', state: 'current', worktreePath: tree })])
+    expect((await api.carryOn(KEY, 'tea-dd', { session: 's-1', folder: elsewhere }, 'Why?', 'x')).ok).toBe(false)
+    expect(requests).toEqual([])
+    expect((await api.carryOn(KEY, 'tea-dd', { session: 's-1', folder: tree }, 'Why?', 'x')).ok).toBe(true)
+  })
+
+  it('takes no session name that a program could read as an option', async () => {
+    expect((await api.carryOn(KEY, 'tea-dd', { session: '--help', folder }, 'Why?', 'x')).ok).toBe(false)
+    expect(requests).toEqual([])
   })
 })
 

@@ -9,6 +9,7 @@ import type { Answer } from '../../../../core/api/engine_client'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
 import { CALENDAR_CLOCK_MS, PLAN_CALENDAR_FOLDS_BELOW } from '../../../../core/constants/constants'
 import { Dialog } from '../../../../core/widgets/dialog'
+import { useOnMac } from '../../../../core/widgets/on_mac'
 import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
 import { ShowInFinder } from '../../../../core/widgets/show_in_finder'
@@ -97,6 +98,7 @@ const summaryOf = (mode: CalendarMode, anchor: string, items: Parameters<typeof 
 // made in. Below 1,280 px Import and Export fold into More…, the clock line
 // into a button, and the month's chips into dots.
 export const PlanCalendar = ({ engine, realm, viewSwitch, onOpenQuest, onOpenNote, onSay, onClock, nowMs = Date.now, zone = hereZone }: Props) => {
+  const onMac = useOnMac()
   const here = useMemo(zone, [zone])
   const [now, setNow] = useState(nowMs)
   useEffect(() => {
@@ -213,7 +215,7 @@ export const PlanCalendar = ({ engine, realm, viewSwitch, onOpenQuest, onOpenNot
           <>
             {view.unreadable > 0 && (
               <p class="note panel" role="status">
-                {t.calendar.unreadable(view.unreadable)} <ShowInFinder engine={engine} label={t.calendar.showInFinder} onShow={() => engine.showNotes(realm.key)} />
+                {t.calendar.unreadable(view.unreadable)} <ShowInFinder engine={engine} label={t.calendar.showInFinder(onMac)} onShow={() => engine.showNotes(realm.key)} />
               </p>
             )}
             {notesRead.load.status === 'loading' && (

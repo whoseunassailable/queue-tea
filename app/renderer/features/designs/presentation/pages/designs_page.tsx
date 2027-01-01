@@ -8,6 +8,7 @@ import { ask } from '../../../../core/api/engine_client'
 import type { Answer } from '../../../../core/api/engine_client'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
 import { DETAIL_IS_PAGE_BELOW } from '../../../../core/constants/constants'
+import { useOnMac } from '../../../../core/widgets/on_mac'
 import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
 import { ActionLine, Empty, Failed, Loading, Notice } from '../../../../core/widgets/states'
@@ -355,6 +356,7 @@ const BrokenVersion = ({ engine, realm, row, others, rail, onChanged }: { engine
 }
 
 export const DesignsPage = ({ engine, realm, name, onQuests }: { engine: EngineApi; realm: string; name: string; onQuests: () => void }) => {
+  const onMac = useOnMac()
   const list = useEngineRead<DesignsView>(engine, () => engine.readDesigns(realm), [realm])
   const [chosen, setChosen] = useState<string | null>(null)
   const [filed, setFiled] = useState<Filed | null>(null)
@@ -380,6 +382,11 @@ export const DesignsPage = ({ engine, realm, name, onQuests }: { engine: EngineA
   const isFirst = view !== null && view.versions.length === 0
   // The first version is filed from here; a later one from its version's Next version.
   const fileFirst = () => view !== null && setSheet(nextFormOf(name, null, [], {}, view.coming.map(c => folderOf(c.label))))
+  const fileButton = (
+    <button type="button" class="btn primary" onClick={fileFirst}>
+      {t.designs.fileDesignQuest}
+    </button>
+  )
   const header = (
     <PageHeader
       title={t.designs.title}
@@ -387,13 +394,10 @@ export const DesignsPage = ({ engine, realm, name, onQuests }: { engine: EngineA
       actions={
         <>
           <button type="button" class="btn" onClick={() => void show()}>
-            {t.designs.showInFinder}
+            {t.designs.showInFinder(onMac)}
           </button>
-          {isFirst && (
-            <button type="button" class="btn primary" onClick={fileFirst}>
-              {t.designs.fileDesignQuest}
-            </button>
-          )}
+          {/* Under the empty text until one is filed, whose note takes its place. */}
+          {isFirst && filed !== null && fileButton}
         </>
       }
       tools={showFailure !== null && <Notice line={showFailure} onRetry={() => void show()} />}
@@ -429,7 +433,11 @@ export const DesignsPage = ({ engine, realm, name, onQuests }: { engine: EngineA
     return (
       <main class="page dz-page">
         {header}
-        {filed !== null ? <FiledNote filed={filed} onQuests={onQuests} /> : <Empty isSlot title={t.designs.emptyTitle(name)} line={<ActionLine parts={t.designs.emptyLine} />} hint={t.designs.emptyHint} />}
+        {filed !== null ? <FiledNote filed={filed} onQuests={onQuests} /> : (
+          <Empty isSlot title={t.designs.emptyTitle(name)} line={<ActionLine parts={t.designs.emptyLine} />} hint={t.designs.emptyHint}>
+            {fileButton}
+          </Empty>
+        )}
         {sheet !== null && (
           <NextVersionSheet
             realm={name}

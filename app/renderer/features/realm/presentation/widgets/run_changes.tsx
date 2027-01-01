@@ -48,7 +48,7 @@ export const RunChanges = ({ engine, place, isLive, onOpenFile }: { engine: Engi
           </li>
         ))}
       </ul>
-      {file !== null && <DiffPane engine={engine} place={place} path={file.path} from={file.from} mark={`${file.added}/${file.removed}`} />}
+      {file !== null && <DiffPane key={file.path} engine={engine} place={place} path={file.path} from={file.from} mark={`${file.added}/${file.removed}`} />}
     </div>
   )
 }

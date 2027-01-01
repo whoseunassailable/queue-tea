@@ -172,3 +172,11 @@ describe('bookmarks in Read', () => {
     expect(engine.readBookmark).toHaveBeenCalledTimes(2)
   })
 })
+
+it('draws the diagrams of a note, and shows the text of one that can’t be drawn', async () => {
+  render(<ReadView {...callbacks()} quests={new Map()} body={'Before\n\n```mermaid\nflowchart LR\n  A[Green] --> B[Ripe]\n```\n\n```mermaid\nflowchart LR\n  C{{\n```'} />)
+  await vi.waitFor(() => expect(document.querySelectorAll('.dgm [role=status], [role=status].dgm')).toHaveLength(0), { timeout: 10_000 })
+  await vi.waitFor(() => expect(document.querySelector<HTMLImageElement>('.dgm img')?.src).toMatch(/^data:image\/svg/), { timeout: 10_000 })
+  expect(document.querySelector('.dgm-wrong')).toBeTruthy()
+  expect(screen.getByText(/C\{\{/)).toBeTruthy()
+})

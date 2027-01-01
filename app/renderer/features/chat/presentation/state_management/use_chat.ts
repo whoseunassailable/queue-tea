@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 
-import type { Answering, Brain, ChatHelper, ChatView, StartOn } from '../../../../../shared/chat'
+import type { Answering, Brain, ChatHelper, ChatView, Looking, StartOn } from '../../../../../shared/chat'
 import type { EngineApi, Reply } from '../../../../../shared/engine_api'
 import { ask } from '../../../../core/api/engine_client'
 import type { Load } from '../../../workspace/state_management/workspace_store'
@@ -10,7 +10,8 @@ export type Chat = {
   answering: Answering | null
   retry: () => void
   // The reason it wasn't taken, or null once it was.
-  say: (text: string, to: ChatHelper | null) => Promise<string | null>
+  say: (text: string, to: ChatHelper | null, more?: { on?: StartOn; looking?: Looking; card?: string | null }) => Promise<string | null>
+  takeBack: (waiting: string) => Promise<string | null>
   stop: () => Promise<string | null>
   pickBrain: (brain: Brain | null) => Promise<string | null>
   doCard: (card: string, on: StartOn) => Promise<string | null>
@@ -68,7 +69,8 @@ export const useChat = (engine: EngineApi, realm: string): Chat => {
       setLoad({ status: 'loading' })
       void read()
     },
-    say: (text, to) => send(() => engine.sayInChat(realm, text, to)),
+    say: (text, to, more) => send(() => (more === undefined ? engine.sayInChat(realm, text, to) : engine.sayInChat(realm, text, to, more))),
+    takeBack: waiting => send(() => engine.takeBack(realm, waiting)),
     stop: () => send(() => engine.stopAnswer(realm)),
     pickBrain: brain => send(() => engine.pickBrain(realm, brain)),
     doCard: (card, on) => send(() => engine.doCard(realm, card, on)),

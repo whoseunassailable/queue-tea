@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { overlapMinutes } from '../../../hooks/shared/time/domain/services/realm_time'
-import { accrue, addMinutes, dayKey, formatMinutes, isoLocal, mergeMinutes, minutesOfStamps, parseOffset } from '../../../hooks/shared/time/domain/services/time'
+import { accrue, addMinutes, dayKey, formatMinutes, isoLocal, mergeMinutes, minutesOfStamps, parseOffset, totalMinutes } from '../../../hooks/shared/time/domain/services/time'
 
 const MIN = 60_000
 
@@ -9,6 +9,11 @@ test('a gap of 15 minutes counts, 15m01s does not', () => {
   expect(accrue(0, 15 * MIN, 15)).toBe(15)
   expect(accrue(0, 15 * MIN + 1000, 15)).toBe(0)
   expect(accrue(0, 90_000, 15)).toBe(1.5)
+})
+
+test('a minute count that is not a finite number adds nothing to a total', () => {
+  const byDay = { a: 5, b: 'ten', c: null, d: NaN, e: 2.5 } as unknown as Record<string, number>
+  expect(totalMinutes(byDay)).toBe(7.5)
 })
 
 test('no earlier activity counts nothing', () => {

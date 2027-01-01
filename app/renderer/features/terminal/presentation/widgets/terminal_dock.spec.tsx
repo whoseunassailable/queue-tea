@@ -176,6 +176,14 @@ describe('the terminal dock', () => {
     expect(shown).toEqual([session])
   })
 
+  it('keeps what main said while the list was still being read', async () => {
+    let answer: (list: TerminalInfo[]) => void = () => {}
+    const { tellTerminals } = await show({ readTerminals: () => new Promise(done => { answer = data => done({ ok: true, data }) }) })
+    await press(() => tellTerminals([terminal({ id: 'a', name: 'Zsh' })]))
+    await press(() => answer([]))
+    expect(screen.getByRole('tab', { name: 'Zsh' })).toBeTruthy()
+  })
+
   it('says a failed read in place, and a failed opening where the app says things', async () => {
     await show({ readTerminals: async () => ({ ok: false, error: { message: 'Couldn’t read.' } }) })
     expect(screen.getByRole('alert').textContent).toContain('Couldn’t read.')
@@ -197,5 +205,17 @@ describe('the terminal dock', () => {
     fireEvent.keyDown(screen.getByRole('separator', { name: 'Terminal height' }), { key: 'ArrowUp' })
     fireEvent.keyDown(screen.getByRole('separator', { name: 'Terminal height' }), { key: 'ArrowDown' })
     expect(heights).toEqual([284, 236])
+  })
+
+  it('leaves most of a narrow window to what is above it, whatever height was picked', async () => {
+    window.innerHeight = 500
+    const { engine } = fakeEngine({})
+    render(<Host engine={engine} isNarrow />)
+    await settle()
+    const edge = screen.getByRole('separator', { name: 'Terminal height' })
+    expect([edge.getAttribute('aria-valuenow'), edge.getAttribute('aria-valuemax')]).toEqual(['200', '200'])
+    fireEvent.keyDown(edge, { key: 'ArrowDown' })
+    expect(heights).toEqual([176])
+    window.innerHeight = 768
   })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { readWords } from './read_words'
+import { readWords, withoutName } from './read_words'
 import type { Asked, HelperName } from './read_words'
 
 /** What each text was read as, to compare with one request for all of them. */
@@ -144,4 +144,9 @@ describe('no request it knows', () => {
   ])('has %s', (_, texts) => {
     expect(askedIn(texts)).toEqual(each(texts, null))
   })
+})
+
+it('takes the name off and leaves the words as they were typed', () => {
+  expect(withoutName(' @Mocha Mockup, draw it\n\nin two ways ')).toBe('draw it\n\nin two ways')
+  expect(withoutName('ask @tea-dd')).toBe('ask @tea-dd')
 })

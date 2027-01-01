@@ -3,6 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { AcademyRun, LessonFields } from '../../../../../shared/academy'
 import type { EngineApi } from '../../../../../shared/engine_api'
 import { hrefOf, ROUTES } from '../../../../config/routing/routes'
+import { isCommand } from '../../../../core/domain/command_key'
+import { keyLabel } from '../../../../core/domain/key_label'
 import { PageHeader } from '../../../../core/widgets/page_header'
 import { Empty, Failed, Loading } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
@@ -11,6 +13,7 @@ import { t } from '../../../../l10n/en'
 import { chipOf, shortHash, steppedId } from '../../domain/academy_text'
 import { useAcademy } from '../state_management/academy_store'
 import type { Did } from '../state_management/academy_store'
+import { useLearning } from '../state_management/learning_store'
 import { AcademyList } from '../widgets/academy_list'
 import type { Tab } from '../widgets/academy_list'
 import { Act } from '../widgets/act'
@@ -30,7 +33,7 @@ export type AcademyRealm = { key: string; name: string }
 // One pane at a time at this width and below, as in academy.css.
 const ONE_PANE_AT = 1100
 
-const Header = ({ realm, isRunning }: { realm: AcademyRealm | null; isRunning: boolean }) => {
+const Header = ({ realm, isRunning, isOff = false }: { realm: AcademyRealm | null; isRunning: boolean; isOff?: boolean }) => {
   const mood = isRunning ? 'working' : 'idle'
 
   return (
@@ -42,7 +45,7 @@ const Header = ({ realm, isRunning }: { realm: AcademyRealm | null; isRunning: b
           <span class="m-class">{t.academy.role}</span> <span class={`m-state ${mood}`}>{t.guild.states[mood]}</span>
         </>
       }
-      lede={t.academy.line(realm?.name ?? null)}
+      lede={t.academy.line(realm?.name ?? null, isOff)}
     />
   )
 }
@@ -69,9 +72,9 @@ export const AcademyPage = ({ engine, realm, unreadable }: Props) => {
     <main class="page ac-page">
       <Header realm={null} isRunning={false} />
       {unreadable === null ? (
-        <Empty title={t.empty.pickTitle} line={t.academy.pickRealm} />
+        <Empty isSlot title={t.empty.pickTitle} line={t.academy.pickRealm} />
       ) : (
-        <Empty title={t.academy.title} line={t.academy.unreadable(unreadable.name)}>
+        <Empty isSlot title={t.academy.title} line={t.academy.unreadable(unreadable.name)}>
           <button type="button" class="btn" onClick={unreadable.open}>
             {t.academy.openRealm(unreadable.name)}
           </button>
@@ -90,6 +93,10 @@ const nameOf = (id: string) => id.replace(/-r\d+$/, '')
 const Workspace = ({ engine, realm, isFirst }: { engine: EngineApi; realm: AcademyRealm; isFirst: boolean }) => {
   const flows = useAcademy(engine, realm.key)
   const { read, view, live, model, pending, act } = flows
+  const learning = useLearning(engine, realm.key)
+  // Known to be off: until it's read, and when it can't be, the page doesn't say.
+  const isOff = learning.load.status === 'ready' && !learning.load.data.isOn
+  const isDamaged = learning.load.status === 'ready' && learning.load.data.isDamaged
   const isNarrow = useWindowWidth() <= ONE_PANE_AT
   const [tab, setTab] = useState<Tab>('evidence')
   const [pick, setPick] = useState<string | null>(null)
@@ -154,6 +161,14 @@ const Workspace = ({ engine, realm, isFirst }: { engine: EngineApi; realm: Acade
     if (done === null) return
     open('evidence', done.result)
     say(t.academy.imported)
+  }
+  // The switch at the foot of the page, from the empty text; there the words land on the page's own lines.
+  const turnOn = async () => {
+    setProblem(null)
+    const answer = await learning.set('on')
+    if (answer === null) return
+    if (answer.ok) say(t.academy.learning.nowOn(realm.name))
+    else setProblem(answer.message)
   }
   const draftFrom = async (work: Promise<Did<string>>) => {
     const done = await did(work, false)
@@ -290,14 +305,13 @@ const Workspace = ({ engine, realm, isFirst }: { engine: EngineApi; realm: Acade
 
   useWindowKeys(event => {
     if (event.defaultPrevented) return
-    const isCommand = event.metaKey || event.ctrlKey
-    if (isCommand && event.key === '.' && live !== null) {
+    if (isCommand(event) && event.key === '.' && live !== null) {
       event.preventDefault()
       void stop()
 
       return
     }
-    if (isCommand && event.key === 'Enter' && lesson !== null) {
+    if (isCommand(event) && event.key === 'Enter' && lesson !== null) {
       event.preventDefault()
       if (liveHere !== null || pending !== null) return
       const blocked = isEditing ? t.academy.saveFirst : lesson.can.run.blocked
@@ -311,7 +325,7 @@ const Workspace = ({ engine, realm, isFirst }: { engine: EngineApi; realm: Acade
 
       return
     }
-    if (isCommand || event.altKey || isTyping(event.target)) return
+    if (event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return
     if (event.key === 'Escape' && isNarrow && pickedId !== null) {
       event.preventDefault()
       back()
@@ -347,7 +361,7 @@ const Workspace = ({ engine, realm, isFirst }: { engine: EngineApi; realm: Acade
   if (read.load.status !== 'ready') {
     return (
       <main class="page ac-page">
-        <Header realm={realm} isRunning={live !== null} />
+        <Header realm={realm} isRunning={live !== null} isOff={isOff} />
         {strip}
         {read.load.status === 'loading' ? <Loading line={t.academy.loading(realm.name)} /> : <Failed title={t.academy.failed(realm.name)} message={read.load.message} onRetry={read.retry} />}
       </main>
@@ -357,13 +371,12 @@ const Workspace = ({ engine, realm, isFirst }: { engine: EngineApi; realm: Acade
   const isEmpty = data.evidence.length === 0 && data.lessons.length === 0
   const addButtons = (
     <>
-      <Act label={t.academy.importOpen} blocked={data.importing.blocked} isPrimary={isEmpty} onPress={() => ask({ kind: 'import' })} onBlocked={tell} />
+      <Act label={t.academy.importOpen} blocked={data.importing.blocked} isPrimary={isEmpty && !isOff} onPress={() => ask({ kind: 'import' })} onBlocked={tell} />
       {!data.hasPractice && <Act label={t.academy.addPractice} blocked={data.importing.blocked} isBusy={pending === 'practice'} busyLabel={t.academy.importing} onPress={() => void addPractice()} onBlocked={tell} />}
     </>
   )
 
   // The picked item's next step: in its pane, or in the narrow window's foot.
-  const isMac = engine.onMac
   const nextOfRow =
     row === null ? null : <Act label={t.academy.draft} blocked={row.draft.blocked} isPrimary isBusy={pending === 'draft'} busyLabel={t.academy.drafting} onPress={() => void draftFrom(act('draft', () => engine.draftAcademyLesson(realm.key, row.id)))} onBlocked={tell} />
   const reviewAct =
@@ -377,7 +390,7 @@ const Workspace = ({ engine, realm, isFirst }: { engine: EngineApi; realm: Acade
         lesson={lesson}
         live={live}
         pending={pending}
-        keys={isMac ? { run: t.academy.runKeysMac, stop: t.academy.stopKeysMac } : { run: t.academy.runKeys, stop: t.academy.stopKeys }}
+        keys={{ run: keyLabel(t.academy.runKeys, engine.onMac), stop: keyLabel(t.academy.stopKeys, engine.onMac) }}
         stopRef={stopRef}
         runRef={runRef}
         onRun={askRun}
@@ -450,7 +463,7 @@ const Workspace = ({ engine, realm, isFirst }: { engine: EngineApi; realm: Acade
 
   return (
     <main class="page ac-page">
-      <Header realm={realm} isRunning={live !== null} />
+      <Header realm={realm} isRunning={live !== null} isOff={isOff} />
       {strip}
       {read.note !== null && (
         <p class="note panel" role="alert">
@@ -472,8 +485,11 @@ const Workspace = ({ engine, realm, isFirst }: { engine: EngineApi; realm: Acade
         {reason.at % 2 === 1 && '\u00a0'}
       </p>
       {isEmpty ? (
-        <Empty title={t.academy.emptyTitle} line={t.academy.emptyLine}>
-          <div class="ac-actions ac-empty">{addButtons}</div>
+        <Empty isSlot title={isOff ? t.academy.emptyOffTitle(realm.name) : t.academy.emptyTitle} line={isDamaged ? t.academy.learning.damaged : isOff ? t.academy.emptyOffLine : t.academy.emptyLine}>
+          <div class="ac-actions ac-empty">
+            {addButtons}
+            {isOff && <Act label={t.academy.learning.turnOn(realm.name)} blocked={null} isPrimary isBusy={learning.isBusy} onPress={() => void turnOn()} onBlocked={tell} />}
+          </div>
         </Empty>
       ) : isNarrow ? (
         isOpen || isGone ? (
@@ -495,7 +511,7 @@ const Workspace = ({ engine, realm, isFirst }: { engine: EngineApi; realm: Acade
         </div>
       )}
       {!isEmpty && !(isNarrow && isOpen) && <Standings standings={flows.standings} />}
-      {!(isNarrow && isOpen) && <LearningPanel engine={engine} realm={realm} blockedImport={data.importing.blocked} onImport={quest => ask({ kind: 'import', quest })} onBlocked={tell} />}
+      {!(isNarrow && isOpen) && <LearningPanel engine={engine} realm={realm} learning={learning} blockedImport={data.importing.blocked} onImport={quest => ask({ kind: 'import', quest })} onBlocked={tell} />}
       {asking?.kind === 'import' && <ImportSheet engine={engine} realm={realm} hasPractice={data.hasPractice} first={asking.quest} isBusy={pending !== null} problem={askProblem} onImport={choice => void importEvidence(choice)} onCancel={closeAsk} />}
       {asking?.kind === 'why' && <WhyDialog isBusy={pending !== null} problem={askProblem} onRun={why => void run(why)} onCancel={closeAsk} />}
       {asking?.kind === 'remove' && row !== null && (

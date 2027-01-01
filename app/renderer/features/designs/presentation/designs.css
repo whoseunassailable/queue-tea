@@ -145,6 +145,8 @@
 .rm .dz-broken code {
   font-size: 12px;
   color: var(--ink2);
+  /* A path has no spaces, so it breaks anywhere rather than run out of its card. */
+  overflow-wrap: anywhere;
 }
 
 /* The narrow window's history menu */
@@ -310,6 +312,11 @@
 
 .rm .dz-broken p {
   margin: 0;
+}
+
+/* A file's path and the parser's words have no spaces to break at. */
+.rm .dz-broken :is(h2, h3, p) {
+  overflow-wrap: anywhere;
 }
 
 .rm .dz-broken-acts {

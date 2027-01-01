@@ -7,8 +7,9 @@ import { t } from '../../../../l10n/en'
 import { openLabel } from '../../domain/flow_lines'
 import type { QuestActions } from '../state_management/flow_keys'
 
-// Claude says the quest looks done, and only Rohan can say so.
-export const JudgementCard = ({ active, session, actions, kind }: { active: ActiveQuest; session: SessionInfo; actions: QuestActions; kind: 'full' | 'compact' }) => {
+// Claude says the quest looks done, and only Rohan can say so. hasOpen: false
+// where the page has its own way to the session.
+export const JudgementCard = ({ active, session, actions, kind, hasOpen = true }: { active: ActiveQuest; session: SessionInfo; actions: QuestActions; kind: 'full' | 'compact'; hasOpen?: boolean }) => {
   const checked = active.review?.checked ?? null
 
   return (
@@ -51,9 +52,11 @@ export const JudgementCard = ({ active, session, actions, kind }: { active: Acti
         <button type="button" class="btn" onClick={() => actions.onNotYet(active)}>
           {t.judgement.no}
         </button>
-        <button type="button" class="btn" onClick={() => actions.onOpenClaude(active)}>
-          {openLabel(active, session.state)}
-        </button>
+        {hasOpen && (
+          <button type="button" class="btn" onClick={() => actions.onOpenClaude(active)}>
+            {openLabel(active, session.state)}
+          </button>
+        )}
       </div>
     </section>
   )

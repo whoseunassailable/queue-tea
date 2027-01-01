@@ -44,6 +44,8 @@ describe('the HUD', () => {
     await open('/home', { readGame: async () => ({ ok: true, data: { ...GAME, allowance: null } }) })
 
     expect(within(hud()).getByRole('button', { name: t.github.connect })).toBeTruthy()
+    // Its mark alone: a realm is connected once.
+    expect(within(hud()).getByRole('button', { name: t.github.connect }).textContent).toBe('')
     expect(within(hud()).queryByText(/mana/i)).toBeNull()
   })
 
@@ -149,6 +151,14 @@ describe('an empty board', () => {
     await open('/quests', empty)
 
     expect(screen.getByText(t.empty.boardLine, { exact: false })).toBeTruthy()
+  })
+
+  it('offers it once with a quest in hand and nothing else on the board', async () => {
+    await open('/quests', { readProject: async () => ({ ok: true as const, data: projectView(KEY, { active: activeQuest(), activeQuests: [activeQuest()] }) }) })
+
+    expect(document.querySelectorAll('.empty-board')).toHaveLength(1)
+    // The row under a list would say it again.
+    expect(document.querySelector('.add-row')).toBeNull()
   })
 
   it('offers a way to fill it, on Home', async () => {

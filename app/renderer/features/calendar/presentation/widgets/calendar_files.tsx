@@ -13,7 +13,7 @@ type Kind = 'import' | 'export'
 type Failure = { kind: Kind; message: string }
 type Props = { engine: EngineApi; realm: { key: string; name: string }; events: readonly CalendarEvent[]; here: string; onView: (view: CalendarView) => void; onSay: (text: string) => void }
 // Folded, the two sit in a More… menu; Export shows once there's anything on the calendar.
-type Shape = { isFolded: boolean; canExport: boolean }
+type Shape = { canExport: boolean }
 
 const f = t.calendar.files
 
@@ -104,7 +104,7 @@ const ImportSheet = ({ engine, realm, preview, here, onView, onSay, returnFocus,
 // Import… and Export… for the header's tools row. Main opens the Mac's
 // dialogs; while it reads or writes, a line says so. Cancelling a dialog
 // changes nothing; a failure opens a dialog that can try again.
-export const useCalendarFiles = ({ engine, realm, events, here, onView, onSay, isFolded, canExport }: Props & Shape) => {
+export const useCalendarFiles = ({ engine, realm, events, here, onView, onSay, canExport }: Props & Shape) => {
   const [working, setWorking] = useState<Kind | null>(null)
   const [preview, setPreview] = useState<CalendarImportPreview | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
@@ -136,7 +136,7 @@ export const useCalendarFiles = ({ engine, realm, events, here, onView, onSay, i
   const kinds: readonly Kind[] = canExport ? ['import', 'export'] : ['import']
   const labelOf = (kind: Kind) => (kind === 'import' ? f.import : f.export)
   // A menu of one would only hide Import, so alone it stays a button.
-  const isMenu = isFolded && kinds.length > 1
+  const isMenu = kinds.length > 1
   const controls = (
     <>
       {isMenu ? (

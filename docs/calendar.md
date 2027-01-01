@@ -4,7 +4,7 @@ Spec and record for the **Realm calendar and due dates** quest (t-5e764412). Its
 
 ## What the user can do
 
-Open **Plan** and pick **Calendar**, its third view beside Backlog and Board (`#/plan/calendar`; the old `#/calendar` lands there), and see the selected realm's events and the due dates of its quests. **Month** shows the weeks of a month, **Week** shows seven days hour by hour with all-day items above, and **Agenda** lists four weeks day by day. **New event…**, or a day's number, opens a sheet for an all-day or timed event with a title, its days, its times, its time zone, a place and notes. Clicking an event opens the same sheet to change it, with **Remove event…** at its foot.
+Open **Plan** and pick **Calendar**, its third view beside Backlog and Board (`#/plan/calendar`; the old `#/calendar` lands there), and see the selected realm's events and the due dates of its quests. **Month** shows the weeks of a month, **Week** shows seven days hour by hour with all-day items above, and **Agenda** lists four weeks day by day. **New event**, or a day's number, opens a sheet for an all-day or timed event with a title, its days, its times, its time zone, a place and notes. Clicking an event opens the same sheet to change it, with **Remove event…** at its foot.
 
 A quest gets a due date in its details pane, under **Due date**, in the quest pane and the active quest pane alike. The quest then shows on that day of the calendar. Clicking it opens the quest on the Quests tab. A quest whose day has passed shows as **Overdue**, and the Agenda lists those first when its four weeks include today.
 
@@ -47,11 +47,11 @@ These are the defaults this quest picked; each can change in a word.
 
 - **Loading:** "Reading this realm's calendar…" with the spinner.
 - **Failed:** the reason and **Try again**.
-- **Empty:** "Nothing on the calendar yet", with a line saying events and due dates show here, and **New event…**.
+- **Empty:** "Nothing on the calendar yet", with a line saying events and due dates show here, and **New event**.
 - **Month:** a grid of weeks with weekday names. Today is marked. A day shows up to three items. A busier day shows its first two and "+N more", which opens the Agenda at that day. A timed event shows its start time on its first day.
 - **Week:** a header of days, a row for all-day events and due dates, then the hours, opened at 08:00, with a line at the time now. Events that overlap share the column side by side.
 - **Agenda:** only the days that hold something. Each line says when, the item, and the place. When an event's zone isn't the Mac's, the line also gives its time on its own zone's clock.
-- In the header's tools row: "{realm} only", previous and next (a month, a week, or four weeks), **Today**, the range, the views, **Import…** and **Export…**, and a line naming the Mac's zone. Below 1,280 px Import and Export fold into **More…**, the zone line into a ◷ button, and a month's chips into a dot per item with the count, which opens that day in the agenda.
+- Beside the title: the realm, and what the stretch on screen holds. In the tools row, in the order Google Calendar and Outlook have: **Today**, previous and next (a month, a week, or four weeks), the range, the views, **More…** with **Import…** and **Export…**, and a line naming the computer's zone. With nothing on the calendar only **Import…** is there. Below 1,280 px the zone line folds into a ◷ button, and a month's chips into a dot per item with the count, which opens that day in the agenda. Below 1,024 px the range has a row of its own.
 
 ## Fields and their checks
 

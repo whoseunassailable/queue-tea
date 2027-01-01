@@ -140,14 +140,13 @@ test("Settings' cards stack with no hole under a short one", async () => {
   await shot('settings')
 })
 
-test("Settings' sidebar highlight is a link's height and runs under Update", async () => {
+test("Settings' sidebar highlight is a link's height, and with no update nothing stands beside it", async () => {
   await width(1440)
   await go('#/settings')
   const settings = await page.locator('.app-update > .side-link').boundingBox()
   const library = await page.getByRole('link', { name: 'Library', exact: true }).boundingBox()
-  const update = await page.locator('.update-button').boundingBox()
   expect(settings!.height).toBe(library!.height)
-  expect(settings!.x + settings!.width).toBeGreaterThan(update!.x + update!.width)
+  await expect(page.locator('.update-button')).toHaveCount(0)
 })
 
 test("Branches' filter and its time sit in the header, not on the sky", async () => {

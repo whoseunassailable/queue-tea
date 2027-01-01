@@ -1,13 +1,11 @@
 /* The realm calendar: a month grid, a week of hours and an agenda. */
 /* Plan's header tools row: the realm it shows, ‹ Today › and the stretch's
    name, the views, Import and Export, and the clock. */
-.rm .cal-scope { flex: none; padding: var(--space-1) var(--space-2h); border: 1px solid var(--line-soft); border-radius: 999px; font-size: var(--text-small); font-weight: var(--weight-heavy); color: var(--ink2); white-space: nowrap; }
 .rm .cal-bar { display: flex; align-items: center; gap: var(--space-1h); margin-right: auto; min-width: 0; }
 .rm .cal-bar .icon-btn { min-width: var(--control); min-height: var(--control); font-size: 20px; line-height: 1; }
 .rm .cal-title { margin: 0 0 0 var(--space-2); font-family: var(--font-title); font-size: var(--text-title); line-height: var(--leading-title); font-weight: var(--weight-regular); white-space: nowrap; }
-.rm .cal-files { display: inline-flex; gap: var(--space-1h); }
-/* With nothing on the calendar there's no ‹ Today ›, so Import keeps to the right. */
-.rm .cal-scope + .cal-files, .rm .cal-scope + .prio { margin-left: auto; }
+/* Import alone, with nothing on the calendar: it keeps to the right. */
+.rm .cal-files { display: inline-flex; gap: var(--space-1h); margin-left: auto; }
 .rm .cal-clock { flex-basis: 100%; margin-top: calc(-1 * var(--space-1)); text-align: right; }
 .rm .cal-zone { min-width: var(--control); min-height: var(--control); }
 .rm .page-h-tools .prio-menu { top: calc(100% + var(--space-1)); }
@@ -15,6 +13,10 @@
 .rm .page-h:has(.page-h-tools .prio-menu) { position: relative; z-index: var(--layer-menu); }
 @media (max-width: 1100px) {
   .rm .cal-title { margin-left: var(--space-1); font-size: var(--text-section); }
+}
+/* The date has a row of its own, so its length never moves the views. */
+@media (max-width: 1023px) {
+  .rm .cal-bar { flex-basis: 100%; }
 }
 
 /* items */

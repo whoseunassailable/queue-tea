@@ -19,6 +19,14 @@ const tools = typeof __dirname === 'string' ? __dirname : dirname(fileURLToPath(
 export const updateFolder = (home = homedir()) => join(home, isWindows ? 'AppData/Local/Queue-tea/Logs' : 'Library/Logs/Queue-tea')
 // The installer a ready Windows build waits as, inside the staged folder.
 export const STAGED_SETUP = 'Queue-tea Setup.exe'
+const readyPackages = repo => `Its packages aren't installed yet. In ${join(repo, 'app')} run "npm ci", then "node node_modules/electron/install.js". Then press Retry update.`
+// The lockfile without the app's own version, which every push sets anew while
+// the packages stay as they were.
+const packagesOf = text => {
+  const { version: _, ...lock } = JSON.parse(text)
+  const { version: __, ...own } = lock.packages?.[''] ?? {}
+  return JSON.stringify({ ...lock, packages: { ...lock.packages, '': own } })
+}
 const readJson = async path => {
   try { return JSON.parse(await readFile(path, 'utf8')) } catch (err) { if (err.code === 'ENOENT') return null; throw err }
 }
@@ -165,8 +173,8 @@ export const runUpdates = async (folder = updateFolder(), options = {}) => {
         const before = await sourceDigest()
         const app = join(snapshot, 'app')
         // Missing dependencies fail visibly; updates never run npm ci.
-        const readLock = async path => (await readFile(path, 'utf8')).replace(/\r\n/g, '\n')
-        const lockText = await readLock(join(app, 'package-lock.json'))
+        const lockText = await readFile(join(app, 'package-lock.json'), 'utf8')
+        const wanted = packagesOf(lockText)
         const worktrees = (await git(request.repo, 'worktree', 'list', '--porcelain')).split('\n').filter(line => line.startsWith('worktree ')).map(line => line.slice(9))
         // A matching lockfile can sit over an older install, as after a merge with no npm ci.
         const locked = Object.entries(JSON.parse(lockText).packages ?? {}).filter(([path, p]) => path.startsWith('node_modules/') && !p.optional && !p.devOptional)
@@ -179,15 +187,15 @@ export const runUpdates = async (folder = updateFolder(), options = {}) => {
         let dependencies = null
         for (const tree of worktrees) {
           try {
-            if (await readLock(join(tree, 'app/package-lock.json')) === lockText) {
+            if (packagesOf(await readFile(join(tree, 'app/package-lock.json'), 'utf8')) === wanted) {
               const modules = await realpath(join(tree, 'app/node_modules'))
               // npm ci can leave Electron's binary out; its install script writes path.txt once it is there.
               await readFile(join(modules, 'electron/path.txt'))
               if (await isInstalled(modules)) { dependencies = modules; break }
             }
-          } catch (err) { if (err.code !== 'ENOENT') throw err }
+          } catch (err) { if (err.code !== 'ENOENT' && !(err instanceof SyntaxError)) throw err } // a lockfile amid a merge is no match
         }
-        if (!dependencies) throw new Error('Matching local build dependencies are missing. Install them in the integration checkout, then retry.')
+        if (!dependencies) throw Object.assign(new Error('Matching local build dependencies are missing. Install them in the integration checkout, then retry.'), { detail: readyPackages(request.repo) })
         // A junction needs no Developer Mode on Windows; other systems ignore the type.
         await symlink(dependencies, join(app, 'node_modules'), 'junction')
         const context = join(snapshot, 'release-context.json')
@@ -244,7 +252,7 @@ export const runUpdates = async (folder = updateFolder(), options = {}) => {
       } catch (err) {
         await appendFile(join(folder, 'refresh.log'), `${err.stack || err}\n`)
         await save(join(folder, 'state.json'), { phase: 'failed', commit: request.commit, repository: request.repository,
-          detail: FAILURE })
+          detail: err.detail ?? FAILURE })
       } finally {
         if (snapshot) await rm(snapshot, { recursive: true, force: true })
       }

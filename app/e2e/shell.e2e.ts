@@ -318,12 +318,12 @@ const topBar = () =>
   })
 
 for (const width of [1100, 900, 760]) {
-  test(`at ${width} px the top bar is two short rows: the HUD keeps to one, cuts no words short and GitHub says what it does`, async () => {
+  test(`at ${width} px the top bar is two short rows: the HUD keeps to one, and cuts no words short`, async () => {
     await resize(width, 700)
     const bar = await topBar()
 
     expect(bar.chips).toBeGreaterThan(2)
-    expect(bar).toEqual({ ...bar, rows: 1, clipped: [], github: 'Connect GitHub', isDialShown: false })
+    expect(bar).toEqual({ ...bar, rows: 1, clipped: [], github: '', isDialShown: false })
     expect(bar.height).toBeLessThanOrEqual(140)
     await expect(page.getByRole('button', { name: 'Sky: follows your clock. Change it' })).toBeVisible()
   })

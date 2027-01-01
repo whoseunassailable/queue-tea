@@ -1925,6 +1925,24 @@ body,
   }
 }
 
+/* The + with its words, where the top bar has room for them. */
+.rm .icon-btn.big.worded {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1h);
+  padding: 0 var(--space-4);
+  font-family: inherit;
+  font-size: var(--text-body);
+  font-weight: var(--weight-heavy);
+  white-space: nowrap;
+}
+
+.rm .icon-btn.big.worded > span {
+  font-size: 20px;
+  line-height: 1;
+}
+
 /* The sky's button and the dial it opens under it, over the HUD's row. */
 .rm .sky-pick {
   position: relative;
@@ -1957,7 +1975,14 @@ body,
 }
 
 .rm .gh-chip.connect {
-  border-style: dashed;
+  border-color: var(--line-soft);
+  box-shadow: none;
+  padding-inline: var(--space-4);
+  color: var(--ink2);
+}
+
+.rm .gh-chip.connect:hover {
+  color: var(--ink);
 }
 
 .rm .gh-chip {

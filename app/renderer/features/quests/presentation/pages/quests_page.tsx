@@ -257,9 +257,11 @@ export const QuestsPage = ({ engine, view, picked, initialDetailOpen, folded, sa
             </p>
           )}
           {ready.length > 0 && <ul class="rows">{withAdds(ready)}</ul>}
-          <button type="button" class="add-row" onClick={() => onSheet({ kind: 'new', parentId: null })}>
-            + {t.actions.newQuest}
-          </button>
+          {!isEmpty && (
+            <button type="button" class="add-row" onClick={() => onSheet({ kind: 'new', parentId: null })}>
+              + {t.actions.newQuest}
+            </button>
+          )}
         </section>}
         {showsSection(filters, 'sealed') && (
           <section class="fold panel" aria-label={t.board.sealed}>

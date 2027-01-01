@@ -57,7 +57,7 @@ export const t = {
   update: {
     label: 'Application update', version: (version: string) => `v${version}`, reading: 'Reading version…',
     button: 'Update', restart: 'Restart', retry: 'Retry update', available: (version: string, commit: string | null) => `v${version}${commit === null ? '' : ` (${commit.slice(0, 7)})`} is on main. Update builds it.`, ready: 'Update installed. Restart when your work is saved.',
-    phases: { idle: 'A new version shows here once it reaches the main branch.', queued: 'Update queued…', checking: 'Checking published source…', building: 'Building and testing update…', verifying: 'Verifying update…', installing: 'Installing update…', staged: 'Update ready. Restart when your work is finished.', installed: 'The latest build is installed. Restart waits for your work to finish.', failed: 'Update failed. Check the update log, then retry.' },
+    phases: { idle: '', queued: 'Update queued…', checking: 'Checking published source…', building: 'Building and testing update…', verifying: 'Verifying update…', installing: 'Installing update…', staged: 'Update ready. Restart when your work is finished.', installed: 'The latest build is installed. Restart waits for your work to finish.', failed: 'Update failed. Check the update log, then retry.' },
   },
   // The step a quest is on, as Branches shows it when you review the work.
   activity: {
@@ -183,7 +183,7 @@ export const t = {
       bytes: (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.round(n / 1e3)} KB`,
     },
   },
-  nav: { realms: 'Realms', sections: 'Sections', home: 'Home', quests: 'Quests', designs: 'Designs', branches: 'Branches', chronicle: 'Chronicle', hoard: 'Hoard', library: 'Library', notes: 'Notes', plan: 'Plan', settings: 'Settings', elsewhere: 'Elsewhere in the app' },
+  nav: { newQuestTitle: (key: string) => `New quest (${key})`, realms: 'Realms', sections: 'Sections', home: 'Home', quests: 'Quests', designs: 'Designs', branches: 'Branches', chronicle: 'Chronicle', hoard: 'Hoard', library: 'Library', notes: 'Notes', plan: 'Plan', settings: 'Settings', elsewhere: 'Elsewhere in the app' },
   // What every page's header says beside its title, where pages share it.
   pageMeta: { acrossRealms: 'Across all realms' },
   loading: {
@@ -959,7 +959,7 @@ export const t = {
     previous: { month: 'Previous month', week: 'Previous week', agenda: 'Earlier four weeks' },
     next: { month: 'Next month', week: 'Next week', agenda: 'Later four weeks' },
     today: 'Today',
-    newEvent: 'New event…',
+    newEvent: 'New event',
     monthTitle: (day: string) => `${MONTHS_LONG[Number(day.slice(5, 7)) - 1] ?? ''} ${day.slice(0, 4)}`,
     rangeTitle: (first: string, last: string) => `${weekRange(first, last)} ${last.slice(0, 4)}`,
     weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
@@ -1165,7 +1165,6 @@ export const t = {
     calendar: {
       // The palette's way to Plan's calendar.
       goTo: 'Calendar',
-      scope: (realm: string) => `${realm} only`,
       scopeHint: "Plan's calendar shows one realm: the one open in the sidebar.",
       // Counts for the stretch the calendar shows, with only the kinds there are.
       summary: (events: number, meetings: number, dues: number, stretch: string) => {

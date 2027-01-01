@@ -17,6 +17,7 @@ import { makeTask } from './fixtures'
 import { readLive, setTimeBudget, switchBranch } from './live_api'
 import type { TasksDeps } from './scope'
 import { setPriority } from './tasks_api'
+import { MESSAGES } from '../../../core/messages'
 import * as mac from '../../../core/platform/mac'
 
 const KEY = 'live-abc123'
@@ -65,6 +66,15 @@ describe('what git says about the active quest', () => {
     await seed({ tasks: [makeTask({ id: 'one' })] })
 
     expect(await facts()).toEqual({ drift: [], mismatch: null, warning: null })
+  })
+
+  it('says that the folder of a quest started elsewhere is not here, and writes no error', async () => {
+    const lines: string[] = []
+    const log = createLogger('dev', line => { lines.push(line) })
+    await seed({ tasks: [makeTask({ id: 'one', state: 'current', branch: 'task/mine', worktreePath: '/Users/someone/gone/one' })] })
+
+    expect(await readLive({ ...deps, log }, KEY)).toEqual({ ok: false, error: { message: MESSAGES.questFolderGone('/Users/someone/gone/one') } })
+    expect(lines).toEqual([])
   })
 
   it('has nothing to say on the quest\'s own branch', async () => {

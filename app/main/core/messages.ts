@@ -340,6 +340,7 @@ export const MESSAGES = {
   logPathOutside: "The task log has to stay inside this realm's folder.",
   questGone: "The board has changed, so that quest can't start now. Pick it again.",
   folderGone: (path: string) => `This realm's folder isn't at ${path} any more, so nothing was started. Put it back, then try again.`,
+  questFolderGone: (path: string) => `This quest's folder isn't on this computer: ${path}. It may have been started on another one.`,
   sealedQuest: (title: string, why: string) => `${title} is sealed: ${why}. Unseal it first.`,
   startedFirst: (other: string, title: string) => `${other} was started first, maybe in another session, so ${title} waits on the board.`,
   readHelpers: "Couldn't see what the helpers are doing. Try again.",

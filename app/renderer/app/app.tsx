@@ -5,7 +5,8 @@ import { TAB_ORDER } from '../../shared/tabs'
 import { TITLE_BAR_PX } from '../../shared/window_chrome'
 import { hrefOf, ROUTES, useRoute } from '../config/routing/routes'
 import type { Route } from '../config/routing/routes'
-import { DETAIL_IS_PAGE_BELOW, PET_MS, SKY_CHECK_MS, TOP_BAR_COMPACT_BELOW } from '../core/constants/constants'
+import { DETAIL_IS_PAGE_BELOW, NEW_QUEST_IS_WORDED_FROM, PET_MS, SKY_CHECK_MS, TOP_BAR_COMPACT_BELOW } from '../core/constants/constants'
+import { keyLabel } from '../core/domain/key_label'
 import { isCommand } from '../core/domain/command_key'
 import { skyOf } from '../core/domain/sky_time'
 import { Sky } from '../core/widgets/art'
@@ -594,8 +595,8 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
           </nav>}
           {isTopCompact ? <SkyButton sky={state.settings.sky} onPick={sky => void workspace.setSky(sky)} /> : <SkyDial sky={state.settings.sky} onPick={sky => void workspace.setSky(sky)} />}
           {readable !== null && (
-            <button type="button" class="icon-btn big panel" aria-label={t.actions.newQuest} onClick={() => setSheet({ kind: 'new', parentId: null })}>
-              +
+            <button type="button" class={width >= NEW_QUEST_IS_WORDED_FROM ? 'icon-btn big panel worded' : 'icon-btn big panel'} aria-label={t.actions.newQuest} title={t.nav.newQuestTitle(keyLabel('⌘N', engine.onMac))} onClick={() => setSheet({ kind: 'new', parentId: null })}>
+              <span aria-hidden="true">+</span>{width >= NEW_QUEST_IS_WORDED_FROM && ` ${t.actions.newQuest}`}
             </button>
           )}
           {/* Last, so Tab reaches the tabs, the sky and + before the HUD's row

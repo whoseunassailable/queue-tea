@@ -129,6 +129,28 @@ integration('Windows updates after an acknowledged push', () => {
     expect(await readFile(join(target, 'Queue-tea Setup.exe'), 'utf8')).toBe('installer')
   })
 
+  it('builds with the packages that are there when only the app’s own version is new', async () => {
+    const lock = (version: string, electron = '1.0.0') => JSON.stringify({ name: 'queue-tea-app', version, packages: { '': { version }, 'node_modules/electron': { version: electron } } })
+    await writeFile(join(repo, 'app/package-lock.json'), lock('1.6.0'))
+    const next = await commit('a push that set the version', '1.6.0')
+    await writeFile(join(repo, 'app/package-lock.json'), lock('1.5.2'))
+    await writeFile(join(state, 'request.json'), JSON.stringify(await request()))
+    await run()
+    expect(await readUpdate(state)).toMatchObject({ phase: 'staged', commit: next })
+  })
+
+  it('says what to run when the packages of a push are not installed', async () => {
+    await writeFile(join(repo, 'app/package-lock.json'), JSON.stringify({ packages: { '': {}, 'node_modules/electron': { version: '1.0.0' }, 'node_modules/new-one': { version: '2.0.0' } } }))
+    await commit('a push with a new package', '1.6.0')
+    await writeFile(join(state, 'request.json'), JSON.stringify(await request()))
+    await run()
+    const saved = await readUpdate(state)
+    expect(saved?.phase).toBe('failed')
+    expect(saved?.detail).toContain('npm ci')
+    expect(saved?.detail).toContain(join(repo, 'app'))
+    expect(commands).toEqual([])
+  })
+
   it('takes the place of a spent installer that an earlier update left behind', async () => {
     const next = await commit('pulled source', '1.6.0')
     await writeFile(join(state, 'request.json'), JSON.stringify(await request()))

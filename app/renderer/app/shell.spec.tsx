@@ -466,6 +466,25 @@ describe('the title strip', () => {
   })
 })
 
+describe('the + at the top right', () => {
+  const plus = () => screen.getByRole('button', { name: t.actions.newQuest })
+
+  it('says New quest where there is room, and its key at every width', async () => {
+    await open('/home')
+    await resize(1440)
+    expect(plus().textContent).toBe(`+ ${t.actions.newQuest}`)
+    expect(plus().getAttribute('title')).toBe(t.nav.newQuestTitle('⌘N'))
+    await resize(1320)
+    expect(plus().textContent).toBe('+')
+    expect(plus().getAttribute('title')).toBe(t.nav.newQuestTitle('⌘N'))
+  })
+
+  it('names the key as Windows does off the Mac', async () => {
+    await open('/home', BOARD, { onMac: false })
+    expect(plus().getAttribute('title')).toBe(t.nav.newQuestTitle('Ctrl+N'))
+  })
+})
+
 describe('a narrower window', () => {
   it('keeps the detail pane beside the list at full width', async () => {
     await open('/quests')

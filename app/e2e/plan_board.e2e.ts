@@ -6,7 +6,7 @@ import { _electron as electron, expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from '@playwright/test'
 
 import type { Task } from '../../types'
-import { CALENDAR_HOUR_PX, CALENDAR_OPEN_HOUR, PLAN_CALENDAR_FOLDS_BELOW } from '../renderer/core/constants/constants'
+import { CALENDAR_HOUR_PX, CALENDAR_OPEN_HOUR } from '../renderer/core/constants/constants'
 import { openInMissionControl } from './mission'
 
 // Plan's board fits its box: its columns fold to rails by the board's own
@@ -280,13 +280,6 @@ test('at 1440, 1100, 900 and 760 px, the calendar\'s More… menu opens whole in
     })
     await expect(page.getByRole('button', { name: 'Today', exact: true })).toBeVisible()
     const more = page.getByRole('button', { name: 'More calendar actions: import or export' })
-    if (width >= PLAN_CALENDAR_FOLDS_BELOW) {
-      // Wide, there's no menu: Import and Export are buttons of their own.
-      await expect(more).toHaveCount(0)
-      for (const name of ['Import…', 'Export…']) await expect(page.getByRole('button', { name, exact: true }), `${width}`).toBeInViewport({ ratio: 1 })
-      continue
-    }
-
     await more.focus()
     await page.keyboard.press('Enter')
     const menu = page.getByRole('menu')

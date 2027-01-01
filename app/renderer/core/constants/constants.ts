@@ -45,6 +45,8 @@ export const REALM_IS_ONE_COLUMN_BELOW = 1_080
 // Below this the top bar is compact: the sky dial folds into one button, and
 // the HUD keeps to one row (app.css, at the same width).
 export const TOP_BAR_COMPACT_BELOW = DETAIL_FLOATS_BELOW
+// From this width the + at the top right has room for its words.
+export const NEW_QUEST_IS_WORDED_FROM = 1_360
 // The sky dial's popover, which its button names as what it opens.
 export const SKY_POPOVER_ID = 'sky-popover'
 

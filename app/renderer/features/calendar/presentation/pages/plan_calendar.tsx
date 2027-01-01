@@ -127,7 +127,7 @@ export const PlanCalendar = ({ engine, realm, viewSwitch, onOpenQuest, onOpenNot
   useEffect(() => dropClock, [mode, isFolded])
   // The calendar's controls wait for its read, so a due date alone doesn't draw them early.
   const hasItems = read.load.status === 'ready' && items.length > 0
-  const files = useCalendarFiles({ engine, realm: { key: realm.key, name: realm.name }, events, here, onView: read.adopt, onSay, isFolded, canExport: hasItems })
+  const files = useCalendarFiles({ engine, realm: { key: realm.key, name: realm.name }, events, here, onView: read.adopt, onSay, canExport: hasItems })
 
   const change = async (call: () => Promise<Awaited<ReturnType<EngineApi['readCalendar']>>>, said: string): Promise<Answer<CalendarView>> => {
     const answer = await ask(engine, call)
@@ -149,16 +149,14 @@ export const PlanCalendar = ({ engine, realm, viewSwitch, onOpenQuest, onOpenNot
   const clock = t.calendar.clock(here)
   const tools = (
     <>
-      <span class="cal-scope" title={t.plan.calendar.scopeHint}>
-        {t.plan.calendar.scope(realm.name)}
-      </span>
       {hasItems && (
         <div class="cal-bar">
-          <button type="button" class="icon-btn" aria-label={t.calendar.previous[mode]} onClick={() => setAnchor(stepOf(mode, anchor, -1))}>
-            ‹
-          </button>
+          {/* Today, ‹ ›, the date, the views: the order Google Calendar and Outlook have. */}
           <button type="button" class="chip-btn" onClick={() => setAnchor(today)}>
             {t.calendar.today}
+          </button>
+          <button type="button" class="icon-btn" aria-label={t.calendar.previous[mode]} onClick={() => setAnchor(stepOf(mode, anchor, -1))}>
+            ‹
           </button>
           <button type="button" class="icon-btn" aria-label={t.calendar.next[mode]} onClick={() => setAnchor(stepOf(mode, anchor, 1))}>
             ›
@@ -198,8 +196,8 @@ export const PlanCalendar = ({ engine, realm, viewSwitch, onOpenQuest, onOpenNot
     <>
       <PageHeader
         title={t.plan.title}
-        // Narrow, the title's row keeps its room for New event and the switch.
-        meta={hasItems && !isFolded ? summaryOf(mode, anchor, items) : undefined}
+        meta={<span title={t.plan.calendar.scopeHint}>{hasItems ? `${realm.name} · ${summaryOf(mode, anchor, items)}` : realm.name}</span>}
+        metaIsScope={!hasItems}
         actions={
           <>
             <button type="button" class="btn primary" onClick={() => add(addDay)}>

@@ -582,6 +582,10 @@
   color: var(--ink);
 }
 
+.rm .chat-to-chip > b:last-child {
+  padding-right: var(--space-2h);
+}
+
 /* Work goes on further down than you are reading. */
 .rm .chat-below {
   display: flex;

@@ -14,10 +14,11 @@ const setup = async (data = view()) => {
   await screen.findByText('v1.5.2')
   return { engine, fire, readAppUpdate }
 }
-it('shows the running version next to Settings and disables an unavailable update', async () => {
+it('shows only the running version next to Settings while there is no update', async () => {
   await setup()
   expect(screen.getByRole('link', { name: 'Settings' }).textContent).toContain('v1.5.2')
-  expect((screen.getByRole('button', { name: 'Update' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.queryByRole('button')).toBeNull()
+  expect(screen.getByRole('status').textContent).toBe('')
 })
 it('shows that a staged installer is waiting while work is busy', async () => {
   await setup(view({ state: { phase: 'staged', commit: 'b'.repeat(40), detail: null }, canRestart: false }))
@@ -81,10 +82,17 @@ it('names a newer main at the running version by its short commit too', async ()
   await setup(view({ available: { version: '1.5.2', commit: 'c'.repeat(40) } }))
   expect(screen.getByRole('status').textContent).toContain('v1.5.2 (ccccccc)')
 })
-it('with nothing offered, keeps the idle line and a disabled Update', async () => {
-  await setup(view({ available: null }))
-  expect(screen.getByRole('status').textContent).toBe('A new version shows here once it reaches the main branch.')
-  expect((screen.getByRole('button', { name: 'Update' }) as HTMLButtonElement).disabled).toBe(true)
+it('is as quiet once the update it installed is the one that runs', async () => {
+  await setup(view({ installed: { version: '1.5.2', commit: 'a'.repeat(40) }, state: { phase: 'installed', commit: 'a'.repeat(40), detail: null } }))
+  expect(screen.queryByRole('button')).toBeNull()
+  expect(screen.getByRole('status').textContent).toBe('')
+})
+it('still says that an installed build waits for work to finish, and why a look at main failed', async () => {
+  await setup(view({ installed: { version: '1.5.2', commit: 'b'.repeat(40) }, state: { phase: 'installed', commit: 'b'.repeat(40), detail: null } }))
+  expect(screen.getByRole('status').textContent).toContain('Restart waits for your work')
+  cleanup()
+  await setup(view({ state: { phase: 'idle', commit: null, detail: 'Could not look.' } }))
+  expect(screen.getByRole('status').textContent).toBe('Could not look.')
 })
 it('a staged installer that can restart says it is ready, not installed, and its button says Restart', async () => {
   const { engine } = await setup(view({ installed: { version: '1.5.2', commit: 'b'.repeat(40) }, state: { phase: 'staged', commit: 'b'.repeat(40), detail: null }, canRestart: true }))
@@ -111,7 +119,7 @@ it('keeps one status region through a failed build and back, empty while the fai
 it('a failed look at the update shows in the alert beside the same, empty status region, and a later read clears it', async () => {
   const { fire, readAppUpdate } = await setup()
   const status = screen.getByRole('status')
-  expect(status.textContent).toBe('A new version shows here once it reaches the main branch.')
+  expect(status.textContent).toBe('')
   readAppUpdate.mockRejectedValueOnce(new Error('IPC gone'))
   act(fire)
   expect((await screen.findByRole('alert')).textContent).not.toBe('')
@@ -120,5 +128,5 @@ it('a failed look at the update shows in the alert beside the same, empty status
   act(fire)
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   expect(screen.getByRole('status')).toBe(status)
-  expect(status.textContent).toBe('A new version shows here once it reaches the main branch.')
+  expect(status.textContent).toBe('')
 })

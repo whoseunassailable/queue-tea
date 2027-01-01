@@ -23,6 +23,8 @@ const mismatchOf = async ({ deps }: Scope, branch: string): Promise<LiveFacts['m
 export const readLive = (d: TasksDeps, key: unknown): Promise<Reply<LiveFacts>> =>
   reply(d.log, MESSAGES.readLive, async () => {
     const initial = await scopeOf(d, key)
+    const folder = currentTask(initial.record.tasks)?.worktreePath ?? null
+    if (folder !== null && !(await d.host.exists(folder))) throw new Refusal(MESSAGES.questFolderGone(folder))
     const scope = await scopeOf(d, key, currentTask(initial.record.tasks)?.id)
     const sessions = sessionsIn(await sessionsRepositoryImpl(d.host, d.home).list(), scope.ctx.cwd, d.now())
     const warning = sessions.find(s => s.warning != null)?.warning ?? null

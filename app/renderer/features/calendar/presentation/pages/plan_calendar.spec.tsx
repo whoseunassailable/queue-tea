@@ -42,6 +42,11 @@ const open = async ({ events = [CALL, TRIP], realm = REALM, over = {}, width = 1
   return { engine, onOpenQuest, onOpenNote, onSay, onClock, dropClock, unmount }
 }
 const dayCell = (day: string) => screen.getByRole('button', { name: c.addOn(day) }).closest('[role="gridcell"]') as HTMLElement
+// Import and Export wait in the header's More… menu.
+const fromMore = async (name: string) => {
+  fireEvent.click(await screen.findByRole('button', { name: c.files.moreLabel }))
+  await act(async () => void fireEvent.click(screen.getByRole('menuitem', { name })))
+}
 const fill = (label: string, value: string) => fireEvent.input(screen.getByLabelText(new RegExp(`^${label}`)), { target: { value } })
 
 afterEach(() => {
@@ -227,6 +232,7 @@ describe('every state', () => {
     expect(empty.classList.contains('state-slot')).toBe(true)
     expect(empty.querySelector('.state-line b')!.textContent).toBe(c.emptyLine.action)
     expect(empty.querySelector('button')).toBeNull()
+    expect(document.querySelector('.page-h-meta')!.textContent).toBe(REALM.name)
     expect(screen.queryByRole('group', { name: c.views })).toBeNull()
     // Import stays, to fill an empty calendar; Export waits for something to export.
     expect(screen.getByRole('button', { name: c.files.import })).toBeTruthy()
@@ -292,7 +298,7 @@ describe('importing and exporting .ics files', () => {
   it('shows what a file would bring in, imports the new and changed events, and says so', async () => {
     const importCalendarEvents = vi.fn(async () => ok<CalendarImport>({ view: { events: [CALL, TRIP, REVIEW], unreadable: 0 }, added: 1, updated: 0, same: 0 }))
     const { engine, onSay } = await open({ over: { readCalendarImport: vi.fn(async () => ok<CalendarImportPreview | null>(PREVIEW)), importCalendarEvents } })
-    await act(async () => void fireEvent.click(await screen.findByRole('button', { name: f.import })))
+    await fromMore(f.import)
 
     const sheet = await screen.findByRole('dialog', { name: f.title('Work.ics') })
     expect(engine.readCalendarImport).toHaveBeenCalledWith(KEY)
@@ -314,7 +320,7 @@ describe('importing and exporting .ics files', () => {
   it('says when everything in the file is here already, and closes without importing', async () => {
     const preview = { ...PREVIEW, items: PREVIEW.items.map(item => ({ ...item, status: 'same' as const })), skipped: [] }
     const { engine } = await open({ over: { readCalendarImport: vi.fn(async () => ok<CalendarImportPreview | null>(preview)) } })
-    await act(async () => void fireEvent.click(await screen.findByRole('button', { name: f.import })))
+    await fromMore(f.import)
 
     expect(await screen.findByText(f.nothingNew)).toBeTruthy()
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: f.close })))
@@ -325,7 +331,7 @@ describe('importing and exporting .ics files', () => {
   it("keeps the sheet open with the engine's reason when an import is refused", async () => {
     const importCalendarEvents = vi.fn(async () => ({ ok: false as const, error: { message: 'Importing these would put more than 5,000 events on this calendar.' } }))
     await open({ over: { readCalendarImport: vi.fn(async () => ok<CalendarImportPreview | null>(PREVIEW)), importCalendarEvents } })
-    await act(async () => void fireEvent.click(await screen.findByRole('button', { name: f.import })))
+    await fromMore(f.import)
     await act(async () => void fireEvent.click(await screen.findByRole('button', { name: f.importIt(1) })))
 
     expect((await screen.findByRole('alert')).textContent).toBe('Importing these would put more than 5,000 events on this calendar.')
@@ -336,15 +342,15 @@ describe('importing and exporting .ics files', () => {
     let answer: (reply: Reply<CalendarImportPreview | null>) => void = () => {}
     const readCalendarImport = vi.fn(() => new Promise<Reply<CalendarImportPreview | null>>(done => (answer = done)))
     await open({ over: { readCalendarImport } })
-    await act(async () => void fireEvent.click(await screen.findByRole('button', { name: f.import })))
+    await fromMore(f.import)
 
     expect(screen.getByRole('status').textContent).toContain(f.reading)
-    expect((screen.getByRole('button', { name: f.export }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: c.files.moreLabel }) as HTMLButtonElement).disabled).toBe(true)
     await act(async () => answer(ok(null)))
     await waitFor(() => expect(screen.queryByText(f.reading)).toBeNull())
     expect(screen.queryByRole('dialog')).toBeNull()
 
-    await act(async () => void fireEvent.click(screen.getByRole('button', { name: f.import })))
+    await fromMore(f.import)
     await act(async () => answer({ ok: false, error: { message: "Notes.ics isn't a calendar file Queue-tea can read." } }))
     const failed = await screen.findByRole('dialog', { name: f.readFailed })
     expect(within(failed).getByRole('alert').textContent).toBe("Notes.ics isn't a calendar file Queue-tea can read.")
@@ -355,7 +361,7 @@ describe('importing and exporting .ics files', () => {
   it("exports the realm's events under its name, and says where they went", async () => {
     const exportCalendar = vi.fn(async () => ok<CalendarExport | null>({ file: 'a.ics', events: 2 }))
     const { onSay } = await open({ over: { exportCalendar } })
-    await act(async () => void fireEvent.click(await screen.findByRole('button', { name: f.export })))
+    await fromMore(f.export)
 
     expect(exportCalendar).toHaveBeenCalledWith(KEY, REALM.name)
     await waitFor(() => expect(onSay).toHaveBeenCalledWith(f.exported(2, 'a.ics')))
@@ -364,7 +370,7 @@ describe('importing and exporting .ics files', () => {
   it('says there is nothing to export before asking where to put it', async () => {
     // Due dates show, but they stay with their quests: there are no events to export.
     const { engine, onSay } = await open({ events: [] })
-    await act(async () => void fireEvent.click(await screen.findByRole('button', { name: f.export })))
+    await fromMore(f.export)
 
     expect(onSay).toHaveBeenCalledWith(f.nothingToExport)
     expect(engine.exportCalendar).not.toHaveBeenCalled()
@@ -450,16 +456,14 @@ describe("Plan's header", () => {
     const header = document.querySelector('header.page-h') as HTMLElement
     expect(within(header).getByRole('heading', { level: 1 }).textContent).toBe(t.plan.title)
     // Two due dates in November (one overdue), the call, and the trip's first days are December's.
-    expect(header.querySelector('.page-h-meta')!.textContent).toBe(t.plan.calendar.summary(1, 0, 2, 'November'))
+    expect(header.querySelector('.page-h-meta')!.textContent).toBe(`${REALM.name} · ${t.plan.calendar.summary(1, 0, 2, 'November')}`)
     const actions = header.querySelector('.page-h-actions')!
     expect([...actions.children].map(el => el.getAttribute('aria-label') ?? el.textContent)).toEqual([c.newEvent, t.plan.modes])
-    const scope = within(header).getByText(t.plan.calendar.scope(REALM.name))
-    expect(scope.getAttribute('title')).toBe(t.plan.calendar.scopeHint)
-    // Import and Export, the views and the clock are tools, not actions.
+    expect(header.querySelector('.page-h-meta [title]')?.getAttribute('title')).toBe(t.plan.calendar.scopeHint)
+    // The views, More… and the clock are tools, not actions.
     const tools = header.querySelector('.page-h-tools') as HTMLElement
-    expect(within(tools).getByRole('button', { name: c.files.import })).toBeTruthy()
-    expect(within(tools).getByRole('button', { name: c.files.export })).toBeTruthy()
-    expect(within(tools).getByRole('group', { name: c.views })).toBeTruthy()
+    // As Google Calendar and Outlook have it: Today, ‹ ›, the date, then the views.
+    expect([...tools.querySelectorAll('button, h2')].map(el => el.getAttribute('aria-label') ?? el.textContent)).toEqual([c.today, c.previous.month, c.next.month, 'November 2026', c.modes.month, c.modes.week, c.modes.agenda, c.files.moreLabel])
     expect(within(tools).getByText(c.clock(HERE))).toBeTruthy()
   })
 
@@ -468,16 +472,16 @@ describe("Plan's header", () => {
     await screen.findByRole('heading', { name: 'November 2026' })
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: c.next.month })))
 
-    expect(document.querySelector('.page-h-meta')!.textContent).toBe(t.plan.calendar.summary(1, 0, 0, 'December'))
+    expect(document.querySelector('.page-h-meta')!.textContent).toBe(`${REALM.name} · ${t.plan.calendar.summary(1, 0, 0, 'December')}`)
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: c.next.month })))
-    expect(document.querySelector('.page-h-meta')!.textContent).toBe(t.plan.calendar.summary(0, 0, 0, 'January'))
+    expect(document.querySelector('.page-h-meta')!.textContent).toBe(`${REALM.name} · ${t.plan.calendar.summary(0, 0, 0, 'January')}`)
   })
 })
 
-describe('below 1,280 px', () => {
-  it('folds Import and Export into More…, which still runs them', async () => {
+describe('More…', () => {
+  it.each([1000, 1440])('holds Import and Export at %i px, and runs them', async width => {
     const exportCalendar = vi.fn(async () => ok<CalendarExport | null>({ file: 'a.ics', events: 2 }))
-    const { onSay } = await open({ width: 1000, over: { exportCalendar } })
+    const { onSay } = await open({ width, over: { exportCalendar } })
     await screen.findByRole('heading', { name: 'November 2026' })
 
     expect(screen.queryByRole('button', { name: c.files.import })).toBeNull()
@@ -500,11 +504,11 @@ describe('below 1,280 px', () => {
     expect(screen.queryByRole('button', { name: c.files.moreLabel })).toBeNull()
   })
 
-  it('drops the meta, puts the clock behind a button, and shows each day as dots that open the agenda', async () => {
+  it('below 1,280 px puts the clock behind a button, and shows each day as dots that open the agenda', async () => {
     const { onClock } = await open({ width: 1240 })
     await screen.findByRole('heading', { name: 'November 2026' })
 
-    expect(document.querySelector('.page-h-meta')).toBeNull()
+    expect(document.querySelector('.page-h-meta')!.textContent).toContain(REALM.name)
     expect(screen.queryByText(c.clock(HERE))).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: c.clock(HERE) }))
     expect(onClock).toHaveBeenCalledWith(c.clock(HERE))

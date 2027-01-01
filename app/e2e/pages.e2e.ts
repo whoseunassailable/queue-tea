@@ -543,7 +543,7 @@ test("the old Calendar link opens Plan's Calendar view in its place, and New eve
   expect(await page.evaluate(() => window.history.length)).toBe(before + 1)
   const header = page.locator('header.page-h')
   await expect(header.locator('h1')).toHaveText('Plan')
-  await expect(header.getByRole('button', { name: 'New event…' })).toBeVisible()
+  await expect(header.getByRole('button', { name: 'New event' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Calendar' })).toHaveCount(0)
 
   // The month title is Marcellus, with its year drawn from Nunito Sans.
@@ -555,7 +555,7 @@ test("the old Calendar link opens Plan's Calendar view in its place, and New eve
   await header.getByRole('group', { name: 'Plan views' }).getByRole('button', { name: 'Backlog' }).click()
   await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/plan')
   await expect(page.locator('header.page-h').getByRole('group', { name: 'Plan views' })).toBeVisible()
-  await expect(page.locator('header.page-h').getByRole('button', { name: 'New event…' })).toHaveCount(0)
+  await expect(page.locator('header.page-h').getByRole('button', { name: 'New event' })).toHaveCount(0)
 })
 
 test('no page scrolls sideways in a narrow window, the XP pearl included', async () => {

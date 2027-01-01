@@ -75,7 +75,7 @@ export const Sidebar = ({ engine, projects, selected, detected, route, onPick, o
     <div class="side-fill" />
     <nav aria-label={t.nav.elsewhere}>
       {LINKS.map(link => {
-        // A page under a link, like Tea-cide under Guild Hall, keeps its link lit.
+        // A page under a link keeps its link lit.
         const isHere = link.route === route
         const isUnder = route.startsWith(`${link.route}/`)
         return (

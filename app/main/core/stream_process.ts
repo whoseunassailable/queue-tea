@@ -1,8 +1,9 @@
 import { spawn } from 'node:child_process'
 import type { RunResult } from '../../../hooks/core/host/host'
 import type { Logger } from './logger'
+import { childEnv, safely } from './programs'
 
-export type ProcessRequest = { argv: string[]; cwd: string; env?: NodeJS.ProcessEnv; signal?: AbortSignal; timeoutMs?: number }
+export type ProcessRequest = { argv: string[]; cwd: string; env?: NodeJS.ProcessEnv; signal?: AbortSignal; timeoutMs?: number; input?: string }
 export type ProcessResult = RunResult & { timedOut?: boolean }
 export type OutputSink = (chunk: string) => void
 const OUTPUT_LIMIT = 64_000
@@ -13,7 +14,8 @@ export const stopProcesses = () => { for (const stop of running) stop() }
 // cancellation/timeouts. Output stays bounded even for a very noisy command.
 export const streamProcess = (log: Logger, request: ProcessRequest, output?: OutputSink): Promise<ProcessResult> => new Promise(resolve => {
   let stdout = ''; let stderr = ''; let stopped = false; let settled = false; let timedOut = false
-  const child = spawn(request.argv[0]!, request.argv.slice(1), { cwd: request.cwd, env: { ...process.env, ...request.env }, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] })
+  const [program, ...args] = safely(request.argv)
+  const child = spawn(program!, args, { cwd: request.cwd, env: { ...childEnv(process.env), ...request.env }, detached: process.platform !== 'win32', stdio: [request.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] })
   let force: ReturnType<typeof setTimeout> | undefined
   const kill = (signal: NodeJS.Signals) => {
     try {
@@ -38,8 +40,10 @@ export const streamProcess = (log: Logger, request: ProcessRequest, output?: Out
     if (isError) stderr = (stderr + text).slice(-OUTPUT_LIMIT); else stdout = (stdout + text).slice(-OUTPUT_LIMIT)
     try { output?.(text) } catch (err) { log.error('streaming process output failed', err); stop() }
   }
-  child.stdout.setEncoding('utf8').on('data', (text: string) => chunk(text, false))
-  child.stderr.setEncoding('utf8').on('data', (text: string) => chunk(text, true))
+  // It may end before it has read all of its input; how it ended says why.
+  child.stdin?.on('error', err => log.debug(`a process stopped reading its input: ${err.message}`)).end(request.input)
+  child.stdout!.setEncoding('utf8').on('data', (text: string) => chunk(text, false))
+  child.stderr!.setEncoding('utf8').on('data', (text: string) => chunk(text, true))
   child.on('error', err => { log.error('starting a process failed', err); stderr = err.message; finish(1) })
   child.on('close', code => finish(code ?? 1))
   request.signal?.addEventListener('abort', stop, { once: true })

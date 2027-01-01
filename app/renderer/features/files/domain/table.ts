@@ -173,6 +173,8 @@ export const withCell = (
     const cell = rowCells[column]
     if (!cell) return text
     if (cell.text === value) return text
-    const valStr = quoteIfNeeded(value, table.separator)
+    // A last line with nothing on it would be no line at all.
+    const isLastAlone = value === '' && rowCells.length === 1 && cell.end === text.length
+    const valStr = isLastAlone ? '""' : quoteIfNeeded(value, table.separator)
     return text.slice(0, cell.start) + valStr + text.slice(cell.end)
   })()

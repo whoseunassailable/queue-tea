@@ -17,6 +17,8 @@ type Props = {
   onDrop: (card: string) => Promise<string | null>
   // The rest of a long list was asked for.
   onUnfold: () => void
+  // Asks once more what wasn't answered; null when there is nothing to ask.
+  onAgain: (() => void) | null
   onOpenQuest: (id: string) => void
   onOpenFile: (path: string) => void
   onWeb: (url: string) => void
@@ -59,8 +61,11 @@ const QuestList = ({ quests, few, onUnfold, onOpenQuest }: { quests: readonly Qu
   )
 }
 
-export const ChatLine = ({ message, isFollowing, brains, onDo, onDrop, onUnfold, onOpenQuest, onOpenFile, onWeb }: Props) => {
-  const { from, text, quests, files, card } = message
+export const ChatLine = ({ message, isFollowing, brains, onDo, onDrop, onUnfold, onAgain, onOpenQuest, onOpenFile, onWeb }: Props) => {
+  const { from, text, files, card } = message
+  // The card names what it would start: the list is for the rest.
+  const named = card?.action.kind === 'start' ? card.action.questIds : []
+  const quests = message.quests?.filter(quest => !named.includes(quest.id))
   if (from === 'you') {
     return (
       <li class="chat-line you">
@@ -87,6 +92,7 @@ export const ChatLine = ({ message, isFollowing, brains, onDo, onDrop, onUnfold,
             {files.map(path => <button key={path} type="button" class="chip-btn" title={path} onClick={() => onOpenFile(path)}>{path.slice(path.lastIndexOf('/') + 1)}</button>)}
           </p>
         )}
+        {onAgain !== null && <button type="button" class="chip-btn chat-more" onClick={onAgain}>{t.chat.again}</button>}
         {card !== undefined && <ChatCardView card={card} brains={brains} onDo={on => onDo(card.id, on)} onDrop={() => onDrop(card.id)} />}
       </div>
     </li>

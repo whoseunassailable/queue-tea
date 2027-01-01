@@ -10,10 +10,11 @@ export type FolderRead = { entries: FileEntry[]; isCut: boolean }
 export type FileRead =
   | { kind: 'text'; text: string; stamp: string; isReadOnly: boolean }
   | { kind: 'bytes'; data: string; bytes: number; stamp: string }
-  | { kind: 'tooBig'; bytes: number }
+  | { kind: 'tooBig'; bytes: number; stamp: string }
 export type FileSave =
   | { kind: 'saved'; stamp: string }
-  | { kind: 'changed'; text: string | null; stamp: string | null }
+  // text is null for a file that is gone, and for one that is there but no text.
+  | { kind: 'changed'; text: string | null; stamp: string | null; isGone: boolean }
 
 export type SearchHit = { path: string; line: number; column: number; text: string }
 export type SearchAsk = { text: string; isRegex: boolean; isCaseSensitive: boolean; isWholeWord: boolean }

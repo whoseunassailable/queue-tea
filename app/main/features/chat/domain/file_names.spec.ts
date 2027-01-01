@@ -35,3 +35,10 @@ describe('files that may hold passwords or keys', () => {
     expect(fine.filter(holdsSecrets)).toEqual([])
   })
 })
+
+it.each(['prod.env', '.envrc', '.git-credentials', '.vault-token', 'home/.docker/config.json', 'service-account.json', 'terraform.tfstate', 'terraform.tfstate.backup', '.htpasswd', 'keys/server.ppk'])('no model reads %s', path => {
+  expect(holdsSecrets(path)).toBe(true)
+})
+it.each(['environment.ts', 'src/config.json', 'env.d.ts', 'token.ts', '.env.example', 'keyboard.key.md'])('a model may read %s', path => {
+  expect(holdsSecrets(path)).toBe(false)
+})

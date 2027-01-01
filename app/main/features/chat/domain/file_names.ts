@@ -21,7 +21,8 @@ export const filesNamed = (words: string, paths: readonly string[]): string[] =>
 // Files that usually hold passwords or keys. No model reads one, not even one
 // on this computer: what it reads can end up in its answer and be kept.
 export const holdsSecrets = (path: string): boolean => {
-  const name = path.slice(path.lastIndexOf('/') + 1).toLowerCase()
+  const lower = path.toLowerCase()
+  const name = lower.slice(lower.lastIndexOf('/') + 1)
 
-  return (/^\.env(\..+)?$/.test(name) && !/\.(example|sample|template)$/.test(name)) || /\.(pem|key|p12|pfx|keystore|jks|kdbx)$/.test(name) || /^(id_(rsa|dsa|ecdsa|ed25519)|\.npmrc|\.netrc|\.pypirc|credentials(\.json)?|secrets?\.(json|ya?ml|toml))$/.test(name)
+  return (/^\.env(\..+)?$|^\.envrc$|\.env$/.test(name) && !/\.(example|sample|template)$/.test(name)) || /\.(pem|key|p12|pfx|keystore|jks|kdbx|ppk)$/.test(name) || /^(id_(rsa|dsa|ecdsa|ed25519)|\.npmrc|\.netrc|\.pypirc|\.htpasswd|\.git-credentials|\.vault-token|credentials(\.json)?|service[-_]?account.*\.json|secrets?\.(json|ya?ml|toml))$/.test(name) || /\.tfstate(\..+)?$/.test(name) || /(^|\/)\.docker\/config\.json$/.test(lower)
 }

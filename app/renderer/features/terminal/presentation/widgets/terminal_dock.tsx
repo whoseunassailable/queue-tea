@@ -20,6 +20,8 @@ type Props = {
   realm: { key: string; name: string }
   quests: readonly DockQuest[]
   terminals: Terminals
+  // The quest whose files are in view: a first terminal opens beside them.
+  inView?: string | null
   // A terminal drawn elsewhere on the page: it can only be in one place.
   elsewhere?: string | null
   isOpen: boolean
@@ -75,7 +77,7 @@ const Grip = ({ height, onHeight }: Pick<Props, 'height' | 'onHeight'>) => {
 }
 
 // The realm's terminals along the bottom of its workspace.
-export const TerminalDock = ({ engine, realm, quests, terminals, elsewhere = null, isOpen, isNarrow = false, height, onOpen, onHeight }: Props) => {
+export const TerminalDock = ({ engine, realm, quests, terminals, inView = null, elsewhere = null, isOpen, isNarrow = false, height, onOpen, onHeight }: Props) => {
   const shells = useEngineRead(engine, () => engine.readShells(), [])
   const [closing, setClosing] = useState<{ terminal: TerminalInfo; running: string[] } | null>(null)
   const [isStarting, setStarting] = useState(false)
@@ -104,10 +106,11 @@ export const TerminalDock = ({ engine, realm, quests, terminals, elsewhere = nul
     const running = await terminals.close(terminal.id, isSure)
     setClosing(running === null ? null : { terminal, running })
   }
+  const folder = quests.find(quest => quest.id === inView && quest.hasFolder)?.id ?? null
   // Opening the dock on a realm with no terminal opens its first one.
   const toggle = () => {
     onOpen(!isOpen)
-    if (!isOpen && tabs.length === 0 && terminals.load.status === 'ready') void start(null, null)
+    if (!isOpen && tabs.length === 0 && terminals.load.status === 'ready') void start(null, folder)
     if (!isOpen) giveFocus(null)
   }
   const shown = front?.id
@@ -173,7 +176,7 @@ export const TerminalDock = ({ engine, realm, quests, terminals, elsewhere = nul
             <div class="dock-empty">
               <p>{isStarting ? t.dock.starting : t.dock.empty(realm.name)}</p>
               {!isStarting && (
-                <button type="button" class="btn primary" onClick={() => void start(null, null)}>
+                <button type="button" class="btn primary" onClick={() => void start(null, folder)}>
                   {t.dock.openFirst}
                 </button>
               )}

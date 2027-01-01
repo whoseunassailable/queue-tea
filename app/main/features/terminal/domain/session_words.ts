@@ -19,11 +19,23 @@ export const pasted = (words: string): string => `${PASTE.start}${words}${PASTE.
 
 const bare = (text: string): string => text.replace(DRAWING, '').replace(ORDERS, '').replace(/\s+/g, '')
 
+// A list with one answer picked: Enter would give that answer, even when the
+// words are among those drawn. Words in the box may begin with a number too,
+// but then nothing numbered comes after them. A version, as in gpt-5.2, is no
+// number of an answer.
+const isChoice = (seen: string, words: string): boolean =>
+  [...seen.matchAll(/[❯›](?=\d+\.)/g)].some(({ index }) => {
+    const rest = seen.slice(index + 1)
+
+    return !(/^\d+\./.test(words) && rest.startsWith(words)) || /\d\.(?!\d)/.test(rest.slice(words.length))
+  })
+
 // Whether the program drew the words after they were pasted. A session that
 // asks a question has no box to draw them in, and there Enter would answer the
 // question instead of sending them. A long paste is drawn as a note of its size.
 export const isTaken = (drawn: string, words: string): boolean => {
   const seen = bare(drawn)
+  if (isChoice(seen, bare(words))) return false
   const start = bare(words).slice(0, SEEN_CHARS)
 
   return start !== '' && (seen.includes(start) || /\[Pasted(?:text|Content)/i.test(seen))

@@ -37,6 +37,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
   padding: 0 var(--space-1);
   border-radius: var(--radius);
 }
@@ -401,6 +402,10 @@
 /* Markdown, in the chat and in a file's preview. */
 .rm .md {
   overflow-wrap: anywhere;
+}
+
+.rm .md :is(pre, .md-table) {
+  scrollbar-width: thin;
 }
 
 .rm .md > :first-child {

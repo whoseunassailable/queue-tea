@@ -51,6 +51,7 @@ export const wearTheme = (inside: HTMLElement): void => {
     inherit: true,
     rules: [],
     colors: { 'editor.background': paper, 'editor.foreground': ink, 'editorGutter.background': paper, 'minimap.background': paper, 'editorStickyScroll.background': paper,
+      'scrollbarSlider.background': `${edge}59`, 'scrollbarSlider.hoverBackground': `${edge}80`, 'scrollbarSlider.activeBackground': `${edge}A6`,
       'peekView.border': edge, 'peekViewTitle.background': paper, 'peekViewTitleLabel.foreground': ink, 'peekViewEditor.background': paper, 'peekViewEditorGutter.background': paper, 'peekViewResult.background': paper, 'peekViewResult.fileForeground': ink, 'peekViewResult.lineForeground': ink, 'peekViewResult.selectionForeground': ink, 'peekViewResult.selectionBackground': `${edge}40`,
     },
   })
@@ -117,29 +118,90 @@ export type EditorScreen = {
   dispose: () => void
 }
 
+// The mark some programs put before a text. The editor hides it, so it is kept
+// beside the model and goes back in front when the text leaves.
+const MARK = '\uFEFF'
+const marks = new WeakMap<monaco.editor.ITextModel, string>()
+// Models that get a text from the disk right now: no pane takes that for typing.
+const putting = new WeakSet<monaco.editor.ITextModel>()
+// Which version of a model is what was put in: any other was typed in.
+const puts = new WeakMap<monaco.editor.ITextModel, number>()
+const bare = (text: string): string => (text.startsWith(MARK) ? text.slice(1) : text)
+const BREAKS = /\r\n|\r|\n/g
+// The line break most lines end with, as the editor counts them, or null for a
+// text on one line.
+const breakOf = (text: string): '\r\n' | '\n' | null => {
+  const all = text.match(BREAKS) ?? []
+
+  return all.length === 0 ? null : all.filter(one => one !== '\n').length > all.length / 2 ? '\r\n' : '\n'
+}
+const newModel = (text: string, language: string, uri: monaco.Uri): monaco.editor.ITextModel => {
+  const model = monaco.editor.createModel(bare(text), language, uri)
+  marks.set(model, text.startsWith(MARK) ? MARK : '')
+  puts.set(model, model.getAlternativeVersionId())
+
+  return model
+}
+// Changed on the disk, or in the file's other look. It goes in as one step, so
+// ⌘Z brings back what was there, and only what differs is touched, so the
+// cursor stays where it is.
+const putText = (model: monaco.editor.ITextModel, text: string): void => {
+  marks.set(model, text.startsWith(MARK) ? MARK : '')
+  const eol = breakOf(text) ?? model.getEOL()
+  const next = bare(text).replace(BREAKS, eol)
+  putting.add(model)
+  try {
+    if (model.getEOL() !== eol) model.pushEOL(eol === '\n' ? monaco.editor.EndOfLineSequence.LF : monaco.editor.EndOfLineSequence.CRLF)
+    const now = model.getValue()
+    if (now !== next) {
+      const most = Math.min(now.length, next.length)
+      let start = 0
+      while (start < most && now[start] === next[start]) start += 1
+      let end = 0
+      while (end < most - start && now.at(-1 - end) === next.at(-1 - end)) end += 1
+      // Never through the middle of a line break or of a letter in two halves.
+      const isHalf = (letter: string | undefined) => letter !== undefined && (letter === '\r' || (letter >= '\uD800' && letter <= '\uDBFF'))
+      if (isHalf(now[start - 1])) start -= 1
+      if (end > 0 && isHalf(now.at(-1 - end))) end -= 1
+      const range = monaco.Range.fromPositions(model.getPositionAt(start), model.getPositionAt(now.length - end))
+      model.pushStackElement()
+      model.pushEditOperations([], [{ range, text: next.slice(start, next.length - end) }], () => null)
+      model.pushStackElement()
+    }
+  } finally {
+    putting.delete(model)
+  }
+  puts.set(model, model.getAlternativeVersionId())
+}
+
 // A model is a file's text with its undo steps, shared by both panes.
 const modelOf = (place: Place, doc: Shown): monaco.editor.ITextModel => {
   const uri = uriOf(place, doc.path)
   const found = monaco.editor.getModel(uri)
   learned.delete(uri.toString())
-  if (found === null) return monaco.editor.createModel(doc.text, doc.language, uri)
-  // Changed on the disk, or in the file's other look. It goes in as one step,
-  // so ⌘Z brings back what was there.
-  if (found.getValue(undefined, true) !== doc.text) found.pushEditOperations([], [{ range: found.getFullModelRange(), text: doc.text }], () => null)
+  if (found === null) return newModel(doc.text, doc.language, uri)
+  // Lines that end in more than one way are held as one here, and are no change.
+  if (`${marks.get(found) ?? ''}${found.getValue(monaco.editor.EndOfLinePreference.LF)}` !== doc.text.replace(BREAKS, '\n') || (breakOf(doc.text) ?? found.getEOL()) !== found.getEOL()) putText(found, doc.text)
   if (found.getLanguageId() !== doc.language) monaco.editor.setModelLanguage(found, doc.language)
 
   return found
 }
-// Files the open one refers to, so go to definition finds them. One that is
-// open itself is left alone; the oldest go when there are many.
+// Files the open one refers to, so go to definition finds them. One that was
+// typed in is left alone; the oldest go when there are many.
 const learned = new Set<string>()
 const MOST_LEARNED = 300
 export const learnFile = (place: Place, path: string, text: string, language: string): void => {
   const uri = uriOf(place, path)
   const known = monaco.editor.getModel(uri)
-  if (known !== null && !learned.delete(uri.toString())) return
-  if (known === null) monaco.editor.createModel(text, language, uri)
-  else if (known.getValue(undefined, true) !== text) known.setValue(text)
+  // One a tab shows is known by it, and is only brought up to date; one on
+  // screen not even that, since its own store reads the disk for it.
+  if (known !== null && !learned.delete(uri.toString())) {
+    if (!known.isAttachedToEditor() && puts.get(known) === known.getAlternativeVersionId()) putText(known, text)
+
+    return
+  }
+  if (known === null) newModel(text, language, uri)
+  else putText(known, text)
   learned.add(uri.toString())
   for (const old of [...learned].slice(0, Math.max(0, learned.size - MOST_LEARNED))) {
     learned.delete(old)
@@ -260,11 +322,10 @@ export const makeEditor = (box: HTMLElement, place: Place, on: EditorEvents): Ed
 
     return found.length === 1 ? found[0]!.range : null
   }
-  // Text put in from the disk isn't typing.
-  let isPutting = false
   const stops: monaco.IDisposable[] = [
     editor.onDidChangeModelContent(() => {
-      if (!isPutting && path !== null) on.onEdit(path, editor.getValue({ preserveBOM: true, lineEnding: '' }))
+      const model = editor.getModel()
+      if (model !== null && !putting.has(model) && path !== null) on.onEdit(path, `${marks.get(model) ?? ''}${model.getValue()}`)
     }),
     editor.onDidChangeCursorPosition(event => on.onCursor(event.position.lineNumber, event.position.column)),
     editor.onDidFocusEditorText(on.onFocus),
@@ -287,7 +348,6 @@ export const makeEditor = (box: HTMLElement, place: Place, on: EditorEvents): Ed
 
   return {
     show: doc => {
-      isPutting = true
       const model = modelOf(place, doc)
       if (editor.getModel() !== model) {
         const state = editor.saveViewState()
@@ -296,7 +356,6 @@ export const makeEditor = (box: HTMLElement, place: Place, on: EditorEvents): Ed
         editor.setModel(model)
         editor.restoreViewState(views.get(doc.path) ?? null)
       }
-      isPutting = false
       editor.updateOptions({ readOnly: doc.isReadOnly })
     },
     reveal: (line, column) => {

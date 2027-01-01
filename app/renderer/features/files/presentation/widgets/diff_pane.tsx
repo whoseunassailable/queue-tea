@@ -6,6 +6,7 @@ import { useEngineRead } from '../../../../core/api/use_engine_read'
 import { Failed, Loading } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 import { typeOf } from '../../domain/file_kind'
+import { editorModule } from '../state_management/editor_module'
 import '../files.css'
 
 // Two texts side by side, or one under the other where it is narrow.
@@ -16,7 +17,7 @@ export const DiffBox = ({ path, before, after }: { path: string; before: string;
   useEffect(() => {
     let isHere = true
     let diff: { dispose: () => void } | null = null
-    import('../../data/monaco').then(({ makeDiff }) => {
+    editorModule().then(({ makeDiff }) => {
       if (isHere && box.current !== null) diff = makeDiff(box.current, { before, after, language: typeOf(path).language })
     }).catch(() => isHere && setFailed(true))
 

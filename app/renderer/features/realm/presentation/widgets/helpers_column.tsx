@@ -79,7 +79,7 @@ export const HelpersColumn = ({ engine, realm, answering, jobs, onCall, onCopy, 
           const jobId = jobIdOf(id)
           const job = jobId === null ? null : jobs.jobOf(jobId)
           const { mood, doing, realm: where } = helperNow(id, { answering, job, learningIn: learning?.key ?? null, now: Math.max(now, job?.finished ?? 0) })
-          const line = doing === null ? t.realm.moods[mood] : t.guild.doing(doing.kind, doing.target)
+          const line = mood === 'confused' && job !== null && job.merge !== null ? t.realm.stuckMerge : mood === 'idle' ? t.realm.roleLine(t.realm.roles[id], t.realm.moods.idle) : doing === null ? t.realm.moods[mood] : t.guild.doing(doing.kind, doing.target)
           const orderId = orderIdOf(id)
           const choices: MenuItem[] = [
             { key: 'about', label: t.realm.about(CHAT_NAMES[id]), onPick: () => setMeeting(id) },

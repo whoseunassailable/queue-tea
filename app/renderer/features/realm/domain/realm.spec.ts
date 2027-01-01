@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import type { TerminalInfo } from '../../../../shared/terminal'
 import { activeQuest, helperJob, terminal } from '../../../test_support'
 import { helperNow, jobIdOf, NEWS_MS } from './helper_state'
 import { isRunning, runStateOf, sessionOf, workspaceOf } from './realm_view'
@@ -54,8 +55,22 @@ describe('a quest’s session', () => {
   it('is the newest that still runs in this realm, and never a plain shell', () => {
     const mine = { questId: 'q', kind: 'claude' as const }
     const all = [terminal({ ...mine, id: 'old' }), terminal({ ...mine, id: 'new' }), terminal({ ...mine, id: 'ended', state: 'ended' }), terminal({ questId: 'q', id: 'shell' }), terminal({ ...mine, id: 'far', realm: 'other' })]
-    expect(sessionOf(all, 'demo', 'q')?.id).toBe('new')
-    expect(sessionOf(all, 'demo', 'other')).toBeNull()
+    expect(sessionOf(all, 'demo', 'q', null)?.id).toBe('new')
+    expect(sessionOf(all, 'demo', 'other', null)).toBeNull()
+  })
+
+  it('is the one of the program the quest is with, even when the other is newer', () => {
+    const since = '2026-10-27T17:00:00+01:00'
+    const of = (...kinds: TerminalInfo['kind'][]) => kinds.map(kind => terminal({ id: kind, questId: 'q', kind }))
+    expect(sessionOf(of('claude', 'codex'), 'demo', 'q', null)?.id).toBe('claude')
+    expect(sessionOf(of('claude', 'local'), 'demo', 'q', null)?.id).toBe('claude')
+    expect(sessionOf(of('codex', 'claude'), 'demo', 'q', since)?.id).toBe('codex')
+    expect(sessionOf(of('local', 'claude'), 'demo', 'q', since)?.id).toBe('local')
+  })
+
+  it('is the other program’s when that is all there is', () => {
+    expect(sessionOf([terminal({ id: 'codex', questId: 'q', kind: 'codex' })], 'demo', 'q', null)?.id).toBe('codex')
+    expect(sessionOf([terminal({ id: 'claude', questId: 'q', kind: 'claude' })], 'demo', 'q', '2026-10-27T17:00:00+01:00')?.id).toBe('claude')
   })
 
   it('says what is known of it, and counts only real work as running', () => {

@@ -169,3 +169,16 @@ describe('reading what was saved', () => {
     expect([read[0]?.id, read.at(-1)?.id]).toEqual(['m3', 'm52'])
   })
 })
+
+describe('words that look like a password or key', () => {
+  it.each([
+    'the database password for staging is hunter2', 'api-key: abc12345', 'DB_PASS=letmein99', 'pay with sk_live_abcdefgh12345678', 'the database is postgres://me:pw@host/db',
+    'post with xoxb-1234567890-abcdef', 'AWS secret access key: abcdEFGH1234', 'passphrase: correct horse',
+  ])('refuses "%s"', words => {
+    expect(looksSecret(words)).toBe(true)
+  })
+
+  it.each(['the password field is required', 'the token limit is 4096', 'passwords are kept in the keychain', 'press the space key to pause', 'docs are at https://example.com/a:b', 'the secret to good tea is patience'])('keeps "%s"', words => {
+    expect(looksSecret(words)).toBe(false)
+  })
+})

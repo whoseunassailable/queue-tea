@@ -80,10 +80,27 @@ export const doLines = (text: string): { text: string; calls: ToolCall[] } => {
   return { text: rest.join('\n').trim(), calls }
 }
 
-// The whole talk as one text, for a program that takes a single prompt.
+const LAST_LINE = "\n\nAnswer the person's last message."
+// The whole talk as one text, for a program that takes a single prompt. What
+// was asked last always stays; what was read since is cut to fit beside it, and
+// the oldest words go first.
 export const asOnePrompt = (messages: readonly TalkMessage[], most: number): string => {
   const lines = messages.map(({ role, content, tool_name }) => (role === 'user' ? `The person: ${content}` : role === 'tool' ? `Result of ${tool_name ?? 'a tool'}: ${content}` : `You: ${content}`))
-  while (lines.length > 1 && lines.join('\n\n').length > most) lines.shift()
+  const at = Math.max(0, messages.findLastIndex(({ role }) => role === 'user'))
+  const kept = [(lines[at] ?? '').slice(0, most - LAST_LINE.length)]
+  let room = most - LAST_LINE.length - (kept[0]?.length ?? 0)
+  const fits = (line: string) => line.length + 2 <= room
+  for (const line of lines.slice(at + 1).reverse()) {
+    const part = fits(line) ? line : line.slice(0, Math.max(0, room - 4))
+    if (part === '') break
+    kept.splice(1, 0, part === line ? line : `${part} …`)
+    room -= (kept[1]?.length ?? 0) + 2
+  }
+  for (const line of lines.slice(0, at).reverse()) {
+    if (!fits(line)) break
+    kept.unshift(line)
+    room -= line.length + 2
+  }
 
-  return `${lines.join('\n\n').slice(-most)}\n\nAnswer the person's last message.`
+  return `${kept.join('\n\n')}${LAST_LINE}`
 }

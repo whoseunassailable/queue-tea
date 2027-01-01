@@ -11,15 +11,18 @@ type Props = {
   onCalled: () => void
   // What was typed and not sent, kept while you look elsewhere.
   draft: string
-  onDraft: (text: string) => void
+  // onlyOver: these words, and only while the draft is still those.
+  onDraft: (text: string, onlyOver?: string) => void
   isAnswering: boolean
   onSay: (text: string) => Promise<string | null>
   onStop: () => void
+  // Why words weren't taken, once this box is gone.
+  onProblem: (message: string) => void
 }
 
 // Where you type to the realm's helpers. Enter sends, Shift+Enter starts a new
 // line, @ lists the helpers.
-export const ChatBox = ({ calling, onCalled, draft, onDraft, isAnswering, onSay, onStop }: Props) => {
+export const ChatBox = ({ calling, onCalled, draft, onDraft, isAnswering, onSay, onStop, onProblem }: Props) => {
   const [text, setText] = useState(draft)
   const [caret, setCaret] = useState(0)
   const [at, setAt] = useState(0)
@@ -28,6 +31,8 @@ export const ChatBox = ({ calling, onCalled, draft, onDraft, isAnswering, onSay,
   const [problem, setProblem] = useState<string | null>(null)
   const [isSending, setSending] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null)
+  const isHere = useRef(true)
+  useEffect(() => () => { isHere.current = false }, [])
   const listId = useId()
   const mention = mentionAt(text, caret)
   const fitting = mention === null || mention.from === hushed ? [] : mentionsFor(mention.typed, PEOPLE)
@@ -76,6 +81,13 @@ export const ChatBox = ({ calling, onCalled, draft, onDraft, isAnswering, onSay,
     setSending(true)
     setText('')
     const failed = await onSay(sent)
+    if (!isHere.current) {
+      if (failed === null) return
+      onDraft(sent, '')
+      onProblem(failed)
+
+      return
+    }
     setSending(false)
     setProblem(failed)
     // What wasn't taken comes back to the box, unless new words are in it.

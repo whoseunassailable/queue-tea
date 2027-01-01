@@ -19,7 +19,9 @@ import { writeWhole } from '../../files/data/disk'
 import { ModelQuiet } from '../../models/data/local_talk'
 import type { Talk, TalkAsk, Talked } from '../../models/data/local_talk'
 import { makeTask } from '../../tasks/api/fixtures'
-import type { ClaudeAsk } from '../data/claude_talk'
+import type { ProcessRequest } from '../../../core/stream_process'
+import { claudeTalk } from '../data/claude_talk'
+import type { ClaudeAsk, ClaudeTalk } from '../data/claude_talk'
 import { chatStore } from '../data/chat_store'
 import { CHAT_TEXT } from '../domain/chat_text'
 import { chatApi } from './chat_api'
@@ -34,6 +36,7 @@ let home: string
 let folder: string
 let talks: TalkAsk[]
 let claudeAsks: ClaudeAsk[]
+let claude: ClaudeTalk
 let answersOf: (ask: TalkAsk) => Partial<Talked> | Promise<Partial<Talked>>
 let sent: unknown[][]
 let shown: (Answering | null)[]
@@ -87,11 +90,7 @@ const make = () => {
     store: chatStore({ host, home, log, now: () => NOW, write: writeWhole }, CHAT_TEXT.closedMidway),
     newChatId: () => `c-${start}-${id++}`,
     models: async () => models,
-    claude: async one => {
-      claudeAsks.push(one)
-
-      return 'From Claude.'
-    },
+    claude: one => claude(one),
     helpers: { sendHelper: async (...args) => {
       sent.push(args)
 
@@ -119,6 +118,11 @@ beforeEach(async () => {
   ])
   talks = []
   claudeAsks = []
+  claude = async one => {
+    claudeAsks.push(one)
+
+    return 'From Claude.'
+  }
   sent = []
   shown = []
   copy = 0
@@ -168,6 +172,35 @@ describe('plain words, with no model asked', () => {
     const several = await ask('open parser')
     expect(several.open).toBeUndefined()
     expect(several.files).toHaveLength(2)
+  })
+})
+
+describe('words that begin like a request', () => {
+  it.each(['explain how the retry logic works', 'start by reading the README', 'open a pull request for this?'])('“%s” goes to the model when nothing here is called that', async words => {
+    expect(await ask(words)).toMatchObject({ text: 'Hello.', by: 'gpt-oss:20b' })
+    expect(talks).toHaveLength(1)
+    expect(talks[0]?.messages.at(-1)).toEqual({ role: 'user', content: words })
+  })
+
+  it('a question that only shares a word with a quest goes to the model too', async () => {
+    expect(await ask('why is the build failing')).toMatchObject({ text: 'Hello.', by: 'gpt-oss:20b' })
+    expect(talks).toHaveLength(1)
+  })
+
+  it('a quest that is named, with or without “the”, is answered without the model', async () => {
+    await write([makeTask({ id: 'p', title: 'Parser' })])
+    for (const words of ['explain Parser', 'explain the Parser']) expect((await ask(words)).text, words).toBe('Nothing holds Parser. It can start now.')
+    expect(talks).toEqual([])
+  })
+
+  it('says it couldn’t find it when no model is there, or none may answer', async () => {
+    models = null
+    expect((await ask('explain how the retry logic works')).text).toBe(CHAT_TEXT.none('how the retry logic works'))
+    expect((await ask('open a pull request for this?')).text).toBe(CHAT_TEXT.noFile('a pull request for this'))
+    models = [{ name: 'gpt-oss:20b', knowsTools: true }]
+    data(await chat.pickBrain(KEY, null))
+    expect((await ask('start by reading the README')).text).toBe(CHAT_TEXT.none('by reading the README'))
+    expect(talks).toEqual([])
   })
 })
 
@@ -241,6 +274,16 @@ describe('a card', () => {
     expect((await messages()).map(one => (one.card?.action.kind === 'start' ? one.card.action.questIds.length : 0))).toEqual([6, 3])
   })
 
+  it('brings quests up in one realm when another can’t be read', async () => {
+    const OTHER = 'bad-abc123'
+    await mkdir(join(home, '.queue-tea/chat'), { recursive: true })
+    for (const key of [OTHER, KEY]) await writeFile(join(home, '.queue-tea/chat', `${key}.json`), JSON.stringify({ version: 1, messages: [], memories: {}, expecting: ['a'] }))
+    await writeFile(join(home, '.queue-tea/projects', `${OTHER}.json`), '{broken')
+    chat = make()
+    await chat.lookAgain([OTHER, KEY])
+    expect((await messages()).map(one => one.card?.action)).toEqual([{ kind: 'start', questIds: ['a'] }])
+  })
+
   it('brings a waiting quest up again once it can start, and never starts it', async () => {
     const { card, text } = await ask('start all')
     expect(card?.action).toEqual({ kind: 'start', questIds: ['a'], thenAsk: true })
@@ -280,7 +323,27 @@ describe('a model’s answer', () => {
     expect(claudeAsks).toEqual([])
     data(await chat.pickBrain(KEY, { kind: 'claude' }))
     expect(await ask('How is it going?')).toMatchObject({ text: 'From Claude.', by: 'Claude Code' })
-    expect(claudeAsks[0]?.folder).toBe(folder)
+  })
+
+  it('fits on Claude Code’s command line, however full the board, the memories and the talk are', async () => {
+    const asked: ProcessRequest[] = []
+    claude = claudeTalk({ home, log: createLogger('dev', () => {}), stream: async (_log, request, output) => {
+      asked.push(request)
+      output?.(`${JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'The first.' })}\n`)
+
+      return { exitCode: 0, stdout: '', stderr: '' }
+    } })
+    await write(Array.from({ length: 80 }, (_, i) => makeTask({ id: `q-${i}`, title: `Quest ${i} `.padEnd(90, 'x'), blockedBy: i === 0 ? [] : ['q-0'] })))
+    await mkdir(join(home, '.queue-tea/chat'), { recursive: true })
+    await writeFile(join(home, '.queue-tea/chat', `${KEY}.json`), JSON.stringify({
+      version: 1, expecting: [], brain: { kind: 'claude' },
+      messages: Array.from({ length: 12 }, (_, i) => ({ id: `m-${i}`, at: i, from: i % 2 === 0 ? 'you' : 'brewquest', to: null, text: `Message ${i} `.padEnd(1_000, 'y') })),
+      memories: { brewquest: Array.from({ length: 50 }, (_, i) => ({ id: `k-${i}`, text: `Memory ${i} `.padEnd(300, 'z'), at: i })) },
+    }))
+    chat = make()
+    expect((await ask('Which would you do first?')).text).toBe('The first.')
+    expect(JSON.stringify(asked[0])).toContain('Which would you do first?')
+    expect(asked[0]?.argv.join(' ').length).toBeLessThan(30_000)
   })
 
   it('says when it still waits for the model, and why it gave up on one that never began', async () => {

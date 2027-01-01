@@ -34,6 +34,7 @@
 
 .rm .fl-side > .rw-changes {
   overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .rm .fl-side > .rw-changes .fl-diff {
@@ -132,7 +133,7 @@
 }
 
 .rm .fl-find .input {
-  flex: 1 1 120px;
+  flex: 1 1 80px;
   min-width: 0;
   height: var(--control);
 }
@@ -358,6 +359,7 @@
   flex: 1 1 0;
   min-height: 0;
   overflow: auto;
+  scrollbar-width: thin;
   display: flex;
   flex-direction: column;
   background: var(--pn-solid);
@@ -555,7 +557,7 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  padding: var(--space-2) 110px var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
   background: var(--card);
 }
 
@@ -597,10 +599,6 @@
   color: var(--ink3);
 }
 
-.rm .fl-table {
-  padding-top: 40px;
-}
-
 .rm .fl-table table {
   border-collapse: collapse;
   font-size: var(--text-small);
@@ -611,6 +609,17 @@
   color: var(--ink3);
   font-weight: var(--weight-regular);
   text-align: right;
+}
+
+.rm .fl-table tr:first-child > * {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--pn-solid);
+}
+
+.rm .fl-table tr:first-child input {
+  font-weight: var(--weight-bold);
 }
 
 .rm .fl-table td {
@@ -745,5 +754,19 @@
 @media (max-width: 1179px) {
   .rm .fl-side {
     flex-basis: 210px;
+  }
+
+  .rm .fl-side .fl-find .input {
+    flex-basis: 100%;
+  }
+
+  /* A path has a line of its own, or it breaks at every few letters. */
+  .rm .fl-side .rw-file {
+    flex-wrap: wrap;
+  }
+
+  .rm .fl-side .rw-path {
+    flex: 1 0 100%;
+    order: 1;
   }
 }

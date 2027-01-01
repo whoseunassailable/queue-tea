@@ -32,7 +32,13 @@ export const TOOLS: Tool[] = [
 ]
 
 const LONGEST = { title: 200, description: 4_000, order: 4_000, path: 1_000, search: 400 } as const
-const said = (value: unknown, most: number): string | null => (typeof value === 'string' && value.trim() !== '' && value.trim().length <= most ? value.trim() : null)
+// Letters nobody sees: a card would not show them, and the helper would read them.
+const UNSEEN = /[\u200b\u2060\u202a-\u202e\u2066-\u2069\ufeff\u{e0000}-\u{e007f}]|(?![\n\t])\p{Cc}/gu
+const said = (value: unknown, most: number): string | null => {
+  const words = typeof value === 'string' ? value.replaceAll('\r\n', '\n').replace(UNSEEN, '').trim() : ''
+
+  return words !== '' && words.length <= most ? words : null
+}
 // A model writes a helper's name as it reads it: "Commit Chai-n", "@Tea-DD".
 const workerOf = (value: unknown): HelperId | null => {
   const name = typeof value === 'string' ? value.trim().toLowerCase().replace(/^@?(queue-tea:)?/, '').replace(/[\s\u2010-\u2015]+/g, '-') : ''

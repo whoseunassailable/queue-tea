@@ -1,4 +1,5 @@
 import type { ShellChoice } from '../../../../shared/terminal'
+import { childEnv } from '../../../core/programs'
 
 export type Shell = ShellChoice & { file: string; args: string[] }
 // How to look a program up: its full path, or null when this computer has none.
@@ -37,7 +38,7 @@ export const lineArgs = (platform: NodeJS.Platform, shell: Shell, line: string):
 // What a shell inherits. Electron's own switches would make the programs
 // started in it behave as part of this app.
 export const shellEnv = (env: NodeJS.ProcessEnv): Record<string, string> => ({
-  ...Object.fromEntries(Object.entries(env).filter((pair): pair is [string, string] => pair[1] !== undefined && !/^(ELECTRON_|QUEUE_TEA_|CLAUDECODE$|CLAUDE_CODE_)/.test(pair[0]))),
+  ...Object.fromEntries(Object.entries(childEnv(env)).filter((pair): pair is [string, string] => pair[1] !== undefined && !/^(ELECTRON_|QUEUE_TEA_|CLAUDECODE$|CLAUDE_CODE_)/.test(pair[0]))),
   TERM_PROGRAM: INSIDE_PROGRAM,
   COLORTERM: 'truecolor',
 })

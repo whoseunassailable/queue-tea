@@ -7,7 +7,7 @@ import { FORWARD_MISSING, terminalOfProgram } from '../../../core/platform/mac'
 
 // Queue-tea's own terminals: one that runs a line and comes to the front, and
 // bringing forward the session already in a folder, false when there is none.
-export type InsideTerminals = { openLine: (ask: { folder: string; line: string; kind: 'claude' | 'codex' | 'local' }) => Promise<unknown>; showSession: (folder: string) => boolean }
+export type InsideTerminals = { openLine: (ask: { folder: string; line: string; kind: 'claude' | 'codex' | 'local' }) => Promise<unknown>; showSession: (folder: string, of: 'claude' | 'codex') => boolean }
 type Agent = 'claude' | 'codex' | 'local'
 
 export type ClaudeDeps = { host: Host; home: string; terminal: () => Promise<TerminalChoice>; copy: (text: string) => void; log: Logger; launcher: Launcher; inside?: InsideTerminals; prepareCodex?: (path: string) => Promise<string[]>; localRuns?: LocalRuns }
@@ -32,7 +32,7 @@ const launchInside = async (d: ClaudeDeps, path: string, line: string, session: 
   const failed: Handover = { kind: 'failed', terminal: 'inside', command: line }
   if (d.inside === undefined) return failed
   if (session !== null) {
-    if (d.inside.showSession(path)) return { kind: 'opened', terminal: 'inside' }
+    if (d.inside.showSession(path, agent === 'claude' ? 'claude' : 'codex')) return { kind: 'opened', terminal: 'inside' }
 
     return session.terminal === null ? null : { kind: 'notFound', terminal: 'inside' }
   }
@@ -107,6 +107,21 @@ export const focusCodex = async (d: ClaudeDeps, path: string, brief: string): Pr
   const args = await d.prepareCodex?.(path) ?? []
 
   return { kind: 'failed', terminal: focused.terminal, command: d.launcher.codexPasteLine(path, brief, args) }
+}
+
+// For Codex in Queue-tea's own terminal: the one it has there comes forward, and
+// with none it opens again, on the model the quest runs on. One in a window
+// outside comes forward instead, because two must not work in one folder. VS
+// Code can't say whether it holds one, so it isn't asked.
+export const openCodexInside = async (d: ClaudeDeps, path: string, taskId: string, brief: string): Promise<Handover> => {
+  if (d.inside?.showSession(path, 'codex') === true) return { kind: 'opened', terminal: 'inside' }
+  if ((await d.terminal()) !== 'vscode') {
+    const outside = await launch(d, path, '', CODEX_TAB, '', 'codex')
+    if (outside.kind === 'opened') return outside
+  }
+  const model = await d.localRuns?.modelIn(path) ?? null
+
+  return openCodex({ ...d, terminal: async () => 'inside' }, path, taskId, brief, model === null ? 'codex' : 'local')
 }
 
 // Codex gets the brief as its first prompt, written to a file first. A brief

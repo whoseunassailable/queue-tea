@@ -1,21 +1,25 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/preact'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { HelperId } from '../../../types'
-import type { EngineApi, ProjectView } from '../../shared/engine_api'
+import type { EngineApi, ProjectView, Settings } from '../../shared/engine_api'
 import { createWorkspace } from '../features/workspace/state_management/workspace_store'
 import { t } from '../l10n/en'
-import { fakeEngine, GAME, projectRow, projectView, quest } from '../test_support'
+import { activeQuest, fakeEngine, GAME, projectRow, projectView, quest, terminal } from '../test_support'
 import { App } from './app'
 
+vi.mock('../features/terminal/data/xterm_screen', () => ({
+  makeScreen: async () => ({ attach: () => {}, write: () => {}, reset: () => {}, focus: () => {}, fit: () => null, dispose: () => {} }),
+}))
+
 const open = async (over: Partial<EngineApi> = {}) => {
-  const { engine, fire } = fakeEngine(over)
+  const { engine, fire, showTerminal, tellTerminals } = fakeEngine(over)
   const workspace = createWorkspace(engine)
   const view = render(<App workspace={workspace} engine={engine} />)
   await workspace.start()
 
-  return { engine, fire, workspace, ...view }
+  return { engine, fire, showTerminal, tellTerminals, workspace, ...view }
 }
 
 const withView = (view: ProjectView) => ({ readProject: async () => ({ ok: true as const, data: view }) })
@@ -193,6 +197,37 @@ describe('Quests', () => {
 
     expect(document.querySelector('.fold .qrow.sealed .qc-sub')?.textContent).toBe('⊘ waiting for the clinic')
     expect(screen.getByText(t.empty.allSealed)).toBeTruthy()
+  })
+})
+
+describe('a realm’s workspace, from the rest of the app', () => {
+  const companion: Settings = { sky: 'day', isCalm: false, lastProject: null, folds: {}, terminal: 'inside', chronicleScope: 'realm', letterKeys: true, realmAccounts: {}, workspaceMode: 'companion' }
+  const settings: Pick<EngineApi, 'readSettings' | 'saveSettings'> = { readSettings: async () => ({ ok: true, data: companion }), saveSettings: vi.fn(async patch => ({ ok: true as const, data: { ...companion, ...patch } })) }
+
+  it('a quest’s terminal that opens while Quests is shown is brought up on Home, with its quest', async () => {
+    window.location.hash = '#/quests'
+    const session = terminal({ id: 'c', realm: 'a-000001', questId: 'q-1', kind: 'claude', name: 'Claude Code' })
+    const { showTerminal, tellTerminals } = await open({ ...settings, ...withView(projectView('a-000001', { activeQuests: [activeQuest({ id: 'q-1', title: 'Parser' })] })) })
+    tellTerminals([session])
+    showTerminal(session)
+
+    await waitFor(() => expect(screen.getByRole('group', { name: t.realm.mode })).toBeTruthy())
+    const parser = within(await screen.findByRole('region', { name: 'Parser' }))
+    expect(parser.getByRole('tab', { name: t.realm.tabs.terminal }).getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('a quest from the chat that isn’t in hand opens on Quests, and the realm stays in Companion', async () => {
+    window.location.hash = '#/home'
+    const { engine } = await open({
+      ...settings,
+      ...withView(projectView('a-000001', { ready: [{ kind: 'quest', quest: quest({ id: 'first', title: 'First', isStar: true }) }, { kind: 'quest', quest: quest({ id: 'last', title: 'Last' }) }], canStart: 2 })),
+      readChat: async () => ({ ok: true, data: { messages: [{ id: 'm-1', at: 0, from: 'brewquest', to: null, text: 'Here', quests: [{ id: 'last', title: 'Last', state: 'ready', note: null }] }], answering: null, brains: [{ kind: 'claude' }], brain: null } }),
+    })
+    fireEvent.click(await within(await screen.findByRole('region', { name: t.chat.title })).findByRole('button', { name: 'Last' }))
+
+    await waitFor(() => expect(document.querySelector('.detail .d-title')?.textContent).toBe('Last'))
+    expect(window.location.hash).toBe('#/quests')
+    expect(engine.saveSettings).not.toHaveBeenCalledWith(expect.objectContaining({ workspaces: expect.anything() }))
   })
 })
 

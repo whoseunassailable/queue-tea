@@ -6,6 +6,7 @@ import { Failed, Loading } from '../../../../core/widgets/states'
 import { t } from '../../../../l10n/en'
 import type { EditorEvents, EditorScreen, Picked, Shown } from '../../data/monaco'
 import { typeOf } from '../../domain/file_kind'
+import { editorModule } from '../state_management/editor_module'
 import type { Neighbour, Uses } from '../state_management/neighbours'
 import { RewriteBox } from './rewrite_box'
 
@@ -32,7 +33,7 @@ export const CodeEditor = ({ engine, place, doc, spot, order, onOrder, on, onSpo
   useEffect(() => {
     let isHere = true
     let made: EditorScreen | null = null
-    import('../../data/monaco').then(({ makeEditor }) => {
+    editorModule().then(({ makeEditor }) => {
       if (!isHere || box.current === null) return
       made = makeEditor(box.current, place, {
         onEdit: (path, text) => heard.current.onEdit(path, text),
@@ -66,7 +67,7 @@ export const CodeEditor = ({ engine, place, doc, spot, order, onOrder, on, onSpo
   useEffect(() => {
     if (screen === null || !LINKED.includes(doc.language)) return
     let isHere = true
-    void Promise.all([import('../../data/monaco'), neighbours()]).then(([{ learnFile }, found]) => {
+    void Promise.all([editorModule(), neighbours()]).then(([{ learnFile }, found]) => {
       if (isHere) for (const { path, text } of found) learnFile(place, path, text, typeOf(path).language)
     }, () => {
       // Without them the editor still edits; only go to definition ends at this file.

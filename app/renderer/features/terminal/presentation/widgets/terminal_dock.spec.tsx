@@ -17,11 +17,11 @@ vi.mock('../../data/xterm_screen', () => ({
 const problems: string[] = []
 const shown: TerminalInfo[] = []
 const heights: number[] = []
-const Host = ({ engine, isOpen: first = true, elsewhere = null, isNarrow = false }: { engine: EngineApi; isOpen?: boolean; elsewhere?: string | null; isNarrow?: boolean }) => {
+const Host = ({ engine, isOpen: first = true, inView = null, elsewhere = null, isNarrow = false }: { engine: EngineApi; isOpen?: boolean; inView?: string | null; elsewhere?: string | null; isNarrow?: boolean }) => {
   const terminals = useTerminals(engine, message => problems.push(message), it_ => shown.push(it_))
   const [isOpen, setOpen] = useState(first)
 
-  return <TerminalDock engine={engine} realm={{ key: 'demo', name: 'demo' }} quests={[{ id: 'q-1', title: 'Parser', hasFolder: true }, { id: 'q-2', title: 'No folder', hasFolder: false }]} terminals={terminals} elsewhere={elsewhere} isNarrow={isNarrow} isOpen={isOpen} height={260} onOpen={setOpen} onHeight={height => heights.push(height)} />
+  return <TerminalDock engine={engine} realm={{ key: 'demo', name: 'demo' }} quests={[{ id: 'q-1', title: 'Parser', hasFolder: true }, { id: 'q-2', title: 'No folder', hasFolder: false }]} terminals={terminals} inView={inView} elsewhere={elsewhere} isNarrow={isNarrow} isOpen={isOpen} height={260} onOpen={setOpen} onHeight={height => heights.push(height)} />
 }
 const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 5)) })
 const press = async (work: () => unknown) => {
@@ -49,6 +49,22 @@ describe('the terminal dock', () => {
   it('says there is none yet and opens the first one in the realm', async () => {
     const { engine } = await show()
     expect(screen.getByText('No terminal is open in demo.')).toBeTruthy()
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Open a terminal' })))
+    expect(engine.openTerminal).toHaveBeenCalledWith('demo', { shell: null, questId: null })
+  })
+
+  it('opens the first one where the files in view are', async () => {
+    const { engine } = fakeEngine({})
+    render(<Host engine={engine} isOpen={false} inView="q-1" />)
+    await settle()
+    await press(() => fireEvent.click(screen.getByRole('button', { name: /Terminal/ })))
+    expect(engine.openTerminal).toHaveBeenCalledWith('demo', { shell: null, questId: 'q-1' })
+  })
+
+  it('opens it in the realm when the files in view are of a quest that left', async () => {
+    const { engine } = fakeEngine({})
+    render(<Host engine={engine} inView="gone" />)
+    await settle()
     await press(() => fireEvent.click(screen.getByRole('button', { name: 'Open a terminal' })))
     expect(engine.openTerminal).toHaveBeenCalledWith('demo', { shell: null, questId: null })
   })

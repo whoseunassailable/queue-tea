@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'preact/hooks'
+import { useEffect, useId, useRef, useState } from 'preact/hooks'
 
 import type { ActiveQuest, EngineApi, QuestFacts, Reply, SessionInfo } from '../../../../../shared/engine_api'
 import { INSTRUCTION_CHARS } from '../../../../../shared/terminal'
@@ -114,7 +114,8 @@ type Props = {
   onTab: (tab: RunTab) => void
   // An instruction that was typed and not sent, kept while you look elsewhere.
   draft: string
-  onDraft: (text: string) => void
+  // onlyOver: these words, and only while the draft is still those.
+  onDraft: (text: string, onlyOver?: string) => void
   onOpenFile: (path: string) => void
   onProblem: (message: string) => void
 }
@@ -128,6 +129,8 @@ export const RunPane = ({ engine, realm, active, session, recordSession, termina
   const [isBusy, setBusy] = useState(false)
   const [isStopping, setStopping] = useState(false)
   const [focusKey, setFocusKey] = useState(0)
+  const isHere = useRef(true)
+  useEffect(() => () => { isHere.current = false }, [])
   const now = useClock(session !== null)
   const tabsId = useId()
   const state = runStateOf(active, session)
@@ -138,6 +141,8 @@ export const RunPane = ({ engine, realm, active, session, recordSession, termina
     setBusy(true)
     const answer = await ask(engine, run)
     setBusy(false)
+    // With this view gone, the reason has nowhere else to show.
+    if (!answer.ok && !isHere.current) onProblem(answer.message)
     setProblem(answer.ok ? null : answer.message)
 
     return answer.ok ? { data: answer.data } : null
@@ -145,15 +150,19 @@ export const RunPane = ({ engine, realm, active, session, recordSession, termina
   const openHere = async () => {
     const opened = await work(() => engine.openClaude(realm, active.id, true))
     if (opened === null) return
-    if (opened.data.kind === 'opened') onTab('terminal')
-    else setProblem(t.realm.openFailed)
+    if (opened.data.kind === 'opened' && opened.data.terminal === 'inside') onTab('terminal')
+    else if (opened.data.kind === 'opened') onProblem(t.realm.cameForward)
+    else if (isHere.current) setProblem(t.realm.openFailed)
+    else onProblem(t.realm.openFailed)
   }
   const send = async () => {
     if (session === null) return
     if (text.trim() === '') return setProblem(t.realm.sayFirst)
     if (text.length > INSTRUCTION_CHARS) return setProblem(t.chat.tooLong(INSTRUCTION_CHARS))
     // Words typed while it was on its way are the next instruction.
-    if ((await work(() => engine.tellSession(session.id, text))) !== null) setText(now => (now === text ? '' : now))
+    if ((await work(() => engine.tellSession(session.id, text))) === null) return
+    if (isHere.current) setText(now => (now === text ? '' : now))
+    else onDraft('', text)
   }
   const takeOver = () => {
     onTab('terminal')

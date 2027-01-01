@@ -58,6 +58,7 @@
   flex: 1 1 0;
   min-height: var(--rw-least);
   overflow-y: auto;
+  scrollbar-width: thin;
   scrollbar-gutter: stable;
 }
 
@@ -244,6 +245,33 @@
   background: var(--pn-solid);
 }
 
+.rm .rw-tabs.outer > [role='tab'] {
+  flex: none;
+}
+
+/* A quest's tab and what closes it are one thing. */
+.rm .rw-quest-tab {
+  box-sizing: border-box;
+  height: var(--control-tab);
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line-soft);
+  border-bottom: none;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--pn-solid);
+}
+
+.rm .rw-quest-tab:has([aria-selected='true']) {
+  background: var(--sel);
+}
+
+.rm .rw-tabs.outer .rw-quest-tab [role='tab'] {
+  height: 100%;
+  border: none;
+  background: none;
+}
+
 .rm .rw-tabs [role='tab']:hover {
   color: var(--ink);
 }
@@ -382,6 +410,7 @@
    and both scroll. */
 .rm .rw-run-mid.asks {
   overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .rm .rw-run-mid.asks > * {
@@ -396,6 +425,7 @@
   flex: 1 1 0;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-width: thin;
   display: flex;
   flex-direction: column;
 }
@@ -406,6 +436,11 @@
 
 .rm .rw-run-body > .term-box {
   flex: 1 1 0;
+}
+
+.rm .rw-activity {
+  display: grid;
+  gap: var(--space-3);
 }
 
 .rm .rw-two {

@@ -50,6 +50,13 @@ it('cuts the oldest first when the talk is one text', () => {
   expect(text).toBe("You: b\n\nThe person: c\n\nAnswer the person's last message.")
 })
 
+it('keeps the question when what was read is longer than the room, and cuts what was read', () => {
+  const text = asOnePrompt([{ role: 'user', content: 'risky?' }, { role: 'assistant', content: '' }, { role: 'tool', tool_name: 'read_file', content: 'x'.repeat(17_000) }], 16_000)
+  expect(text).toContain('The person: risky?')
+  expect(text).toMatch(/x{1000}/)
+  expect(text.length).toBeLessThanOrEqual(16_000)
+})
+
 it('leaves thinking out of the answer', () => {
   expect(afterThinking('hmm\n</think>\n\nYes.')).toBe('Yes.')
   expect(afterThinking('Yes.')).toBe('Yes.')

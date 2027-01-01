@@ -2,6 +2,7 @@ import type { EngineApi } from '../../../../../shared/engine_api'
 import type { Place } from '../../../../../shared/files'
 import type { KernelInfo, KernelNews } from '../../../../../shared/kernel'
 import { ask } from '../../../../core/api/engine_client'
+import { parsed } from '../../domain/json_places'
 import { readNotebook } from '../../domain/notebook'
 import { cellAt, heard, NO_OUTPUTS, withOutputs } from '../../domain/run_outputs'
 import type { Outputs, RunCell } from '../../domain/run_outputs'
@@ -14,7 +15,7 @@ type Run = { place: Place; path: string; cell: RunCell; outputs: Outputs; hasPri
 const isAt = (one: { place: Place; path: string }, place: Place, path: string): boolean => one.path === path && keyOfPlace(one.place) === keyOfPlace(place)
 
 const idAt = (text: string, index: number): string | null => {
-  const { id } = (JSON.parse(text) as { cells: { id?: unknown }[] }).cells[index] ?? {}
+  const { id } = (parsed(text) as { cells: { id?: unknown }[] }).cells[index] ?? {}
 
   return typeof id === 'string' ? id : null
 }
@@ -30,12 +31,14 @@ export const notebookRuns = (engine: EngineApi, storeOf: (place: Place) => FileS
   const told = () => listeners.forEach(listener => listener())
   const kernelOf = (place: Place, path: string): KernelInfo | null => kernels.find(kernel => isAt(kernel, place, path)) ?? null
 
+  const hasRuns = (place: Place, path: string): boolean => [...runs.values()].some(one => isAt(one, place, path))
+
   const write = (place: Place, path: string, change: (text: string) => string) => {
     const store = storeOf(place)
     const doc = store.getState().get(path)
     if (doc?.status !== 'ready') return
     const text = change(doc.text)
-    if (text !== doc.text) store.edit(path, text)
+    if (text !== doc.text) store.change(path, text)
   }
   const hear = ({ place, path, run: name, pieces, end }: KernelNews) => {
     const run = runs.get(name)
@@ -115,9 +118,16 @@ export const notebookRuns = (engine: EngineApi, storeOf: (place: Place) => FileS
     },
     run,
     interrupt: (place: Place, path: string) => tried(place, path, () => engine.interruptKernel(place, path)),
-    // Ends its Python and all the cells made. The next run starts a new one.
+    // Whether closing it would cut something off: a cell, or a Python on its way.
+    isBusy: (place: Place, path: string): boolean => ['busy', 'starting'].includes(kernelOf(place, path)?.state ?? '') || hasRuns(place, path),
+    // Ends its Python and all the cells made, also one still looked for. The
+    // next run starts a new one.
     end: async (place: Place, path: string) => {
-      if (kernelOf(place, path) !== null) await tried(place, path, () => engine.stopKernel(place, path))
+      if (kernelOf(place, path) === null && !hasRuns(place, path)) return
+      const mine = [...runs].filter(([, one]) => isAt(one, place, path)).map(([name]) => name)
+      await tried(place, path, () => engine.stopKernel(place, path))
+      mine.forEach(name => runs.delete(name))
+      told()
     },
   }
 }

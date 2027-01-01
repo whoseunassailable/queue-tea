@@ -18,7 +18,7 @@ import { isModelName } from '../../../../shared/chat'
 import { COPY_LIMIT } from '../../../core/constants'
 import { inGameWords, MESSAGES } from '../../../core/messages'
 import { Refusal, reply } from '../../../core/reply'
-import { focusCodex, openClaudeCode, openCodex } from '../data/claude_code'
+import { focusCodex, openClaudeCode, openCodex, openCodexInside } from '../data/claude_code'
 import { holdCommandOf, holdKindOf } from '../domain/hold'
 import { platformOf, questIdOf } from '../domain/task_input'
 import { isSessionOpen, openSessionIn, realmView, scopeOf } from './scope'
@@ -142,7 +142,8 @@ export const startQuest = (d: TasksDeps, key: unknown, taskId: unknown, platform
 // running from here, and a second one must not start. A quest with a session
 // open brings that session's own tab forward (Open terminal); with none, a
 // new terminal runs claude (Open in Claude Code).
-// isInside: a new one opens in Queue-tea's own terminal, whichever is chosen.
+// isInside: a new one opens in Queue-tea's own terminal, whichever is chosen,
+// Codex too, unless a window outside has it.
 export const openClaude = (deps: TasksDeps, key: unknown, taskId?: unknown, isInside?: unknown): Promise<Reply<Handover>> =>
   reply(deps.log, MESSAGES.openClaude, async () => {
     const d: TasksDeps = isInside === true ? { ...deps, terminal: async () => 'inside' } : deps
@@ -152,7 +153,11 @@ export const openClaude = (deps: TasksDeps, key: unknown, taskId?: unknown, isIn
     const selected = await scopeOf(d, key, task?.id)
     await needFolder(d, selected)
     const { ctx } = selected
-    if (task !== null && task.codexSince !== null) return focusCodex(d, ctx.cwd, codexBrief(task, ctx.cwd, null, notesFolderOf(ctx), selected.record.tasks))
+    if (task !== null && task.codexSince !== null) {
+      const brief = codexBrief(task, ctx.cwd, null, notesFolderOf(ctx), selected.record.tasks)
+
+      return isInside === true ? openCodexInside(deps, ctx.cwd, task.id, brief) : focusCodex(d, ctx.cwd, brief)
+    }
 
     return openClaudeCode(d, ctx.cwd, await openSessionIn(d, ctx.cwd, task?.id ?? null))
   })

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { useMemo, useState } from 'preact/hooks'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { ChatMessage } from '../../../../../shared/chat'
 import type { EngineApi, Settings } from '../../../../../shared/engine_api'
 import type { TerminalInfo } from '../../../../../shared/terminal'
 import { activeQuest, fakeEngine, helperJob, projectView, quest, terminal } from '../../../../test_support'
@@ -12,6 +13,7 @@ import type { QuestActions } from '../../../quests/presentation/state_management
 import { useTerminals } from '../../../terminal/presentation/state_management/use_terminals'
 import type { ReadableView } from '../../../workspace/state_management/workspace_store'
 import { RealmPage } from './realm_page'
+import type { Arriving } from './realm_page'
 
 const focused: string[] = []
 vi.mock('../../../terminal/data/xterm_screen', () => ({
@@ -21,17 +23,19 @@ vi.mock('../../../terminal/data/xterm_screen', () => ({
 vi.mock('../../../files/data/monaco', () => ({ makeEditor: () => ({ show: () => {}, reveal: () => {}, format: async () => {}, focus: () => {}, dispose: () => {} }), makeDiff: () => ({ dispose: () => {} }), forgetFile: () => {}, learnFile: () => {} }))
 
 const problems: string[] = []
+const quests: string[] = []
 const actions = Object.fromEntries(['onStart', 'onContinueIn', 'onFinish', 'onBack', 'onBackNow', 'onSealActive', 'onNotYet', 'onOpenClaude', 'onCheckAgain', 'onCancel', 'onCopy', 'onStepBudget'].map(name => [name, vi.fn()])) as unknown as QuestActions
 const FIRST = { sky: 'day', isCalm: false, lastProject: null, folds: {}, terminal: 'terminal', chronicleScope: 'realm', letterKeys: true, realmAccounts: {} } as Settings
 
 const Host = ({ engine, view, first }: { engine: EngineApi; view: ReadableView; first: Partial<Settings> }) => {
   const [settings, setSettings] = useState<Settings>({ ...FIRST, ...first })
-  const terminals = useTerminals(engine, message => problems.push(message), () => {})
+  const [arriving, setArriving] = useState<Arriving | null>(null)
+  const terminals = useTerminals(engine, message => problems.push(message), terminal => terminal.questId !== null && setArriving({ realm: terminal.realm, questId: terminal.questId }))
   const stores = useMemo(() => fileStores(engine), [engine])
   const benches = useMemo(makeBenches, [])
   const drafts = useMemo(() => new Map<string, string>(), [])
 
-  return <RealmPage engine={engine} view={view} settings={settings} flow={undefined} actions={actions} terminals={terminals} stores={stores} benches={benches} drafts={drafts} mission={<h1>Home as it was</h1>} onSettings={patch => setSettings(was => ({ ...was, ...patch }))} onNotes={() => {}} onSheet={() => {}} onProblem={message => problems.push(message)} />
+  return <RealmPage engine={engine} view={view} settings={settings} flow={undefined} actions={actions} terminals={terminals} stores={stores} benches={benches} drafts={drafts} mission={<h1>Home as it was</h1>} arriving={arriving} onArrived={() => setArriving(null)} onQuest={id => quests.push(id)} onSettings={patch => setSettings(was => ({ ...was, ...patch }))} onNotes={() => {}} onSheet={() => {}} onProblem={message => problems.push(message)} />
 }
 const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 5)) })
 const press = async (work: () => unknown) => {
@@ -42,19 +46,22 @@ const click = (role: string, name: string | RegExp, inside = screen as Pick<type
 const show = async ({ over = {}, view = {}, first = {}, width = 1_440 }: { over?: Partial<EngineApi>; view?: Partial<ReadableView>; first?: Partial<Settings>; width?: number } = {}) => {
   window.innerWidth = width
   const fake = fakeEngine(over)
-  render(<Host engine={fake.engine} view={projectView('demo', view) as ReadableView} first={first} />)
+  const draw = (now: Partial<ReadableView>) => <Host engine={fake.engine} view={projectView('demo', now) as ReadableView} first={first} />
+  const { rerender } = render(draw(view))
   await settle()
 
-  return fake
+  return { ...fake, drawAgain: (now: Partial<ReadableView>) => press(() => rerender(draw(now))) }
 }
 const parser = activeQuest({ id: 'q-1', title: 'Parser', worktreePath: '/code/demo-parser' })
 const claude = terminal({ id: 'c', questId: 'q-1', kind: 'claude', name: 'Claude Code' })
 const has = (...terminals: TerminalInfo[]) => ({ readTerminals: async () => ({ ok: true as const, data: terminals }) })
+const said = (over: Partial<ChatMessage>): Pick<EngineApi, 'readChat'> => ({ readChat: async () => ({ ok: true, data: { messages: [{ id: 'm-1', at: 0, from: 'brewquest', to: null, text: 'Here', ...over }], answering: null, brains: [{ kind: 'claude' }], brain: null } }) })
 const run = () => screen.getByRole('region', { name: 'Parser' })
 const openParser = () => click('button', /Parser/, within(screen.getByRole('complementary', { name: 'Quests' })))
 
 beforeEach(() => {
   problems.length = 0
+  quests.length = 0
   focused.length = 0
   vi.clearAllMocks()
 })
@@ -99,6 +106,57 @@ describe('a realm’s workspace', () => {
     await click('button', 'Companion')
     await click('button', 'Developer')
     expect(shown()).toBe('files')
+  })
+
+  it('a file from the chat that you closed stays closed when you come back to Developer', async () => {
+    await show({ over: said({ files: ['src/parser.ts'] }) })
+    await click('button', 'parser.ts')
+    expect(screen.getByRole('tab', { name: 'parser.ts' })).toBeTruthy()
+    await click('button', 'Close parser.ts')
+    expect(screen.queryByRole('tab', { name: 'parser.ts' })).toBeNull()
+    await click('button', 'Companion')
+    await click('button', 'Developer')
+    expect(screen.queryByRole('tab', { name: 'parser.ts' })).toBeNull()
+  })
+
+  it('a file from the chat opens from the realm’s own folder, whichever folder Developer showed last', async () => {
+    const { engine } = await show({ over: said({ files: ['src/parser.ts'] }), view: { activeQuests: [parser] }, first: { workspaces: { demo: { mode: 'developer', isDockOpen: false } } } })
+    const folder = screen.getByRole('combobox', { name: 'Which folder' }) as HTMLSelectElement
+    await press(() => fireEvent.change(folder, { target: { value: 'q-1' } }))
+    expect(folder.value).toBe('q-1')
+    await click('button', 'parser.ts')
+    expect(vi.mocked(engine.readFile).mock.calls).toEqual([[{ realm: 'demo', questId: null }, 'src/parser.ts']])
+  })
+
+  it('Developer shows the files of the quest that was in front', async () => {
+    await show({ view: { activeQuests: [parser] } })
+    await openParser()
+    await click('button', 'Developer')
+    expect((screen.getByRole('combobox', { name: 'Which folder' }) as HTMLSelectElement).value).toBe('q-1')
+  })
+
+  it('keeps the folder of a quest that is no longer in hand while something there isn’t saved', async () => {
+    const book = JSON.stringify({ cells: [], metadata: {}, nbformat: 4, nbformat_minor: 5 })
+    const { drawAgain } = await show({
+      view: { activeQuests: [parser] },
+      first: { isAutoSaving: false, workspaces: { demo: { mode: 'developer', isDockOpen: false } } },
+      over: { readFolder: async () => ({ ok: true, data: { entries: [{ name: 'a.ipynb', kind: 'file', isIgnored: false }], isCut: false } }), readFile: async () => ({ ok: true, data: { kind: 'text', text: book, stamp: 's', isReadOnly: false } }) },
+    })
+    const folder = () => screen.getByRole('combobox', { name: 'Which folder' }) as HTMLSelectElement
+    await press(() => fireEvent.change(folder(), { target: { value: 'q-1' } }))
+    await press(() => fireEvent.dblClick(screen.getByRole('treeitem', { name: /^a\.ipynb/ })))
+    await click('button', 'Add code below')
+    await drawAgain({ activeQuests: [] })
+    expect(folder().value).toBe('q-1')
+    expect(folder().selectedOptions[0]?.textContent).toBe('Parser, no longer in hand: not saved')
+  })
+
+  it('says where to look when a helper got stuck: Branches for a merge, the chat for the rest', async () => {
+    const finished = Date.now()
+    const { tellHelpers } = await show()
+    await press(() => tellHelpers([helperJob({ helper: 'tea-concile', realm: 'demo', status: 'failed', merge: 'op-1', finished }), helperJob({ realm: 'demo', status: 'failed', finished })]))
+    expect(screen.getByRole('button', { name: /^Talk to Tea-DD/ }).textContent).toContain('Stuck: see the chat')
+    expect(screen.getByRole('button', { name: /^Talk to Tea-Concile/ }).textContent).toContain('Stuck: see Branches')
   })
 
   it('says what a helper really does, where, and stops its job', async () => {
@@ -249,6 +307,22 @@ describe('a quest while it runs', () => {
     expect((screen.getByRole('textbox', { name: 'Instruction for Claude Code' }) as HTMLTextAreaElement).value).toBe('use a table')
   })
 
+  it.each([
+    ['sent is gone from the box', { ok: true as const, data: null }, ''],
+    ['refused is back in the box', { ok: false as const, error: { message: 'It is asking you something.' } }, 'use a table'],
+  ])('an instruction on its way when you looked elsewhere, that was %s when you return', async (_, reply, left) => {
+    let answer: () => void = () => {}
+    await show({ over: { ...has(claude), tellSession: () => new Promise(done => { answer = () => done(reply) }) }, view: { activeQuests: [parser] } })
+    await openParser()
+    const box = () => screen.getByRole('textbox', { name: 'Instruction for Claude Code' }) as HTMLTextAreaElement
+    await press(() => fireEvent.input(box(), { target: { value: 'use a table' } }))
+    await press(() => fireEvent.keyDown(box(), { key: 'Enter' }))
+    await click('tab', 'Notes')
+    await press(() => answer())
+    await click('tab', 'Parser')
+    expect(box().value).toBe(left)
+  })
+
   it('leaves words typed while an instruction is on its way', async () => {
     let arrive: () => void = () => {}
     await show({ over: { ...has(claude), tellSession: () => new Promise(resolve => { arrive = () => resolve({ ok: true, data: null }) }) }, view: { activeQuests: [parser] } })
@@ -306,6 +380,15 @@ describe('a quest while it runs', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/Couldn’t open it here/)
   })
 
+  it('says so when Codex has a window outside, which came forward instead', async () => {
+    const openClaude = vi.fn<EngineApi['openClaude']>().mockResolvedValue({ ok: true, data: { kind: 'opened', terminal: 'terminal' } })
+    await show({ over: { openClaude }, view: { activeQuests: [activeQuest({ ...parser, codexSince: '2026-12-30T10:00:00+01:00' })] } })
+    await openParser()
+    await click('button', 'Open Codex here')
+    expect(problems).toEqual([expect.stringMatching(/already has a window outside Queue-tea/)])
+    expect(screen.getByRole('tab', { name: 'Activity' }).getAttribute('aria-selected')).toBe('true')
+  })
+
   it('a session outside Queue-tea can’t be typed to, only brought forward', async () => {
     const outside = activeQuest({ ...parser, session: { state: 'open', allowance: null } })
     await show({ view: { activeQuests: [outside] } })
@@ -329,6 +412,20 @@ describe('a quest while it runs', () => {
 
   it('comes to the front with its terminal when its session starts', async () => {
     const { showTerminal, tellTerminals } = await show({ view: { activeQuests: [parser] } })
+    await press(() => { tellTerminals([claude]); showTerminal(claude) })
+    expect(within(run()).getByRole('tab', { name: 'Terminal' }).getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('comes to the front in a narrow window that shows the quests', async () => {
+    const { showTerminal, tellTerminals } = await show({ width: 900, view: { activeQuests: [parser] } })
+    await press(() => fireEvent.change(screen.getByRole('combobox', { name: 'What to show' }), { target: { value: 'quests' } }))
+    await press(() => { tellTerminals([claude]); showTerminal(claude) })
+    expect(within(run()).getByRole('tab', { name: 'Terminal' }).getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('comes to the front in Developer with the chat hidden', async () => {
+    const { showTerminal, tellTerminals } = await show({ view: { activeQuests: [parser] }, first: { workspaces: { demo: { mode: 'developer', isDockOpen: false } } } })
+    await click('button', 'Hide the chat')
     await press(() => { tellTerminals([claude]); showTerminal(claude) })
     expect(within(run()).getByRole('tab', { name: 'Terminal' }).getAttribute('aria-selected')).toBe('true')
   })

@@ -48,7 +48,7 @@ export const rewriteApi = (d: Deps) => {
         const brain = await d.brainFor(scope.key)
         if (brain === null) throw new Refusal(T.ollamaGone)
         if (brain.kind === 'claude') {
-          const text = await d.claude({ folder: scope.ctx.projectPath, system: REWRITE_SYSTEM, prompt: rewritePrompt(ask), signal: mine.signal, onDoing: () => {} })
+          const text = await d.claude({ system: REWRITE_SYSTEM, prompt: rewritePrompt(ask), signal: mine.signal, onDoing: () => {} })
 
           return found(text, ask.picked, 'Claude Code')
         }

@@ -21,7 +21,8 @@ export type ChatAction =
   | { kind: 'putBack'; questIds: string[] }
   | { kind: 'priority'; questId: string; to: Priority }
   | { kind: 'add'; title: string; description: string | null }
-  | { kind: 'send'; helper: HelperId; order: string }
+  // folder is the one its card named; a card from before it was kept has none.
+  | { kind: 'send'; helper: HelperId; order: string; folder?: string }
 // thenAsk: the quests that still wait are brought up again once they can start.
 export type CardState = 'waiting' | 'doing' | 'done' | 'partly' | 'failed' | 'dropped'
 // lines are what it is about, note what happens to them.
@@ -38,6 +39,8 @@ export type ChatMessage = {
   // A file to put in front, once, when the message arrives.
   open?: string
   card?: ChatCard
+  // No answer came: these words say why, and it can be asked again.
+  isFailed?: true
   // The model that wrote it; absent for Queue-tea's own words.
   by?: string
 }

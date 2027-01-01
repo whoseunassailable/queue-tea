@@ -1,15 +1,27 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { access, chmod, constants, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 
 import { FILE_LIMITS } from '../../../../shared/files'
 import type { FileRead } from '../../../../shared/files'
 import { flushFile } from '../../../core/node_host'
-import { isInside } from '../domain/safe_path'
+import { isInside, partsOf } from '../domain/safe_path'
 
 const isWindows = process.platform === 'win32'
 export const stampOf = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex')
 const isMissing = (err: unknown): boolean => ['ENOENT', 'ENOTDIR'].includes((err as NodeJS.ErrnoException).code ?? '')
+
+const slashed = (path: string): string => path.replaceAll('\\', '/')
+
+// The path from the folder to where a file really is, or null when it's gone.
+export const realPartsOf = async (folder: string, full: string): Promise<string | null> => {
+  try {
+    return slashed(relative(await realpath(folder), await realpath(full)))
+  } catch (err) {
+    if (isMissing(err)) return null
+    throw err
+  }
+}
 
 // The real place of a path inside the folder, or null when a link leads out.
 // For something not there yet, its folder is what is checked.
@@ -19,7 +31,9 @@ export const placeIn = async (folder: string, parts: readonly string[]): Promise
   let known = path
   for (;;) {
     try {
-      return isInside(root, await realpath(known), isWindows) ? path : null
+      const real = await realpath(known)
+      // A link into git's own folder is refused as the folder itself is.
+      return isInside(root, real, isWindows) && partsOf(slashed(relative(root, real))) !== null ? path : null
     } catch (err) {
       if (!isMissing(err)) throw err
       // A link to nowhere is there, though what it names isn't: writing to it
@@ -57,7 +71,7 @@ export const readAny = async (path: string): Promise<FileRead | null> => {
   try {
     const found = await stat(path)
     if (!found.isFile()) return null
-    if (found.size > FILE_LIMITS.showBytes) return { kind: 'tooBig', bytes: found.size }
+    if (found.size > FILE_LIMITS.showBytes) return { kind: 'tooBig', bytes: found.size, stamp: `${found.size}:${found.mtimeMs}` }
     const bytes = await readFile(path)
     const text = bytes.length > FILE_LIMITS.textBytes ? null : textOf(bytes)
     if (text === null) return { kind: 'bytes', data: bytes.toString('base64'), bytes: bytes.length, stamp: stampOf(bytes) }
@@ -71,9 +85,12 @@ export const readAny = async (path: string): Promise<FileRead | null> => {
 
 // A virus scanner or a backup may hold the old file for a moment on Windows.
 const HELD_WAITS_MS = isWindows ? [40, 120, 300, 700] : []
-const putInPlace = async (from: string, to: string): Promise<void> => {
+const putInPlace = async (from: string, to: string, check: () => Promise<void>): Promise<void> => {
   for (const wait of [...HELD_WAITS_MS, null]) {
     try {
+      // Whoever held it may have written in it, so each try looks anew.
+      await check()
+
       return await rename(from, to)
     } catch (err) {
       if (wait === null || !['EPERM', 'EACCES', 'EBUSY'].includes((err as NodeJS.ErrnoException).code ?? '')) throw err
@@ -84,17 +101,22 @@ const putInPlace = async (from: string, to: string): Promise<void> => {
 
 // Written beside the file, flushed, then put in its place, so a power cut
 // leaves the old text or the new one. A link keeps being a link: what it leads
-// to is what changes.
-export const writeWhole = async (path: string, text: string): Promise<string> => {
+// to is what changes. expected is the stamp of what may be written over, null
+// for nothing there; any other file by then stays, and this is thrown.
+export class ChangedMeanwhile extends Error {}
+export const writeWhole = async (path: string, text: string, expected?: string | null): Promise<string> => {
   const target = await realpath(path).catch(() => path)
   const waiting = join(dirname(target), `.${randomBytes(6).toString('hex')}.queue-tea-tmp`)
   const bytes = Buffer.from(text, 'utf8')
+  const check = async () => {
+    if (expected !== undefined && ((await readAny(target))?.stamp ?? null) !== expected) throw new ChangedMeanwhile(`${target} changed`)
+  }
   const mode = await stat(target).then(found => found.mode, () => null)
   try {
     await writeFile(waiting, bytes, { flag: 'wx' })
     if (mode !== null && !isWindows) await chmod(waiting, mode)
     await flushFile(waiting)
-    await putInPlace(waiting, target)
+    await putInPlace(waiting, target, check)
   } catch (err) {
     await rm(waiting, { force: true })
     throw err

@@ -157,9 +157,10 @@ export const terminalApi = (d: TerminalDeps) => {
     return info
   }
 
-  // The newest running session in this folder, brought to the front.
-  const showSession = (folder: string): boolean => {
-    const session = list().filter(info => info.folder === folder && info.kind !== 'shell' && info.state === 'running').pop()
+  // The newest running session of that program in this folder, brought to the
+  // front. A local model runs in Codex.
+  const showSession = (folder: string, of: 'claude' | 'codex'): boolean => {
+    const session = list().filter(info => info.folder === folder && info.kind !== 'shell' && (info.kind === 'claude') === (of === 'claude') && info.state === 'running').pop()
     if (session !== undefined) d.show(session)
 
     return session !== undefined

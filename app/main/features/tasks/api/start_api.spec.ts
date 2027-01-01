@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, normalize } from 'node:path'
 import { promisify } from 'node:util'
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ProjectRecord } from '../../../../../types'
 import { emptyRecord, parseRecord } from '../../../../../hooks/shared/records/data/datasources/record_source'
@@ -15,6 +15,7 @@ import { createLogger } from '../../../core/logger'
 import { nodeHost } from '../../../core/node_host'
 import { readProjectPlace } from '../../../../../hooks/shared/records/data/datasources/project_source'
 import { takeRequestUseCase } from '../../../../../hooks/features/tasks/domain/usecases/take_request'
+import { localRuns } from '../data/local_runs'
 import { scopeOf } from './scope'
 import { makeTask } from './fixtures'
 import type { TasksDeps } from './scope'
@@ -507,6 +508,70 @@ describe('Open for a quest with Codex', () => {
     expect(terminalRuns).toHaveLength(1)
     expect(terminalRuns[0]!.join(' ')).not.toContain('claude')
     expect(terminalRuns[0]!.join(' ')).not.toContain('codex')
+  })
+})
+
+describe('Open Codex here', () => {
+  const inside = (isThere: boolean) => ({ showSession: vi.fn(() => isThere), openLine: vi.fn(async () => ({})) })
+  const seedCodex = () => seed({ tasks: [makeTask({ id: 'one', state: 'current', codexSince: CODEX_SINCE })] })
+
+  it('opens Codex inside Queue-tea when no terminal there or outside has it, after looking for one', async () => {
+    await seedCodex()
+    terminalOut = mac.FORWARD_MISSING
+    const terminals = inside(false)
+
+    expect(data(await openClaude({ ...deps, inside: terminals }, KEY, 'one', true))).toEqual({ kind: 'opened', terminal: 'inside' })
+    expect(terminals.showSession).toHaveBeenCalledWith(repo, 'codex')
+    expect(terminals.openLine).toHaveBeenCalledTimes(1)
+    expect(terminals.openLine).toHaveBeenCalledWith(expect.objectContaining({ folder: repo, kind: 'codex' }))
+    expect(terminalRuns).toHaveLength(1)
+    expect(terminalRuns[0]!.join(' ')).not.toContain('codex --')
+  })
+
+  it('brings the window outside forward when that has it, and starts no second one', async () => {
+    await seedCodex()
+    const terminals = inside(false)
+
+    expect(data(await openClaude({ ...deps, inside: terminals }, KEY, 'one', true))).toEqual({ kind: 'opened', terminal: 'terminal' })
+    expect(terminals.openLine).not.toHaveBeenCalled()
+  })
+
+  it('looks outside too when new sessions open inside', async () => {
+    await seedCodex()
+    const terminals = inside(false)
+
+    expect(data(await openClaude({ ...deps, terminal: async () => 'inside', inside: terminals }, KEY, 'one', true))).toEqual({ kind: 'opened', terminal: 'terminal' })
+    expect(terminals.openLine).not.toHaveBeenCalled()
+  })
+
+  it('doesn’t ask VS Code, which would only open its window', async () => {
+    await seedCodex()
+    const terminals = inside(false)
+
+    expect(data(await openClaude({ ...deps, terminal: async () => 'vscode', inside: terminals }, KEY, 'one', true))).toEqual({ kind: 'opened', terminal: 'inside' })
+    expect(terminalRuns).toEqual([])
+  })
+
+  it('opens it on the same local model again, and still remembers that model', async () => {
+    await seedCodex()
+    terminalOut = mac.FORWARD_MISSING
+    const runs = localRuns({ host: deps.host, home, log: deps.log, write: (path, text) => writeFile(path, text) })
+    await runs.keep(repo, 'gpt-oss:20b')
+    const terminals = inside(false)
+
+    data(await openClaude({ ...deps, inside: terminals, localRuns: runs }, KEY, 'one', true))
+
+    expect(terminals.openLine).toHaveBeenCalledTimes(1)
+    expect(terminals.openLine).toHaveBeenCalledWith(expect.objectContaining({ folder: repo, kind: 'local' }))
+    expect(await runs.modelIn(repo)).toBe('gpt-oss:20b')
+  })
+
+  it('only shows the terminal that is there already, and starts no second one', async () => {
+    await seedCodex()
+    const terminals = inside(true)
+
+    expect(data(await openClaude({ ...deps, inside: terminals }, KEY, 'one', true))).toEqual({ kind: 'opened', terminal: 'inside' })
+    expect(terminals.openLine).not.toHaveBeenCalled()
   })
 })
 

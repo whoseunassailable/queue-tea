@@ -190,12 +190,29 @@ describe('a session started by Queue-tea', () => {
 
   it('is found again by its folder while it runs, and not after', async () => {
     await open('q-1')
-    expect(api.showSession(worktree)).toBe(false)
+    expect(api.showSession(worktree, 'codex')).toBe(false)
     await api.openLine({ folder: worktree, line: 'codex', kind: 'codex' })
-    expect(api.showSession(worktree)).toBe(true)
+    expect(api.showSession(worktree, 'codex')).toBe(true)
     expect(shown).toHaveLength(2)
     started[1]?.end(0)
-    expect(api.showSession(worktree)).toBe(false)
+    expect(api.showSession(worktree, 'codex')).toBe(false)
+  })
+
+  it.each([
+    ['claude', 'claude', 'codex'],
+    ['codex', 'codex', 'claude'],
+    ['codex', 'local', 'claude'],
+  ] as const)('shows the terminal of the %s the quest is with (%s), even when the %s one is newer', async (wanted, older, newer) => {
+    const mine = await api.openLine({ folder: worktree, line: older, kind: older })
+    await api.openLine({ folder: worktree, line: newer, kind: newer })
+    expect(api.showSession(worktree, wanted)).toBe(true)
+    expect(shown.at(-1)).toEqual(mine)
+  })
+
+  it('leaves the other one where it is when that is all there is', async () => {
+    const codex = await api.openLine({ folder: worktree, line: 'codex', kind: 'codex' })
+    expect(api.showSession(worktree, 'claude')).toBe(false)
+    expect(shown).toEqual([codex])
   })
 
   it('fails for a folder that is no realm’s, rather than showing it nowhere', async () => {

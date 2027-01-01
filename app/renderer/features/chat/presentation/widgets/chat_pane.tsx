@@ -16,11 +16,13 @@ import '../chat.css'
 type Props = {
   chat: Chat
   realm: string
+  // Adds the first quest; null once the realm has any.
+  onNewQuest: (() => void) | null
   // A helper picked at the side: the box starts with its name.
   calling: { helper: ChatHelper; key: number } | null
   onCalled: () => void
   draft: string
-  onDraft: (text: string) => void
+  onDraft: (text: string, onlyOver?: string) => void
   onOpenQuest: (id: string) => void
   onOpenFile: (path: string) => void
   onWeb: (url: string) => void
@@ -32,7 +34,7 @@ const sizeOf = (box: HTMLElement): string => `${box.offsetWidth} ${box.offsetHei
 const brainName = (brain: Brain | null): string => (brain === null ? t.chat.noBrain : brain.kind === 'claude' ? t.chat.claude : brain.model)
 
 // The realm's chat: what was said, what waits for a yes, and the box.
-export const ChatPane = ({ chat, realm, calling, onCalled, draft, onDraft, onOpenQuest, onOpenFile, onWeb, onProblem }: Props) => {
+export const ChatPane = ({ chat, realm, onNewQuest, calling, onCalled, draft, onDraft, onOpenQuest, onOpenFile, onWeb, onProblem }: Props) => {
   const { load, answering } = chat
   const scroller = useRef<HTMLDivElement>(null)
   const isAtEnd = useRef(true)
@@ -83,6 +85,10 @@ export const ChatPane = ({ chat, realm, calling, onCalled, draft, onDraft, onOpe
     if (failed !== null) onProblem(failed)
   }
 
+  // The last answer that failed is asked for again with the same words.
+  const asked = messages.findLast(message => message.from === 'you')?.text
+  const again = messages.at(-1)?.isFailed === true && answering === null && asked !== undefined ? () => void said(chat.say(asked, null)) : null
+
   return (
     <section class="chat panel" aria-label={t.chat.title}>
       <header class="chat-head">
@@ -127,14 +133,15 @@ export const ChatPane = ({ chat, realm, calling, onCalled, draft, onDraft, onOpe
             <h3>{t.chat.emptyTitle(realm)}</h3>
             <p>{t.chat.emptyLine}</p>
             <p class="chat-tries">
-              {t.chat.tries.map(words => <button key={words} type="button" class="chip-btn" onClick={() => void said(chat.say(words, null))}>{words}</button>)}
+              {onNewQuest !== null && <button type="button" class="chip-btn" onClick={onNewQuest}>{t.chat.addQuest}</button>}
+              {(onNewQuest === null ? t.chat.tries : t.chat.triesEmpty).map(words => <button key={words} type="button" class="chip-btn" onClick={() => void said(chat.say(words, null))}>{words}</button>)}
             </p>
           </div>
         )}
         {messages.length > 0 && (
           <ul class="chat-lines" aria-live="polite" aria-relevant="additions">
             {messages.map((message, i) => (
-              <ChatLine key={message.id} message={message} isFollowing={message.from !== 'you' && messages[i - 1]?.from === message.from} brains={view?.brains ?? []} onDo={chat.doCard} onDrop={chat.dropCard} onUnfold={() => { isAtEnd.current = false }} onOpenQuest={onOpenQuest} onOpenFile={onOpenFile} onWeb={onWeb} />
+              <ChatLine key={message.id} message={message} isFollowing={message.from !== 'you' && messages[i - 1]?.from === message.from} brains={view?.brains ?? []} onDo={chat.doCard} onDrop={chat.dropCard} onUnfold={() => { isAtEnd.current = false }} onAgain={i === messages.length - 1 ? again : null} onOpenQuest={onOpenQuest} onOpenFile={onOpenFile} onWeb={onWeb} />
             ))}
           </ul>
         )}
@@ -149,7 +156,7 @@ export const ChatPane = ({ chat, realm, calling, onCalled, draft, onDraft, onOpe
           </div>
         )}
       </div>
-      <ChatBox calling={calling === null ? null : { name: CHAT_NAMES[calling.helper], key: calling.key }} onCalled={onCalled} draft={draft} onDraft={onDraft} isAnswering={answering !== null} onSay={text => { isAtEnd.current = true; return chat.say(text, null) }} onStop={() => void said(chat.stop())} />
+      <ChatBox calling={calling === null ? null : { name: CHAT_NAMES[calling.helper], key: calling.key }} onCalled={onCalled} draft={draft} onDraft={onDraft} isAnswering={answering !== null} onSay={text => { isAtEnd.current = true; return chat.say(text, null) }} onStop={() => void said(chat.stop())} onProblem={onProblem} />
     </section>
   )
 }

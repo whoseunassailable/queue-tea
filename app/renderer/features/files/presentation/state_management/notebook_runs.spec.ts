@@ -73,6 +73,23 @@ describe('running a notebook’s cells', () => {
     expect(cells()[3]!.outputs).toHaveLength(2)
   })
 
+  it('has the editor take what a cell printed, so writing in the text keeps it', async () => {
+    await stores.runs.run(PLACE, PATH, [3])
+    const { rev } = doc()
+    news(0, [out('1')])
+    expect(doc().rev).toBeGreaterThan(rev)
+    expect(store().unsaved()).toEqual([PATH])
+  })
+
+  it('runs one that starts with a byte order mark', async () => {
+    store().edit(PATH, `\uFEFF${textOf(BOOK)}`)
+    await stores.runs.run(PLACE, PATH, [0])
+    expect(asked).toMatchObject([{ code: 'x = 1' }])
+    news(0, [out('1')])
+    expect(doc().text.startsWith('\uFEFF{')).toBe(true)
+    expect(doc().text).toContain('"1"')
+  })
+
   it('keeps what a quick cell printed before the answer came', async () => {
     vi.mocked(engine.runCells).mockImplementationOnce(async (_place, _path, runs) => {
       asked.push(...runs)

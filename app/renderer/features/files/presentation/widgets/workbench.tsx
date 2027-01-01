@@ -13,6 +13,7 @@ import { opensFor } from '../../domain/explorer'
 import { typeOf } from '../../domain/file_kind'
 import { RECENT_KEPT, useBench } from '../state_management/bench'
 import type { Benches, Side } from '../state_management/bench'
+import { editorModule } from '../state_management/editor_module'
 import { isDirty } from '../state_management/file_store'
 import type { Doc, FileStores } from '../state_management/file_store'
 import { LOOK_MS, useDocs, useWatched } from '../state_management/use_place'
@@ -33,6 +34,7 @@ type Props = {
   kept: Benches
   // A file asked for from outside: the chat, or a quest's changes.
   wanted: OpenAsk | null
+  onWanted: () => void
   isAutoSaving: boolean
   changes: ComponentChildren
   onPlace: (questId: string | null) => void
@@ -46,12 +48,14 @@ const SIDES: readonly Side[] = ['files', 'search', 'changes']
 // of the two is picked.
 const Newer = ({ doc, onMine, onTheirs }: { doc: Doc; onMine: () => void; onTheirs: () => void }) => {
   if (doc.theirs === null) return doc.problem === null ? null : <p class="fl-strip-note" role="alert">{doc.problem}</p>
-  const isGone = doc.theirs.text === null
+  const { isGone } = doc.theirs
+  // Only a text can be put back: of a picture nothing is held to write.
+  const canKeep = doc.read?.kind === 'text'
 
   return (
     <div class="fl-strip-note" role="alert">
       <span>{isGone ? t.code.goneLine : t.code.newerLine}</span>
-      <button type="button" class="chip-btn" onClick={onMine}>{isGone ? t.code.putBack : t.code.keepMine}</button>
+      {canKeep && <button type="button" class="chip-btn" onClick={onMine}>{isGone ? t.code.putBack : t.code.keepMine}</button>}
       <button type="button" class="chip-btn" onClick={onTheirs}>{isGone ? t.code.closeIt : t.code.takeTheirs}</button>
     </div>
   )
@@ -68,7 +72,7 @@ const addressed = (href: string): string => {
 
 // The files of one place: the tree, find in files and what changed on the
 // left, and up to two panes of open files.
-export const Workbench = ({ engine, place, places, stores, kept: keptBenches, wanted, isAutoSaving, changes, onPlace, onAutoSave, onProblem }: Props) => {
+export const Workbench = ({ engine, place, places, stores, kept: keptBenches, wanted, onWanted, isAutoSaving, changes, onPlace, onAutoSave, onProblem }: Props) => {
   const store = stores.of(place)
   const docs = useDocs(store)
   const [bench, change] = useBench(keptBenches, place)
@@ -94,26 +98,30 @@ export const Workbench = ({ engine, place, places, stores, kept: keptBenches, wa
   const dirty = useMemo(() => new Set([...docs.values()].filter(isDirty).map(doc => doc.path)), [docs])
   useWatched(store, shown)
   useEffect(() => shown.forEach(store.open), [store, shown.join('\n')])
-  // While a session writes in this folder, half a line of yours isn't put in
-  // its way: ⌘S still saves.
-  const isPaused = view?.working != null
-  useEffect(() => store.setAutoSave(isAutoSaving && !isPaused), [store, isAutoSaving, isPaused])
+  useEffect(() => stores.setAutoSave(isAutoSaving), [stores, isAutoSaving])
 
   const setTabs = (next: (was: Tabs) => Tabs) => change(was => ({ ...was, tabs: next(was.tabs) }))
   const show = (path: string, isPreview: boolean, at: { line: number; column: number } | null = null) => {
     store.open(path)
-    change(was => ({ ...was, tabs: opened(was.tabs, path, isPreview), open: new Set([...was.open, ...opensFor(path)]), recent: [path, ...was.recent.filter(one => one !== path)].slice(0, RECENT_KEPT), looks: at === null ? was.looks : { ...was.looks, [path]: 'text' } }))
+    const before = keptBenches.of(place).tabs
+    const after = opened(before, path, isPreview)
+    change(was => ({ ...was, tabs: after, open: new Set([...was.open, ...opensFor(path)]), recent: [path, ...was.recent.filter(one => one !== path)].slice(0, RECENT_KEPT), looks: at === null ? was.looks : { ...was.looks, [path]: 'text' } }))
     if (at !== null) setSpot({ path, ...at, key: Date.now() })
+    // One only looked at gave its tab to this one.
+    pathsOf(before).filter(one => !dirty.has(one)).forEach(one => letGo(after, one))
   }
   useEffect(() => {
-    if (wanted !== null) show(wanted.path, false, wanted.line === null ? null : { line: wanted.line, column: wanted.column })
+    if (wanted === null) return
+    show(wanted.path, false, wanted.line === null ? null : { line: wanted.line, column: wanted.column })
+    // Asked for once: closed, it stays closed when the workbench is drawn again.
+    onWanted()
   }, [wanted?.key])
   // A notebook with a Python of its own keeps its tab, or nothing would show it.
   useEffect(() => stores.runs.subscribe(() => {
     const running = pathsOf(keptBenches.of(place).tabs).filter(path => stores.runs.kernelOf(place, path) !== null)
     if (running.length > 0) setTabs(was => running.reduce(kept, was))
   }), [stores, place.realm, place.questId])
-  const forgetText = (path: string) => void import('../../data/monaco').then(({ forgetFile }) => forgetFile(place, path), () => onProblem(t.code.editorFailed))
+  const forgetText = (path: string) => void editorModule().then(({ forgetFile }) => forgetFile(place, path), () => onProblem(t.code.editorFailed))
   // A file no tab shows any more is let go, unless it holds unsaved words.
   const letGo = (left: Tabs, path: string) => {
     if (pathsOf(left).includes(path)) return
@@ -125,7 +133,7 @@ export const Workbench = ({ engine, place, places, stores, kept: keptBenches, wa
   const close = (pane: number, path: string, isSure: boolean) => {
     const left = closed(tabs, pane, path)
     const isLast = !pathsOf(left).includes(path)
-    if (!isSure && isLast && stores.runs.kernelOf(place, path)?.state === 'busy') return setClosing({ pane, path, why: 'running' })
+    if (!isSure && isLast && stores.runs.isBusy(place, path)) return setClosing({ pane, path, why: 'running' })
     if (!isSure && isLast && dirty.has(path)) return setClosing({ pane, path, why: 'unsaved' })
     setClosing(null)
     setTabs(was => closed(was, pane, path))
@@ -134,6 +142,8 @@ export const Workbench = ({ engine, place, places, stores, kept: keptBenches, wa
   // A link in a Markdown file is relative to that file.
   const follow = (from: string, href: string) => {
     const [written = ''] = href.split('#')
+    // A link to a part of this page leads nowhere else.
+    if (written === '') return
     const plain = addressed(written)
     const parts = plain.startsWith('/') ? [] : from.split('/').slice(0, -1)
     for (const part of plain.split('/')) {
@@ -150,12 +160,16 @@ export const Workbench = ({ engine, place, places, stores, kept: keptBenches, wa
   useWindowKeys(event => {
     if (!(event.metaKey || event.ctrlKey) || event.altKey) return
     const key = event.key.toLowerCase()
+    const front = tabs.panes[tabs.focused]?.active ?? null
     if (key === 'p' && !event.shiftKey) setFinding(true)
+    // The text editor has this key itself; a table and a notebook don't.
+    else if (key === 's' && !event.shiftKey) {
+      if (front !== null) void store.save(front)
+    }
     else if (key === 'f' && event.shiftKey) turnTo('search')
     else if (key === 'w' && !event.shiftKey) {
       // With no file left it still ends here, or the menu would close the window.
-      const path = tabs.panes[tabs.focused]?.active ?? null
-      if (path !== null) close(tabs.focused, path, false)
+      if (front !== null) close(tabs.focused, front, false)
     } else return
     event.preventDefault()
   })
@@ -231,7 +245,14 @@ export const Workbench = ({ engine, place, places, stores, kept: keptBenches, wa
                         {(['text', 'view'] as const).map(look => <button key={look} type="button" class={lookOf(doc.path, bench.looks[doc.path]) === look ? 'on' : ''} aria-pressed={lookOf(doc.path, bench.looks[doc.path]) === look} onClick={() => change(was => ({ ...was, looks: { ...was.looks, [doc.path]: look } }))}>{t.code.looks[look]}</button>)}
                       </div>
                     )}
-                    <Newer doc={doc} onMine={() => store.keepMine(doc.path)} onTheirs={() => { const isGone = doc.theirs?.text === null; store.takeTheirs(doc.path); if (isGone) setTabs(was => removed(was, doc.path)) }} />
+                    <Newer doc={doc} onMine={() => store.keepMine(doc.path)} onTheirs={() => {
+                      const isGone = doc.theirs?.isGone === true
+                      store.takeTheirs(doc.path)
+                      if (!isGone) return
+                      const left = removed(tabs, doc.path)
+                      setTabs(was => removed(was, doc.path))
+                      letGo(left, doc.path)
+                    }} />
                     <div class="fl-file">
                       <FileView
                         engine={engine}

@@ -3,9 +3,11 @@ export const MEMORY_CHARS = 300
 export const MEMORY_COUNT = 50
 export type Remembered = { ok: true; memories: Memory[] } | { ok: false; why: 'empty' | 'long' | 'known' | 'full' | 'secret' }
 
-const KEYS: readonly RegExp[] = [/(?<![A-Za-z])sk-[\w-]{16}/, /gh[posur]_[A-Za-z0-9]{20}/, /github_pat_\w{20}/, /AKIA[A-Z0-9]{16}(?![A-Za-z0-9])/]
+const KEYS: readonly RegExp[] = [/(?<![A-Za-z])sk-[\w-]{16}/, /gh[posur]_[A-Za-z0-9]{20}/, /github_pat_\w{20}/, /\b[spr]k_(?:live|test)_\w{8}/, /\bxox[abeprs]-[\w-]{8}/, /\w:\/\/[^\s/:@]+:[^\s/@]+@/, /AKIA[A-Z0-9]{16}(?![A-Za-z0-9])/]
 // A word such as password with its value behind it. The word alone is no secret.
-const NAMED = /(?<![a-z])(?:password|passwd|api key|api_key|apikey|secret|token)(?:"? *[:=] *|"? is +)[^\s]/i
+const NAMED = /(?<![a-z])(?:password|passwd|passphrase|pass|api[ _-]?key|access key|secret key|secret|token)(?:"? *[:=] *|"? is +)[^\s]/i
+// With words between them the value has to look like one: letters and a digit.
+const APART = /(?<![a-z])(?:password|passphrase|api[ _-]?key|access key|secret|token)\b[^.\n]{0,40}? is +(?=\S*\d)(?=\S*[a-z])\S{5,}/i
 
 const hasPrivateKey = (text: string): boolean => {
   const start = text.indexOf('-----BEGIN ')
@@ -13,7 +15,7 @@ const hasPrivateKey = (text: string): boolean => {
   return start !== -1 && text.includes('PRIVATE KEY-----', start)
 }
 
-export const looksSecret = (text: string): boolean => hasPrivateKey(text) || NAMED.test(text) || KEYS.some(key => key.test(text))
+export const looksSecret = (text: string): boolean => hasPrivateKey(text) || NAMED.test(text) || APART.test(text) || KEYS.some(key => key.test(text))
 
 export const remembered = (from: readonly Memory[], text: string, id: string, at: number): Remembered => {
   const said = text.trim().replace(/\s+/g, ' ')

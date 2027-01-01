@@ -52,6 +52,7 @@ import { SealDialog } from '../features/quests/presentation/widgets/seal_dialog'
 import { VictoryPanel } from '../features/quests/presentation/widgets/victory_panel'
 import { workspaceOf } from '../features/realm/domain/realm_view'
 import { RealmPage } from '../features/realm/presentation/pages/realm_page'
+import type { Arriving } from '../features/realm/presentation/pages/realm_page'
 import { useTerminals } from '../features/terminal/presentation/state_management/use_terminals'
 import type { Terminals } from '../features/terminal/presentation/state_management/use_terminals'
 import { SettingsPage } from '../features/settings/presentation/pages/settings_page'
@@ -100,7 +101,7 @@ const useHour = (): number => {
 
 // What outlives the page that shows it: the terminals, the files being
 // written with their tabs, and words typed to the helpers but not sent.
-type Desk = { terminals: Terminals; stores: FileStores; benches: Benches; drafts: Map<string, string> }
+type Desk = { terminals: Terminals; stores: FileStores; benches: Benches; drafts: Map<string, string>; arriving: Arriving | null; onArrived: () => void }
 type ContentProps = { desk: Desk; state: WorkspaceState; workspace: Workspace; engine: EngineApi; route: Route; edits: QuestEdits; flows: QuestFlows; actionsFor: (view: ReadableView) => QuestActions; sheet: Sheet | null; isPaletteOpen: boolean; onSheet: (sheet: Sheet) => void; onCopy: (text: string) => void; onPet: () => void; realms: RealmFlows; onOpenFolder: () => void; onConnect: (realm: Pick<RealmLine, 'key' | 'name'>) => void }
 
 const Content = ({ desk, state, workspace, engine, route, edits, flows, actionsFor, sheet, isPaletteOpen, onSheet, onCopy, onPet, realms, onOpenFolder, onConnect }: ContentProps) => {
@@ -288,6 +289,12 @@ const Content = ({ desk, state, workspace, engine, route, edits, flows, actionsF
       benches={desk.benches}
       drafts={desk.drafts}
       mission={mission}
+      arriving={desk.arriving}
+      onArrived={desk.onArrived}
+      onQuest={id => {
+        workspace.openQuest(view.key, id)
+        window.location.hash = hrefOf(ROUTES.quests)
+      }}
       onSettings={patch => void workspace.changeSettings(patch)}
       onSheet={onSheet}
       onNotes={id => {
@@ -299,15 +306,15 @@ const Content = ({ desk, state, workspace, engine, route, edits, flows, actionsF
   )
 }
 
-type SheetProps = { sheet: Sheet; view: ReadableView; engine: EngineApi; edits: QuestEdits; flows: QuestFlows; onClose: () => void }
+type SheetProps = { sheet: Sheet; view: ReadableView; engine: EngineApi; edits: QuestEdits; flows: QuestFlows; stores: FileStores; onClose: () => void }
 
-const SheetView = ({ sheet, view, engine, edits, flows, onClose }: SheetProps) => {
+const SheetView = ({ sheet, view, engine, edits, flows, stores, onClose }: SheetProps) => {
   const { key } = view
   if (sheet.kind === 'new') return <NewQuestSheet engine={engine} view={view} edits={edits} parentId={sheet.parentId} title={sheet.title} onClose={onClose} />
   if (sheet.kind === 'move') return <MoveDialog engine={engine} realm={key} quest={sheet.quest} preset={sheet.preset} edits={edits} onClose={onClose} />
   if (sheet.kind === 'seal') return <SealDialog engine={engine} realm={key} quest={sheet.quest} isActive={false} onSeal={seal => edits.seal(key, sheet.quest, seal)} onClose={onClose} />
   if (sheet.kind === 'sealActive') return <SealDialog engine={engine} realm={key} quest={sheet.quest} isActive onSeal={seal => flows.sealActive(key, sheet.quest, seal)} onClose={onClose} />
-  if (sheet.kind === 'finish') return <FinishSheet realm={key} realmPath={view.path} quest={sheet.quest} logPath={view.docsLogPath} flows={flows} onClose={onClose} />
+  if (sheet.kind === 'finish') return <FinishSheet realm={key} realmPath={view.path} quest={sheet.quest} logPath={view.docsLogPath} flows={flows} files={stores.openIn({ realm: key, questId: sheet.quest.id })} onClose={onClose} />
 
   return <RemoveDialog realm={view.key} quest={sheet.quest} chapters={sheet.chapters} edits={edits} onClose={onClose} />
 }
@@ -321,6 +328,7 @@ export const App = ({ workspace, engine }: { workspace: Workspace; engine: Engin
   useEffect(() => stores.watch(), [stores])
   const benches = useMemo(makeBenches, [])
   const drafts = useMemo(() => new Map<string, string>(), [])
+  const [arriving, setArriving] = useState<Arriving | null>(null)
   const terminals = useTerminals(
     engine,
     text => workspace.say({ tone: 'error', text, isLong: true }),
@@ -328,6 +336,7 @@ export const App = ({ workspace, engine }: { workspace: Workspace; engine: Engin
     terminal => {
       const { selected, settings } = workspace.getState()
       const { mode } = workspaceOf(settings, terminal.realm)
+      if (terminal.questId !== null) setArriving({ realm: terminal.realm, questId: terminal.questId })
       if (terminal.questId === null || mode === 'mission') void workspace.changeSettings({ workspaces: { ...settings.workspaces, [terminal.realm]: { mode, isDockOpen: true } } })
       if (selected !== terminal.realm) void workspace.pick(terminal.realm)
       window.location.hash = hrefOf(ROUTES.home)
@@ -598,13 +607,13 @@ export const App = ({ workspace, engine }: { workspace: Workspace; engine: Engin
           </p>
         )}
         <CalmContext.Provider value={state.settings.isCalm}>
-          <Content desk={{ terminals, stores, benches, drafts }} state={state} workspace={workspace} engine={engine} route={route} edits={edits} flows={flows} actionsFor={actionsFor} sheet={sheet} isPaletteOpen={isPaletteOpen} onSheet={setSheet} onCopy={text => void flows.copy(text)} onPet={() => setPetted(true)} realms={realms} onOpenFolder={() => void openFolder()} onConnect={setConnecting} />
+          <Content desk={{ terminals, stores, benches, drafts, arriving, onArrived: () => setArriving(null) }} state={state} workspace={workspace} engine={engine} route={route} edits={edits} flows={flows} actionsFor={actionsFor} sheet={sheet} isPaletteOpen={isPaletteOpen} onSheet={setSheet} onCopy={text => void flows.copy(text)} onPet={() => setPetted(true)} realms={realms} onOpenFolder={() => void openFolder()} onConnect={setConnecting} />
         </CalmContext.Provider>
       </div>
       {/* After the panels, so a button scrolled up behind it can't take its drag
           away, and before the dialogs, which stay pressable over it. */}
       <div class="title-bar" aria-hidden="true" data-testid="title-bar" />
-      {sheet !== null && readable !== null && <SheetView sheet={sheet} view={readable} engine={engine} edits={edits} flows={flows} onClose={() => setSheet(null)} />}
+      {sheet !== null && readable !== null && <SheetView sheet={sheet} view={readable} engine={engine} edits={edits} flows={flows} stores={stores} onClose={() => setSheet(null)} />}
       {isPaletteOpen && <PaletteDialog key={state.selected} engine={engine} input={paletteInput} onClose={() => setPaletteOpen(false)} />}
       {adding !== null && <AddRealmDialog engine={engine} pick={adding.pick} isDetected={adding.isDetected} flows={realms} onAccount={(key, login) => void workspace.setRealmAccount(key, login)} onCopy={text => void flows.copy(text)} onClose={() => setAdding(null)} />}
       {connecting !== null && <ConnectDialog engine={engine} realm={connecting.name} connected={state.settings.realmAccounts[connecting.key] ?? null} onSave={login => connect(connecting.key, connecting.name, login)} onCopy={text => void flows.copy(text)} onClose={() => setConnecting(null)} />}

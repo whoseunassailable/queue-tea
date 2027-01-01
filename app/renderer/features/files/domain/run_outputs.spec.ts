@@ -249,17 +249,17 @@ describe('writing the outputs into the file', () => {
     for (const indent of [1, 2, 4]) expect(withOutputs(written(file([code()]), indent), 0, list, 1)).toBe(written(file([code({ outputs: list, execution_count: 1 })]), indent))
   })
 
-  it('finds those spaces in a file with Windows line breaks too', () => {
+  it('finds those spaces in a file with Windows line breaks too, and keeps the breaks', () => {
     const text = written(file([code()]), 2).replaceAll('\n', '\r\n')
 
-    expect(withOutputs(text, 0, list, 1)).toBe(written(file([code({ outputs: list, execution_count: 1 })]), 2))
+    expect(withOutputs(text, 0, list, 1)).toBe(written(file([code({ outputs: list, execution_count: 1 })]), 2).replaceAll('\n', '\r\n'))
   })
 
-  it('uses one space when there are none before the first key, even when a later one has them', () => {
-    const now = JSON.stringify(file([code({ outputs: list, execution_count: 1 })]), null, 1)
+  it('keeps a file on one line on that line, and stays JSON when only a part of it has lines', () => {
+    const now = file([code({ outputs: list, execution_count: 1 })])
 
-    expect(withOutputs(JSON.stringify(file([code()])), 0, list, 1)).toBe(now)
-    expect(withOutputs(JSON.stringify(file([code()])).replace('{"cell_type"', '{\n    "cell_type"'), 0, list, 1)).toBe(now)
+    expect(withOutputs(JSON.stringify(file([code()])), 0, list, 1)).toBe(JSON.stringify(now))
+    expect(JSON.parse(withOutputs(JSON.stringify(file([code()])).replace('{"cell_type"', '{\n    "cell_type"'), 0, list, 1))).toEqual(now)
   })
 
   it('ends with a line break only when the file did', () => {
@@ -303,5 +303,23 @@ describe('a notebook that another program wrote', () => {
   it('gets its outputs also where the cell had no place for them yet', () => {
     const file = JSON.parse(withOutputs(fileWith([{ cell_type: 'code', source: 'one', metadata: {} }]), 0, [{ output_type: 'stream' }], 3)) as { cells: unknown[] }
     expect(file.cells[0]).toEqual({ cell_type: 'code', source: 'one', metadata: {}, outputs: [{ output_type: 'stream' }], execution_count: 3 })
+  })
+})
+
+// As another editor writes it: tabs, Windows line breaks, and numbers that
+// JavaScript would write otherwise.
+const cellText = (cell: Fields) => JSON.stringify(cell, null, '\t').replaceAll('\n', '\n\t\t')
+const strange = (...cells: Fields[]) => ['{', '\t"cells": [', ...cells.map(cell => `\t\t${cellText(cell)},`), '\t\t{', '\t\t\t"cell_type": "code",', '\t\t\t"execution_count": 2,', '\t\t\t"metadata": { "size": 1.0, "id": 12345678901234567890 },', '\t\t\t"outputs": [],', '\t\t\t"source": ["y"]', '\t\t}', '\t],', '\t"metadata": {},', '\t"nbformat": 4,', '\t"nbformat_minor": 5', '}', ''].join('\n').replaceAll('\n', '\r\n')
+
+describe('a notebook that another editor wrote', () => {
+  it('has only the cell changed whose outputs are', () => {
+    const outputs = [{ output_type: 'stream', name: 'stdout', text: ['hi\n'] }]
+    expect(withOutputs(strange(code()), 0, outputs, 3)).toBe(strange(code({ outputs, execution_count: 3 })))
+  })
+
+  it('finds its cells behind a byte order mark, and keeps that', () => {
+    const text = `\uFEFF${written(file([code({ source: 'x' })]))}`
+    expect(cellAt(text, { id: null, index: 0, source: 'x' })).toBe(0)
+    expect(withOutputs(text, 0, [], 3)).toBe(`\uFEFF${written(file([code({ source: 'x', execution_count: 3 })]))}`)
   })
 })

@@ -4,9 +4,9 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import { writeWhole } from './disk'
+import { ChangedMeanwhile, stampOf, writeWhole } from './disk'
 
 let folder = ''
 beforeEach(async () => { folder = await mkdtemp(join(tmpdir(), 'queue-tea-disk-')) })
@@ -40,3 +40,32 @@ it.skipIf(process.platform !== 'win32')('waits a moment for a file another progr
   expect(await readFile(path, 'utf8')).toBe('new')
   expect((await readdir(folder)).filter(name => name.includes('tmp'))).toEqual([])
 }, 30_000)
+
+it('writes over no other version than the one it was told of', async () => {
+  const path = join(folder, 'a.txt')
+  await writeFile(path, 'theirs')
+  const old = stampOf(Buffer.from('old'))
+  await expect(writeWhole(path, 'mine', old)).rejects.toBeInstanceOf(ChangedMeanwhile)
+  // null is for a file that isn't there yet.
+  await expect(writeWhole(path, 'mine', null)).rejects.toBeInstanceOf(ChangedMeanwhile)
+  expect(await readFile(path, 'utf8')).toBe('theirs')
+  expect(await readdir(folder)).toEqual(['a.txt'])
+  expect(await writeWhole(path, 'mine', stampOf(Buffer.from('theirs')))).toBe(stampOf(Buffer.from('mine')))
+  expect(await readFile(path, 'utf8')).toBe('mine')
+})
+
+it.skipIf(process.platform !== 'win32')('leaves what the program that held the file wrote in it meanwhile', async () => {
+  const path = join(folder, 'held.txt')
+  await writeFile(path, 'old')
+  // Holds the file, and writes in it once it is told to.
+  const holder = spawn('powershell.exe', ['-NoProfile', '-Command', `$f=[IO.File]::Open('${path}','Open','ReadWrite','Read'); 'held'; [void][Console]::In.ReadLine(); $f.SetLength(0); $f.Write([Text.Encoding]::ASCII.GetBytes('theirs'),0,6); $f.Close()`], { stdio: ['pipe', 'pipe', 'ignore'] })
+  await once(holder.stdout, 'data')
+  const writing = writeWhole(path, 'mine', stampOf(Buffer.from('old'))).catch((err: unknown) => err)
+  await vi.waitFor(async () => expect((await readdir(folder)).some(name => name.includes('tmp'))).toBe(true))
+  holder.stdin.write('now\n')
+  await once(holder, 'close')
+  const answer = await writing
+  expect(await readFile(path, 'utf8')).toBe('theirs')
+  expect(answer).toBeInstanceOf(ChangedMeanwhile)
+  expect(await readdir(folder)).toEqual(['held.txt'])
+})

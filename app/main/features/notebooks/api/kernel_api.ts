@@ -23,6 +23,8 @@ export type KernelDeps = {
 export const KERNEL_TIMES = { batchMs: 80, graceMs: 4_000 } as const
 
 type Kernel = { info: KernelInfo; driver: Driver; asks: RunAsk[]; pieces: Map<string, KernelPiece[]>; chars: Map<string, number>; timer: ReturnType<typeof setTimeout> | null; isOver: boolean }
+// A Python still looked for: told to stop meanwhile, it never starts.
+type Start = { place: Place; path: string; isOver: boolean; going: Promise<Kernel | null> }
 const PIECES: readonly KernelPiece['kind'][] = ['stream', 'display', 'result', 'update', 'error', 'clear']
 const placeOf = (place: unknown): Place => {
   const { realm, questId } = (place ?? {}) as { realm?: unknown; questId?: unknown }
@@ -35,7 +37,7 @@ const keyOf = (place: Place, path: string): string => JSON.stringify([place.real
 // a page, so what a cell made is still there after another page was opened.
 export const kernelApi = (d: KernelDeps) => {
   const kernels = new Map<string, Kernel>()
-  const starting = new Map<string, Promise<Kernel>>()
+  const starting = new Map<string, Start>()
   const tell = () => d.tell([...kernels.values()].map(({ info }) => info))
 
   const say = (kernel: Kernel, run: string, end: RunEnd | null) => {
@@ -104,8 +106,10 @@ export const kernelApi = (d: KernelDeps) => {
     }
   }
 
-  const begin = async (place: Place, path: string, at: Located): Promise<Kernel> => {
+  const begin = async (start: Start, at: Located): Promise<Kernel | null> => {
+    const { place, path } = start
     const python = await d.python(at)
+    if (start.isOver) return null
     if (python.kind === 'none') throw new Refusal(MESSAGES.noPython)
     if (python.kind === 'bare') throw new Refusal(MESSAGES.noKernel(python.file))
     if (kernels.size >= KERNEL_LIMITS.open) throw new Refusal(MESSAGES.kernelsFull(KERNEL_LIMITS.open))
@@ -146,9 +150,20 @@ export const kernelApi = (d: KernelDeps) => {
       const key = keyOf(where, name)
       let kernel = kernels.get(key)
       if (kernel === undefined) {
-        const beginning = starting.get(key) ?? begin(where, name, at).finally(() => starting.delete(key))
-        starting.set(key, beginning)
-        kernel = await beginning
+        let start = starting.get(key)
+        if (start === undefined) {
+          const mine: Start = { place: where, path: name, isOver: false, going: Promise.resolve(null) }
+          starting.set(key, mine)
+          mine.going = begin(mine, at).finally(() => starting.get(key) === mine && starting.delete(key))
+          start = mine
+        }
+        const begun = await start.going
+        if (begun === null || begun.isOver) {
+          for (const { run } of asks) d.say({ place: where, path: name, run, pieces: [], end: { how: 'skipped', count: null } })
+
+          return null
+        }
+        kernel = begun
       }
       kernel.asks.push(...asks)
       setInfo(kernel, { waiting: [...kernel.info.waiting, ...asks.map(ask => ask.run)] })
@@ -161,6 +176,13 @@ export const kernelApi = (d: KernelDeps) => {
     over(kernel, null)
     kernel.driver.send({ op: 'stop' })
     setTimeout(() => kernel.driver.kill(), KERNEL_TIMES.graceMs)
+  }
+  const callOff = (isIt: (start: Start) => boolean) => {
+    for (const [key, start] of [...starting]) {
+      if (!isIt(start)) continue
+      start.isOver = true
+      starting.delete(key)
+    }
   }
   const find = (place: unknown, path: unknown): Kernel | undefined => kernels.get(keyOf(placeOf(place), String(path)))
 
@@ -175,7 +197,9 @@ export const kernelApi = (d: KernelDeps) => {
       }),
     stopKernel: (place: unknown, path: unknown): Promise<Reply<null>> =>
       reply(d.log, MESSAGES.stopKernel, async () => {
-        const kernel = find(place, path)
+        const key = keyOf(placeOf(place), String(path))
+        callOff(start => keyOf(start.place, start.path) === key)
+        const kernel = kernels.get(key)
         if (kernel !== undefined) stop(kernel)
 
         return null
@@ -183,9 +207,12 @@ export const kernelApi = (d: KernelDeps) => {
     // A notebook that got another name keeps its kernel; one thrown away has none.
     moved: (place: unknown, from: unknown, to: unknown) => {
       const { realm, questId } = placeOf(place)
+      const isMoved = (one: { place: Place; path: string }) => one.place.realm === realm && one.place.questId === questId && (one.path === from || one.path.startsWith(`${String(from)}/`))
+      // Its folder may be another by now, so running it again looks anew.
+      callOff(isMoved)
       for (const [key, kernel] of [...kernels]) {
         const { info } = kernel
-        if (info.place.realm !== realm || info.place.questId !== questId || (info.path !== from && !info.path.startsWith(`${String(from)}/`))) continue
+        if (!isMoved(info)) continue
         if (typeof to !== 'string') {
           stop(kernel)
           continue
@@ -199,6 +226,7 @@ export const kernelApi = (d: KernelDeps) => {
     hasOpen: () => kernels.size > 0,
     working: () => [...kernels.values()].filter(({ info }) => info.waiting.length > 0).map(({ info }) => info.path.split('/').at(-1) ?? info.path),
     endAll: () => {
+      callOff(() => true)
       for (const kernel of [...kernels.values()]) {
         over(kernel, null)
         kernel.driver.kill()

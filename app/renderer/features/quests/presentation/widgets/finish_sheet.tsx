@@ -13,9 +13,12 @@ import type { QuestFlows } from '../state_management/quest_flows'
 
 const DIFFICULTIES: readonly Difficulty[] = ['light', 'medium', 'hard']
 
-type SheetProps = { realm: string; realmPath: string; quest: ActiveQuest; logPath: string | null; flows: QuestFlows; onClose: () => void }
+// What is open in the quest's own files and not saved.
+export type OpenFiles = { unsaved: () => string[]; save: () => Promise<void> }
 
-export const FinishSheet = ({ realm, realmPath, quest, logPath, flows, onClose }: SheetProps) => {
+type SheetProps = { realm: string; realmPath: string; quest: ActiveQuest; logPath: string | null; flows: QuestFlows; files: OpenFiles; onClose: () => void }
+
+export const FinishSheet = ({ realm, realmPath, quest, logPath, flows, files, onClose }: SheetProps) => {
   const [actual, setActual] = useState<Difficulty>(quest.difficulty)
   const [path, setPath] = useState(DEFAULT_LOG_PATH)
   const [isTouched, setTouched] = useState(false)
@@ -23,6 +26,11 @@ export const FinishSheet = ({ realm, realmPath, quest, logPath, flows, onClose }
   const [failure, setFailure] = useState<string | null>(null)
   // State waits for a render, and ⌘↩ twice can land before one.
   const isSending = useRef(false)
+  const [unsaved, setUnsaved] = useState(files.unsaved)
+  const save = async () => {
+    await files.save()
+    setUnsaved(files.unsaved())
+  }
   const needsPath = logPath === null
 
   const submit = async () => {
@@ -43,6 +51,12 @@ export const FinishSheet = ({ realm, realmPath, quest, logPath, flows, onClose }
       {failure !== null && (
         <p class="form-banner" role="alert">
           {failure}
+        </p>
+      )}
+      {unsaved.length > 0 && (
+        <p class="warning-strip panel" role="status">
+          <span class="grow">{t.finish.unsaved(unsaved)}</span>
+          <button type="button" class="chip-btn" onClick={() => void save()}>{t.finish.saveThem}</button>
         </p>
       )}
       <p class="form-line">{t.finish.howHard}</p>

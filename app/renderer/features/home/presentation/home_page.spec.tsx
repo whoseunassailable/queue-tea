@@ -104,7 +104,7 @@ describe('Next up', () => {
     await open(projectView(KEY, { ready: [SEALED, OTHER], canStart: 1 }))
 
     expect(screen.getByText(t.quest.noneLine('Second quest'))).toBeTruthy()
-    expect(button(t.home.startNext('Second quest')).textContent).toBe(t.home.startNamed('Second quest'))
+    expect(button(t.home.startNext('Second quest')).textContent).toBe(t.actions.start)
   })
 })
 

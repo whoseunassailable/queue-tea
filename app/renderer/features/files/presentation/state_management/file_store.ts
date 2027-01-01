@@ -5,7 +5,7 @@ import { notebookRuns } from './notebook_runs'
 
 // One open file. text is what the editor holds and saved what the disk was
 // last known to hold; theirs is a newer file on the disk that waits for a
-// choice, with null for its text when the file is gone.
+// choice, with null for its text when it is gone or is no text any more.
 export type Doc = {
   path: string
   status: 'loading' | 'failed' | 'ready'
@@ -16,7 +16,7 @@ export type Doc = {
   stamp: string | null
   isSaving: boolean
   problem: string | null
-  theirs: { text: string | null; stamp: string | null } | null
+  theirs: { text: string | null; stamp: string | null; isGone: boolean } | null
   // Goes up when the text is replaced from the disk, so the editor takes it.
   rev: number
   // Stays the same when the file is renamed, and is another when it is closed
@@ -27,6 +27,9 @@ export type Docs = ReadonlyMap<string, Doc>
 export type FileStore = ReturnType<typeof createFileStore>
 
 export const AUTO_SAVE_MS = 1_000
+// How long what saves by itself waits before it asks again whether a session
+// still works in the folder.
+export const SESSION_WAIT_MS = 5_000
 const NEW: Omit<Doc, 'path' | 'born'> = { status: 'loading', message: null, read: null, text: '', saved: '', stamp: null, isSaving: false, problem: null, theirs: null, rev: 0 }
 
 export const isDirty = (doc: Doc): boolean => doc.read?.kind === 'text' && doc.text !== doc.saved
@@ -54,11 +57,12 @@ export const createFileStore = (engine: EngineApi, place: Place) => {
 
   const pathNow = (born: number | undefined): string | undefined => [...docs.values()].find(doc => doc.born === born)?.path
 
-  const load = async (path: string): Promise<void> => {
+  // isTaken: the person picked the disk's, whatever was typed.
+  const load = async (path: string, isTaken = false): Promise<void> => {
     const born = docs.get(path)?.born
     const answer = await ask(engine, () => engine.readFile(place, path))
     const now = pathNow(born)
-    if (now !== undefined && now !== path) return load(now)
+    if (now !== undefined && now !== path) return load(now, isTaken)
     const doc = now === undefined ? undefined : docs.get(now)
     if (doc === undefined) return
     if (!answer.ok) {
@@ -67,11 +71,10 @@ export const createFileStore = (engine: EngineApi, place: Place) => {
       return
     }
     const read = answer.data
-    const text = read.kind === 'text' ? read.text : ''
-    const stamp = read.kind === 'tooBig' ? null : read.stamp
-    // Typed while it was being read: what is on the disk waits for a choice.
-    if (isDirty(doc) && read.kind === 'text' && text !== doc.text) return put(path, { theirs: { text, stamp } })
-    put(path, { status: 'ready', message: null, problem: null, read, text, saved: text, stamp, theirs: null, rev: doc.rev + 1 })
+    const text = read.kind === 'text' ? read.text : null
+    // What was typed stays, and what is on the disk waits for a choice.
+    if (!isTaken && isDirty(doc) && text !== doc.text) return put(path, { theirs: { text, stamp: read.stamp, isGone: false } })
+    put(path, { status: 'ready', message: null, problem: null, read, text: text ?? '', saved: text ?? '', stamp: read.stamp, theirs: null, rev: doc.rev + 1 })
   }
 
   // By born, so a file renamed on the way is still one file. A save asked for
@@ -111,7 +114,7 @@ export const createFileStore = (engine: EngineApi, place: Place) => {
     if (answer.data.kind === 'changed') {
       // The same text by another hand is no difference to settle.
       if (answer.data.text === text) put(path, { isSaving: false, problem: null, saved: text, stamp: answer.data.stamp })
-      else put(path, { isSaving: false, problem: null, theirs: { text: answer.data.text, stamp: answer.data.stamp } })
+      else put(path, { isSaving: false, problem: null, theirs: { text: answer.data.text, stamp: answer.data.stamp, isGone: answer.data.isGone } })
 
       return answer.data.text === text
     }
@@ -122,11 +125,30 @@ export const createFileStore = (engine: EngineApi, place: Place) => {
     return true
   }
 
-  const later = (path: string) => {
+  // While a session writes in this folder, half a line of yours isn't put in
+  // its way: ⌘S still saves. Without an answer nobody knows, so it waits too.
+  const isFree = async (): Promise<boolean> => {
+    const answer = await ask(engine, () => engine.readPlace(place))
+
+    return answer.ok && answer.data.working === null
+  }
+  const saveQuietly = async (path: string) => {
+    const born = docs.get(path)?.born
+    const canSave = await isFree()
+    const now = pathNow(born)
+    // Typed in, saved or renamed since: another wait has begun or none is needed.
+    if (now === undefined || timers.has(now) || !isAutoSaving) return
+    if (canSave) void save(now)
+    else later(now, SESSION_WAIT_MS)
+  }
+  const later = (path: string, wait = AUTO_SAVE_MS) => {
     calm(path)
     const doc = docs.get(path)
     if (!isAutoSaving || doc === undefined || !isDirty(doc) || doc.theirs !== null) return
-    timers.set(path, setTimeout(() => void save(path), AUTO_SAVE_MS))
+    timers.set(path, setTimeout(() => {
+      timers.delete(path)
+      void saveQuietly(path)
+    }, wait))
   }
 
   return {
@@ -152,8 +174,14 @@ export const createFileStore = (engine: EngineApi, place: Place) => {
       put(path, { text })
       later(path)
     },
+    // A text put in from outside the editor, which takes it too.
+    change: (path: string, text: string) => {
+      put(path, { text, rev: (docs.get(path)?.rev ?? 0) + 1 })
+      later(path)
+    },
     save,
     setAutoSave: (isOn: boolean) => {
+      if (isOn === isAutoSaving) return
       isAutoSaving = isOn
       for (const path of docs.keys()) later(path)
     },
@@ -167,7 +195,9 @@ export const createFileStore = (engine: EngineApi, place: Place) => {
     takeTheirs: (path: string) => {
       const doc = docs.get(path)
       if (doc?.theirs == null) return
-      const { text, stamp } = doc.theirs
+      const { text, stamp, isGone } = doc.theirs
+      // No text to take here: it is read as what it is now.
+      if (text === null && !isGone) return void load(path, true)
       if (text === null) {
         calm(path)
         const left = new Map(docs)
@@ -185,7 +215,7 @@ export const createFileStore = (engine: EngineApi, place: Place) => {
       const asked = paths.filter(path => {
         const doc = docs.get(path)
 
-        return doc?.status === 'ready' && !doc.isSaving && doc.theirs === null
+        return doc?.status === 'ready' && !doc.isSaving
       })
       if (asked.length === 0) return
       const before = asked.map(path => docs.get(path)?.stamp ?? null)
@@ -195,9 +225,13 @@ export const createFileStore = (engine: EngineApi, place: Place) => {
         const doc = docs.get(path)
         const stamp = answer.data[i] ?? null
         // A save that landed in between makes this look out of date.
-        if (doc === undefined || doc.isSaving || doc.stamp !== before[i] || stamp === doc.stamp) return
-        if (stamp === null) put(path, { theirs: { text: null, stamp: null } })
-        else void load(path)
+        if (doc === undefined || doc.isSaving || doc.stamp !== before[i] || stamp === (doc.theirs === null ? doc.stamp : doc.theirs.stamp)) return
+        if (stamp === null) put(path, { theirs: { text: null, stamp: null, isGone: true } })
+        // The file it was read from is back, as after a change of branch and back.
+        else if (stamp === doc.stamp) {
+          put(path, { theirs: null })
+          later(path)
+        } else void load(path)
       })
     },
     renamed: (before: string, after: string) => {
@@ -221,7 +255,7 @@ export const createFileStore = (engine: EngineApi, place: Place) => {
     // For a window that closes: what saves by itself doesn't wait its second,
     // and a save that is on its way is waited for.
     saveAll: async (isEvery: boolean) => {
-      if (!isEvery && !isAutoSaving) return
+      if (!isEvery && (!isAutoSaving || [...docs.values()].every(doc => !isDirty(doc)) || !(await isFree()))) return
       await Promise.all([...docs.values()].filter(isDirty).map(({ path }) => save(path)))
     },
   }
@@ -232,6 +266,7 @@ export const keyOfPlace = (place: Place): string => `${place.realm}/${place.ques
 // Every place's files, for as long as the window lives.
 export const fileStores = (engine: EngineApi) => {
   const all = new Map<string, FileStore>()
+  let isAutoSaving = false
   let told = ''
   const tell = (isAnswer: boolean) => {
     const names = [...all.values()].flatMap(store => store.unsaved())
@@ -245,6 +280,7 @@ export const fileStores = (engine: EngineApi) => {
     const known = all.get(key)
     if (known !== undefined) return known
     const store = createFileStore(engine, place)
+    store.setAutoSave(isAutoSaving)
     store.subscribe(() => tell(false))
     all.set(key, store)
 
@@ -266,6 +302,16 @@ export const fileStores = (engine: EngineApi) => {
     },
     of,
     runs,
+    // One place's, without making it one that is held.
+    openIn: (place: Place) => ({
+      unsaved: () => all.get(keyOfPlace(place))?.unsaved() ?? [],
+      save: async () => { await all.get(keyOfPlace(place))?.saveAll(true) },
+    }),
+    // For every place, on screen or not.
+    setAutoSave: (isOn: boolean) => {
+      isAutoSaving = isOn
+      all.forEach(store => store.setAutoSave(isOn))
+    },
     all: () => [...all.values()],
   }
 }

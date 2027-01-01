@@ -17,6 +17,7 @@ import { createLogger, fileSink } from './core/logger'
 import { MESSAGES, UPDATE_TEXT } from './core/messages'
 import { flushFile, nodeHost } from './core/node_host'
 import { codexConfigArgs, installCodexSkills, linkCompanionSkills } from './features/codex/data/setup'
+import { onlyKnownPrograms } from './core/programs'
 import { stopProcesses, streamProcess } from './core/stream_process'
 import { launcher, windowChrome } from './core/platform'
 import { reply } from './core/reply'
@@ -97,6 +98,7 @@ const OLLAMA_PORT = Number(process.env.QUEUE_TEA_OLLAMA_PORT ?? 11434)
 declare const QUEUE_TEA_BUILT_FLAVOR: string
 declare const QUEUE_TEA_SOURCE: Provenance
 
+onlyKnownPrograms(process.platform)
 const flavor = flavorOf(process.env.QUEUE_TEA_FLAVOR ?? (QUEUE_TEA_BUILT_FLAVOR || undefined), app.isPackaged)
 protocol.registerSchemesAsPrivileged([{ scheme: NOTE_FILE_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }])
 app.setAppUserModelId(appIdOf(flavor))
@@ -136,7 +138,7 @@ const quests = {
   copy: (text: string) => clipboard.writeText(text),
   launcher,
   localRuns: localQuests,
-  inside: { openLine: (ask: LineAsk) => terminals.openLine(ask), showSession: (folder: string) => terminals.showSession(folder) },
+  inside: { openLine: (ask: LineAsk) => terminals.openLine(ask), showSession: (folder: string, of: 'claude' | 'codex') => terminals.showSession(folder, of) },
   prepareCodex: async (path: string) => {
     try {
       const server = app.isPackaged ? join(process.resourcesPath, 'codex/server.cjs') : join(__dirname, '../codex/server.cjs')

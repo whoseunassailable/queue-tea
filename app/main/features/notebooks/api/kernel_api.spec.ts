@@ -15,6 +15,8 @@ let started: Started[]
 let told: KernelInfo[][]
 let news: KernelNews[]
 let python: PythonFound
+// Set to let the search for Python take its time.
+let looking: Promise<void> | null
 let api: ReturnType<typeof kernelApi>
 
 const data = <T>(answer: Reply<T>): T => {
@@ -32,6 +34,7 @@ beforeEach(() => {
   told = []
   news = []
   python = { kind: 'found', file: '/p/python' }
+  looking = null
   api = kernelApi({
     log: createLogger('dev', () => {}),
     locate: async (_place, path) => {
@@ -39,7 +42,7 @@ beforeEach(() => {
 
       return { folder: '/repo', full: `/repo/${path}`, realmFolder: '/repo' }
     },
-    python: async () => python,
+    python: async () => { await looking; return python },
     start: ({ python: file, folder }, on) => {
       const mine: Started = { python: file, folder, sent: [], isKilled: false, line: said => on.onLine(JSON.stringify(said)), end: (why = '') => on.onEnd(why) }
       started.push(mine)
@@ -216,6 +219,58 @@ describe('stopping', () => {
     expect(api.hasOpen()).toBe(true)
     api.endAll()
     expect(started.map(one => one.isKilled)).toEqual([true, true])
+    expect(api.hasOpen()).toBe(false)
+  })
+})
+
+describe('while Python is still looked for', () => {
+  const asked = async (path = 'lab/a.ipynb') => {
+    let found = () => {}
+    looking = new Promise(resolve => { found = resolve })
+    const running = api.runCells(PLACE, path, [run('1')])
+    await new Promise(resolve => setTimeout(resolve))
+    expect(started).toEqual([])
+
+    return async () => { found(); const answer = await running; await settle(); return answer }
+  }
+  // One that was started and at once told to stop is as good as none.
+  const left = () => started.filter(one => !one.isKilled && !one.sent.some(ask => (ask as { op: string }).op === 'stop'))
+
+  it('stopping it starts nothing, and tells the run that waited', async () => {
+    const found = await asked()
+    data(await api.stopKernel(PLACE, 'lab/a.ipynb'))
+    data(await found())
+    expect(left()).toEqual([])
+    expect(api.hasOpen()).toBe(false)
+    expect(news.map(one => [one.run, one.end])).toEqual([['1', { how: 'skipped', count: null }]])
+    // The next run is a new start.
+    data(await api.runCells(PLACE, 'lab/a.ipynb', [run('2')]))
+    expect(left()).toHaveLength(1)
+  })
+
+  it.each([['the notebook', 'lab/a.ipynb'], ['its folder', 'lab']])('throwing %s away starts nothing', async (_what, path) => {
+    const found = await asked()
+    api.moved(PLACE, path, null)
+    await found()
+    expect(left()).toEqual([])
+    expect(api.hasOpen()).toBe(false)
+  })
+
+  it('renaming the notebook leaves no Python under its old name', async () => {
+    const found = await asked()
+    api.moved(PLACE, 'lab/a.ipynb', 'lab/b.ipynb')
+    await found()
+    expect((told.at(-1) ?? []).map(kernel => kernel.path)).not.toContain('lab/a.ipynb')
+    data(await api.stopKernel(PLACE, 'lab/b.ipynb'))
+    expect(left()).toEqual([])
+    expect(api.hasOpen()).toBe(false)
+  })
+
+  it('the app going starts nothing', async () => {
+    const found = await asked()
+    api.endAll()
+    await found()
+    expect(left()).toEqual([])
     expect(api.hasOpen()).toBe(false)
   })
 })

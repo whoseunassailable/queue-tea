@@ -74,6 +74,7 @@ export const RewriteBox = ({ engine, place, picked, onUse, onClose }: Props) => 
           <label>
             <span>{t.code.changeTitle(picked.from, picked.to)}</span>
             <textarea
+              class="input"
               ref={box}
               rows={2}
               value={wish}

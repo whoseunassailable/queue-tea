@@ -1,3 +1,5 @@
+import { itemsOf, memberOf, parsed, rootOf, withItem, withMember, withoutItem } from './json_places'
+import type { Place } from './json_places'
 import { shownText } from './terminal_text'
 
 export type Output =
@@ -20,16 +22,10 @@ export type NotebookRead =
   | { ok: false; why: 'notJson' | 'notNotebook' | 'oldVersion' }
 
 export const readNotebook = (text: string): NotebookRead => {
-  const parsed = (() => {
-    try {
-      return JSON.parse(text)
-    } catch {
-      return undefined
-    }
-  })()
-  if (parsed === undefined) return { ok: false, why: 'notJson' }
-  if (typeof parsed !== 'object' || parsed === null) return { ok: false, why: 'notNotebook' }
-  const root = parsed as Record<string, unknown>
+  const value = parsed(text)
+  if (value === undefined) return { ok: false, why: 'notJson' }
+  if (typeof value !== 'object' || value === null) return { ok: false, why: 'notNotebook' }
+  const root = value as Record<string, unknown>
   const nbformat = root['nbformat']
   const cellsVal = root['cells']
   if (typeof nbformat !== 'number') return { ok: false, why: 'notNotebook' }
@@ -156,21 +152,6 @@ export const readNotebook = (text: string): NotebookRead => {
   return { ok: true, notebook: { language, cells: notebookCells } }
 }
 
-const indentOf = (txt: string): number => {
-  const nl = txt.indexOf('\n')
-  if (nl === -1) return 0
-  let i = nl + 1
-  while (i < txt.length && txt[i] === ' ') i++
-  return i - nl - 1
-}
-
-const mayNl = (txt: string): boolean => txt.endsWith('\n')
-
-const serialize = (obj: unknown, indent: number, nl: boolean): string => {
-  const base = JSON.stringify(obj, null, indent)
-  return nl ? base + '\n' : base
-}
-
 const getSourceLines = (src: string): string[] => {
   if (src === '') return []
   const parts = src.split('\n')
@@ -188,35 +169,33 @@ const currentSourceString = (cellSrc: unknown): string => {
   return typeof cellSrc === 'string' ? cellSrc : ''
 }
 
-export const withSource = (text: string, idx: number, source: string) => {
-  const rn = readNotebook(text)
-  if (!rn.ok) return text
-  const parsed = (() => {
-    try {
-      return JSON.parse(text)
-    } catch {
-      return undefined
-    }
-  })()
-  if (parsed === undefined) return text
-  const root = parsed as Record<string, unknown>
-  if (!Array.isArray(root['cells'])) return text
-  const cells = root['cells'] as unknown[]
-  if (idx < 0 || idx >= cells.length) return text
-  const cell = cells[idx] as Record<string, unknown> | null
-  if (!cell || typeof cell !== 'object') return text
-  const cur = currentSourceString(cell['source'])
-  if (cur === source) return text
-  const newSrc = getSourceLines(source)
-  cell['source'] = newSrc
-  if (cell['cell_type'] === 'code') {
-    cell['execution_count'] = null
-    cell['outputs'] = []
-  }
-  const indent = indentOf(text) || 1
-  const nl = mayNl(text)
-  return serialize(root, indent, nl)
+// The cells of a text that is a notebook, and where they stand in it.
+const cellsIn = (text: string): { root: Record<string, unknown>; cells: unknown[]; list: Place } | null => {
+  if (!readNotebook(text).ok) return null
+  const root = parsed(text) as Record<string, unknown>
+  const list = memberOf(text, rootOf(text), 'cells')
+
+  return list === null ? null : { root, cells: root['cells'] as unknown[], list }
 }
+
+// Only the cell that changed is written: the rest stays as whoever wrote the
+// file left it.
+export const withSource = (text: string, idx: number, source: string) => {
+  const found = cellsIn(text)
+  const cell = found?.cells[idx] as Record<string, unknown> | null | undefined
+  if (found === null || !cell || typeof cell !== 'object' || currentSourceString(cell['source']) === source) return text
+  const changes: [string, unknown][] = [['source', getSourceLines(source)], ...(cell['cell_type'] === 'code' ? [['execution_count', null], ['outputs', []]] as [string, unknown][] : [])]
+
+  return withMembers(text, found.list, idx, changes)
+}
+
+// Each change moves what comes after it, so the cell is looked up anew.
+export const withMembers = (text: string, list: Place, idx: number, changes: readonly [string, unknown][]): string =>
+  changes.reduce((now, [key, value]) => {
+    const cell = itemsOf(now, { start: list.start, end: memberOf(now, rootOf(now), 'cells')?.end ?? list.end })[idx]
+
+    return cell === undefined ? now : withMember(now, cell, key, value)
+  }, text)
 
 export const withNewCell = (
   text: string,
@@ -224,58 +203,17 @@ export const withNewCell = (
   kind: 'code' | 'markdown',
   id: string
 ) => {
-  const rn = readNotebook(text)
-  if (!rn.ok) return text
-  const parsed = (() => {
-    try {
-      return JSON.parse(text)
-    } catch {
-      return undefined
-    }
-  })()
-  if (parsed === undefined) return text
-  const root = parsed as Record<string, unknown>
-  if (!Array.isArray(root['cells'])) return text
-  const cells = root['cells'] as unknown[]
-  if (after < -1 || after >= cells.length) return text
-  const nbformat = root['nbformat'] as number | undefined
-  const nbformatMinor = root['nbformat_minor'] as number | undefined
-  const writeId =
-    (typeof nbformat === 'number' && nbformat > 4) ||
-    (typeof nbformatMinor === 'number' && nbformatMinor >= 5)
-  const newCell: Record<string, unknown> = {}
-  newCell['cell_type'] = kind
-  if (kind === 'code') newCell['execution_count'] = null
-  if (writeId) newCell['id'] = id
-  newCell['metadata'] = {}
-  if (kind === 'code') newCell['outputs'] = []
-  newCell['source'] = []
+  const found = cellsIn(text)
+  if (found === null || after < -1 || after >= found.cells.length) return text
+  const { nbformat, nbformat_minor: minor } = found.root
+  const hasIds = (typeof nbformat === 'number' && nbformat > 4) || (typeof minor === 'number' && minor >= 5)
+  const isCode = kind === 'code'
 
-  cells.splice(after + 1, 0, newCell)
-  root['cells'] = cells
-  const indent = indentOf(text) || 1
-  const nl = mayNl(text)
-  return serialize(root, indent, nl)
+  return withItem(text, found.list, after + 1, { cell_type: kind, ...(isCode ? { execution_count: null } : {}), ...(hasIds ? { id } : {}), metadata: {}, ...(isCode ? { outputs: [] } : {}), source: [] })
 }
 
 export const withoutCell = (text: string, idx: number) => {
-  const rn = readNotebook(text)
-  if (!rn.ok) return text
-  const parsed = (() => {
-    try {
-      return JSON.parse(text)
-    } catch {
-      return undefined
-    }
-  })()
-  if (parsed === undefined) return text
-  const root = parsed as Record<string, unknown>
-  if (!Array.isArray(root['cells'])) return text
-  const cells = root['cells'] as unknown[]
-  if (idx < 0 || idx >= cells.length) return text
-  cells.splice(idx, 1)
-  root['cells'] = cells
-  const indent = indentOf(text) || 1
-  const nl = mayNl(text)
-  return serialize(root, indent, nl)
+  const found = cellsIn(text)
+
+  return found === null || idx < 0 || idx >= found.cells.length ? text : withoutItem(text, found.list, idx)
 }

@@ -138,6 +138,12 @@ describe('changing a cell', () => {
     expect(changed('a\n\nb', 1, 1, 'x y ')).toBe('a\n,"x y "\nb')
   })
 
+  it('keeps the last line when its only cell is emptied', () => {
+    const text = changed('town\nLondon', 1, 0, '')
+    expect(text).toBe('town\n""')
+    expect(tableOf(text, ',').rows).toHaveLength(2)
+  })
+
   it('changes nothing for a row that does not exist', () => {
     expect([changed('a,b\n', 1, 0, 'x'), changed('a,b\n', -1, 0, 'x'), changed('', 0, 0, 'x')]).toEqual(['a,b\n', 'a,b\n', ''])
   })

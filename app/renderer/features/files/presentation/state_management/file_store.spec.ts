@@ -11,7 +11,7 @@ const disk = (first: string | null) => {
     readFile: vi.fn(async () => (text === null ? { ok: false as const, error: { message: 'gone' } } : { ok: true as const, data: { kind: 'text' as const, text, stamp: `s:${text}`, isReadOnly: false } })) as never,
     readStamps: vi.fn(async (_place, paths) => ({ ok: true as const, data: paths.map(() => (text === null ? null : `s:${text}`)) })),
     saveFile: vi.fn(async (_place, _path, next, stamp) => {
-      if (stamp !== (text === null ? null : `s:${text}`)) return { ok: true as const, data: { kind: 'changed' as const, text, stamp: text === null ? null : `s:${text}` } }
+      if (stamp !== (text === null ? null : `s:${text}`)) return { ok: true as const, data: { kind: 'changed' as const, text, stamp: text === null ? null : `s:${text}`, isGone: text === null } }
       text = next
 
       return { ok: true as const, data: { kind: 'saved' as const, stamp: `s:${next}` } }
@@ -32,6 +32,23 @@ const opened = async (first = 'one') => {
 
 beforeEach(() => void vi.useFakeTimers())
 afterEach(() => void vi.useRealTimers())
+
+describe('what is open in one place', () => {
+  it('says what isn’t saved there and saves it, and knows nothing of a place never opened', async () => {
+    const { engine, now } = disk('one')
+    const stores = fileStores(engine)
+    const files = stores.openIn(PLACE)
+    expect(files.unsaved()).toEqual([])
+    expect(stores.all()).toEqual([])
+    stores.of(PLACE).open('a.ts')
+    await settle()
+    stores.of(PLACE).edit('a.ts', 'two')
+    expect(files.unsaved()).toEqual(['a.ts'])
+    await files.save()
+    expect(files.unsaved()).toEqual([])
+    expect(now()).toBe('two')
+  })
+})
 
 describe('an open file', () => {
   it('reads once, and saves what was typed', async () => {
@@ -170,7 +187,7 @@ describe('an open file', () => {
     const { store, doc, now, put } = await opened()
     put(null)
     await store.check(['a.ts'])
-    expect(doc().theirs).toEqual({ text: null, stamp: null })
+    expect(doc().theirs).toEqual({ text: null, stamp: null, isGone: true })
     store.keepMine('a.ts')
     await settle()
     expect(now()).toBe('one')
@@ -178,6 +195,57 @@ describe('an open file', () => {
     await store.check(['a.ts'])
     store.takeTheirs('a.ts')
     expect(store.getState().size).toBe(0)
+  })
+
+  // What git, or a session, may put where a text was.
+  it.each([
+    ['is no text any more', { kind: 'bytes', data: 'AAE=', bytes: 2, stamp: 's:other' }],
+    ['is too big to show', { kind: 'tooBig', bytes: 41_000_000, stamp: 's:other' }],
+  ] as const)('keeps what was typed when the file on the disk %s', async (_what, read) => {
+    const { store, doc, engine } = await opened()
+    store.edit('a.ts', 'mine')
+    vi.mocked(engine.readFile).mockResolvedValue({ ok: true, data: read } as never)
+    vi.mocked(engine.readStamps).mockResolvedValue({ ok: true, data: ['s:other'] })
+    await store.check(['a.ts'])
+    await settle()
+    expect(doc()).toMatchObject({ text: 'mine', theirs: { text: null, stamp: 's:other', isGone: false } })
+    expect(store.unsaved()).toEqual(['a.ts'])
+    store.keepMine('a.ts')
+    await settle()
+    expect(engine.saveFile).toHaveBeenLastCalledWith(PLACE, 'a.ts', 'mine', 's:other')
+  })
+
+  it('a file that is there but no text isn’t taken for one that is gone, and is shown when it is picked', async () => {
+    const { store, doc, engine } = await opened()
+    store.edit('a.ts', 'mine')
+    vi.mocked(engine.saveFile).mockResolvedValueOnce({ ok: true, data: { kind: 'changed', text: null, stamp: 's:other', isGone: false } } as never)
+    vi.mocked(engine.readFile).mockResolvedValue({ ok: true, data: { kind: 'bytes', data: 'AAE=', bytes: 2, stamp: 's:other' } })
+    expect(await store.save('a.ts')).toBe(false)
+    expect(doc().theirs).toEqual({ text: null, stamp: 's:other', isGone: false })
+    store.takeTheirs('a.ts')
+    await settle()
+    expect(store.getState().get('a.ts')).toMatchObject({ read: { kind: 'bytes' }, stamp: 's:other', theirs: null })
+  })
+
+  // Git puts a file away and back when it changes branches.
+  it('says no more that a file is gone once the same one is back, and keeps what was typed', async () => {
+    const { store, doc, put } = await opened()
+    store.edit('a.ts', 'mine')
+    put(null)
+    await store.check(['a.ts'])
+    expect(doc().theirs).not.toBeNull()
+    put('one')
+    await store.check(['a.ts'])
+    await settle()
+    expect(doc()).toMatchObject({ text: 'mine', saved: 'one', theirs: null })
+  })
+
+  it('takes a text put in from outside the editor to the editor, and still has it to save', async () => {
+    const { store, doc } = await opened()
+    const { rev } = doc()
+    store.change('a.ts', 'one, with outputs')
+    expect(doc()).toMatchObject({ text: 'one, with outputs', saved: 'one', rev: rev + 1 })
+    expect(store.unsaved()).toEqual(['a.ts'])
   })
 
   it('saves by itself a moment after the last key, and again for what was typed meanwhile', async () => {

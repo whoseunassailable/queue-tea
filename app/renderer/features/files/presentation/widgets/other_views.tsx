@@ -48,7 +48,10 @@ export const PdfView = ({ place, path, stamp }: { place: Place; path: string; st
 )
 
 // A page as it would look, with its scripts off and nothing of the app in reach.
-export const PageView = ({ path, text }: { path: string; text: string }) => <iframe class="fl-frame paper" title={t.code.previewOf(path)} sandbox="" srcdoc={text} />
+// Its rule stands before the page's own words: a picture from another computer
+// would tell that computer who is looking.
+const PAGE_RULE = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:">`
+export const PageView = ({ path, text }: { path: string; text: string }) => <iframe class="fl-frame paper" title={t.code.previewOf(path)} sandbox="" srcdoc={`${PAGE_RULE}${text}`} />
 
 export const MarkdownView = ({ text, onWeb, onFile }: { text: string; onWeb: (url: string) => void; onFile: (href: string) => void }) => (
   <article class="fl-markdown">
@@ -114,7 +117,17 @@ type Edits = { text: string; isReadOnly: boolean; onEdit: (text: string) => void
 // file stays as it is, to the character.
 export const TableView = ({ path, text, isReadOnly, onEdit }: Edits & { path: string }) => {
   const [rows, setRows] = useState(ROWS_SHOWN)
-  const table = useMemo(() => tableOf(text, separatorOf(path, text)), [path, text])
+  // The file when the cell was entered, and as the cell left it last.
+  const entered = useRef<{ text: string; now: string } | null>(null)
+  // What the file is split at is told from its first row, so it isn't asked
+  // again while that row is typed in here.
+  const own = useRef<{ text: string; separator: ReturnType<typeof separatorOf> } | null>(null)
+  const separator = own.current?.text === text ? own.current.separator : separatorOf(path, text)
+  const table = useMemo(() => tableOf(text, separator), [text, separator])
+  const put = (next: string) => {
+    own.current = { text: next, separator }
+    onEdit(next)
+  }
   const columns = Array.from({ length: table.columns }, (_, i) => i)
   if (table.rows.length === 0) return <p class="hint fl-pad">{t.code.emptyFile}</p>
 
@@ -131,11 +144,18 @@ export const TableView = ({ path, text, isReadOnly, onEdit }: Edits & { path: st
                     value={row[c]?.text ?? ''}
                     readOnly={isReadOnly}
                     aria-label={t.code.cell(r + 1, c + 1)}
-                    onChange={event => onEdit(withCell(text, table, r, c, event.currentTarget.value))}
+                    title={row[c]?.text}
+                    onFocus={() => { entered.current = { text, now: text } }}
+                    onInput={event => {
+                      const next = withCell(text, table, r, c, event.currentTarget.value)
+                      entered.current = { text: entered.current?.text ?? text, now: next }
+                      put(next)
+                    }}
                     onKeyDown={event => {
                       if (event.key === 'Enter') event.currentTarget.blur()
                       if (event.key === 'Escape') {
-                        event.currentTarget.value = row[c]?.text ?? ''
+                        // Not over what someone else put in the file meanwhile.
+                        if (entered.current !== null && entered.current.now === text && entered.current.text !== text) put(entered.current.text)
                         event.currentTarget.blur()
                       }
                     }}
@@ -229,7 +249,7 @@ export const NotebookView = ({ place, path, text, isReadOnly, runs, onEdit, onWe
         {canRun && cells.some(cell => cell.kind === 'code') && <button type="button" class="btn" disabled={isBusy} onClick={() => void runs.run(place, path, 'all')}>{t.code.runAll}</button>}
         {isBusy && kernel !== null && kernel.state !== 'starting' && <button type="button" class="btn" onClick={() => void runs.interrupt(place, path)}>{t.code.stopCells}</button>}
         {kernel !== null && <button type="button" class="link-btn" onClick={() => setForgetting(true)}>{t.code.endPython}</button>}
-        <span class="hint" role="status">{kernel === null ? (isBusy ? t.code.startingPython : t.code.notebookLine(cells.length, language, canRun)) : kernel.state === 'starting' ? t.code.startingPython : t.code.pythonLine(kernel.python ?? '', kernel.waiting.length)}</span>
+        <span class="hint" role="status">{kernel === null ? (isBusy ? t.code.startingPython : t.code.notebookLine(cells.filter(cell => cell.kind === 'code').length, language, canRun)) : kernel.state === 'starting' ? t.code.startingPython : t.code.pythonLine(kernel.python ?? '', kernel.waiting.length)}</span>
       </div>
       {problem !== null && <p class="fl-problem" role="alert">{problem}</p>}
       {cells.length === 0 && !isReadOnly && <button type="button" class="btn" onClick={() => onEdit(withNewCell(text, -1, 'code', newCellId()))}>{t.code.addCode}</button>}

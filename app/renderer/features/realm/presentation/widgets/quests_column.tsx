@@ -33,7 +33,7 @@ export const QuestsColumn = ({ realm, active, next, waiting, terminals, opened, 
       {active.length === 0 && <p class="hint">{t.realm.noneActive}</p>}
       <ul>
         {active.map(quest => {
-          const state = runStateOf(quest, sessionOf(terminals, realm, quest.id))
+          const state = runStateOf(quest, sessionOf(terminals, realm, quest.id, quest.codexSince))
 
           return (
             <li key={quest.id}>
@@ -62,7 +62,7 @@ export const QuestsColumn = ({ realm, active, next, waiting, terminals, opened, 
           <li key={quest.id} class="rw-next">
             <span class="rw-name">
               <b>{quest.title}</b>
-              <small>{t.priority[quest.priority]} · {t.difficulty[quest.difficulty]}</small>
+              <small>{t.realm.nextLine(t.priority[quest.priority], t.difficulty[quest.difficulty])}</small>
             </span>
             <button type="button" class="chip-btn" disabled={isBusy} aria-label={t.realm.startNamed(quest.title)} onClick={() => onStart(quest)}>
               {quest.branch === null ? t.realm.start : t.realm.resume}

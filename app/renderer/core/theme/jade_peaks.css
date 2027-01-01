@@ -13,7 +13,7 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 --urg-b:#4A1A16;--urg-t:#FFAA9C;--hi-b:#4A3216;--hi-t:#FFC88E;--xp-b:#123B32;--xp-t:#9CE6C8;--au-b:#43381A;--au-t:#F3D27A}
 .rm.t-night a{color:#F2C66B}
 /* Native parts (scrollbars, checkboxes, radios, selects) follow the sky and the accent. */
-.rm{color-scheme:light}.rm.t-night{color-scheme:dark}
+.rm{color-scheme:light;scrollbar-color:var(--line) transparent}.rm.t-night{color-scheme:dark}
 .rm input[type=checkbox],.rm input[type=radio]{accent-color:var(--accent)}
 /* Titles name --font-title, never Marcellus itself: the token draws their figures from QT Figures (tokens.css). */
 .rm h1,.rm h2,.rm .tab,.rm .plaque-name,.rm .win-title,.rm .win-kicker,.rm .side-h{font-family:var(--font-title)}

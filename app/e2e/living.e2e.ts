@@ -197,6 +197,10 @@ test('a quest that asks whether it is done leaves room for what it did', async (
 
 test('the editor saves by itself, follows the disk, and never writes over a newer file', async () => {
   await mode('Developer')
+  // The quest that was in front brought its own folder.
+  const place = page.getByRole('combobox', { name: 'Which folder' })
+  await expect(place).toHaveValue('parser')
+  await place.selectOption('')
   await page.getByRole('treeitem', { name: 'src' }).click()
   await page.getByRole('treeitem', { name: 'parser.ts' }).dblclick()
   await expect(page.locator('.fl-monaco .view-lines')).toContainText('export const parse')
@@ -407,7 +411,7 @@ test('a notebook’s cells run in a real Python: printed as they go, stopped, sa
   }).toEqual([undefined, 1, 2])
   await page.getByRole('button', { name: /^Close notes.ipynb/ }).click()
   await page.getByRole('treeitem', { name: 'notes.ipynb' }).dblclick()
-  await expect(page.locator('.fl-kernel')).toContainText('3 cells in python')
+  await expect(page.locator('.fl-kernel')).toContainText('2 code cells in python')
   await expect(page.getByRole('button', { name: 'End Python' })).toHaveCount(0)
 })
 

@@ -3,7 +3,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'pr
 
 import type { ChatHelper } from '../../../../../shared/chat'
 import { WORKSPACE_MODES } from '../../../../../shared/engine_api'
-import type { EngineApi, Settings, WorkspaceView } from '../../../../../shared/engine_api'
+import type { EngineApi, Settings, WorkspaceMode, WorkspaceView } from '../../../../../shared/engine_api'
 import { DETAIL_FLOATS_BELOW, REALM_IS_ONE_COLUMN_BELOW } from '../../../../core/constants/constants'
 import { useWindowWidth } from '../../../../core/widgets/window_width'
 import { t } from '../../../../l10n/en'
@@ -33,6 +33,7 @@ import { RunPane } from '../widgets/run_pane'
 import type { RunTab } from '../widgets/run_pane'
 import '../realm.css'
 
+export type Arriving = { realm: string; questId: string }
 type Column = 'helpers' | 'chat' | 'quests' | 'files'
 type Props = {
   engine: EngineApi
@@ -47,6 +48,11 @@ type Props = {
   drafts: Map<string, string>
   // Home as it was before the workspace: everything in hand and in the queue.
   mission: ComponentChildren
+  // A quest whose terminal was just brought up, maybe from another page.
+  arriving: Arriving | null
+  onArrived: () => void
+  // A quest that isn't in hand, on the Quests page.
+  onQuest: (id: string) => void
   onSettings: (patch: Partial<Settings>) => void
   onSheet: (sheet: Sheet) => void
   // The Notes page, on one note or as it was.
@@ -78,7 +84,7 @@ const ROOM_EDGE_PX = 24
 
 // A realm's workspace: one set of helpers, sessions, files and terminals, seen
 // in three ways.
-export const RealmPage = ({ engine, view, settings, flow, actions, terminals, stores, benches, drafts, mission, onSettings, onSheet, onNotes, onProblem }: Props) => {
+export const RealmPage = ({ engine, view, settings, flow, actions, terminals, stores, benches, drafts, mission, arriving, onArrived, onQuest, onSettings, onSheet, onNotes, onProblem }: Props) => {
   const { key: realm, name } = view
   const { mode, isDockOpen } = workspaceOf(settings, realm)
   const chat = useChat(engine, realm)
@@ -100,26 +106,42 @@ export const RealmPage = ({ engine, view, settings, flow, actions, terminals, st
   const all = terminals.load.status === 'ready' ? terminals.load.data : []
   const active = view.activeQuests
   const quest = active.find(one => one.id === opened) ?? null
-  const session = quest === null ? null : sessionOf(all, realm, quest.id)
-  const running = active.filter(one => isRunning(runStateOf(one, sessionOf(all, realm, one.id)))).length
+  const session = quest === null ? null : sessionOf(all, realm, quest.id, quest.codexSince)
+  const running = active.filter(one => isRunning(runStateOf(one, sessionOf(all, realm, one.id, one.codexSince)))).length
   const next = useMemo(() => rowsOf(view.ready).filter(canStartRow).map(row => row.quest), [view.ready])
-  // A quest that left the workspace takes its folder and its tab with it.
-  const placed = active.some(one => one.id === placeQuest && one.worktreePath !== null) ? placeQuest : null
+  // A quest that left the workspace takes its folder and its tab with it, but
+  // what was typed there and not saved can still be read and copied.
+  const titles = useRef(new Map<string, string>())
+  active.forEach(one => titles.current.set(one.id, one.title))
+  const left = stores.all().flatMap(({ place: { realm: of, questId }, unsaved }) => (of === realm && questId !== null && !active.some(one => one.id === questId) && unsaved().length > 0 ? [questId] : []))
+  const placed = placeQuest !== null && (left.includes(placeQuest) || active.some(one => one.id === placeQuest && one.worktreePath !== null)) ? placeQuest : null
   const isQuestShown = quest !== null && front === 'quest'
   const isNotesShown = front === 'notes'
+  const hasQuests = active.length > 0 || view.ready.length > 0 || view.sealedCount > 0
   const questLines = useMemo(() => questLinesOf(view), [view])
 
   const setWorkspace = (over: Partial<WorkspaceView>) => onSettings({ workspaces: { ...settings.workspaces, [realm]: { mode, isDockOpen, ...over } }, ...(over.mode === undefined ? {} : { workspaceMode: over.mode }) })
-  const openQuest = (id: string) => {
-    if (!active.some(one => one.id === id)) {
-      setWorkspace({ mode: 'mission' })
-
-      return
-    }
+  const bringUp = (id: string) => {
     setOpened(id)
     setFront('quest')
     setColumn('chat')
     setPaneOpen(true)
+  }
+  const openQuest = (id: string) => {
+    const one = active.find(quest => quest.id === id)
+    if (one === undefined) return onQuest(id)
+    bringUp(id)
+    // Its files are what Developer shows beside it.
+    if (one.worktreePath !== null) setPlaceQuest(id)
+  }
+  // The quest in front keeps being the one you look at, with its own files.
+  const turnTo = (one: WorkspaceMode) => {
+    if (one === 'developer' && mode !== 'developer' && isQuestShown && quest?.worktreePath != null) setPlaceQuest(quest.id)
+    setWorkspace({ mode: one })
+    setColumn(null)
+  }
+  const keepDraft = (key: string) => (text: string, onlyOver?: string) => {
+    if (onlyOver === undefined || (drafts.get(key) ?? '') === onlyOver) drafts.set(key, text)
   }
   const openFile = (path: string, questId: string | null, line: number | null = null) => {
     setPlaceQuest(active.some(one => one.id === questId && one.worktreePath !== null) ? questId : null)
@@ -129,16 +151,12 @@ export const RealmPage = ({ engine, view, settings, flow, actions, terminals, st
   }
   const web = (url: string) => void engine.openLink(url).then(answer => !answer.ok && onProblem(answer.error.message), () => onProblem(t.failed.noAnswer))
   // A session that starts here is what is looked at next.
-  useEffect(
-    () =>
-      engine.onTerminalShown(terminal => {
-        if (terminal.realm !== realm || terminal.questId === null) return
-        setOpened(terminal.questId)
-        setFront('quest')
-        setRunTab('terminal')
-      }),
-    [engine, realm],
-  )
+  useEffect(() => {
+    if (arriving === null || arriving.realm !== realm) return
+    bringUp(arriving.questId)
+    setRunTab('terminal')
+    onArrived()
+  }, [arriving, realm])
 
   const columns: Column[] = mode === 'companion' ? ['chat', 'helpers', 'quests'] : ['files', 'chat']
   const shownColumn = column !== null && columns.includes(column) ? column : columns[0]
@@ -150,10 +168,10 @@ export const RealmPage = ({ engine, view, settings, flow, actions, terminals, st
         <button type="button" role="tab" id={`${tabsId}-chat`} aria-selected={!isQuestShown && !isNotesShown} onClick={() => setFront('chat')}>{t.realm.columns.chat}</button>
         <button type="button" role="tab" id={`${tabsId}-notes`} aria-selected={isNotesShown} onClick={() => setFront('notes')}>{t.realm.columns.notes}</button>
         {quest !== null && (
-          <>
-            <button type="button" role="tab" id={`${tabsId}-quest`} aria-selected={isQuestShown} onClick={() => setFront('quest')}>{quest.title}</button>
+          <span class="rw-quest-tab" role="presentation">
+            <button type="button" role="tab" id={`${tabsId}-quest`} title={quest.title} aria-selected={isQuestShown} onClick={() => setFront('quest')}>{quest.title}</button>
             <button type="button" class="fl-close" aria-label={t.realm.closeQuest(quest.title)} onClick={() => { setOpened(null); if (isQuestShown) setFront('chat') }}>×</button>
-          </>
+          </span>
         )}
       </div>
       {isNotesShown ? (
@@ -161,9 +179,9 @@ export const RealmPage = ({ engine, view, settings, flow, actions, terminals, st
           <NotesPane key={realm} engine={engine} realm={realm} quests={questLines} opened={openNote} onOpened={setOpenNote} onWholePage={onNotes} onOpenQuest={openQuest} onWeb={web} />
         </div>
       ) : isQuestShown ? (
-        <RunPane key={quest.id} engine={engine} realm={realm} active={quest} session={session} recordSession={view.session} terminals={terminals} actions={actions} tab={runTab} onTab={setRunTab} draft={drafts.get(`${realm}/${quest.id}`) ?? ''} onDraft={text => drafts.set(`${realm}/${quest.id}`, text)} onOpenFile={path => openFile(path, quest.id)} onProblem={onProblem} />
+        <RunPane key={quest.id} engine={engine} realm={realm} active={quest} session={session} recordSession={view.session} terminals={terminals} actions={actions} tab={runTab} onTab={setRunTab} draft={drafts.get(`${realm}/${quest.id}`) ?? ''} onDraft={keepDraft(`${realm}/${quest.id}`)} onOpenFile={path => openFile(path, quest.id)} onProblem={onProblem} />
       ) : (
-        <ChatPane chat={chat} realm={name} calling={calling} onCalled={() => setCalling(null)} draft={drafts.get(realm) ?? ''} onDraft={text => drafts.set(realm, text)} onOpenQuest={openQuest} onOpenFile={path => openFile(path, placed)} onWeb={web} onProblem={onProblem} />
+        <ChatPane chat={chat} realm={name} onNewQuest={hasQuests ? null : () => onSheet({ kind: 'new', parentId: null })} calling={calling} onCalled={() => setCalling(null)} draft={drafts.get(realm) ?? ''} onDraft={keepDraft(realm)} onOpenQuest={openQuest} onOpenFile={path => openFile(path, null)} onWeb={web} onProblem={onProblem} />
       )}
     </div>
   )
@@ -175,7 +193,7 @@ export const RealmPage = ({ engine, view, settings, flow, actions, terminals, st
       <div class="rw-bar">
         <div class="seg panel" role="group" aria-label={t.realm.mode}>
           {WORKSPACE_MODES.map(one => (
-            <button key={one} type="button" class={one === mode ? 'on' : ''} aria-pressed={one === mode} onClick={() => { setWorkspace({ mode: one }); setColumn(null) }}>
+            <button key={one} type="button" class={one === mode ? 'on' : ''} aria-pressed={one === mode} onClick={() => turnTo(one)}>
               {t.realm.modes[one]}
             </button>
           ))}
@@ -223,10 +241,11 @@ export const RealmPage = ({ engine, view, settings, flow, actions, terminals, st
             <Workbench
               engine={engine}
               place={{ realm, questId: placed }}
-              places={[{ questId: null, name: t.code.realmFolder(name) }, ...active.filter(one => one.worktreePath !== null).map(one => ({ questId: one.id, name: one.title }))]}
+              places={[{ questId: null, name: t.code.realmFolder(name) }, ...active.filter(one => one.worktreePath !== null).map(one => ({ questId: one.id, name: one.title })), ...left.map(id => ({ questId: id, name: t.code.leftFolder(titles.current.get(id) ?? id) }))]}
               stores={stores}
               kept={benches}
               wanted={wanted}
+              onWanted={() => setWanted(null)}
               isAutoSaving={settings.isAutoSaving ?? true}
               changes={<RunChanges engine={engine} place={{ realm, questId: placed }} isLive onOpenFile={path => openFile(path, placed)} />}
               onPlace={setPlaceQuest}
@@ -242,6 +261,7 @@ export const RealmPage = ({ engine, view, settings, flow, actions, terminals, st
         realm={{ key: realm, name }}
         quests={active.map(one => ({ id: one.id, title: one.title, hasFolder: one.worktreePath !== null }))}
         terminals={terminals}
+        inView={mode === 'developer' ? placed : null}
         elsewhere={mode !== 'mission' && isQuestShown && runTab === 'terminal' && isOn('chat') ? (session?.id ?? null) : null}
         isOpen={isDockOpen}
         isNarrow={isNarrow}

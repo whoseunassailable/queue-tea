@@ -174,9 +174,9 @@ describe('how the file is written', () => {
   const old = code({ source: ['old'] })
   const now = code({ source: ['new'] })
 
-  it('keeps the spaces before the first key, and uses one when there are none', () => {
+  it('keeps the spaces before the first key, and one on a single line on that line', () => {
     for (const indent of [1, 2, 4]) expect(withSource(written(file([old]), indent), 0, 'new')).toBe(written(file([now]), indent))
-    expect(withSource(JSON.stringify(file([old])), 0, 'new')).toBe(JSON.stringify(file([now]), null, 1))
+    expect(withSource(JSON.stringify(file([old])), 0, 'new')).toBe(JSON.stringify(file([now])))
   })
 
   it('ends with a line break only when the file did', () => {
@@ -254,5 +254,29 @@ describe('a notebook that is odd, but still one', () => {
 
   it('gives a new cell its id from version 5 on, also when no minor version is written', () => {
     expect(JSON.parse(withNewCell(JSON.stringify({ nbformat: 5, metadata: {}, cells: [] }), -1, 'markdown', 'new')).cells[0].id).toBe('new')
+  })
+})
+
+// As another editor writes it: tabs, Windows line breaks, and numbers that
+// JavaScript would write otherwise.
+const cellText = (cell: Fields) => JSON.stringify(cell, null, '\t').replaceAll('\n', '\n\t\t')
+const strange = (...cells: Fields[]) => ['{', '\t"cells": [', ...cells.map(cell => `\t\t${cellText(cell)},`), '\t\t{', '\t\t\t"cell_type": "code",', '\t\t\t"execution_count": 2,', '\t\t\t"metadata": { "size": 1.0, "id": 12345678901234567890 },', '\t\t\t"outputs": [],', '\t\t\t"source": ["y"]', '\t\t}', '\t],', '\t"metadata": {},', '\t"nbformat": 4,', '\t"nbformat_minor": 5', '}', ''].join('\n').replaceAll('\n', '\r\n')
+
+describe('a notebook that another editor wrote', () => {
+  it('has only the cell changed whose source is', () => {
+    expect(withSource(strange(code({ source: ['old'] })), 0, 'one\ntwo')).toBe(strange(code({ source: ['one\n', 'two'] })))
+  })
+
+  it('keeps its numbers and line breaks when a cell is added or taken away', () => {
+    for (const text of [withNewCell(strange(code()), 0, 'code', 'new'), withoutCell(strange(code()), 0)]) {
+      expect(text).toContain('"metadata": { "size": 1.0, "id": 12345678901234567890 }')
+      expect(text.replaceAll('\r\n', '')).not.toContain('\n')
+    }
+  })
+
+  it('opens with a byte order mark before it, and keeps that', () => {
+    const text = `\uFEFF${written(file([code({ source: ['a'] })]))}`
+    expect(readNotebook(text)).toEqual({ ok: true, notebook: { language: 'python', cells: [{ index: 0, kind: 'code', source: 'a', count: null, outputs: [] }] } })
+    expect(withSource(text, 0, 'b')).toBe(`\uFEFF${written(file([code({ source: ['b'] })]))}`)
   })
 })

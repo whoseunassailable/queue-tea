@@ -28,7 +28,7 @@ import { CHAT_TEXT as T } from '../domain/chat_text'
 import { TOOLS, wishOf } from '../domain/chat_tools'
 import type { KnownQuest, Look } from '../domain/chat_tools'
 import { filesNamed, holdsSecrets } from '../domain/file_names'
-import { matching, remembered, without } from '../domain/memory'
+import { looksSecret, matching, remembered, without } from '../domain/memory'
 import { questNamed } from '../domain/quest_names'
 import { linesOf, planFor, questsOf, workedOn } from '../domain/realm_facts'
 import { readWords } from '../domain/read_words'
@@ -41,7 +41,7 @@ export type ChatDeps = TasksDeps & {
   talk: Talk
   claude: ClaudeTalk
   helpers: Pick<HelpersApi, 'sendHelper'>
-  files: Pick<FilesApi, 'readFile' | 'searchFiles' | 'readChanges' | 'listFiles'>
+  files: Pick<FilesApi, 'readFile' | 'realOf' | 'searchFiles' | 'readChanges' | 'listFiles'>
   changed: (realm: string) => void
   answering: (realm: string, answering: Answering | null) => void
 }
@@ -52,6 +52,9 @@ const DAY = 86_400_000
 const LIKED = [/^gpt-oss/, /qwen3/i]
 
 type Said = Omit<ChatMessage, 'id' | 'at' | 'from' | 'to'>
+// isGuess: the words had the shape of a request, but nothing here is called
+// that. A model that is there answers them instead.
+type Plain = Said & { isGuess?: true }
 type Done = { state: CardState; outcome: string }
 
 export const chatApi = (d: ChatDeps) => {
@@ -101,6 +104,8 @@ export const chatApi = (d: ChatDeps) => {
 
   const card = (action: ChatAction, title: string, lines: string[], note?: string): ChatCard => ({ id: d.newChatId(), action, title, lines: lines.filter(line => line !== ''), ...(note === undefined ? {} : { note }), state: 'waiting', outcome: null })
   const titlesOf = ({ record }: Scope, ids: readonly string[]): string[] => ids.map(id => record.tasks.find(task => task.id === id)?.title ?? id)
+  // Where a helper that is sent now would work.
+  const helperFolder = (scope: Scope): string => currentTask(scope.record.tasks)?.worktreePath ?? scope.ctx.projectPath
   // The card for something a person or a model asked for, in Queue-tea's words.
   const cardFor = (scope: Scope, action: ChatAction, extra: string[] = []): ChatCard => {
     if (action.kind === 'start') return card(action, T.startTitle(action.questIds.length), [...titlesOf(scope, action.questIds), ...extra])
@@ -108,16 +113,19 @@ export const chatApi = (d: ChatDeps) => {
     if (action.kind === 'priority') return card(action, T.priorityTitle(titlesOf(scope, [action.questId])[0] ?? '', action.to), [])
     if (action.kind === 'add') return card(action, T.addTitle, [action.title, action.description ?? ''])
 
-    return card(action, T.sendTitle(PERSONAS[action.helper].name), [action.order], T.sendLine(currentTask(scope.record.tasks)?.worktreePath ?? scope.ctx.projectPath))
+    const folder = helperFolder(scope)
+
+    return card({ ...action, folder }, T.sendTitle(PERSONAS[action.helper].name), [action.order], T.sendLine(folder))
   }
 
-  const pick = (words: string, quests: readonly Task[]): Task | Said => {
-    const match = questNamed(words, quests)
+  const pick = (words: string, quests: readonly Task[]): Task | Plain => {
+    const found = questNamed(words, quests)
+    const match = found.kind === 'none' ? questNamed(withoutThe(words), quests) : found
     if (match.kind === 'one') return match.quest
 
-    return { text: match.kind === 'none' ? T.none(words) : T.many(words, match.quests.map(quest => quest.title)) }
+    return match.kind === 'none' ? { text: T.none(words), isGuess: true } : { text: T.many(words, match.quests.map(quest => quest.title)) }
   }
-  const isTask = (one: Task | Said): one is Task => 'state' in one
+  const isTask = (one: Task | Plain): one is Task => 'state' in one
 
   const statusOf = async (scope: Scope): Promise<Said> => {
     const running = questsOf(scope.record).filter(task => task.state === 'current')
@@ -165,11 +173,11 @@ export const chatApi = (d: ChatDeps) => {
     return { text: `${last !== undefined && !last.isOk ? T.checkFailed(task.title, last.command, last.summary) : T.runningWell(task.title)}${blocker === undefined ? '' : T.blocker(blocker)}` }
   }
 
-  const openOf = async (scope: Scope, words: string): Promise<Said> => {
+  const openOf = async (scope: Scope, words: string): Promise<Plain> => {
     const listed = await d.files.listFiles({ realm: scope.key, questId: null })
     if (!listed.ok) return { text: listed.error.message }
     const found = filesNamed(words, listed.data.paths)
-    if (found.length === 0) return { text: T.noFile(words) }
+    if (found.length === 0) return { text: T.noFile(words), isGuess: true }
 
     return found.length === 1 && found[0] !== undefined ? { text: T.opening(found[0]), open: found[0], files: found } : { text: T.whichFile(words), files: found.slice(0, 8) }
   }
@@ -195,7 +203,7 @@ export const chatApi = (d: ChatDeps) => {
     return { text: T.forgot(gone.map(memory => memory.text)) }
   }
 
-  const answerPlainly = async (scope: Scope, helper: ChatHelper, asked: Asked, hasBrain: boolean): Promise<Said> => {
+  const answerPlainly = async (scope: Scope, helper: ChatHelper, asked: Asked, hasBrain: boolean): Promise<Plain> => {
     const { tasks } = scope.record
     const open = tasks.filter(one => one.state === 'queued' || one.state === 'current')
     switch (asked.kind) {
@@ -237,7 +245,11 @@ export const chatApi = (d: ChatDeps) => {
       case 'why': {
         const task = pick(asked.what, tasks.filter(one => one.state !== 'removed'))
 
-        return isTask(task) ? whyOf(scope, task) : task
+        if (!isTask(task)) return task
+        const said = await whyOf(scope, task)
+
+        // “The build” may be a quest's name or just the build.
+        return withoutThe(asked.what).toLowerCase() === withoutThe(task.title).toLowerCase() ? said : { ...said, isGuess: true }
       }
       case 'priority': {
         const task = pick(asked.what, open)
@@ -269,7 +281,8 @@ export const chatApi = (d: ChatDeps) => {
   const look = async (scope: Scope, want: Look): Promise<string> => {
     const place = { realm: scope.key, questId: null }
     if (want.kind === 'file') {
-      if (holdsSecrets(want.path)) return 'This file can hold passwords or keys, so Queue-tea does not read it.'
+      // By where it leads: a link or a short name can stand for such a file.
+      if ([want.path, await d.files.realOf(place, want.path) ?? ''].some(holdsSecrets)) return 'This file can hold passwords or keys, so Queue-tea does not read it.'
       const read = await d.files.readFile(place, want.path)
       if (!read.ok) return read.error.message
       if (read.data.kind !== 'text') return 'This is not a text file.'
@@ -306,16 +319,14 @@ export const chatApi = (d: ChatDeps) => {
   type Mind = { ask: (messages: TalkMessage[]) => Promise<{ text: string; thinking: string; calls: ToolCall[]; isCut: boolean }>; name: string }
   const mindOf = async (scope: Scope, brain: Brain, system: string, signal: AbortSignal, tell: (over: Partial<Answering>) => void): Promise<Mind> => {
     if (brain.kind === 'claude') {
-      const offers = TOOLS.filter(tool => !['read_file', 'search_files'].includes(tool.function.name))
-
       return {
         name: 'Claude Code',
         ask: async messages => {
           const text = await d.claude({
-            folder: scope.ctx.projectPath, signal,
-            system: `${system}\n\n${doGuide(offers)}`,
+            signal,
+            system: `${system}\n\n${doGuide(TOOLS)}`,
             prompt: asOnePrompt(messages, CLAUDE_TALK.promptChars),
-            onDoing: ({ kind, target }) => tell({ doing: target === null || kind === 'thinking' ? T.thinking : kind === 'searching' ? T.searching(target) : T.readingFile(target) }),
+            onDoing: () => tell({ doing: T.thinking }),
           })
 
           return { ...doLines(text), thinking: '', isCut: false }
@@ -377,9 +388,10 @@ export const chatApi = (d: ChatDeps) => {
           else files.add(found)
           result = found === undefined ? T.noFile(wish.path) : `${found} is open in the editor now.`
         } else {
-          const isNew = !cards.some(one => JSON.stringify(one.action) === JSON.stringify(wish.action))
+          const next = cardFor(scope, wish.action)
+          const isNew = !cards.some(one => JSON.stringify(one.action) === JSON.stringify(next.action))
           const hasRoom = !isNew || cards.length < CHAT_LIMITS.cards
-          if (isNew && hasRoom) cards.push(cardFor(scope, wish.action))
+          if (isNew && hasRoom) cards.push(next)
           if (!hasRoom) hasRead = true
           result = hasRoom ? 'Shown to the person as a card. It has not happened: they decide.' : `No card was shown: one answer has room for ${CHAT_LIMITS.cards}. Tell the person what is left.`
         }
@@ -418,7 +430,7 @@ export const chatApi = (d: ChatDeps) => {
       const isStopped = stop.signal.aborted
       if (!isStopped && !(err instanceof Refusal)) d.log.error(`${helper} couldn't answer`, err)
       const written = answers.get(scope.key)?.now.text ?? ''
-      said = [{ text: isStopped ? `${written}\n\n${T.stopped}`.trim() : err instanceof Refusal ? err.message : brain.kind === 'claude' ? T.claudeGone : err instanceof ModelQuiet ? T.modelQuiet(brain.model) : (await d.models()) === null ? T.ollamaGone : T.noAnswer }]
+      said = [{ text: isStopped ? `${written}\n\n${T.stopped}`.trim() : err instanceof Refusal ? err.message : brain.kind === 'claude' ? T.claudeGone : err instanceof ModelQuiet ? T.modelQuiet(brain.model) : (await d.models()) === null ? T.ollamaGone : T.noAnswer, ...(isStopped ? {} : { isFailed: true }) }]
     }
     // Before the message is shown, so the window never shows both.
     answers.delete(scope.key)
@@ -434,20 +446,24 @@ export const chatApi = (d: ChatDeps) => {
       const helper: ChatHelper = read.to ?? (to === undefined || to === null ? 'brewquest' : helperOf(to))
       const scope = await scopeOf(d, key)
       const record = await d.store.read(scope.key)
-      const brain = record.brain !== undefined ? record.brain : read.asked !== null ? null : brainOf(record, await brainsNow())
+      let brain = record.brain !== undefined ? record.brain : read.asked !== null ? null : brainOf(record, await brainsNow())
       // After the last await, so two quick sends can't both start an answer.
       if (answers.has(scope.key)) throw new Refusal(MESSAGES.chatBusy)
       const stop = new AbortController()
       const now: Answering = { realm: scope.key, from: helper, text: '', doing: T.thinking }
       answers.set(scope.key, { stop, now })
       try {
-        await add(scope.key, { from: 'you', to: read.to, text: typed.trim() })
+        // What it won't remember it doesn't keep in the talk either.
+        await add(scope.key, { from: 'you', to: read.to, text: read.asked?.kind === 'remember' && looksSecret(read.asked.what) ? T.notKept : typed.trim() })
         if (read.asked !== null || brain === null || read.words === '') {
-          const said: Said = read.asked !== null ? await answerPlainly(scope, helper, read.asked, record.brain !== null) : { text: brain === null ? T.pickModel : T.help }
-          answers.delete(scope.key)
-          await add(scope.key, { ...said, from: helper, to: null })
+          const { isGuess, ...said }: Plain = read.asked !== null ? await answerPlainly(scope, helper, read.asked, record.brain !== null) : { text: brain === null ? T.pickModel : T.help }
+          if (isGuess === true) brain ??= brainOf(record, await brainsNow())
+          if (isGuess !== true || brain === null) {
+            answers.delete(scope.key)
+            await add(scope.key, { ...said, from: helper, to: null })
 
-          return null
+            return null
+          }
         }
       } catch (err) {
         answers.delete(scope.key)
@@ -513,6 +529,8 @@ export const chatApi = (d: ChatDeps) => {
 
       return { state: problems.length === 0 ? 'done' : back.length + asked.length === 0 ? 'failed' : 'partly', outcome: [...(back.length === 0 ? [] : [T.putBack(back)]), ...(asked.length === 0 ? [] : [T.askedBack(asked)]), ...problems].join(' ') }
     }
+    // The card named a folder. By now another quest may be in hand.
+    if (action.kind === 'send' && action.folder !== helperFolder(scope)) return { state: 'failed', outcome: T.folderChanged }
     const [ran, outcome] =
       action.kind === 'priority'
         ? [await setPriority(d, key, action.questId, action.to), T.prioritySet(nameOf(action.questId), action.to)]
@@ -578,21 +596,21 @@ export const chatApi = (d: ChatDeps) => {
   const lookAgain = async (keys: readonly string[]): Promise<void> => {
     if (isLooking) return
     isLooking = true
+    const lookIn = async (key: string): Promise<void> => {
+      const kept = await d.store.read(key)
+      if (kept.expecting.length === 0) return
+      const scope = await scopeOf(d, key)
+      const plan = planFor(scope.record)
+      const queued = new Set(scope.record.tasks.filter(task => task.state === 'queued').map(task => task.id))
+      const now = plan.ready.filter(quest => kept.expecting.includes(quest.id)).slice(0, CHAT_LIMITS.atOnce)
+      const left = kept.expecting.filter(id => queued.has(id) && !now.some(quest => quest.id === id))
+      if (left.length === kept.expecting.length) return
+      await d.store.change(key, from => ({ ...from, expecting: left }))
+      if (now.length > 0) await add(key, { from: 'brewquest', to: null, text: T.canStartNow(now.map(quest => quest.title)), card: cardFor(scope, { kind: 'start', questIds: now.map(quest => quest.id) }) })
+    }
     try {
-      for (const key of keys) {
-        const kept = await d.store.read(key)
-        if (kept.expecting.length === 0) continue
-        const scope = await scopeOf(d, key)
-        const plan = planFor(scope.record)
-        const queued = new Set(scope.record.tasks.filter(task => task.state === 'queued').map(task => task.id))
-        const now = plan.ready.filter(quest => kept.expecting.includes(quest.id)).slice(0, CHAT_LIMITS.atOnce)
-        const left = kept.expecting.filter(id => queued.has(id) && !now.some(quest => quest.id === id))
-        if (left.length === kept.expecting.length) continue
-        await d.store.change(key, from => ({ ...from, expecting: left }))
-        if (now.length > 0) await add(key, { from: 'brewquest', to: null, text: T.canStartNow(now.map(quest => quest.title)), card: cardFor(scope, { kind: 'start', questIds: now.map(quest => quest.id) }) })
-      }
-    } catch (err) {
-      d.log.error('looking for quests that can start now failed', err)
+      // One realm that can't be read doesn't keep the others waiting.
+      for (const key of keys) await lookIn(key).catch(err => d.log.error(`looking for quests that can start now failed in ${key}`, err))
     } finally {
       isLooking = false
     }
@@ -642,5 +660,7 @@ export const chatApi = (d: ChatDeps) => {
 
   return { readChat, pickBrain, say, stopAnswer, doCard, dropCard, readMemories, forgetMemory, clearChat, lookAgain, hearHelpers, isBusy }
 }
+
+const withoutThe = (words: string): string => words.trim().replace(/^the\s+/i, '')
 
 export type ChatApi = ReturnType<typeof chatApi>

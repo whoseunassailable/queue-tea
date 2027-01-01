@@ -1,4 +1,6 @@
 import type { KernelPiece } from '../../../../shared/kernel'
+import { memberOf, parsed, rootOf } from './json_places'
+import { withMembers } from './notebook'
 
 export type { KernelPiece }
 // ids holds, for each output, the display id it came with.
@@ -149,12 +151,7 @@ export const cellAt = (
   text: string,
   run: RunCell
 ): number | null => {
-  let nb: unknown
-  try {
-    nb = JSON.parse(text)
-  } catch {
-    return null
-  }
+  const nb = parsed(text)
   if (!nb || typeof nb !== 'object') return null
   const nbObj = nb as Record<string, unknown>
   const cells = nbObj.cells
@@ -203,12 +200,7 @@ export const withOutputs = (
   list: readonly Record<string, unknown>[],
   count: number | null
 ): string => {
-  let nb: unknown
-  try {
-    nb = JSON.parse(text)
-  } catch {
-    return text
-  }
+  const nb = parsed(text)
   if (!nb || typeof nb !== 'object') return text
   const nbObj = nb as Record<string, unknown>
   const cells = nbObj.cells
@@ -218,30 +210,7 @@ export const withOutputs = (
   if (!cell || typeof cell !== 'object') return text
   const cellObj = cell as Record<string, unknown>
   if (cellObj.cell_type !== 'code') return text
-  const entries: Array<[string, unknown]> = []
-  for (const [k, v] of Object.entries(cellObj)) {
-    entries.push([k, v])
-  }
-  entries.push(['outputs', list])
-  entries.push(['execution_count', count])
-  const newCell = Object.fromEntries(entries)
-  cells[index] = newCell
-  nbObj.cells = cells
-  const determineIndent = (t: string): number => {
-    const open = t.indexOf('{')
-    if (open === -1) return 1
-    let i = open + 1
-    let spaces = 0
-    while (i < t.length) {
-      const c = t[i]
-      if (c === '"') break
-      if (c === ' ') spaces++
-      i++
-    }
-    return Math.max(1, spaces)
-  }
-  const indent = determineIndent(text)
-  let result = JSON.stringify(nbObj, null, indent)
-  if (text.endsWith('\n') && !result.endsWith('\n')) result += '\n'
-  return result
+  const place = memberOf(text, rootOf(text), 'cells')
+
+  return place === null ? text : withMembers(text, place, index, [['outputs', list], ['execution_count', count]])
 }

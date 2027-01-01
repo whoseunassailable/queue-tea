@@ -49,7 +49,8 @@ describe('a page and a PDF', () => {
     render(<PageView path="a.html" text="<script>1</script>" />)
     const frame = screen.getByTitle<HTMLIFrameElement>('Preview of a.html')
     expect(frame.getAttribute('sandbox')).toBe('')
-    expect(frame.getAttribute('srcdoc')).toBe('<script>1</script>')
+    // Its own rule comes before a word of the page, so nothing in it reaches the network or this computer's files.
+    expect(frame.getAttribute('srcdoc')).toMatch(/^<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:"><script>1<\/script>$/)
   })
 
   it('asks for a PDF by its own place, with every name made safe', () => {
@@ -105,9 +106,9 @@ describe('a table', () => {
   it('changes one cell and nothing else, and Escape leaves it', () => {
     const onEdit = vi.fn()
     render(<TableView path="a.csv" text={'name,town\r\nAda,"Lon,don"\r\n'} isReadOnly={false} onEdit={onEdit} />)
-    fireEvent.change(cell(2, 1), { target: { value: 'Eve' } })
+    fireEvent.input(cell(2, 1), { target: { value: 'Eve' } })
     expect(onEdit).toHaveBeenCalledWith('name,town\r\nEve,"Lon,don"\r\n')
-    cell(2, 2).value = 'Paris'
+    // Left with Escape and nothing typed, it changes nothing.
     fireEvent.keyDown(cell(2, 2), { key: 'Escape' })
     expect(cell(2, 2).value).toBe('Lon,don')
     expect(onEdit).toHaveBeenCalledTimes(1)

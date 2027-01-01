@@ -5,11 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { EngineApi } from '../../../../../shared/engine_api'
 import type { FileEntry, FileRead, Place } from '../../../../../shared/files'
-import type { KernelInfo } from '../../../../../shared/kernel'
+import type { KernelInfo, KernelNews, RunAsk } from '../../../../../shared/kernel'
 import { fakeEngine } from '../../../../test_support'
 import type { EditorEvents, Picked, Shown } from '../../data/monaco'
 import { benches as makeBenches } from '../state_management/bench'
-import { fileStores } from '../state_management/file_store'
+import { AUTO_SAVE_MS, fileStores } from '../state_management/file_store'
+import { LOOK_MS } from '../state_management/use_place'
 import { Workbench } from './workbench'
 import type { OpenAsk } from './workbench'
 
@@ -33,15 +34,20 @@ vi.mock('../../data/monaco', () => ({
 const DEMO: Place = { realm: 'demo', questId: null }
 const problems: string[] = []
 let ask: (path: string, line: number) => void = () => {}
+// Another page of the app, with the open files still held.
+let leave: () => void = () => {}
 const Host = ({ engine, isAutoSaving = false }: { engine: EngineApi; isAutoSaving?: boolean }) => {
   const [place, setPlace] = useState(DEMO)
   const [wanted, setWanted] = useState<OpenAsk | null>(null)
+  const [isHere, setHere] = useState(true)
   const stores = useMemo(() => fileStores(engine), [engine])
   useEffect(() => stores.watch(), [stores])
   const kept = useMemo(makeBenches, [])
   ask = (path, line) => setWanted({ path, line, column: 1, key: Math.random() })
+  leave = () => setHere(false)
+  if (!isHere) return null
 
-  return <Workbench engine={engine} place={place} places={[{ questId: null, name: 'Demo' }, { questId: 'q-1', name: 'Parser' }]} stores={stores} kept={kept} wanted={wanted} isAutoSaving={isAutoSaving} changes={<p>Changes here</p>} onPlace={questId => setPlace({ realm: 'demo', questId })} onAutoSave={() => {}} onProblem={message => problems.push(message)} />
+  return <Workbench engine={engine} place={place} places={[{ questId: null, name: 'Demo' }, { questId: 'q-1', name: 'Parser' }]} stores={stores} kept={kept} wanted={wanted} onWanted={() => setWanted(null)} isAutoSaving={isAutoSaving} changes={<p>Changes here</p>} onPlace={questId => setPlace({ realm: 'demo', questId })} onAutoSave={() => {}} onProblem={message => problems.push(message)} />
 }
 const settle = (ms = 5) => act(async () => { await new Promise(resolve => setTimeout(resolve, ms)) })
 const press = async (work: () => unknown) => {
@@ -86,6 +92,7 @@ beforeEach(() => {
   editors.length = 0
   problems.length = 0
   learned.length = 0
+  forgotten.length = 0
   canPlace = true
 })
 afterEach(cleanup)
@@ -216,6 +223,60 @@ describe('a notebook that runs', () => {
     expect(engine.stopKernel).toHaveBeenCalledWith(DEMO, 'a.ipynb')
   })
 
+  it('isn’t closed either while its Python starts', async () => {
+    const engine = await openBook('starting')
+    expect(tabs()).toEqual(['a.ipynb'])
+    expect(screen.getByRole('dialog', { name: 'Cells of a.ipynb are still running' })).toBeTruthy()
+    expect(engine.stopKernel).not.toHaveBeenCalled()
+  })
+
+  // A notebook with one cell, whose runs the test answers for.
+  const CELL = JSON.stringify({ cells: [{ cell_type: 'code', id: 'a', metadata: {}, execution_count: null, outputs: [], source: 'x = 1' }], metadata: {}, nbformat: 4, nbformat_minor: 5 })
+  const openCell = async (over: Partial<EngineApi> = {}) => {
+    let tell: (kernels: KernelInfo[]) => void = () => {}
+    let print: (news: KernelNews) => void = () => {}
+    const { engine } = await show({
+      readFolder: async () => ({ ok: true, data: { entries: [file('a.ipynb')], isCut: false } }),
+      readFile: async () => ({ ok: true, data: text(CELL) }),
+      onKernels: listener => { tell = listener; return () => {} },
+      onKernelNews: listener => { print = listener; return () => {} },
+      ...over,
+    })
+    await press(() => fireEvent.dblClick(item('a.ipynb')))
+
+    return { engine, tell: (kernels: KernelInfo[]) => press(() => tell(kernels)), print: (news: KernelNews) => press(() => print(news)) }
+  }
+
+  it('isn’t closed before you say so while Python is still looked for, and then none starts', async () => {
+    const { engine } = await openCell({ runCells: vi.fn(() => new Promise(() => {})) as never })
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Run all' })))
+    await press(() => fireEvent.click(screen.getByRole('button', { name: /^Close a\.ipynb/ })))
+    expect(tabs()).toEqual(['a.ipynb'])
+    await press(() => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close and stop them' })))
+    expect(tabs()).toEqual([])
+    expect(engine.stopKernel).toHaveBeenCalledWith(DEMO, 'a.ipynb')
+  })
+
+  it('that was deleted takes its Python along when it is closed', async () => {
+    const { engine, tell } = await openCell({ readStamps: async (_place, paths) => ({ ok: true, data: paths.map(() => null) }) })
+    await tell([{ place: DEMO, path: 'a.ipynb', state: 'idle', python: '3.12.1', waiting: [] }])
+    await press(() => fireEvent.focus(window))
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Close it' })))
+    expect(tabs()).toEqual([])
+    expect(engine.stopKernel).toHaveBeenCalledWith(DEMO, 'a.ipynb')
+    await vi.waitFor(() => expect(forgotten).toContain('a.ipynb'))
+  })
+
+  it('shows what a cell printed in its text too, so writing there keeps it', async () => {
+    const asked: RunAsk[] = []
+    const { print } = await openCell({ runCells: vi.fn(async (_place, _path, runs) => { asked.push(...runs); return { ok: true as const, data: null } }) })
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Run all' })))
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Text' })))
+    const editor = await editorOf('a.ipynb')
+    await print({ place: DEMO, path: 'a.ipynb', run: asked[0]!.run, pieces: [{ kind: 'stream', name: 'stdout', text: 'printed' }], end: { how: 'ok', count: 1 } })
+    expect(editor.shown?.text).toContain('printed')
+  })
+
   it('takes its idle Python along when it is closed', async () => {
     const engine = await openBook('idle')
     expect(tabs()).toEqual([])
@@ -292,6 +353,82 @@ describe('open files', () => {
     expect(engine.saveFile).not.toHaveBeenCalled()
   })
 
+  it('doesn’t save by itself before it knows whether a session works in the folder', async () => {
+    const { engine } = await show({ readPlace: () => new Promise(() => {}) }, true)
+    await openA()
+    await write('half a li')
+    await settle(2_000)
+    expect(engine.saveFile).not.toHaveBeenCalled()
+  })
+
+  it('asks that anew for another folder', async () => {
+    const readPlace: EngineApi['readPlace'] = async place => (place.questId === null ? { ok: true, data: { folder: '/code/demo', branch: 'main', isRepo: true, working: null } } : new Promise(() => {}))
+    const { engine } = await show({ readPlace }, true)
+    await press(() => fireEvent.change(screen.getByRole('combobox', { name: 'Which folder' }), { target: { value: 'q-1' } }))
+    await openA()
+    await write('half a li')
+    await settle(1_500)
+    expect(engine.saveFile).not.toHaveBeenCalled()
+  })
+
+  it('saves what waited for a session once its turn ends, also after you went to another page', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let working: string | null = 'Claude Code'
+      const { engine, fire } = await show({ readPlace: async () => ({ ok: true, data: { folder: '/code/q-1', branch: 'task/q-1', isRepo: true, working } }) }, true)
+      await press(() => fireEvent.change(screen.getByRole('combobox', { name: 'Which folder' }), { target: { value: 'q-1' } }))
+      await openA()
+      await write('mine')
+      await press(leave)
+      await act(async () => { await vi.advanceTimersByTimeAsync(2 * LOOK_MS + AUTO_SAVE_MS * 2) })
+      expect(engine.saveFile).not.toHaveBeenCalled()
+      working = null
+      fire()
+      await act(async () => { await vi.advanceTimersByTimeAsync(2 * LOOK_MS + AUTO_SAVE_MS * 2) })
+      expect(engine.saveFile).toHaveBeenCalledWith({ realm: 'demo', questId: 'q-1' }, 'src/a.ts', 'mine', 's:in src/a.ts')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('lets go of a file only looked at once another takes its tab', async () => {
+    const { engine } = await show()
+    await press(() => fireEvent.click(item('src')))
+    await press(() => fireEvent.click(item('a.ts')))
+    await editorOf('src/a.ts')
+    await press(() => fireEvent.click(item('b.ts')))
+    await vi.waitFor(() => expect(forgotten).toEqual(['src/a.ts']))
+    vi.mocked(engine.readFile).mockClear()
+    await press(() => fireEvent.click(item('a.ts')))
+    expect(engine.readFile).toHaveBeenCalledWith(DEMO, 'src/a.ts')
+  })
+
+  it('a picture that is gone can only be closed: there is no text to put back', async () => {
+    await show({
+      readFolder: async () => ({ ok: true, data: { entries: [file('tea.png')], isCut: false } }),
+      readFile: async () => ({ ok: true, data: { kind: 'bytes', data: 'AAE=', bytes: 2, stamp: 's:tea' } }),
+      readStamps: async () => ({ ok: true, data: [null] }),
+    })
+    await press(() => fireEvent.dblClick(item('tea.png')))
+    await press(() => fireEvent.focus(window))
+    expect(screen.getByRole('button', { name: 'Close it' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Put it back' })).toBeNull()
+  })
+
+  it('doesn’t call a file gone that is there and no text any more, and offers both', async () => {
+    const { engine } = await show()
+    await openA()
+    await write('mine')
+    vi.mocked(engine.readFile).mockResolvedValue({ ok: true, data: { kind: 'bytes', data: 'AAE=', bytes: 2, stamp: 's:other' } })
+    vi.mocked(engine.readStamps).mockResolvedValue({ ok: true, data: ['s:other'] })
+    await press(() => fireEvent.focus(window))
+    expect(screen.queryByText('This file is gone from the disk.')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Keep mine' })).toBeTruthy()
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Take the newer one' })))
+    expect(tabs()).toEqual(['a.ts'])
+    expect(screen.getByText(/^This file isn’t text/)).toBeTruthy()
+  })
+
   it('saves by itself a moment after the last key', async () => {
     const { engine } = await show({}, true)
     await openA()
@@ -316,9 +453,47 @@ describe('open files', () => {
     const { engine } = await show()
     await press(() => fireEvent.dblClick(item('people.csv')))
     const cell = screen.getByRole('textbox', { name: 'Row 2, column 2' })
-    await press(() => { fireEvent.change(cell, { target: { value: 'Paris, France' } }) })
+    await press(() => { fireEvent.input(cell, { target: { value: 'Paris, France' } }) })
     await press(() => fireEvent.click(screen.getByRole('button', { name: 'Save' })))
     expect(engine.saveFile).toHaveBeenCalledWith(DEMO, 'people.csv', 'name,town\nAda,"Paris, France"\n', expect.any(String))
+  })
+})
+
+describe('a file that is changed in its own look', () => {
+  const saveKey = (at: EventTarget) => press(() => fireEvent.keyDown(at as HTMLElement, { key: 's', ctrlKey: true }))
+
+  it('Ctrl+S saves a table, with the cell that is still being typed', async () => {
+    const { engine } = await show()
+    await press(() => fireEvent.dblClick(item('people.csv')))
+    const cell = screen.getByRole('textbox', { name: 'Row 2, column 2' })
+    cell.focus()
+    await press(() => fireEvent.input(cell, { target: { value: 'Paris' } }))
+    await saveKey(cell)
+    expect(engine.saveFile).toHaveBeenCalledWith(DEMO, 'people.csv', 'name,town\nAda,Paris\n', expect.any(String))
+  })
+
+  it('Ctrl+S saves a notebook', async () => {
+    const { engine } = await show({
+      readFolder: async () => ({ ok: true, data: { entries: [file('a.ipynb')], isCut: false } }),
+      readFile: async () => ({ ok: true, data: text(JSON.stringify({ cells: [{ cell_type: 'code', id: 'a', metadata: {}, execution_count: null, outputs: [], source: 'x = 1' }], metadata: {}, nbformat: 4, nbformat_minor: 5 })) }),
+    })
+    await press(() => fireEvent.dblClick(item('a.ipynb')))
+    const cell = screen.getByRole('textbox', { name: 'Cell 1, code' })
+    await press(() => fireEvent.input(cell, { target: { value: 'x = 2' } }))
+    await saveKey(cell)
+    expect(engine.saveFile).toHaveBeenCalledWith(DEMO, 'a.ipynb', expect.stringContaining('x = 2'), expect.any(String))
+  })
+
+  it('Ctrl+W asks first while a cell of a table is being typed', async () => {
+    await show()
+    await press(() => fireEvent.dblClick(item('people.csv')))
+    const cell = screen.getByRole('textbox', { name: 'Row 2, column 2' })
+    cell.focus()
+    await press(() => fireEvent.input(cell, { target: { value: 'Paris' } }))
+    expect(screen.getByText('Not saved')).toBeTruthy()
+    await press(() => fireEvent.keyDown(cell, { key: 'w', ctrlKey: true }))
+    expect(tabs()).toEqual(['people.csv'])
+    expect(screen.getByRole('dialog', { name: 'Save people.csv before closing it?' })).toBeTruthy()
   })
 })
 
@@ -326,7 +501,7 @@ describe('a table or a page only looked at', () => {
   it('keeps its tab once a cell was changed', async () => {
     await show()
     await press(() => fireEvent.click(item('people.csv')))
-    await press(() => { fireEvent.change(screen.getByRole('textbox', { name: 'Row 2, column 2' }), { target: { value: 'Paris' } }) })
+    await press(() => { fireEvent.input(screen.getByRole('textbox', { name: 'Row 2, column 2' }), { target: { value: 'Paris' } }) })
     await press(() => fireEvent.click(item('readme.md')))
     expect(tabs()).toEqual(['people.csv', 'readme.md'])
   })
@@ -343,6 +518,18 @@ describe('a table or a page only looked at', () => {
     await press(() => fireEvent.click(screen.getByRole('button', { name: 'Preview' })))
     await press(() => fireEvent.click(screen.getByRole('button', { name: 'Go on' })))
     expect(engine.readFile).toHaveBeenLastCalledWith(DEMO, path)
+  })
+})
+
+describe('a link to a part of the page it is on', () => {
+  it('opens no tab', async () => {
+    const { engine } = await show({ readFile: vi.fn(async () => ({ ok: true as const, data: text('[Go on](#next)') })) })
+    await act(async () => ask('docs/start.md', 1))
+    await settle()
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Preview' })))
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Go on' })))
+    expect(tabs()).toEqual(['start.md'])
+    expect(engine.readFile).not.toHaveBeenCalledWith(DEMO, 'docs')
   })
 })
 

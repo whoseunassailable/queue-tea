@@ -9,7 +9,7 @@ import { MESSAGES } from '../../../core/messages'
 import { Refusal, reply } from '../../../core/reply'
 import { scopeOf } from '../../tasks/api/scope'
 import type { Scope, TasksDeps } from '../../tasks/api/scope'
-import { isFile, isThere, makeNew, moveTo, placeIn, readAny, readEntries, stampOf, writeWhole } from '../data/disk'
+import { ChangedMeanwhile, isFile, isThere, makeNew, moveTo, placeIn, readAny, readEntries, realPartsOf, stampOf, writeWhole } from '../data/disk'
 import { changesOf } from '../domain/git_changes'
 import { partsOf } from '../domain/safe_path'
 import { grepArgs, hitsOf } from '../domain/search_hits'
@@ -29,7 +29,7 @@ const HITS_PER_FILE = 100
 const STAMPS_AT_ONCE = 60
 const CHOICES_AT_ONCE = { lists: 60, each: 40 } as const
 // Files a program would run if they were opened from here.
-const RUNS = /\.(exe|bat|cmd|com|msi|scr|ps1|vbs|js|jse|wsf|lnk|reg|app|command|sh|jar|hta|cpl|dll)$/i
+const RUNS = /\.(exe|bat|cmd|com|msi|scr|ps1|vbs|js|jse|wsf|lnk|reg|app|command|sh|jar|hta|cpl|dll|pif|vbe|wsh|ws|msc|msp|mst|inf|url|scf|desktop|application|appref-ms|gadget|xll|psm1|settingcontent-ms|library-ms|search-ms|py|pyw|pyz|rb|pl|workflow|scpt|pkg)$/i
 
 export const filesApi = (d: FilesDeps) => {
   const at = async (place: unknown): Promise<At> => {
@@ -93,6 +93,20 @@ export const filesApi = (d: FilesDeps) => {
       return read
     })
 
+  // The path a file is really at, with every link and short name followed, or
+  // null when there is none inside the folder.
+  const realOf = async (place: unknown, path: unknown): Promise<string | null> => {
+    try {
+      const { folder } = await at(place)
+
+      return await realPartsOf(folder, (await pathIn(folder, path)).full)
+    } catch (err) {
+      if (!(err instanceof Refusal)) d.log.warn(`following ${String(path)} failed: ${String(err)}`)
+
+      return null
+    }
+  }
+
   // Whether open files are still what the editor read: each one's stamp now, or
   // null once it is gone.
   const readStamps = (place: unknown, paths: unknown): Promise<Reply<(string | null)[]>> =>
@@ -102,9 +116,7 @@ export const filesApi = (d: FilesDeps) => {
 
       return Promise.all(paths.map(async path => {
         const { full } = await pathIn(folder, path)
-        const read = await readAny(full)
-
-        return read === null || read.kind === 'tooBig' ? null : read.stamp
+        return (await readAny(full))?.stamp ?? null
       }))
     })
 
@@ -133,16 +145,20 @@ export const filesApi = (d: FilesDeps) => {
       if (Buffer.byteLength(text) > FILE_LIMITS.textBytes) throw new Refusal(MESSAGES.fileTooBig)
       const { folder } = await at(place)
       const { full } = await pathIn(folder, path)
-      const now = await readAny(full)
-      const seen = now === null || now.kind === 'tooBig' ? null : now.stamp
-      if (now === null ? stamp !== null : seen !== stamp) {
+      const changed = (now: FileRead | null): FileSave => {
         // Saved already, by an earlier try whose answer was lost.
-        if (seen !== null && seen === stampOf(Buffer.from(text, 'utf8'))) return { kind: 'saved', stamp: seen }
+        if (now !== null && now.stamp === stampOf(Buffer.from(text, 'utf8'))) return { kind: 'saved', stamp: now.stamp }
 
-        return { kind: 'changed', text: now?.kind === 'text' ? now.text : null, stamp: seen }
+        return { kind: 'changed', text: now?.kind === 'text' ? now.text : null, stamp: now?.stamp ?? null, isGone: now === null }
       }
-
-      return { kind: 'saved', stamp: await writeWhole(full, text) }
+      const now = await readAny(full)
+      if ((now?.stamp ?? null) !== stamp) return changed(now)
+      try {
+        return { kind: 'saved', stamp: await writeWhole(full, text, stamp) }
+      } catch (err) {
+        if (err instanceof ChangedMeanwhile) return changed(await readAny(full))
+        throw err
+      }
     })
 
   const makeFile = (place: unknown, path: unknown, kind: unknown): Promise<Reply<null>> =>
@@ -276,7 +292,7 @@ export const filesApi = (d: FilesDeps) => {
     return { folder, full, realmFolder: scope.ctx.projectPath }
   }
 
-  return { locate, readPlace, readFolder, readFile, readStamps, firstThere, saveFile, makeFile, moveFile, trashFile, showFile, listFiles, searchFiles, readChanges, readSides }
+  return { locate, readPlace, readFolder, readFile, realOf, readStamps, firstThere, saveFile, makeFile, moveFile, trashFile, showFile, listFiles, searchFiles, readChanges, readSides }
 }
 
 // Git counts a column in bytes and the editor in characters, which differ

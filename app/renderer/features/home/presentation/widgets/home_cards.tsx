@@ -132,8 +132,8 @@ export const NextUp = ({ next, hasActive, hasWaiting, session, isBusy, actions }
       {!hasActive && <p class="q-status">{t.session[session.state]}</p>}
       {next !== null && (
         <div class="q-actions">
-          <button type="button" class="btn primary" aria-label={next.isStar ? undefined : t.home.startNext(next.title)} disabled={isBusy} onClick={() => actions.onStart(next)}>
-            {next.isStar ? t.actions.startNamed(next.title) : t.home.startNamed(next.title)}
+          <button type="button" class="btn primary" aria-label={next.isStar ? t.actions.startNamed(next.title) : t.home.startNext(next.title)} disabled={isBusy} onClick={() => actions.onStart(next)}>
+            {next.isStar ? t.actions.startMain : t.actions.start}
           </button>
           <button type="button" class="btn" aria-label={t.home.nextUpCodex(next.title)} disabled={isBusy} onClick={() => actions.onStart(next, 'codex')}>
             {t.actions.startCodex}

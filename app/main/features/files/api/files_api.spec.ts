@@ -179,6 +179,17 @@ describe('staying inside the folder', () => {
     expect(await fsRead(join(home, 'secret.txt'), 'utf8')).toBe('outside\n')
   })
 
+  it.each(calls.slice(0, -1))('refuses to %s through a link into git’s folder', async (_, call) => {
+    await symlink(join(folder, '.git'), join(folder, 'way-in'), 'junction')
+    expect(refused(await call('way-in/config'))).toBe(MESSAGES.fileOutside)
+  })
+
+  it('says what a path really leads to', async () => {
+    await symlink(join(folder, 'src'), join(folder, 'other'), 'junction')
+    expect(await api.realOf(HERE, 'other/a.ts')).toBe('src/a.ts')
+    expect(await api.realOf(HERE, 'not/there.ts')).toBe(null)
+  })
+
   it('makes nothing through a link that leads nowhere', async () => {
     await symlink(join(home, 'not yet'), join(folder, 'way-out'), 'junction')
     for (const path of ['way-out', 'way-out/new.txt']) expect(refused(await api.saveFile(HERE, path, 'x', null))).toBe(MESSAGES.fileOutside)
@@ -205,7 +216,7 @@ describe('saving', () => {
   it('says a file was deleted meanwhile, and one that appeared where a new one was to go', async () => {
     const { stamp } = await textOf('src/a.ts')
     await rm(join(folder, 'src/a.ts'))
-    expect(data(await api.saveFile(HERE, 'src/a.ts', 'mine\n', stamp))).toEqual({ kind: 'changed', text: null, stamp: null })
+    expect(data(await api.saveFile(HERE, 'src/a.ts', 'mine\n', stamp))).toEqual({ kind: 'changed', text: null, stamp: null, isGone: true })
     expect(data(await api.saveFile(HERE, 'src/old.ts', 'mine\n', null))).toMatchObject({ kind: 'changed', text: 'one\ntwo\nthree\nfour\nfive\n' })
     expect(data(await api.saveFile(HERE, 'src/a.ts', 'mine\n', null)).kind).toBe('saved')
   })
@@ -244,7 +255,7 @@ describe('making, moving and throwing away', () => {
     data(await api.showFile(HERE, 'read me.md', 'open'))
     expect(opened).toEqual([join(folder, 'read me.md')])
     await writeFile(join(folder, 'run.BAT'), '')
-    expect(refused(await api.showFile(HERE, 'run.BAT', 'open'))).toBe(MESSAGES.fileRuns)
+    for (const name of ['run.BAT', 'a.pif', 'a.vbe', 'a.msc', 'a.url', 'a.scf', 'a.application', 'a.appref-ms', 'a.py', 'a.pyw']) expect(refused(await api.showFile(HERE, name, 'open'))).toBe(MESSAGES.fileRuns)
     data(await api.showFile(HERE, 'run.BAT', 'reveal'))
     expect(revealed).toEqual([join(folder, 'run.BAT')])
   })

@@ -59,6 +59,8 @@ export const CHAT_TEXT = {
   memories: (texts: string[]) => `This is what you told me to remember here:\n${texts.map(text => `- ${text}`).join('\n')}`,
   noMemories: 'You haven\'t told me to remember anything in this realm. Say "remember …" and I will.',
   pickModel: 'I only know plain commands until you pick a model above the box. Say "help" to see them.',
+  folderChanged: 'The folder it would work in is another one by now, so nothing was sent. Ask again.',
+  notKept: '(Not kept: it looked like a password or key.)',
   teacide: 'I work from screenshots, in my own space under Quality audits. Pick a model to talk with me here.',
   stopped: 'Stopped.',
   noAnswer: "I couldn't answer that. Try again, or pick another model.",

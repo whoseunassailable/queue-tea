@@ -13,6 +13,7 @@ const drafts = new Map<string, string>()
 const problems: string[] = []
 const opened: string[] = []
 const files: string[] = []
+let isEmpty = false
 let call: (helper: ChatHelper) => void = () => {}
 
 const Host = ({ engine }: { engine: EngineApi }) => {
@@ -20,7 +21,7 @@ const Host = ({ engine }: { engine: EngineApi }) => {
   const [calling, setCalling] = useState<{ helper: ChatHelper; key: number } | null>(null)
   call = helper => setCalling({ helper, key: Math.random() })
 
-  return <ChatPane chat={chat} realm="Demo" calling={calling} onCalled={() => setCalling(null)} draft={drafts.get('demo') ?? ''} onDraft={text => drafts.set('demo', text)} onOpenQuest={id => opened.push(id)} onOpenFile={path => files.push(path)} onWeb={() => {}} onProblem={message => problems.push(message)} />
+  return <ChatPane chat={chat} realm="Demo" onNewQuest={isEmpty ? () => opened.push('new') : null} calling={calling} onCalled={() => setCalling(null)} draft={drafts.get('demo') ?? ''} onDraft={text => drafts.set('demo', text)} onOpenQuest={id => opened.push(id)} onOpenFile={path => files.push(path)} onWeb={() => {}} onProblem={message => problems.push(message)} />
 }
 const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 5)) })
 const press = async (work: () => unknown) => {
@@ -40,6 +41,7 @@ const box = () => screen.getByRole('textbox', { name: 'Message to the realm’s 
 const type = (text: string) => press(() => fireEvent.input(box(), { target: { value: text } }))
 
 beforeEach(() => {
+  isEmpty = false
   drafts.clear()
   for (const list of [problems, opened, files]) list.length = 0
 })
@@ -50,6 +52,33 @@ describe('the realm’s chat', () => {
     const { engine } = await show()
     await press(() => fireEvent.click(screen.getByRole('button', { name: 'What can start?' })))
     expect(engine.sayInChat).toHaveBeenCalledWith('demo', 'What can start?', null)
+  })
+
+  it('offers to add the first quest where there is none, and asks nothing about quests', async () => {
+    isEmpty = true
+    await show()
+    expect(screen.queryByRole('button', { name: 'What can start?' })).toBeNull()
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Add a quest' })))
+    expect(opened).toEqual(['new'])
+  })
+
+  it('asks again what wasn’t answered, with the same words', async () => {
+    const asked = [message({ id: 'm1', from: 'you', text: '@Tea-DD what is risky?' }), message({ id: 'm2', from: 'tea-dd', text: 'No answer came.', isFailed: true })]
+    const { engine } = await show({ readChat: async () => view({ messages: asked }) })
+    await press(() => fireEvent.click(screen.getByRole('button', { name: 'Try again' })))
+    expect(engine.sayInChat).toHaveBeenCalledWith('demo', '@Tea-DD what is risky?', null)
+  })
+
+  it('offers that for the last answer only', async () => {
+    await show({ readChat: async () => view({ messages: [message({ id: 'm1', from: 'you' }), message({ id: 'm2', isFailed: true }), message({ id: 'm3', from: 'you' }), message({ id: 'm4' })] }) })
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('lists beside a card only the quests the card doesn’t name', async () => {
+    const quests = ['a', 'b'].map(id => ({ id, title: `Quest ${id}`, state: 'ready' as const, note: null }))
+    const card = { id: 'c', action: { kind: 'start' as const, questIds: ['a'] }, title: 'Start 1 quest', lines: ['Quest a'], state: 'waiting' as const, outcome: null }
+    await show({ readChat: async () => view({ messages: [message({ id: 'm1', quests, card })] }) })
+    expect(screen.getAllByRole('button', { name: /^Quest/ }).map(one => one.textContent)).toEqual(['Quest b'])
   })
 
   it('folds a long list of quests, and shows the rest when asked', async () => {
@@ -66,7 +95,7 @@ describe('the realm’s chat', () => {
   })
 
   it('shows only a few over a card that waits for a yes', async () => {
-    const quests = Array.from({ length: 5 }, (_, i) => ({ id: `q${i}`, title: `Quest ${i}`, state: 'ready' as const, note: null }))
+    const quests = Array.from({ length: 6 }, (_, i) => ({ id: `q${i}`, title: `Quest ${i}`, state: 'ready' as const, note: null }))
     const card = { id: 'k', action: { kind: 'start' as const, questIds: ['q0'] }, title: 'Start this quest', lines: [], state: 'waiting' as const, outcome: null }
     await show({ readChat: async () => view({ messages: [message({ id: 'm1', quests, card })] }) })
     expect(screen.getByRole('button', { name: 'Show 2 more' })).toBeTruthy()
@@ -134,6 +163,20 @@ describe('the realm’s chat', () => {
     unmount()
     await show()
     expect(box().value).toBe('half a thought')
+  })
+
+  it.each([
+    ['weren’t taken are back in the box', { ok: false as const, error: { message: 'Wait for the answer first.' } }, 'and then?'],
+    ['were taken are gone from the box', { ok: true as const, data: null }, ''],
+  ])('words on their way when you looked elsewhere, that %s when you return', async (_, reply, left) => {
+    let answer: () => void = () => {}
+    const { unmount } = await show({ sayInChat: () => new Promise(done => { answer = () => done(reply) }) })
+    await type('and then?')
+    await press(() => fireEvent.keyDown(box(), { key: 'Enter' }))
+    unmount()
+    await press(() => answer())
+    await show()
+    expect(box().value).toBe(left)
   })
 
   it('@ lists the helpers, by keys too, and Esc closes the list', async () => {

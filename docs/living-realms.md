@@ -24,6 +24,8 @@ Home keeps its place and ⌘1, and becomes the realm's workspace. It has three m
 | **Developer** | Files and code | Explorer, editor, the quest or folder being edited |
 | **Mission Control** | Everything that runs, and the queue | What Home showed before this: next up, the quest groups, the dragon and the victories |
 
+Companion's two lists of quests say how many they hold and show their first five: of the active quests, those that ask you for something come first, and the one you have open always shows. **Show all 15** opens the rest in place, and **Show fewer** folds them again. A list stays as you left it while the app runs.
+
 The terminal is a dock along the bottom in every mode. It opens and closes, and stays as it was when the mode or the realm changes. In a window too narrow for the columns, one shows at a time, picked with buttons such as **Talk** and **Quests**.
 
 Each realm keeps the mode it was left in, and a realm opened for the first time takes the last one picked. Pressing a realm opens its Home, from whatever page you are on: in the sidebar, in the command palette, or after adding its folder. Only **Open …** on a card in Plan's quest board stays in Plan. Home then shows what you left there: the quest or note that was open and its tab, the folder Developer was in, whether its side panel was hidden, and the part a narrow window showed. That, and words typed to the helpers and not sent, are kept while the app runs. The mode and whether the terminal is open are kept after that too. The realm's notes are a tab beside the chat.

@@ -14,6 +14,9 @@ export type Room = {
   isPaneOpen: boolean
   // The one that was picked; without one, the first of what is shown.
   column: Column | null
+  // The quests column's two lists, unfolded past their first five.
+  isActiveOpen: boolean
+  isNextOpen: boolean
   // Names of quests seen in hand, for a folder that outlasts its quest.
   titles: Map<string, string>
 }
@@ -24,7 +27,7 @@ export const rooms = () => {
 
   return {
     of: (realm: string): Room => {
-      const room = all.get(realm) ?? { opened: null, front: 'chat', runTab: 'activity', openNote: null, placeQuest: null, isPaneOpen: true, column: null, titles: new Map() }
+      const room = all.get(realm) ?? { opened: null, front: 'chat', runTab: 'activity', openNote: null, placeQuest: null, isPaneOpen: true, column: null, isActiveOpen: false, isNextOpen: false, titles: new Map() }
       all.set(realm, room)
 
       return room

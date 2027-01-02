@@ -394,6 +394,8 @@
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
+  /* Opening a long list brings the bar; its room is kept, so nothing moves. */
+  scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);

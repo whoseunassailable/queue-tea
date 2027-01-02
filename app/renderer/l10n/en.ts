@@ -184,6 +184,13 @@ export const t = {
     },
   },
   nav: { newQuestTitle: (key: string) => `New quest (${key})`, realms: 'Realms', sections: 'Sections', home: 'Home', quests: 'Quests', designs: 'Designs', branches: 'Branches', chronicle: 'Chronicle', hoard: 'Hoard', library: 'Library', notes: 'Notes', plan: 'Plan', calendar: 'Calendar', settings: 'Settings', elsewhere: 'Elsewhere in the app' },
+  // A long list shows its first few; one button under it shows the rest.
+  few: {
+    all: (total: number) => `Show all ${total}`,
+    fewer: 'Show fewer',
+    allOf: (total: number, what: string) => `Show all ${total} ${what}`,
+    fewerOf: (what: string) => `Show fewer ${what}`,
+  },
   // What every page's header says beside its title, where pages share it.
   pageMeta: { acrossRealms: 'Across all realms' },
   loading: {
@@ -2093,9 +2100,11 @@ export const t = {
     forgetNamed: (text: string) => `Forget: ${text}`,
     close: 'Close',
     quests: 'Quests',
-    active: 'Active quests',
+    active: (count: number) => `Active quests · ${count}`,
+    activeQuests: 'active quests',
     noneActive: 'No active quest.',
-    next: 'Can start',
+    next: (count: number) => `Can start · ${count}`,
+    nextQuests: 'quests that can start',
     noneNext: 'The board is empty.',
     allWait: (waiting: number) => (waiting === 1 ? 'The one quest here waits for something.' : `All ${waiting} quests here wait for something.`),
     start: 'Start',

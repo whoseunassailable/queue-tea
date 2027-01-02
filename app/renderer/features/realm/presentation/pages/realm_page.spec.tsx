@@ -70,6 +70,91 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
+const inHand = (count: number, over: (at: number) => Parameters<typeof activeQuest>[0] = () => ({})) => Array.from({ length: count }, (_, at) => activeQuest({ id: `h-${at + 1}`, title: `Hand ${at + 1}`, ...over(at + 1) }))
+const canStart = (count: number) => Array.from({ length: count }, (_, at) => ({ kind: 'quest' as const, quest: quest({ id: `n-${at + 1}`, title: `Next ${at + 1}` }) }))
+const block = (name: RegExp) => screen.getByRole('heading', { level: 2, name }).closest('section') as HTMLElement
+const activeBlock = () => block(/^Active quests/)
+const titles = (inside: HTMLElement) => within(inside).queryAllByRole('listitem').map(item => item.querySelector('b')!.textContent)
+
+describe('the active quests', () => {
+  it('five or fewer all show, with how many there are and no button', async () => {
+    await show({ view: { activeQuests: inHand(5) } })
+    expect(within(activeBlock()).getByRole('heading').textContent).toBe('Active quests · 5')
+    expect(titles(activeBlock())).toEqual(['Hand 1', 'Hand 2', 'Hand 3', 'Hand 4', 'Hand 5'])
+    expect(within(activeBlock()).queryByRole('button', { name: /^Show/ })).toBeNull()
+  })
+
+  it('more than five show the first five, those that need you first, and a button that says how many there are', async () => {
+    await show({ over: has(terminal({ id: 'w', questId: 'h-8', kind: 'claude' })), view: { activeQuests: inHand(15, at => (at === 12 ? { review: { at: '2026-12-30T10:00:00+01:00', checked: null } } : {})) } })
+    expect(within(activeBlock()).getByRole('heading').textContent).toBe('Active quests · 15')
+    // One asks whether it is done, one's session waits; the rest keep their order.
+    expect(titles(activeBlock())).toEqual(['Hand 12', 'Hand 8', 'Hand 1', 'Hand 2', 'Hand 3'])
+    const all = within(activeBlock()).getByRole('button', { name: 'Show all 15 active quests' })
+    expect(all.textContent).toBe('Show all 15')
+    expect(all.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('the button shows every one in place, in the same order, and folds them again', async () => {
+    await show({ view: { activeQuests: inHand(15) } })
+    const first = titles(activeBlock())
+    await click('button', 'Show all 15 active quests')
+    expect(titles(activeBlock())).toHaveLength(15)
+    expect(titles(activeBlock()).slice(0, 5)).toEqual(first)
+    const fewer = screen.getByRole('button', { name: 'Show fewer active quests' })
+    expect(fewer.getAttribute('aria-expanded')).toBe('true')
+    expect(document.getElementById(fewer.getAttribute('aria-controls')!)?.querySelectorAll('li')).toHaveLength(15)
+    await press(() => fireEvent.click(fewer))
+    expect(titles(activeBlock())).toEqual(first)
+  })
+
+  it('the quest that is open shows under the first five when it is folded away', async () => {
+    await show({ view: { activeQuests: inHand(15) } })
+    await click('button', 'Show all 15 active quests')
+    await click('button', /^Hand 9/, within(activeBlock()))
+    await click('button', 'Show fewer active quests')
+    expect(titles(activeBlock())).toEqual(['Hand 1', 'Hand 2', 'Hand 3', 'Hand 4', 'Hand 5', 'Hand 9'])
+    expect(within(activeBlock()).getByRole('button', { name: /^Hand 9/ }).getAttribute('aria-current')).toBe('true')
+  })
+
+  it('has no button once the sixth is the one that is open: nothing is left to show', async () => {
+    await show({ view: { activeQuests: inHand(6) } })
+    await click('button', 'Show all 6 active quests')
+    await click('button', /^Hand 6/, within(activeBlock()))
+    await click('button', 'Show fewer active quests')
+    expect(titles(activeBlock())).toHaveLength(6)
+    expect(within(activeBlock()).queryByRole('button', { name: /^Show/ })).toBeNull()
+  })
+
+  it('stays as it was left for the realm, while the app runs', async () => {
+    await show({ view: { activeQuests: inHand(15) } })
+    await click('button', 'Show all 15 active quests')
+    await click('button', 'Mission Control')
+    await click('button', 'Companion')
+    expect(titles(activeBlock())).toHaveLength(15)
+  })
+})
+
+describe('what can start', () => {
+  const nextBlock = () => block(/^Can start/)
+
+  it('shows five the same way, and the rest in place, each with its Start', async () => {
+    await show({ view: { ready: canStart(34), canStart: 34 } })
+    expect(within(nextBlock()).getByRole('heading').textContent).toBe('Can start · 34')
+    expect(titles(nextBlock())).toHaveLength(5)
+    await click('button', 'Show all 34 quests that can start')
+    expect(titles(nextBlock())).toHaveLength(34)
+    await click('button', 'Start Next 34')
+    expect(actions.onStart).toHaveBeenCalledWith(expect.objectContaining({ id: 'n-34' }))
+    expect(screen.queryByRole('button', { name: 'See all in Mission Control' })).toBeNull()
+  })
+
+  it('leads to Mission Control only when every quest waits for another', async () => {
+    await show({ view: { ready: [], sealedCount: 3 } })
+    await click('button', 'See all in Mission Control')
+    expect(screen.getByRole('heading', { name: 'Home as it was' })).toBeTruthy()
+  })
+})
+
 describe('a realm’s workspace', () => {
   it('shows the helpers, the chat and the quests, and says how much runs', async () => {
     await show({ over: has(claude, terminal({ id: 'l', questId: 'q-2', kind: 'local' })), view: { activeQuests: [parser, activeQuest({ id: 'q-2', title: 'Lamp' })], ready: [{ kind: 'quest', quest: quest({ id: 'q-3', title: 'Gate' }) }] } })
@@ -127,11 +212,9 @@ describe('a realm’s workspace', () => {
     expect(screen.getByText('1 quest running')).toBeTruthy()
   })
 
-  it('says a quest’s priority and difficulty in full, and where the rest is', async () => {
-    await show({ view: { ready: [{ kind: 'quest', quest: quest({ id: 'q-3', title: 'Gate', priority: 'high', difficulty: 'medium' }) }], sealedCount: 1 } })
+  it('says a quest’s priority and difficulty in full', async () => {
+    await show({ view: { ready: [{ kind: 'quest', quest: quest({ id: 'q-3', title: 'Gate', priority: 'high', difficulty: 'medium' }) }] } })
     expect(screen.getByText('High · medium').getAttribute('title')).toBe('High priority · medium difficulty')
-    await click('button', 'See all in Mission Control')
-    expect(screen.getByRole('heading', { name: 'Home as it was' })).toBeTruthy()
   })
 
   it('says when the quests in hand and the next ones are due', async () => {

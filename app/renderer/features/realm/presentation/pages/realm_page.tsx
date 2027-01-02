@@ -259,6 +259,7 @@ export const RealmPage = ({ engine, view, settings, flow, actions, terminals, st
           {isOn('quests') && (
             <QuestsColumn
               realm={realm}
+              room={room}
               active={active}
               next={next}
               waiting={view.sealedCount}

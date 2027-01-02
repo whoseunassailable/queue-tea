@@ -1542,6 +1542,12 @@ body,
   color: var(--ink2);
 }
 
+/* Under a long list that shows its first few (show_all.tsx). */
+.rm .show-all {
+  align-self: flex-start;
+  min-height: 28px;
+}
+
 /* The window narrower than its panes. */
 .rm .side-toggle {
   display: none;

@@ -10,7 +10,7 @@
 .rm .cal-zone { min-height: var(--control); font-size: var(--text-small); color: var(--ink2); }
 .rm .page-h-tools .prio-menu { top: calc(100% + var(--space-1)); }
 /* An open More… menu hangs below the header, so the header lifts over the month. */
-.rm .page-h:has(.page-h-tools .prio-menu) { position: relative; z-index: var(--layer-menu); }
+.rm .page-h:not(.stays):has(.page-h-tools .prio-menu) { position: relative; z-index: var(--layer-menu); }
 @media (max-width: 1100px) {
   .rm .cal-title { margin-left: var(--space-1); font-size: var(--text-section); }
 }
@@ -31,8 +31,11 @@
 .rm .cal-time, .rm .cal-tag { flex: none; font-size: 11px; font-weight: 800; }
 
 /* month */
-.rm .cal-month { display: flex; flex-direction: column; overflow: hidden; padding: 5px; }
+/* The weeks share the height the window has left. */
+.rm .main > .page:has(> .cal-month) { flex: 1 0 auto; }
+.rm .cal-month { flex: 1 1 auto; display: flex; flex-direction: column; overflow: hidden; padding: 5px; }
 .rm .cal-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.rm .cal-row:not(.cal-head) { flex: 1 1 auto; }
 .rm .cal-row + .cal-row { border-top: 1px solid var(--line-soft); }
 .rm .cal-weekday { padding: 8px 8px 6px; font-size: 12px; font-weight: 800; color: var(--ink2); }
 .rm .cal-day { min-height: 96px; padding: 4px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }

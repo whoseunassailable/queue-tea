@@ -1,5 +1,6 @@
 import type { ActiveQuest, HomeGroup, HomeNav, QuestRow } from '../../../../shared/engine_api'
-import { HOME_GROUP_PAGE } from '../../../core/constants/constants'
+import { fewOf } from '../../../core/domain/few'
+import type { Few } from '../../../core/domain/few'
 import { rowsOf, withWholeSagas } from '../../quests/domain/board'
 import type { Row } from '../../quests/domain/board'
 import { filterEntries, isFiltering, showsSection } from '../../quests/domain/search'
@@ -83,17 +84,18 @@ export const allItemsOf = (groups: Record<HomeGroup, HomeItem[]>): HomeItem[] =>
 
 export const groupOf = (item: HomeItem): HomeGroup => (item.kind === 'active' ? 'active' : item.group)
 
-// The cards a group shows: a page at a time, and always far enough to hold
-// the picked card.
-export const shownOf = (items: HomeItem[], pages: number, picked: string | null): HomeItem[] => {
-  const at = picked === null ? -1 : items.findIndex(item => item.id === picked)
+// What a group shows first. With more, a button under it shows them all.
+const FIRST_SHOWN: Record<HomeGroup, number> = { active: 5, ready: 10, sealed: 5 }
 
-  return items.slice(0, Math.max(pages * HOME_GROUP_PAGE, at + 1))
-}
+export type Opened = Record<HomeGroup, boolean>
+
+// The cards a group shows: its first few, and the picked card wherever it is,
+// or every one once it's opened.
+export const shownOf = (group: HomeGroup, items: HomeItem[], isAll: boolean, picked: string | null): Few<HomeItem> => fewOf(items, FIRST_SHOWN[group], isAll, picked)
 
 // The cards the arrow keys move through: the open groups, as far as they show.
-export const visibleItemsOf = (groups: Record<HomeGroup, HomeItem[]>, folded: readonly HomeGroup[], pages: Record<HomeGroup, number>, picked: string | null): HomeItem[] =>
-  HOME_GROUPS.flatMap(group => (folded.includes(group) ? [] : shownOf(groups[group], pages[group], picked)))
+export const visibleItemsOf = (groups: Record<HomeGroup, HomeItem[]>, folded: readonly HomeGroup[], opened: Opened, picked: string | null): HomeItem[] =>
+  HOME_GROUPS.flatMap(group => (folded.includes(group) ? [] : shownOf(group, groups[group], opened[group], picked).shown))
 
 // The card the details show: the one picked while it's still listed, else the
 // first quest in hand, else Next up, else the first card.

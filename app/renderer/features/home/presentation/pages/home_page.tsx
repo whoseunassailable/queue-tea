@@ -8,6 +8,7 @@ import { dayOf, formatMinutes } from '../../../../core/domain/format'
 import { totalsOf } from '../../../../core/domain/totals'
 import type { Totals } from '../../../../core/domain/totals'
 import { Dragon } from '../../../../core/widgets/art'
+import { useKeptState } from '../../../../core/widgets/kept_state'
 import { ListDetail, useListDetail } from '../../../../core/widgets/list_detail'
 import { Notice } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
@@ -24,6 +25,7 @@ import { EmptyBoard } from '../../../quests/presentation/widgets/empty_board'
 import { FlowCard } from '../../../quests/presentation/widgets/flow_card'
 import type { Load, QuestFlow, ReadableView } from '../../../workspace/state_management/workspace_store'
 import { allItemsOf, canStartRow, dashboardOf, FIRST_NAV, groupsOf, nextUpOf, pickedOf, shownOf, stepItem, toggleGroup, visibleItemsOf } from '../../domain/dashboard'
+import type { Opened } from '../../domain/dashboard'
 import { ActiveHomeCard, HomeGroupView, NextUp, RowHomeCard } from '../widgets/home_cards'
 import { HomeDetail } from '../widgets/home_detail'
 import '../home.css'
@@ -136,7 +138,8 @@ type HomeProps = {
   onWork: (id: string) => void
 }
 
-const FIRST_PAGES: Record<HomeGroup, number> = { active: 1, ready: 1, sealed: 1 }
+const ALL_FOLDED: Opened = { active: false, ready: false, sealed: false }
+const ALL_OPENED: Opened = { active: true, ready: true, sealed: true }
 
 export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes, savedQuest, nav, folds, isSheetOpen, letterKeys, onNav, onFold, onPet, onSheet, onSwitch, onWork }: HomeProps) => {
   const read = useEngineRead(engine, () => engine.readLive(view.key), [view.key, view.active?.id, view.active?.branch])
@@ -154,11 +157,13 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
 
   // Home keeps its own search, so narrowing it leaves Quests as it was.
   const [board, setBoard] = useState<BoardView>(EMPTY_BOARD)
-  const [pages, setPages] = useState(FIRST_PAGES)
+  const [allOf, setAllOf] = useKeptState(`home/all/${view.key}`, ALL_FOLDED)
   const remembered = nav ?? FIRST_NAV
   const dashboard = useMemo(() => dashboardOf(view, board, folds), [view, board, folds])
   const groups = useMemo(() => groupsOf(dashboard), [dashboard])
   const items = useMemo(() => allItemsOf(groups), [groups])
+  // A search or a filter shows every match: what it leaves out is enough.
+  const opened = dashboard.isNarrowed ? ALL_OPENED : allOf
   const nextUp = useMemo(() => nextUpOf(view), [view])
   const picked = pickedOf(items, remembered.open, nextUp)
   const pickedId = picked?.id ?? null
@@ -191,7 +196,6 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
     },
   }
   const toggle = (group: HomeGroup) => onNav({ ...remembered, folded: toggleGroup(remembered.folded, group) })
-  const more = (group: HomeGroup) => setPages({ ...pages, [group]: pages[group] + 1 })
 
   const searchBox = useRef<HTMLInputElement>(null)
   useWindowKeys(event => {
@@ -211,7 +215,7 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
     const inHand = picked?.kind === 'active' ? picked.quest : view.active
     if (runFlowKey(key, inHand === null ? view : { ...view, active: inHand }, flow, actions)) return true
     if (key.kind === 'up' || key.kind === 'down') {
-      const next = stepItem(visibleItemsOf(groups, remembered.folded, pages, pickedId), pickedId, key.kind === 'up' ? -1 : 1)
+      const next = stepItem(visibleItemsOf(groups, remembered.folded, opened, pickedId), pickedId, key.kind === 'up' ? -1 : 1)
       if (next !== null) {
         isMovedByKeys.current = true
         pick(next.id)
@@ -238,8 +242,20 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
   const isNoticeInCard = layout.isDetailShown && picked?.kind === 'active' && picked.quest.id === view.active?.id && picked.quest.review === null
   const isEmpty = view.ready.length === 0 && view.sealed.length === 0
   const isNothing = dashboard.isNarrowed && items.length === 0
-  const shown = (group: HomeGroup) => shownOf(groups[group], pages[group], pickedId)
-  const hidden = (group: HomeGroup) => groups[group].length - shown(group).length
+  const few = (group: HomeGroup) => shownOf(group, groups[group], opened[group], pickedId)
+  const shown = (group: HomeGroup) => few(group).shown
+  const groupProps = (group: HomeGroup) => ({
+    id: `hg-${group}`,
+    label: t.home.groups[group],
+    what: t.home.groupHolds[group],
+    count: groups[group].length,
+    shown: shown(group).length,
+    isFolded: remembered.folded.includes(group),
+    isAll: opened[group],
+    canFold: few(group).canFold && !dashboard.isNarrowed,
+    onToggle: () => toggle(group),
+    onAll: () => setAllOf({ ...allOf, [group]: !allOf[group] }),
+  })
   const rowCards = (group: 'ready' | 'sealed') => (
     <ul class="hcards">
       {shown(group).map(item =>
@@ -260,6 +276,8 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
       // Home's page heading, read out but not drawn: the dragon and the quests
       // say where you are. Focus lands on it when nothing else is left to.
       header={<h1 class="visually-hidden">{t.nav.home}</h1>}
+      listScroll={JSON.stringify(board)}
+      detailScroll={pickedId ?? undefined}
       list={
         <>
           <Lair game={game} session={view.session.state} onPet={onPet} />
@@ -294,7 +312,7 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
                 )}
               </p>
             )}
-            <HomeGroupView id="hg-active" label={t.home.groups.active} count={groups.active.length} isFolded={remembered.folded.includes('active')} hidden={hidden('active')} onToggle={() => toggle('active')} onMore={() => more('active')}>
+            <HomeGroupView {...groupProps('active')}>
               {groups.active.length === 0 ? (
                 <p class="hint">{t.home.noneActive}</p>
               ) : (
@@ -305,21 +323,12 @@ export const HomePage = ({ engine, view, game, flow, actions, edits, questNotes,
                 </ul>
               )}
             </HomeGroupView>
-            <HomeGroupView
-              id="hg-ready"
-              label={t.home.groups.ready}
-              count={groups.ready.length}
-              isFolded={remembered.folded.includes('ready')}
-              hidden={hidden('ready')}
-              onToggle={() => toggle('ready')}
-              onMore={() => more('ready')}
-              side={<TimeControl budget={view.budget} onStep={actions.onStepBudget} />}
-            >
+            <HomeGroupView {...groupProps('ready')} side={<TimeControl budget={view.budget} onStep={actions.onStepBudget} />}>
               {isEmpty && <EmptyBoard onNewQuest={() => onSheet({ kind: 'new', parentId: null })} />}
               {!isEmpty && groups.ready.length === 0 && !dashboard.isNarrowed && <p class="hint">{t.empty.allSealed}</p>}
               {groups.ready.length > 0 && rowCards('ready')}
             </HomeGroupView>
-            <HomeGroupView id="hg-sealed" label={t.home.groups.sealed} count={groups.sealed.length} isFolded={remembered.folded.includes('sealed')} hidden={hidden('sealed')} onToggle={() => toggle('sealed')} onMore={() => more('sealed')}>
+            <HomeGroupView {...groupProps('sealed')}>
               {groups.sealed.length === 0 ? <p class="hint">{t.home.noneSealed}</p> : rowCards('sealed')}
             </HomeGroupView>
           </section>

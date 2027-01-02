@@ -123,6 +123,7 @@
 
   /* What sits over what. */
   --layer-title-bar: 2;
+  --layer-header: 3;
   --layer-floating: 4;
   --layer-menu: 5;
   --layer-scrim: 20;

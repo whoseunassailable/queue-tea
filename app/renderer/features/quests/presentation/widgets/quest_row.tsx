@@ -1,4 +1,5 @@
 import type { Priority } from '../../../../../../types'
+import { FoldMark } from '../../../../core/widgets/fold_mark'
 import { XpReward } from '../../../../core/widgets/tags'
 import { t } from '../../../../l10n/en'
 import { DueTag } from '../../../calendar/presentation/widgets/due_tag'
@@ -50,7 +51,7 @@ export const QuestRowView = ({ row, isOpen, isSaved, onOpen, onFold, onAddChild,
         </span>
         {sagaOf !== null && (
           <button type="button" class="fold-btn" aria-expanded={isFolded ? 'false' : 'true'} aria-label={isFolded ? t.actions.unfold(quest.title) : t.actions.fold(quest.title)} onClick={() => onFold(quest.id)}>
-            {isFolded ? '▸' : '▾'}
+            <FoldMark isOpen={isFolded !== true} />
           </button>
         )}
         <button type="button" class="qrow-open" aria-pressed={isOpen ? 'true' : 'false'} onClick={() => onOpen(quest.id)}>

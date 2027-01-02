@@ -65,15 +65,14 @@ type Props = {
   onProblem: (message: string) => void
 }
 
-// Home's details stay in view beside its list. They need to know the room left
-// between the bar above and the terminals below.
+// In a narrower window Home's details float over its list. They need to know
+// how much of the window the terminals below it take.
 const Mission = ({ children }: { children: ComponentChildren }) => {
   const box = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const area = box.current
     if (area === null || typeof ResizeObserver === 'undefined') return undefined
     const fit = () => {
-      area.style.setProperty('--ld-room', `${area.clientHeight - ROOM_EDGE_PX}px`)
       area.style.setProperty('--ld-below', `${window.innerHeight - area.getBoundingClientRect().bottom}px`)
     }
     const watch = new ResizeObserver(fit)
@@ -83,9 +82,8 @@ const Mission = ({ children }: { children: ComponentChildren }) => {
     return () => watch.disconnect()
   }, [])
 
-  return <div class="rw-mission" ref={box}>{children}</div>
+  return <div class="rw-mission" data-scroll="mission" ref={box}>{children}</div>
 }
-const ROOM_EDGE_PX = 24
 
 // A realm's workspace: one set of helpers, sessions, files and terminals, seen
 // in three ways.

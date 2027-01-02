@@ -7,6 +7,8 @@ import { DETAIL_FLOATS_BELOW, DETAIL_IS_PAGE_BELOW } from '../constants/constant
 import { ListDetail, listDetailModeOf, useListDetail } from './list_detail'
 import { MenuButton } from './menu_button'
 import { Portal } from './portal'
+import { useKeptScrolls } from './use_kept_scrolls'
+import type { ScrollStore } from './use_kept_scrolls'
 
 afterEach(cleanup)
 
@@ -61,7 +63,7 @@ const Sheet = () => {
 }
 
 // A page on the layout: two items to pick, and the picked one's details.
-const Page = ({ isInitiallyOpen = false, withTitle = false, withSheet = false }: { isInitiallyOpen?: boolean; withTitle?: boolean; withSheet?: boolean }) => {
+const Page = ({ isInitiallyOpen = false, withTitle = false, withSheet = false, search = '', item = 'first' }: { isInitiallyOpen?: boolean; withTitle?: boolean; withSheet?: boolean; search?: string; item?: string }) => {
   const layout = useListDetail(isInitiallyOpen)
 
   return (
@@ -73,6 +75,8 @@ const Page = ({ isInitiallyOpen = false, withTitle = false, withSheet = false }:
       backLabel="‹ Demo"
       closeLabel="Close the details"
       pickedSelector=".picked"
+      listScroll={search}
+      detailScroll={item}
       header={<h1>Demo</h1>}
       list={
         <>
@@ -493,5 +497,134 @@ describe('the list-and-details layout', () => {
 
     expect(screen.queryByRole('button', { name: 'More' })).toBeNull()
     expect(document.activeElement).toBe(title())
+  })
+})
+
+// use_kept_scrolls.ts keeps each of these where it was, by the name it has.
+describe('what scrolls, by name', () => {
+  const draw = (props: Parameters<typeof Page>[0] = {}) => render(<div data-scroll="page"><Page {...props} /></div>)
+  const nameOf = (box: Element | null) => box?.getAttribute('data-scroll') ?? null
+  const page = () => root().parentElement
+
+  it('wide, the list goes by its search and the details by their item, and the page keeps its own name', () => {
+    const { rerender } = draw()
+    expect([nameOf(page()), nameOf(list()), nameOf(detail())]).toEqual(['page', 'list:', 'detail:first'])
+    rerender(<div data-scroll="page"><Page search="gate" item="second" /></div>)
+    expect([nameOf(page()), nameOf(list()), nameOf(detail())]).toEqual(['page', 'list:gate', 'detail:second'])
+  })
+
+  it('floating, it is the page that scrolls the list', () => {
+    setWidth(DETAIL_FLOATS_BELOW - 1)
+    draw({ search: 'gate' })
+    expect([nameOf(page()), nameOf(list())]).toEqual(['list:gate', null])
+    fireEvent.click(screen.getByText('First'))
+    expect([nameOf(page()), nameOf(detail())]).toEqual(['list:gate', 'detail:first'])
+  })
+
+  it('as a page, the details take the page’s scroll, and the list has it back after', () => {
+    setWidth(DETAIL_IS_PAGE_BELOW - 1)
+    const { rerender } = draw()
+    expect(nameOf(page())).toBe('list:')
+    fireEvent.click(screen.getByText('First'))
+    expect([nameOf(page()), nameOf(detail())]).toEqual(['detail:first', null])
+    fireEvent.click(screen.getByText('‹ Demo'))
+    expect(nameOf(page())).toBe('list:')
+    rerender(<div data-scroll="page" />)
+    expect(nameOf(document.querySelector('[data-scroll]'))).toBe('page')
+  })
+
+  it('goes with the width: the page has the list’s name only while it scrolls the list', async () => {
+    draw({ search: 'gate' })
+    await resize(DETAIL_FLOATS_BELOW - 1)
+    expect([nameOf(page()), nameOf(list())]).toEqual(['list:gate', null])
+    await resize(DETAIL_FLOATS_BELOW)
+    expect([nameOf(page()), nameOf(list())]).toEqual(['page', 'list:gate'])
+  })
+
+  it('floating, tells the details where the page begins, so they never cover the toolbar, and forgets it once they close', () => {
+    setWidth(DETAIL_FLOATS_BELOW - 1)
+    draw()
+    let top = 96
+    page()!.getBoundingClientRect = () => ({ top }) as DOMRect
+    fireEvent.click(screen.getByText('Second'))
+    expect(root().style.getPropertyValue('--ld-page-top')).toBe('96px')
+    top = 60
+    fireEvent(window, new Event('resize'))
+    expect(root().style.getPropertyValue('--ld-page-top')).toBe('60px')
+    fireEvent.click(screen.getByRole('button', { name: 'Close the details' }))
+    expect(root().style.getPropertyValue('--ld-page-top')).toBe('')
+  })
+})
+
+describe('where you were, in the list and in the details', () => {
+  const App = ({ store, ...props }: Parameters<typeof Page>[0] & { store: ScrollStore }) => {
+    const main = useRef<HTMLDivElement>(null)
+    useKeptScrolls(main, 'demo', 'quests', store)
+
+    return <div class="main" data-scroll="page" ref={main}><Page {...props} /></div>
+  }
+  const start = (props: Parameters<typeof Page>[0] = {}) => {
+    const store: ScrollStore = { current: new Map() }
+    const { rerender } = render(<App store={store} {...props} />)
+
+    return { show: (next: Parameters<typeof Page>[0]) => rerender(<App store={store} {...next} />) }
+  }
+  const main = () => document.querySelector('.main')!
+  const scrollTo = (box: Element, top: number) => {
+    box.scrollTop = top
+    box.dispatchEvent(new Event('scroll'))
+  }
+  // A changed name is heard once the code that changed it has run.
+  const heard = () => act(async () => void (await new Promise(resolve => setTimeout(resolve, 0))))
+
+  // jsdom lays nothing out: every box has this much to scroll.
+  beforeEach(() => void Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => 2_000 }))
+  afterEach(() => void Reflect.deleteProperty(HTMLElement.prototype, 'scrollHeight'))
+
+  it('as a page, the details open at their top and the list is where it was after Back', async () => {
+    setWidth(DETAIL_IS_PAGE_BELOW - 1)
+    start()
+    scrollTo(main(), 640)
+    fireEvent.click(screen.getByText('First'))
+    await heard()
+    expect(main().scrollTop).toBe(0)
+    scrollTo(main(), 90)
+    fireEvent.click(screen.getByText('‹ Demo'))
+    await heard()
+    expect(main().scrollTop).toBe(640)
+  })
+
+  it('wide, another item starts at its top with the list left alone, and the first is where it was again', async () => {
+    const { show } = start()
+    scrollTo(list()!, 300)
+    scrollTo(detail()!, 120)
+    show({ item: 'second' })
+    await heard()
+    expect([list()!.scrollTop, detail()!.scrollTop]).toEqual([300, 0])
+    show({ item: 'first' })
+    await heard()
+    expect([list()!.scrollTop, detail()!.scrollTop]).toEqual([300, 120])
+  })
+
+  it('a search starts at its top, and clearing it brings the list back to where it was', async () => {
+    const { show } = start()
+    scrollTo(list()!, 300)
+    show({ search: 'gate' })
+    await heard()
+    expect(list()!.scrollTop).toBe(0)
+    show({ search: '' })
+    await heard()
+    expect(list()!.scrollTop).toBe(300)
+  })
+
+  it('the list keeps its place when the window narrows and it is the page that scrolls it', async () => {
+    start()
+    scrollTo(list()!, 300)
+    await resize(DETAIL_FLOATS_BELOW - 1)
+    await heard()
+    expect(main().scrollTop).toBe(300)
+    await resize(DETAIL_FLOATS_BELOW)
+    await heard()
+    expect([main().scrollTop, list()!.scrollTop]).toEqual([0, 300])
   })
 })

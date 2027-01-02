@@ -5,8 +5,11 @@ import type { ActiveQuest, EngineApi } from '../../../../../shared/engine_api'
 import { ROUTES, hrefOf } from '../../../../config/routing/routes'
 import { isCommand } from '../../../../core/domain/command_key'
 import { dayOf } from '../../../../core/domain/format'
+import { fewOf } from '../../../../core/domain/few'
+import { useKeptState } from '../../../../core/widgets/kept_state'
 import { ListDetail, useListDetail } from '../../../../core/widgets/list_detail'
 import { PageHeader } from '../../../../core/widgets/page_header'
+import { ShowAll } from '../../../../core/widgets/show_all'
 import { Empty, Spinner } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
 import { t } from '../../../../l10n/en'
@@ -68,6 +71,8 @@ type PageProps = {
 export const pickedSelectorOf = (activeId: string | null) =>
   activeId === null ? '.qrow.sel .qrow-open' : `.active-q[aria-labelledby="active-title-${activeId.replace(/["\\]/g, '\\$&')}"] .title-btn`
 
+const IN_HAND_SHOWN = 3
+
 export const QuestsPage = ({ engine, view, picked, asked, onAskedShown, folded, savedQuest, isRefreshing, isSheetOpen, letterKeys, edits, flow, actions, questNotes, board, onBoard, onOpen, onFold, onSheet }: PageProps) => {
   const shown = board ?? EMPTY_BOARD
   const { filters } = shown
@@ -84,6 +89,10 @@ export const QuestsPage = ({ engine, view, picked, asked, onAskedShown, folded, 
   const hasNoQuests = isEmpty && view.activeQuests.length === 0
   // The pane shows the quest in hand once it's picked, and while it stays so.
   const activeOpen = view.activeQuests.find(quest => quest.id === picked) ?? null
+  // The first few of the quests being worked on, or all of them while it's
+  // narrowed. One that asks whether it's done always shows: it waits for you.
+  const [isAllInHand, setAllInHand] = useKeptState(`quests/all/${view.key}`, false)
+  const working = fewOf(view.activeQuests.filter(quest => quest.review === null), IN_HAND_SHOWN, isAllInHand || isNarrowed, activeOpen?.id ?? null)
   const search = shown.search.trim()
   const searchBox = useRef<HTMLInputElement>(null)
   const layout = useListDetail(asked !== null)
@@ -210,7 +219,7 @@ export const QuestsPage = ({ engine, view, picked, asked, onAskedShown, folded, 
       return [rowOf(row), ...shared, <AddChapter key={`add-${saga.quest.id}`} realm={view.key} saga={saga.quest} edits={edits} />]
     })
 
-  // The search and filters act on the board, so they sit in its panel under its heading.
+  // The search and filters narrow every section here, so they sit in the page's header, which stays.
   const tools = (
     <SearchAndFilters
       view={shown}
@@ -229,14 +238,19 @@ export const QuestsPage = ({ engine, view, picked, asked, onAskedShown, folded, 
       backLabel={t.narrow.back}
       closeLabel={t.narrow.closeDetail}
       pickedSelector={pickedSelectorOf(activeOpen?.id ?? null)}
-      header={<PageHeader title={t.nav.quests} meta={view.name} metaIsScope />}
+      header={<PageHeader title={t.nav.quests} meta={view.name} metaIsScope tools={hasNoQuests ? undefined : tools} />}
+      listScroll={JSON.stringify(shown)}
+      detailScroll={(activeOpen ?? open?.quest)?.id}
       list={<>
         {flow !== undefined && <FlowCard flow={flow} actions={actions} />}
-        {flow === undefined && view.activeQuests.map(active => active.review !== null
-          ? showsSection(filters, 'judgement') && <JudgementCard key={active.id} active={active} session={active.session ?? view.session} actions={actions} kind="compact" />
-          : showsSection(filters, 'active') && <ActiveCard key={active.id} active={active} session={active.session ?? view.session} actions={actions} kind="compact" onDetail={() => openDetail(active.id)} />)}
-        {/* With the board filtered away, the search and filters stay where they can bring it back. */}
-        {!hasNoQuests && !showsSection(filters, 'ready') && tools}
+        {flow === undefined && view.activeQuests.length > 0 && (
+          <div class="q-inhand" id="q-inhand">
+            {view.activeQuests.map(active => active.review !== null
+              ? showsSection(filters, 'judgement') && <JudgementCard key={active.id} active={active} session={active.session ?? view.session} actions={actions} kind="compact" />
+              : working.shown.includes(active) && showsSection(filters, 'active') && <ActiveCard key={active.id} active={active} session={active.session ?? view.session} actions={actions} kind="compact" onDetail={() => openDetail(active.id)} />)}
+            {working.canFold && !isNarrowed && showsSection(filters, 'active') && (isAllInHand || working.shown.length < working.total) && <ShowAll total={working.total} what={t.realm.activeQuests} list="q-inhand" isOpen={isAllInHand} onToggle={() => setAllInHand(!isAllInHand)} />}
+          </div>
+        )}
         {hasNoQuests && (
           <Empty isSlot title={t.empty.boardTitle} line={t.empty.boardLine}>
             <button type="button" class="btn primary" onClick={() => onSheet({ kind: 'new', parentId: null })}>
@@ -256,7 +270,6 @@ export const QuestsPage = ({ engine, view, picked, asked, onAskedShown, folded, 
               </span>
             )}
           </div>
-          {tools}
           {view.activeSaga !== null && <p class="saga-line">{t.board.activeSaga(view.activeSaga)}</p>}
           {isEmpty && <EmptyBoard onNewQuest={() => onSheet({ kind: 'new', parentId: null })} />}
           {!isEmpty && ready.length === 0 && !isNarrowed && <p class="hint">{t.empty.allSealed}</p>}

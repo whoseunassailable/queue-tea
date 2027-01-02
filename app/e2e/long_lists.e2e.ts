@@ -121,3 +121,158 @@ test('the quest that is open shows while the rest are folded away', async () => 
   await expect(quests.getByRole('button', { name: /^Active quest 9/ })).toHaveAttribute('aria-current', 'true')
   await shot('active-opened')
 })
+
+const go = async (path: string) => {
+  await page.evaluate(hash => void (window.location.hash = hash), `#${path}`)
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe(`#${path}`)
+}
+// Waits for what the box shows: one that is still short has nowhere to scroll.
+const scrollTo = async (selector: string, top: number) => {
+  const box = page.locator(selector)
+  await expect.poll(() => box.evaluate(each => each.scrollHeight - each.clientHeight)).toBeGreaterThanOrEqual(top)
+  await box.evaluate((each, to) => void (each.scrollTop = to), top)
+}
+const scrollOf = (selector: string) => page.locator(selector).evaluate(box => Math.round(box.scrollTop))
+// A scroll is heard with the next frame.
+const frame = () => page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+
+test('the toolbar and the header stay while a page scrolls, and it is where you left it when you come back', async () => {
+  await go('/quests')
+  const search = page.getByRole('searchbox', { name: 'Search quests' })
+  await expect(search).toBeVisible()
+  await scrollTo('.ld-list', 900)
+  await scrollTo('.ld-detail', 120)
+  await frame()
+  await expect(search).toBeInViewport()
+  await expect(page.getByRole('navigation', { name: 'Sections' })).toBeInViewport()
+  await shot('quests-scrolled')
+  await go('/settings')
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
+  await scrollTo('.main', 90)
+  await frame()
+  await go('/quests')
+  await expect.poll(() => scrollOf('.ld-list')).toBe(900)
+  await expect.poll(() => scrollOf('.ld-detail')).toBe(120)
+  await go('/settings')
+  await expect.poll(() => scrollOf('.main')).toBe(90)
+})
+
+test('a search starts at its top, and clearing it goes back to where the list was', async () => {
+  await go('/quests')
+  await expect.poll(() => scrollOf('.ld-list')).toBe(900)
+  const search = page.getByRole('searchbox', { name: 'Search quests' })
+  await search.fill('Waiting')
+  await expect.poll(() => scrollOf('.ld-list')).toBe(0)
+  await search.fill('')
+  await expect.poll(() => scrollOf('.ld-list')).toBe(900)
+})
+
+test('the filters open over the list, and the list stays where it is', async () => {
+  await go('/quests')
+  const filters = page.getByRole('button', { name: /^Filters/ })
+  const topOf = () => page.locator('.ld-list').evaluate(list => list.getBoundingClientRect().top)
+  const before = await topOf()
+  await filters.click()
+  await expect(page.getByRole('group', { name: 'Filters' })).toBeInViewport()
+  expect(await topOf()).toBe(before)
+  await shot('quests-filters')
+  await page.keyboard.press('Escape')
+  await expect(filters).toHaveAttribute('aria-expanded', 'false')
+  await expect(filters).toBeFocused()
+})
+
+test('the board keeps its columns’ names in view, and Done opens in place', async () => {
+  await go('/plan/board')
+  const done = page.getByRole('group', { name: /^Done/ })
+  await expect(done.getByRole('listitem')).toHaveCount(12)
+  await done.getByRole('button', { name: 'Show all 45 finished quests' }).click()
+  await expect(done.getByRole('listitem')).toHaveCount(45)
+  await scrollTo('.ld-list', 1_500)
+  await expect(page.getByRole('heading', { name: /^Ready/ })).toBeInViewport()
+  await shot('board-scrolled')
+  await done.getByRole('button', { name: 'Show fewer finished quests' }).click()
+  await expect(done.getByRole('listitem')).toHaveCount(12)
+})
+
+test('only the page scrolls in a small window: nothing that scrolls sits inside something else that does', async () => {
+  await resize(900, 700)
+  for (const path of ['/plan', '/plan/board', '/quests', '/notes', '/branches', '/calendar', '/hoard', '/settings']) {
+    await go(path)
+    await expect(page.locator('.page-h')).toBeVisible()
+    await page.waitForTimeout(300)
+    const nested = await page.evaluate(() => {
+      const scrolls = (box: Element) => /auto|scroll/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight + 1 && box.clientHeight > 2
+
+      return [...document.querySelectorAll('.main *')].filter(box => scrolls(box) && box.parentElement?.closest('.main') !== null && [...document.querySelectorAll('.main, .main *')].some(outer => outer !== box && outer.contains(box) && scrolls(outer))).map(box => `${box.className} in ${[...document.querySelectorAll('.main, .main *')].filter(outer => outer !== box && outer.contains(box) && scrolls(outer)).map(outer => `${outer.className} ${outer.clientHeight}/${outer.scrollHeight}`).join(', ')}`)
+    })
+    expect(nested, path).toEqual([])
+    // The XP row is over the page's header, and scrolls with the page.
+    const tops = await page.evaluate(() => {
+      const page = document.querySelector('.main') as HTMLElement
+      page.scrollTop = 0
+
+      return ['.main .hud', '.main .page-h'].map(each => Math.round((document.querySelector(each) as HTMLElement).getBoundingClientRect().top))
+    })
+    expect(tops[0], path).toBeLessThan(tops[1] ?? 0)
+    await shot(`small${path.replaceAll('/', '-')}`)
+  }
+  await resize(1440, 900)
+})
+
+test('Hoard, Library and Settings stay in reach however many realms there are', async () => {
+  await resize(1180, 620)
+  const realms = page.getByRole('navigation', { name: 'Realms' })
+  for (const name of ['Hoard', 'Library', 'Settings']) await expect(realms.getByRole('link', { name: new RegExp(`^${name}`) })).toBeInViewport()
+  await realms.getByRole('button', { name: /Demo realm/ }).scrollIntoViewIfNeeded()
+  await expect(realms.getByRole('button', { name: /Demo realm/ })).toBeInViewport()
+  await shot('sidebar-low')
+  await resize(1440, 900)
+})
+
+test('the realm you are in is in view, in any window', async () => {
+  await resize(900, 700)
+  await page.reload()
+  await expect(page.locator('.side-realms .realm.sel')).toBeInViewport({ ratio: 1 })
+  // What the person scrolled to stays theirs.
+  await scrollTo('.side-realms', 0)
+  await go('/plan')
+  await page.waitForTimeout(300)
+  expect(await scrollOf('.side-realms')).toBe(0)
+  await resize(1440, 900)
+})
+
+test('the board’s names stay whole while it scrolls: folded columns too, with no card over them', async () => {
+  await go('/plan/board')
+  const names = page.locator('.pl-board-heads')
+  await expect(names).toBeVisible()
+  await scrollTo('.ld-list', 700)
+  const gap = () => page.evaluate(() => {
+    const list = document.querySelector('.ld-list') as HTMLElement
+
+    return Math.round((document.querySelector('.pl-board-heads') as HTMLElement).getBoundingClientRect().top - list.getBoundingClientRect().top)
+  })
+  await expect.poll(gap).toBeLessThanOrEqual(0)
+  await resize(900, 700)
+  await scrollTo('.main', 700)
+  await page.waitForTimeout(300)
+  const rails = page.locator('.pl-rail-name:visible')
+  expect(await rails.count()).toBeGreaterThan(0)
+  const covered = await rails.evaluateAll(all => {
+    const under = (document.querySelector('.page-h') as HTMLElement).getBoundingClientRect().bottom
+
+    return all.filter(each => each.getBoundingClientRect().top < under).length
+  })
+  expect(covered).toBe(0)
+  await shot('small-board-scrolled')
+  await resize(1440, 900)
+})
+
+test('a long note keeps its buttons in view', async () => {
+  await resize(900, 700)
+  await go('/notes')
+  await expect(page.locator('.nt-editor')).toBeVisible()
+  await scrollTo('.nt-editor', 400)
+  await expect(page.locator('.nt-head')).toBeInViewport({ ratio: 1 })
+  await shot('small-note-scrolled')
+  await resize(1440, 900)
+})

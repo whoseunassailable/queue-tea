@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef } from 'preact/hooks'
+
 import type { EngineApi, ProjectRow, ProjectStatus, SessionState } from '../../../../../shared/engine_api'
 import { UpdateControl } from '../../../update/presentation/update_control'
 import { hrefOf, ROUTES } from '../../../../config/routing/routes'
@@ -64,43 +66,75 @@ type SidebarProps = { engine: EngineApi; projects: Load<ProjectRow[]>; selected:
   // Reads the realms again. Null where the page itself says they failed.
   onRetry: (() => void) | null }
 
-export const Sidebar = ({ engine, projects, selected, detected, route, onPick, onOpenFolder, onGo, onRetry }: SidebarProps) => (
-  <nav class="side panel" aria-label={t.nav.realms} onClick={event => (event.target as HTMLElement).closest('a[href]') !== null && onGo()}>
-    <div class="side-h">
-      <span>{t.nav.realms}</span>
-      <button type="button" class="icon-btn" aria-label={t.firstRun.openFolder} onClick={onOpenFolder}>
-        +
-      </button>
-    </div>
-    {projects.status === 'loading' && (
-      <p class="side-note" role="status">
-        <Spinner />
-        {t.loading.realms}
-      </p>
-    )}
-    {projects.status === 'failed' && onRetry !== null && (
-      <p class="side-note" role="alert">
-        {projects.message}{' '}
-        <button type="button" class="link-btn" onClick={onRetry}>
-          {t.failed.tryAgain}
+// Brings the realm you are in into view when the realms are read, when you
+// change realms and when the window changes height. Scrolling away stays yours.
+const useRealmInView = (selected: string | null, isReady: boolean) => {
+  const list = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const box = list.current
+    if (box === null || !isReady) return undefined
+    const show = () => {
+      const row = box.querySelector('.realm.sel')
+      if (row === null) return
+      const [own, at] = [box.getBoundingClientRect(), row.getBoundingClientRect()]
+      if (at.top < own.top) box.scrollTop -= own.top - at.top
+      else if (at.bottom > own.bottom) box.scrollTop += at.bottom - own.bottom
+    }
+    show()
+    // jsdom has no ResizeObserver; the app's Chromium always does.
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const size = new ResizeObserver(show)
+    size.observe(box)
+
+    return () => size.disconnect()
+  }, [selected, isReady])
+
+  return list
+}
+
+export const Sidebar = ({ engine, projects, selected, detected, route, onPick, onOpenFolder, onGo, onRetry }: SidebarProps) => {
+  const list = useRealmInView(selected, projects.status === 'ready')
+
+  return (
+    <nav class="side panel" aria-label={t.nav.realms} onClick={event => (event.target as HTMLElement).closest('a[href]') !== null && onGo()}>
+      <div class="side-h">
+        <span>{t.nav.realms}</span>
+        <button type="button" class="icon-btn" aria-label={t.firstRun.openFolder} onClick={onOpenFolder}>
+          +
         </button>
-      </p>
-    )}
-    {projects.status === 'ready' && projects.data.length === 0 && <p class="side-note">{t.firstRun.noRealms}</p>}
-    {projects.status === 'ready' && projects.data.map(row => <Row key={row.key} row={row} isSelected={row.key === selected} isElsewhere={OWN_PAGES.some(page => route === page || route.startsWith(`${page}/`))} isDetected={row.key === detected} onPick={onPick} />)}
-    <div class="side-fill" />
-    <nav aria-label={t.nav.elsewhere}>
-      {LINKS.map(link => {
-        // A page under a link keeps its link lit.
-        const isHere = link.route === route
-        const isUnder = route.startsWith(`${link.route}/`)
-        return (
-          <a key={link.route} class={isHere || isUnder ? 'side-link on' : 'side-link'} href={hrefOf(link.route)} aria-current={isHere ? 'page' : isUnder ? 'true' : undefined}>
-            {link.label}
-          </a>
-        )
-      })}
+      </div>
+      {/* Only the realms scroll: with many of them the ways on stay in reach. */}
+      <div class="side-realms" ref={list}>
+        {projects.status === 'loading' && (
+          <p class="side-note" role="status">
+            <Spinner />
+            {t.loading.realms}
+          </p>
+        )}
+        {projects.status === 'failed' && onRetry !== null && (
+          <p class="side-note" role="alert">
+            {projects.message}{' '}
+            <button type="button" class="link-btn" onClick={onRetry}>
+              {t.failed.tryAgain}
+            </button>
+          </p>
+        )}
+        {projects.status === 'ready' && projects.data.length === 0 && <p class="side-note">{t.firstRun.noRealms}</p>}
+        {projects.status === 'ready' && projects.data.map(row => <Row key={row.key} row={row} isSelected={row.key === selected} isElsewhere={OWN_PAGES.some(page => route === page || route.startsWith(`${page}/`))} isDetected={row.key === detected} onPick={onPick} />)}
+      </div>
+      <nav aria-label={t.nav.elsewhere}>
+        {LINKS.map(link => {
+          // A page under a link keeps its link lit.
+          const isHere = link.route === route
+          const isUnder = route.startsWith(`${link.route}/`)
+          return (
+            <a key={link.route} class={isHere || isUnder ? 'side-link on' : 'side-link'} href={hrefOf(link.route)} aria-current={isHere ? 'page' : isUnder ? 'true' : undefined}>
+              {link.label}
+            </a>
+          )
+        })}
+      </nav>
+      <UpdateControl engine={engine} isSettings={route === ROUTES.settings} />
     </nav>
-    <UpdateControl engine={engine} isSettings={route === ROUTES.settings} />
-  </nav>
-)
+  )
+}

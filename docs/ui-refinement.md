@@ -61,11 +61,26 @@ Found by reading every sheet and screen against the code, at the breakpoints in 
 
 ## Scrolling
 
-The page scrolls, and a panel inside it scrolls only when it holds something that can grow without end and the actions around it must stay in reach. These keep their own scroll on purpose:
+**One scroll for one thing.** Each page is one of two kinds:
+
+- **The page scrolls** (`.main`, `data-scroll="page"`): Branches, Chronicle, Hoard, Library, Settings, the Calendar's month and agenda, and most pages in a narrow window.
+- **The page fills the window and its panes scroll beside each other**: a list and its details (`list_detail.tsx`, from 1180 px), the realm's Companion and Developer views, Notes, Tea-cide and Academy.
+
+Nothing that scrolls sits inside something else that scrolls, except what the table below names.
+
+**What stays in view.** The toolbar is above the scroll, not in it. A page's header stays at the top when it holds actions, tools or a way back, and takes no more than 30% of the height (`HEADER_STAYS_UP_TO`); a taller one scrolls away. The board's column names stay under it. In the sidebar only the realms scroll, so Hoard, Library and Settings are always in reach. Filters open over the list, so it doesn't move; Esc or a press outside closes them.
+
+**Low windows.** Under 800 px tall (`HUD_SCROLLS_BELOW`) the XP row scrolls with the page, Mission Control leaves out the dragon's scene, and a header leaves out its line about the page (as it does under 1180 px wide).
+
+**Where you were.** A box marked `data-scroll="<name>"` is put back where it was when its page shows again, for each realm, until the app closes (`use_kept_scrolls.ts`). A name that changes, such as `detail:<id>` or a list's search, starts at the top, and the old name's place is still kept. Mark each new box that scrolls, and wait for its content: it is put back as the content loads, for up to 3 seconds or until the person scrolls.
+
+**More to show.** A long group shows its first few and one button, "Show all 15", that opens the rest in place and folds them again (`show_all.tsx`, `few.ts`). The one that is open always shows, those that need the person come first, and a search or filter shows every match. Folds you can open have one mark, `fold_mark.tsx`. A fold that should outlive its page uses `useKeptState`.
+
+These keep their own scroll on purpose:
 
 | Where | Cap | Why |
 |---|---|---|
-| Branches graph (`.graph-scroll`) | 400 px | It pans both ways |
+| Branches graph (`.graph-scroll`) | 400 px until Show all opens it | It only pans sideways, when its lanes are wider than the page |
 | Diffs and merge logs | their own height | Long output; the buttons under them stay visible |
 | Pickers in Move and Seal (`.picks`) | 180 px | A long realm would push the dialog's buttons out of reach |
 | New quest's sagas (`.saga-picks`) | 224 px | The same; a gutter is kept for its scroll bar, so a saga's count and bar are never under it |
@@ -73,7 +88,6 @@ The page scrolls, and a panel inside it scrolls only when it holds something tha
 | Live terminal output (`.live-terminal`) | 300 px | It streams |
 | Guild replies (`.bubble-reply`, `.bench-reply`) | 240 px | A long answer would bury the helper's card |
 | The palette list | up to 420 px | It sits over the page |
-| The detail pane | the window's height | It stands beside a list that scrolls on its own |
 
 Notes and Calendar keep their own (version history, canvas picks, the week grid), as their docs describe.
 

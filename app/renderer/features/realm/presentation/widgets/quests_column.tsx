@@ -40,7 +40,7 @@ export const QuestsColumn = ({ realm, room, active, next, waiting, terminals, op
   const startable = fewOf(next, FIRST_SHOWN, isNextOpen, null)
 
   return (
-    <aside class="rw-quests" aria-label={t.realm.quests}>
+    <aside class="rw-quests" data-scroll="quests" aria-label={t.realm.quests}>
       {notice}
       <section class="panel rw-block">
         <h2>{t.realm.active(inHand.total)}</h2>

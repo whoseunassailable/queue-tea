@@ -591,7 +591,7 @@ describe('the branch graph', () => {
     await open('/branches', { readBranches: async () => ok(made) })
     const svg = () => document.querySelector('.graph-scroll svg') as SVGElement
     await waitFor(() => expect(svg()).not.toBeNull())
-    expect(Number(svg().getAttribute('width'))).toBe(Number(svg().getAttribute('viewBox')?.split(' ')[2]))
+    expect(Number(svg().getAttribute('width'))).toBeCloseTo(0.7 * Number(svg().getAttribute('viewBox')?.split(' ')[2]))
     const before = Number(svg().getAttribute('width'))
     await press(t.branches.fit)
     expect(Number(svg().getAttribute('width'))).toBeLessThan(before)
@@ -664,6 +664,40 @@ describe('the Chronicle', () => {
     await press(t.chronicle.allRealms)
     await waitFor(() => expect(screen.queryByText('Short branch names')).toBeNull())
     expect(screen.getByText(t.loading.chronicle)).toBeTruthy()
+  })
+})
+
+describe('where a page was scrolled to', () => {
+  const page = () => document.querySelector<HTMLElement>('.main')!
+  const scrollTo = (top: number) => act(async () => {
+    page().scrollTop = top
+    page().dispatchEvent(new Event('scroll'))
+  })
+  // jsdom lays nothing out: every box has this much to scroll.
+  beforeEach(() => void Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => 2_000 }))
+  afterEach(() => void Reflect.deleteProperty(HTMLElement.prototype, 'scrollHeight'))
+
+  it('is kept while you look at another page, which opens at its own top', async () => {
+    await open('/branches')
+    await scrollTo(420)
+    await go('/hoard')
+    expect(page().scrollTop).toBe(0)
+    await go('/branches')
+    expect(page().scrollTop).toBe(420)
+  })
+
+  it('is each realm’s own, and the same in every realm on a page of none', async () => {
+    const { workspace } = await open('/branches')
+    await scrollTo(420)
+    await act(async () => workspace.pick(B))
+    expect(page().scrollTop).toBe(0)
+    await go('/hoard')
+    await scrollTo(150)
+    await go('/branches')
+    await act(async () => workspace.pick(A))
+    expect(page().scrollTop).toBe(420)
+    await go('/hoard')
+    expect(page().scrollTop).toBe(150)
   })
 })
 

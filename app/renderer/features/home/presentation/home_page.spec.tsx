@@ -123,14 +123,25 @@ describe('groups', () => {
     expect(button(t.home.pick('Mana tracking'))).toBeTruthy()
   })
 
-  it('show 60 cards, then the rest when asked', async () => {
+  it('show their first few, all of them when asked, and fold again', async () => {
     const ready = Array.from({ length: 70 }, (_, i) => one(`q${i}`, `Quest ${i}`))
     await open(projectView(KEY, { ready, canStart: 70 }))
+    const cards = () => screen.getAllByRole('button', { name: /^Show Quest / })
 
-    expect(screen.getAllByRole('button', { name: /^Show Quest / })).toHaveLength(60)
-    await press(t.home.more(10))
+    expect(cards()).toHaveLength(10)
+    await press(t.few.allOf(70, t.home.groupHolds.ready))
+    expect(cards()).toHaveLength(70)
+    await press(t.few.fewerOf(t.home.groupHolds.ready))
+    expect(cards()).toHaveLength(10)
+  })
+
+  it('show every match of a search, with nothing to fold', async () => {
+    const ready = Array.from({ length: 70 }, (_, i) => one(`q${i}`, `Quest ${i}`))
+    await open(projectView(KEY, { ready, canStart: 70 }))
+    await act(() => void fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'Quest' } }))
 
     expect(screen.getAllByRole('button', { name: /^Show Quest / })).toHaveLength(70)
+    expect(screen.queryByRole('button', { name: t.few.allOf(70, t.home.groupHolds.ready) })).toBeNull()
   })
 })
 

@@ -24,10 +24,19 @@
   min-width: 0;
 }
 
+.rm .pl-filters-more {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .rm .pl-filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 10px;
+  padding: var(--space-3h) var(--space-4);
 }
 
 .rm .pl-name {
@@ -137,7 +146,7 @@
 
 .rm .pl-fold {
   flex: none;
-  width: 22px;
+  width: 28px;
   text-align: center;
 }
 
@@ -525,6 +534,13 @@
   gap: 8px;
 }
 
+/* The columns' names stay over the cards, under the page's header. */
+.rm .pl-board-heads {
+  position: sticky;
+  z-index: 1;
+  top: var(--header);
+}
+
 /* A head is one 40 px row: the column's name and its count. */
 .rm .pl-col-head {
   display: flex;
@@ -534,7 +550,7 @@
   box-sizing: border-box;
   padding: var(--space-1h) var(--space-2h);
   border-radius: 8px;
-  background: var(--pn);
+  background: var(--pn-solid);
   border: 1px solid var(--line-soft);
 }
 
@@ -574,7 +590,10 @@
   color: var(--ink);
 }
 
+/* A folded column's name stays in view down the whole rail. */
 .rm .pl-rail-name {
+  position: sticky;
+  top: calc(var(--header) + var(--space-2h));
   writing-mode: vertical-rl;
   font-size: 13px;
   font-weight: var(--weight-heavy);

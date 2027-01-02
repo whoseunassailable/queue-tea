@@ -235,7 +235,7 @@ const Workspace = ({ engine, realm, onSent }: { engine: EngineApi; realm: Teacid
 
   const setupForm = (
     <form class="tc-setup" aria-label={t.teacide.setupTab} onSubmit={submit} noValidate>
-      <div class="tc-fields">
+      <div class="tc-fields" data-scroll="setup">
       <fieldset class="tc-field" disabled={isRunning}>
         <legend class="tc-label">{t.teacide.mode}</legend>
         <div class="seg" role="group" aria-label={t.teacide.mode}>

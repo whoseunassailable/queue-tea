@@ -2,34 +2,36 @@
    class names are page-wide. Nothing here moves on its own. */
 /* The gap between the header, the grid and any note is the page's own, from app.css. */
 .rm .nt { display: flex; flex-direction: column; min-height: 0; }
-.rm .nt-grid { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 12px; align-items: stretch; min-height: calc(100vh - var(--title-bar) - 178px); }
+.rm .nt-grid { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 12px; align-items: stretch; min-height: calc(var(--page-room) - var(--header) - var(--gap-page) - 20px); }
 .rm .nt-grid.narrow { grid-template-columns: minmax(0, 1fr); }
+/* As a page of its own, the note is as long as its text, and the page scrolls it. */
+.rm .nt-grid.narrow .nt-text { field-sizing: content; overflow: hidden; }
 .rm .nt-folder ul, .rm .nt-links, .rm .nt-proposal, .rm .nt-picker ul { margin: 0; padding: 0; list-style: none; }
 .rm .nt-link { padding: 0; border: none; background: none; color: var(--link); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
 .rm .nt-link:hover { text-decoration: underline; text-underline-offset: 2px; }
 .rm .nt-link:disabled { opacity: 0.5; cursor: default; text-decoration: none; }
 
-/* Wide, the page fills the window and no more: the grid takes what the header
+/* Beside each other, the page fills the window and no more: the grid takes what the header
    leaves, and the list, the note and its details each scroll on their own. A
    window too short for that scrolls the page instead. */
-.rm .nt:has(> .nt-grid.wide) { flex: 1 1 0; min-height: 560px; }
-.rm .nt-grid.wide { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
-.rm .nt-grid.wide .nt-list { max-height: none; }
-.rm .nt-grid.wide .nt-main { min-height: 0; }
-.rm .nt-grid.wide .nt-open { min-height: 0; grid-template-rows: minmax(0, 1fr); }
-.rm .nt-grid.wide :is(.nt-editor, .nt-inspector) { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.rm .nt:has(> .nt-grid.fills) { flex: 1 1 0; min-height: 440px; }
+.rm .nt-grid.fills { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+.rm .nt-grid.fills .nt-list { max-height: none; }
+.rm .nt-grid.fills .nt-main { min-height: 0; }
+.rm .nt-grid.fills .nt-open { min-height: 0; grid-template-rows: minmax(0, 1fr); }
+.rm .nt-grid.fills :is(.nt-editor, .nt-inspector) { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 /* What's in the pane keeps its own height, so a long note scrolls rather than
    running over what is under it. */
-.rm .nt-grid.wide :is(.nt-editor, .nt-inspector) > * { flex-shrink: 0; }
-.rm .nt-grid.wide .nc { min-height: 0; }
+.rm .nt-grid.fills :is(.nt-editor, .nt-inspector) > * { flex-shrink: 0; }
+.rm .nt-grid.fills .nc { min-height: 0; }
 /* The text, the map and the canvas fill the pane, so they need less of their own. */
-.rm .nt-grid.wide .nt-text { min-height: 200px; }
-.rm .nt-grid.wide .nt-graph { min-height: 300px; }
-.rm .nt-grid.wide .nt-graph-area { min-height: 240px; }
-.rm .nt-grid.wide .nc-board { min-height: 320px; }
+.rm .nt-grid.fills .nt-text { min-height: 200px; }
+.rm .nt-grid.fills .nt-graph { min-height: 300px; }
+.rm .nt-grid.fills .nt-graph-area { min-height: 240px; }
+.rm .nt-grid.fills .nc-board { min-height: 320px; }
 
 /* The list */
-.rm .nt-list { display: flex; flex-direction: column; gap: 10px; padding: 14px; min-width: 0; max-height: calc(100vh - var(--title-bar) - 178px); overflow-y: auto; box-sizing: border-box; }
+.rm .nt-list { display: flex; flex-direction: column; gap: 10px; padding: 14px; min-width: 0; max-height: calc(var(--page-room) - var(--header) - var(--gap-page) - 20px); overflow-y: auto; box-sizing: border-box; }
 .rm .nt-list .input { width: 100%; box-sizing: border-box; }
 .rm .nt-list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 /* The buttons stay whole and drop to a second row only when the column is too
@@ -95,6 +97,13 @@
 .rm .nt-body { position: relative; flex: 1; display: flex; }
 /* The page to write on: calm, spacious, at most 640 px wide. */
 .rm .nt-text { flex: 1; width: 100%; box-sizing: border-box; min-height: 48vh; resize: none; padding: 4px 0; border: none; background: transparent; color: var(--ink); font: 15px/1.7 'Nunito Sans', -apple-system, system-ui, sans-serif; }
+/* With little room the text is as long as it is and its pane scrolls it, so
+   nothing scrolls inside what scrolls. */
+@media (max-height: 799px), (max-width: 1179px) {
+  .rm .nt-grid.fills .nt-text { field-sizing: content; overflow: hidden; }
+  .rm .nt-grid.fills .nt-editor { padding-top: 0; }
+  .rm .nt-grid.fills .nt-head { position: sticky; z-index: 1; top: 0; margin: 0 -22px; padding: 14px 22px 10px; background: var(--pn-solid); }
+}
 .rm .nt-text:focus { outline: none; }
 .rm .nt-text:focus-visible { outline: 2px solid var(--line-soft); outline-offset: 6px; border-radius: 4px; }
 .rm .nt-picker { position: absolute; z-index: 5; width: 320px; box-sizing: border-box; padding: 8px; }

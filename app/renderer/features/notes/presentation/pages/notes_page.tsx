@@ -12,11 +12,13 @@ import { isCommand } from '../../../../core/domain/command_key'
 import { keyLabel } from '../../../../core/domain/key_label'
 import { Dialog } from '../../../../core/widgets/dialog'
 import { Field } from '../../../../core/widgets/field'
+import { useKeptState } from '../../../../core/widgets/kept_state'
 import { useOnMac } from '../../../../core/widgets/on_mac'
 import { PageHeader } from '../../../../core/widgets/page_header'
 import { ShowInFinder } from '../../../../core/widgets/show_in_finder'
 import { ActionLine, Empty, Failed, Loading, Spinner } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
+import { FoldMark } from '../../../../core/widgets/fold_mark'
 import { useWindowWidth } from '../../../../core/widgets/window_width'
 import { t } from '../../../../l10n/en'
 import type { ReadableView } from '../../../workspace/state_management/workspace_store'
@@ -119,6 +121,8 @@ const RenameFolder = ({ folder, onRename, onClose }: { folder: string; onRename:
 
 type Props = { engine: EngineApi; realm: ReadableView; isCovered: boolean; onProject: (view: ProjectView) => void; onOpenQuest: (id: string) => void; onSay: (text: string, tone?: 'success' | 'error') => void }
 
+const NONE_FOLDED: ReadonlySet<string> = new Set()
+
 const layoutOf = (width: number): Layout => (width < DETAIL_IS_PAGE_BELOW ? 'narrow' : width < DETAIL_FLOATS_BELOW ? 'mid' : 'wide')
 
 // Moves focus to the note row before or after the focused one.
@@ -160,7 +164,7 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
   const [renaming, setRenaming] = useState<string | null>(null)
   const backup = useNotesBackup({ engine, realm: realm.key, onView: read.adopt, onRefresh: read.refresh })
   const [captureError, setCaptureError] = useState<string | null>(null)
-  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set())
+  const [folded, setFolded] = useKeptState(`notes/folded/${realm.key}`, NONE_FOLDED)
   const [isDrawerOpen, setDrawerOpen] = useState(false)
   const [showFailure, setShowFailure] = useState<string | null>(null)
   // Write, Read or Graph, and the graph's settings, kept as you move between notes.
@@ -559,6 +563,7 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
       )}
       <div
         class="nt-folders"
+        data-scroll={`notes:${shown}:${query.trim()}`}
         onKeyDown={event => {
           const row = (event.target as HTMLElement).closest<HTMLElement>('.nt-item')
           if (row === null || list.current === null) return
@@ -580,7 +585,7 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
             <section key={key} class="nt-folder" aria-label={name}>
               <h3>
                 <button type="button" class="nt-fold" aria-expanded={!isFolded} onClick={() => toggleFold(key)}>
-                  <span aria-hidden="true">{isFolded ? '▸' : '▾'} </span>
+                  <FoldMark isOpen={!isFolded} />
                   {name} <span class="sub">{group.notes.length}</span>
                 </button>
                 {group.folder !== null && group.folder !== INBOX && shown !== 'journal' && (
@@ -700,7 +705,7 @@ export const NotesPage = ({ engine, realm, isCovered, onProject, onOpenQuest, on
           {read.note}
         </p>
       )}
-      <div class={['nt-grid', layout === 'narrow' ? 'narrow' : '', layout === 'wide' && !isEmptySlot ? 'wide' : '', isEmptySlot ? 'is-empty' : ''].filter(name => name !== '').join(' ')}>
+      <div class={['nt-grid', layout === 'narrow' ? 'narrow' : '', layout !== 'narrow' && !isEmptySlot ? 'fills' : '', isEmptySlot ? 'is-empty' : ''].filter(name => name !== '').join(' ')}>
         {(!isDrawer || isDrawerOpen) && noteList}
         {isDrawer && isDrawerOpen && <div class="nt-scrim" aria-hidden="true" onClick={closeDrawer} />}
         {isBoard ? (

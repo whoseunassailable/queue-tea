@@ -44,7 +44,7 @@
 /* History rail */
 .rm .dz-rail {
   position: sticky;
-  top: 0;
+  top: calc(var(--header) + var(--space-3));
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -373,7 +373,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  height: calc(100vh - var(--title-bar) - 128px);
+  height: calc(var(--page-room) - 20px);
   min-height: 420px;
 }
 

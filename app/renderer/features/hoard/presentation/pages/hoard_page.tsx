@@ -1,22 +1,30 @@
 import type { Badge, EngineApi, GameState, HoardView, Stage } from '../../../../../shared/engine_api'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
 import { dayOf } from '../../../../core/domain/format'
+import { fewOf, needFirst } from '../../../../core/domain/few'
 import { totalsOf } from '../../../../core/domain/totals'
 import type { Totals } from '../../../../core/domain/totals'
 import { Coins, EggArt, StageArt } from '../../../../core/widgets/art'
 import { MEDALS } from '../../../../core/widgets/art/medals'
+import { useKeptState } from '../../../../core/widgets/kept_state'
 import { LeftOut } from '../../../../core/widgets/left_out'
 import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
+import { ShowAll } from '../../../../core/widgets/show_all'
 import { t } from '../../../../l10n/en'
 import { STAGES, stageState, stageXp } from '../../domain/stages'
+
+const LEAST_REALMS = 5
 
 // Each realm that reads keeps its own gold. The total is unknown while any
 // record can't be read, and those realms say so in their own row, with the
 // note under the rows saying why and where to put it right.
 const Hoard = ({ view, totals, onOpenRealm }: { view: HoardView; totals: Totals<GameState>; onOpenRealm: (key: string) => void }) => {
-  const { realms } = view
-  const most = Math.max(1, ...realms.map(r => r.gold))
+  const [isAll, setAll] = useKeptState('hoard/all', false)
+  // The richest first. Those with no gold yet wait behind the button.
+  const realms = needFirst(view.realms, r => r.gold).map(realm => ({ id: realm.key, realm }))
+  const few = fewOf(realms, Math.max(LEAST_REALMS, view.realms.filter(r => r.gold > 0).length), isAll, null)
+  const most = Math.max(1, ...view.realms.map(r => r.gold))
 
   return (
     <section class="panel panel-pad" aria-labelledby="gold-h">
@@ -33,15 +41,18 @@ const Hoard = ({ view, totals, onOpenRealm }: { view: HoardView; totals: Totals<
           {t.unreadable.hoardFigure} <span>{t.unreadable.hoardGold}</span>
         </p>
       )}
-      {realms.map(realm => (
-        <div key={realm.key} class="bar-row">
-          <span>{t.hoard.realm(realm.name, realm.victories)}</span>
-          <span class="num">{t.hoard.goldCount(realm.gold)}</span>
-          <span class="track">
-            <span style={{ width: `${(realm.gold / most) * 100}%` }} />
-          </span>
-        </div>
-      ))}
+      <div id="hoard-realms" class="hoard-realms">
+        {few.shown.map(({ realm }) => (
+          <div key={realm.key} class="bar-row">
+            <span>{t.hoard.realm(realm.name, realm.victories)}</span>
+            <span class="num">{t.hoard.goldCount(realm.gold)}</span>
+            <span class="track">
+              <span style={{ width: `${(realm.gold / most) * 100}%` }} />
+            </span>
+          </div>
+        ))}
+      </div>
+      {few.canFold && <ShowAll total={few.total} what={t.hoard.realms} list="hoard-realms" isOpen={isAll} onToggle={() => setAll(!isAll)} />}
       {view.unreadable.map(realm => (
         <div key={realm.key} class="bar-row">
           <span>{t.unreadable.realmRow(realm.name)}</span>

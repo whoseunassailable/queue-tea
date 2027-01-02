@@ -57,8 +57,10 @@
   color: var(--link);
 }
 
-.rm .hg-more {
-  align-self: flex-start;
+.rm .hg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .rm .hcards {

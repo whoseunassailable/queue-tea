@@ -2,6 +2,8 @@ import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks'
 
 import { PLAN_LIMITS, PLAN_STATUSES } from '../../../../../shared/plan'
 import type { PlanStatus } from '../../../../../shared/plan'
+import { fewOf } from '../../../../core/domain/few'
+import { ShowAll } from '../../../../core/widgets/show_all'
 import { PriorityTag } from '../../../../core/widgets/tags'
 import { t } from '../../../../l10n/en'
 import { DueTag } from '../../../calendar/presentation/widgets/due_tag'
@@ -35,6 +37,10 @@ type Props = {
   // Which columns fold first when the board is narrow; the board's own width
   // decides how many do.
   foldOrder: readonly FoldStatus[]
+  // Whether Done shows every quest, and whether a search or a filter is on.
+  isDoneOpen: boolean
+  isNarrowed: boolean
+  onDoneOpen: (isOpen: boolean) => void
   onFoldOrder: (order: FoldStatus[]) => void
   onMove: (card: BoardCard, to: PlanStatus) => void
   onRefused: (text: string) => void
@@ -44,7 +50,8 @@ type Props = {
   opened: { realm: string; id: string } | null
 }
 
-const cardKey = (card: BoardCard) => `${card.realm.key}/${card.quest.id}`
+const keyOf = (realm: string, id: string) => `${realm}/${id}`
+const cardKey = (card: BoardCard) => keyOf(card.realm.key, card.quest.id)
 
 const Card = ({ card, ctx, isBusy, isOpen, onDrag, onTry, onInspect, onOpenRealm }: { card: BoardCard; ctx: MoveContext; isBusy: boolean; isOpen: boolean; onDrag: (card: BoardCard | null) => void; onTry: (card: BoardCard, to: PlanStatus) => void } & Pick<Props, 'onInspect' | 'onOpenRealm'>) => {
   const { quest, realm } = card
@@ -171,7 +178,7 @@ type Refocus = { lane: string; status: FoldStatus; to: 'column' | 'rail' }
 // Quests page uses; a move that can't happen says why. When the board is
 // narrow, columns fold to a rail by its own width (plan.css), Done first, then
 // Sealed, then Review; a rail opens its column and is still a drop target.
-export const QuestBoard = ({ lanes, ctx, isBusy, foldOrder, onFoldOrder, onMove, onRefused, onInspect, onOpenRealm, opened }: Props) => {
+export const QuestBoard = ({ lanes, ctx, isBusy, foldOrder, onFoldOrder, isDoneOpen, isNarrowed, onDoneOpen, onMove, onRefused, onInspect, onOpenRealm, opened }: Props) => {
   const [dragging, setDragging] = useState<BoardCard | null>(null)
   const [over, setOver] = useState<string | null>(null)
   const board = useRef<HTMLDivElement>(null)
@@ -265,7 +272,10 @@ export const QuestBoard = ({ lanes, ctx, isBusy, foldOrder, onFoldOrder, onMove,
           <div class="pl-columns">
             {PLAN_STATUSES.map(status => {
               const cards = lane.columns[status]
-              const shown = status === 'done' ? cards.slice(0, DONE_SHOWN) : cards
+              // Done only grows, so it shows its newest; a search or a filter shows every match.
+              const few = fewOf(cards.map(card => ({ id: cardKey(card), card })), status === 'done' ? DONE_SHOWN : cards.length, isDoneOpen || isNarrowed, opened === null ? null : keyOf(opened.realm, opened.id))
+              const shown = few.shown.map(({ card }) => card)
+              const listId = `pl-cards-${lane.key}-${status}`
               const dropKey = `${lane.key}:${status}`
               // A Sealed rail with quests keeps the sealed card's red edge, so
               // a blocked quest never folds out of sight.
@@ -291,12 +301,12 @@ export const QuestBoard = ({ lanes, ctx, isBusy, foldOrder, onFoldOrder, onMove,
                     drop(status)
                   }}
                 >
-                  <ul class="pl-cards" role="list">
+                  <ul class="pl-cards" role="list" id={listId}>
                     {shown.map(card => (
                       <Card key={cardKey(card)} card={card} ctx={ctx} isBusy={isBusy} isOpen={opened !== null && opened.realm === card.realm.key && opened.id === card.quest.id} onDrag={setDragging} onTry={tryMove} onInspect={onInspect} onOpenRealm={onOpenRealm} />
                     ))}
                   </ul>
-                  {cards.length > shown.length && <p class="hint">{t.plan.doneMore(cards.length - shown.length)}</p>}
+                  {few.canFold && !isNarrowed && (isDoneOpen || shown.length < cards.length) && <ShowAll total={cards.length} what={t.plan.doneQuests} list={listId} isOpen={isDoneOpen} onToggle={() => onDoneOpen(!isDoneOpen)} />}
                   {isFoldable(status) && (
                     <button type="button" class={isAlert ? 'pl-rail alert' : 'pl-rail'} aria-label={t.plan.rail.label(t.plan.status[status], cards.length)} title={t.plan.rail.title(t.plan.status[status])} onClick={() => unfold(lane.key, status)}>
                       <span class="pl-rail-name" aria-hidden="true">

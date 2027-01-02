@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EngineApi, MenuItem, ProjectView, Reply } from '../../shared/engine_api'
 import type { NotesView } from '../../shared/notes'
 import { createWorkspace } from '../features/workspace/state_management/workspace_store'
-import { TABS_ARE_A_MENU_BELOW } from '../core/constants/constants'
+import { HUD_SCROLLS_BELOW, TABS_ARE_A_MENU_BELOW } from '../core/constants/constants'
 import { t } from '../l10n/en'
 import { TITLE_BAR_PX } from '../../shared/window_chrome'
 import { activeQuest, fakeEngine, note, NOTES, projectRow, projectView, quest } from '../test_support'
@@ -49,6 +49,7 @@ const resize = (width: number) =>
 
 beforeEach(() => {
   window.innerWidth = 1280
+  window.innerHeight = 900
 })
 afterEach(cleanup)
 
@@ -546,6 +547,36 @@ describe('a narrower window', () => {
 
     expect(document.querySelector('.qlist')).toBeTruthy()
     expect(document.querySelector('.detail')).toBeNull()
+  })
+
+  it('the toolbar stays put: it is outside the part that scrolls', async () => {
+    await open('/home')
+    const main = document.querySelector('.main')!
+    expect(main.contains(screen.getByRole('navigation', { name: t.nav.sections }))).toBe(false)
+    expect(main.contains(document.querySelector('.hud'))).toBe(false)
+  })
+
+  it('in a low window the XP row scrolls with the page, and the tabs still stay', async () => {
+    window.innerHeight = HUD_SCROLLS_BELOW - 1
+    try {
+      await open('/home')
+      const main = document.querySelector('.main')!
+      expect(main.firstElementChild?.classList.contains('hud')).toBe(true)
+      expect(main.contains(screen.getByRole('navigation', { name: t.nav.sections }))).toBe(false)
+      await act(() => {
+        window.innerHeight = HUD_SCROLLS_BELOW
+        window.dispatchEvent(new Event('resize'))
+      })
+      expect(main.contains(document.querySelector('.hud'))).toBe(false)
+      expect(document.querySelectorAll('.hud')).toHaveLength(1)
+      await act(() => {
+        window.innerHeight = HUD_SCROLLS_BELOW - 1
+        window.dispatchEvent(new Event('resize'))
+      })
+      expect(main.firstElementChild?.classList.contains('hud')).toBe(true)
+    } finally {
+      window.innerHeight = 900
+    }
   })
 
   it('the tabs become a menu once the eight of them no longer fit, before the realms fold away', async () => {

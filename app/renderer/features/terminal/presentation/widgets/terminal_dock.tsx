@@ -7,6 +7,7 @@ import { Dialog } from '../../../../core/widgets/dialog'
 import { MenuButton } from '../../../../core/widgets/menu_button'
 import type { MenuItem } from '../../../../core/widgets/menu_button'
 import { Loading, Notice } from '../../../../core/widgets/states'
+import { FoldMark } from '../../../../core/widgets/fold_mark'
 import { useTabFocus } from '../../../../core/widgets/tab_focus'
 import { t } from '../../../../l10n/en'
 import { DOCK, dockHeight, mostOf, tabNames, tabsOf } from '../../domain/dock'
@@ -146,7 +147,7 @@ export const TerminalDock = ({ engine, realm, quests, terminals, inView = null, 
       {isOpen && <Grip height={height} isNarrow={isNarrow} onHeight={onHeight} />}
       <div class="dock-bar">
         <button type="button" class="dock-toggle" aria-expanded={isOpen} onClick={toggle}>
-          <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span> {t.dock.title}
+          <FoldMark isOpen={isOpen} /> {t.dock.title}
           {!isOpen && tabs.length > 0 && <span class="count">{tabs.length}</span>}
         </button>
         {isOpen && (

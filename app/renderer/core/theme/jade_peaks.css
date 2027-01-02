@@ -73,11 +73,11 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
 .rm .mark{width:12px;height:12px;display:inline-flex;align-items:center;justify-content:center;color:#C46A16}
 .rm.t-night .mark{color:#F2D58C}
 .rm .mark.idle::before{content:'';width:8px;height:8px;transform:rotate(45deg);background:#3FAE8E;box-shadow:0 0 6px 1px rgba(63,174,142,.6)}
-.rm .side-fill{flex:1;min-height:20px}
 .rm .side-link{height:38px;display:flex;align-items:center;gap:10px;padding:0 12px;border:none;border-radius:8px;background:transparent;color:var(--ink);font-size:14px;font-weight:700;text-align:left}
 .rm .side-link:hover{background:var(--hov)}
 
-.rm .main{position:relative;z-index:1;flex:999 1 560px;min-width:0;display:flex;flex-direction:column;box-sizing:border-box;padding:12px 16px 20px 20px;gap:18px}
+.rm .frame{position:relative;z-index:1;flex:999 1 560px;min-width:0;display:flex;flex-direction:column}
+.rm .main{flex:1 1 0;min-height:0;display:flex;flex-direction:column;box-sizing:border-box;padding:0 16px 20px 20px;gap:18px}
 .rm .top{display:flex;flex-wrap:wrap;align-items:center;gap:14px 16px}
 /* At the window's edge a ring outside a button is cut off. */
 .rm .top :focus-visible{outline-offset:-2px}
@@ -651,7 +651,7 @@ font-family:'Nunito Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
   .rm .tc-page .page-h-lede{display:none}
   /* The finding card fits the window and scrolls inside, so the decisions are
      its last row with nothing of the finding below them. */
-  .rm .tc-detail{max-height:calc(100vh - 24px);overflow:hidden}
+  .rm .tc-detail{max-height:calc(var(--page-room) - var(--header) - 24px);overflow:hidden}
   .rm .tc-detail-body{min-height:0}
 }
 /* The three panes fill the window below the card and scroll inside, so Start,

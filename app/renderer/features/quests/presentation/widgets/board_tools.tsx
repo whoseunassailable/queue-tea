@@ -1,9 +1,9 @@
-import { useState } from 'preact/hooks'
 import type { RefObject } from 'preact'
 
 import type { Difficulty, Priority } from '../../../../../../types'
 import { budgetLabel } from '../../../../../../hooks/shared/backlog/domain/services/ranking'
 import { Funnel } from '../../../../core/widgets/funnel'
+import { useFloat } from '../../../../core/widgets/use_float'
 import { t } from '../../../../l10n/en'
 import type { BoardSection, BoardView, Filters } from '../../domain/search'
 
@@ -68,12 +68,12 @@ const chipsOf = (f: Filters): Chip[] => [
 type ToolsProps = { view: BoardView; hasTime: boolean; searchBox: RefObject<HTMLInputElement>; onChange: (patch: Partial<BoardView>) => void; onClear: () => void }
 
 export const SearchAndFilters = ({ view, hasTime, searchBox, onChange, onClear }: ToolsProps) => {
-  const [isOpen, setOpen] = useState(false)
+  const float = useFloat()
   const { filters } = view
   const chips = chipsOf(filters)
 
   return (
-    <div class="board-tools">
+    <div class="board-tools" ref={float.box} onKeyDown={float.onKeyDown}>
       <div class="board-tools-row">
         <input
           ref={searchBox}
@@ -90,7 +90,7 @@ export const SearchAndFilters = ({ view, hasTime, searchBox, onChange, onClear }
             }
           }}
         />
-        <button type="button" class={chips.length > 0 ? 'chip-btn on' : 'chip-btn'} aria-expanded={isOpen} aria-label={t.filters.buttonLabel(chips.length)} onClick={() => setOpen(!isOpen)}>
+        <button type="button" ref={float.button} class={chips.length > 0 ? 'chip-btn on' : 'chip-btn'} aria-expanded={float.isOpen} aria-label={t.filters.buttonLabel(chips.length)} onClick={float.toggle}>
           <Funnel />
           {t.filters.button(chips.length)}
         </button>
@@ -108,7 +108,7 @@ export const SearchAndFilters = ({ view, hasTime, searchBox, onChange, onClear }
           </button>
         </div>
       )}
-      {isOpen && <FiltersPopover filters={filters} hasTime={hasTime} onChange={patch => onChange({ filters: { ...filters, ...patch } })} />}
+      {float.isOpen && <FiltersPopover filters={filters} hasTime={hasTime} onChange={patch => onChange({ filters: { ...filters, ...patch } })} />}
     </div>
   )
 }

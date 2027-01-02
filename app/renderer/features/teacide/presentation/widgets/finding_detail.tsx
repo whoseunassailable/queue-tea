@@ -7,6 +7,7 @@ import { t } from '../../../../l10n/en'
 import { choicesOf, shotsOf } from '../../domain/teacide_form'
 import { sureOf } from './finding_list'
 import { SeverityBars } from './severity_bars'
+import { FoldMark } from '../../../../core/widgets/fold_mark'
 
 // Approve, then the two that leave it out of later audits side by side, then Defer.
 const DECISION_ORDER: readonly FindingDecision[] = ['approved', 'rejected', 'dismissed', 'deferred', 'investigate', 'open']
@@ -103,7 +104,8 @@ export const FindingDetail = ({ realm, audit, finding: f, filed, position, isBus
         <Part title={t.teacide.matters}>{f.matters}</Part>
         <Part title={t.teacide.change}>{f.change}</Part>
         <button type="button" class="chip-btn" aria-expanded={isOpen} aria-controls="tc-more" onClick={() => setOpen(!isOpen)}>
-          {isOpen ? `${t.teacide.less} ▴` : `${t.teacide.more} ▾`}
+          <FoldMark isOpen={isOpen} />
+          {isOpen ? t.teacide.less : t.teacide.more}
         </button>
         {isOpen && (
           <div class="tc-more" id="tc-more">

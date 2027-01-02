@@ -20,7 +20,7 @@ const saga: Saga = {
 }
 const searching = (search: string): BoardView => ({ ...EMPTY_BOARD, search })
 const filtering = (filters: Partial<BoardView['filters']>): BoardView => ({ ...EMPTY_BOARD, filters: { ...EMPTY_BOARD.filters, ...filters } })
-const pages = { active: 1, ready: 1, sealed: 1 }
+const opened = { active: false, ready: false, sealed: false }
 
 describe('nextUpOf', () => {
   it('offers the ★ first', () => {
@@ -114,7 +114,7 @@ describe('picking', () => {
   it('moves only through the open groups', () => {
     const groups = groupsOf(dashboardOf(view, EMPTY_BOARD, []))
 
-    expect(visibleItemsOf(groups, ['active'], pages, null).map(item => item.id)).toEqual(['a', 'b'])
+    expect(visibleItemsOf(groups, ['active'], opened, null).map(item => item.id)).toEqual(['a', 'b'])
   })
 
   it('folds and opens a group, keeping the others', () => {
@@ -133,12 +133,13 @@ describe('hundreds of quests', () => {
   const many = Array.from({ length: 500 }, (_, i) => one(`q${i}`, { title: `Quest number ${i}`, priority: i % 7 === 0 ? 'urgent' : 'mid' }))
   const view = readable({ activeQuests: Array.from({ length: 20 }, (_, i) => activeQuest({ id: `a${i}`, title: `Active ${i}` })), ready: many })
 
-  it('shows a page of each group, and enough to hold the picked card', () => {
+  it('shows the first few of each group, the picked card too, and all of them once opened', () => {
     const groups = groupsOf(dashboardOf(view, EMPTY_BOARD, []))
 
-    expect(shownOf(groups.ready, 1, null)).toHaveLength(60)
-    expect(shownOf(groups.ready, 2, null)).toHaveLength(120)
-    expect(shownOf(groups.ready, 1, 'q299')).toHaveLength(300)
+    expect(shownOf('active', groups.active, false, null).shown).toHaveLength(5)
+    expect(shownOf('ready', groups.ready, false, null).shown).toHaveLength(10)
+    expect(shownOf('ready', groups.ready, false, 'q299').shown.map(item => item.id).slice(9)).toEqual([expect.any(String), 'q299'])
+    expect(shownOf('ready', groups.ready, true, null).shown).toHaveLength(500)
   })
 
   it('builds, narrows and steps the list quickly', () => {

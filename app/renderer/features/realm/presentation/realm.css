@@ -77,43 +77,35 @@
 
 .rm .rw-mission {
   /* Measured by the page once it is drawn. */
-  --ld-room: 60vh;
   --ld-below: 0px;
   flex: 1 1 0;
   min-height: var(--rw-least);
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-gutter: stable;
+  /* The last of it fades, so a cut card reads as more below. */
+  padding-bottom: var(--space-6);
+  mask-image: linear-gradient(#000 calc(100% - var(--space-6)), transparent);
 }
 
-/* Beside each other, the list and the details each have a bar of their own, next
-   to what it scrolls. */
+/* In a low window the quests have the height, not the scene over them. */
+@media (max-height: 799px) {
+  .rm .rw-mission .lair {
+    display: none;
+  }
+}
+
+/* Beside each other, the list and the details each have a bar of their own. */
 .rm .rw-mission:has(.ld:not(.floating)) {
   overflow: hidden;
+  padding-bottom: 0;
+  mask-image: none;
   scrollbar-gutter: auto;
 }
 
 .rm .rw-mission .ld:not(.floating) {
   height: 100%;
-  flex-wrap: nowrap;
-}
-
-.rm .rw-mission .ld:not(.floating) .ld-list {
-  box-sizing: border-box;
-  max-height: 100%;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  padding: var(--space-1) var(--space-1) var(--space-6);
-  mask-image: linear-gradient(#000 calc(100% - var(--space-6)), transparent);
-}
-
-.rm .rw-mission .ld:not(.floating) .ld-list > * {
-  flex: none;
-}
-
-.rm .rw-mission .ld:not(.floating) .ld-detail {
-  position: static;
-  max-height: 100%;
+  min-height: 0;
 }
 
 /* A quest under way or held back, where its column isn't on screen. */
@@ -396,6 +388,9 @@
   scrollbar-width: thin;
   /* Opening a long list brings the bar; its room is kept, so nothing moves. */
   scrollbar-gutter: stable;
+  /* The last of it fades, so a cut card reads as more below. */
+  padding-bottom: var(--space-6);
+  mask-image: linear-gradient(#000 calc(100% - var(--space-6)), transparent);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);

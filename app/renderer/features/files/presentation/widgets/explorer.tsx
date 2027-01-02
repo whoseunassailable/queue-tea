@@ -5,6 +5,7 @@ import type { Place } from '../../../../../shared/files'
 import { ask } from '../../../../core/api/engine_client'
 import { Dialog } from '../../../../core/widgets/dialog'
 import { Field } from '../../../../core/widgets/field'
+import { FoldMark } from '../../../../core/widgets/fold_mark'
 import { MenuButton } from '../../../../core/widgets/menu_button'
 import { t } from '../../../../l10n/en'
 import { parentOf, rowsOf, stepFrom } from '../../domain/explorer'
@@ -133,7 +134,7 @@ export const Explorer = ({ engine, place, open, active, dirty, onFolder, onFile,
           ]}
         />
       </div>
-      <div class="fl-tree" role="tree" aria-label={t.code.files} ref={tree}>
+      <div class="fl-tree" data-scroll="files" role="tree" aria-label={t.code.files} ref={tree}>
         {rows.map(row => {
           const style = { paddingLeft: `${8 + row.depth * INDENT_PX}px` }
           if (row.kind !== 'folder' && row.kind !== 'file') {
@@ -164,7 +165,7 @@ export const Explorer = ({ engine, place, open, active, dirty, onFolder, onFile,
                 } else keyed(event, row)
               }}
             >
-              <span class="fl-mark" aria-hidden="true">{row.kind === 'folder' ? (row.isOpen ? '▾' : '▸') : ''}</span>
+              <span class="fl-mark" aria-hidden="true">{row.kind === 'folder' && <FoldMark isOpen={row.isOpen} />}</span>
               <span class="fl-name">{row.name}</span>
               {dirty.has(row.path) && <span class="fl-unsaved" title={t.code.unsaved}>●</span>}
             </div>

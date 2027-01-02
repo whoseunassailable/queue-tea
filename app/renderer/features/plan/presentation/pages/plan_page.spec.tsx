@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { EngineApi, PlanChanged, ProjectView, Reply } from '../../../../../shared/engine_api'
 import type { PlanChange } from '../../../../../shared/plan'
@@ -39,10 +39,14 @@ const open = async (hash: string, over: Partial<EngineApi> = {}) => {
 
 const rowOf = (title: string) => screen.getByRole('button', { name: p.row.open(title) }).closest('li') as HTMLElement
 
+beforeEach(() => {
+  window.innerWidth = 1280
+  window.innerHeight = 900
+})
+
 afterEach(() => {
   cleanup()
   window.location.hash = ''
-  window.innerWidth = 1024
 })
 
 describe('a realm with nothing to plan', () => {
@@ -396,6 +400,64 @@ describe('the quest board', () => {
     expect(wip.closest('.pl-col-head')).toBeNull()
     expect(wip.closest('.pl-tools-row')).not.toBeNull()
     expect(screen.getByRole('group', { name: p.lanes.label }).nextElementSibling).toBe(wip.closest('.pl-wip'))
+  })
+
+  it.each([['narrow', 1_100, 900], ['low', 1_280, 700]])('in a %s window, keeps the swimlanes, the WIP limit and the saved views with the filters', async (_, width, height) => {
+    window.innerWidth = width
+    window.innerHeight = height
+    await open('#/plan/board')
+
+    expect(screen.queryByRole('group', { name: p.lanes.label })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: p.views.open })).toBeNull()
+    await act(() => void fireEvent.click(screen.getByRole('button', { name: t.filters.buttonLabel(0) })))
+    const lanes = screen.getByRole('group', { name: p.lanes.label })
+    expect(screen.getByRole('combobox', { name: p.views.open })).toBeTruthy()
+    await act(() => void fireEvent.click(within(lanes).getByRole('button', { name: p.lanes.priority })))
+    await act(() => void fireEvent.click(screen.getByRole('button', { name: p.views.save })))
+    expect(screen.getByLabelText(new RegExp(p.views.name))).toBeTruthy()
+  })
+
+  it('opens the filters over the list: a press in them keeps them, Esc closes only them and not the open plan, and a press on the list closes them too', async () => {
+    await open('#/plan/board')
+    const button = () => screen.getByRole('button', { name: t.filters.buttonLabel(0) })
+    const isOpen = () => button().getAttribute('aria-expanded') === 'true'
+    await act(() => void fireEvent.click(screen.getByRole('button', { name: p.row.open('Send invoices') })))
+
+    await act(() => void fireEvent.click(button()))
+    const tick = document.querySelector<HTMLInputElement>('.pl-filters input')!
+    await act(() => void fireEvent.mouseDown(tick))
+    expect(isOpen()).toBe(true)
+    await act(() => void fireEvent.keyDown(button(), { key: 'Escape' }))
+    expect(isOpen()).toBe(false)
+    expect(document.querySelector('.ld-detail')).not.toBeNull()
+
+    await act(() => void fireEvent.click(button()))
+    await act(() => void fireEvent.mouseDown(document.querySelector('.pl-board')!))
+    expect(isOpen()).toBe(false)
+  })
+
+  it('opens Done in place, shows every match of a search, and keeps Done as it was left while you look at another page', async () => {
+    const done = Array.from({ length: 15 }, (_, at) => planQuest({ id: `d-${at + 1}`, title: `Won ${at + 1}`, status: 'done', order: at }))
+    await open('#/plan/board', { readPlan: async () => ok({ realms: [planRealm(KEY, done)], unreadable: [] }) })
+    const won = () => document.querySelectorAll('.pl-col.done .pl-card').length
+    const search = (value: string) => act(() => void fireEvent.input(screen.getByRole('searchbox'), { target: { value } }))
+    const go = (hash: string) => act(async () => {
+      window.location.hash = hash
+      await new Promise(resolve => setTimeout(resolve, 0))
+    })
+    expect(won()).toBe(12)
+
+    await search('won')
+    expect(won()).toBe(15)
+    await search('')
+    expect(won()).toBe(12)
+
+    await act(() => void fireEvent.click(screen.getByRole('button', { name: t.few.allOf(15, p.doneQuests) })))
+    expect(won()).toBe(15)
+    await go('#/library')
+    await waitFor(() => expect(document.querySelector('.pl')).toBeNull())
+    await go('#/plan/board')
+    await waitFor(() => expect(won()).toBe(15))
   })
 
   it('gives each foldable column a named rail that opens it and folds the least recently opened one instead', async () => {

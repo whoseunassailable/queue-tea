@@ -55,7 +55,7 @@ export const BranchesPage = ({ view, actions, engine, flow, onOpen }: { view: Re
       {graph.noRepository ? <Empty isSlot title={t.branches.noRepositoryTitle} line={t.branches.noRepositoryLine} /> : graph.tasks.length === 0 ? <Empty isSlot title={t.branches.emptyTitle} line={t.branches.emptyLine}>
         <a class="btn primary" href={hrefOf(ROUTES.quests)}>{t.branches.toQuests}</a>
       </Empty> : <>
-        <BranchGraph graph={graph} onSelect={setSelected} />
+        <BranchGraph graph={graph} realm={view.key} onSelect={setSelected} />
         <ul class="branch-cards">{graph.tasks.filter(q => filter === 'all' || q.state === filter).map(quest => {
           const active = view.activeQuests.find(q => q.id === quest.id)
           return <li key={quest.id}><article class={`panel branch-card ${quest.state}`} aria-label={quest.title}>

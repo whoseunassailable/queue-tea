@@ -1,6 +1,4 @@
-// How many cards a group on Home shows before Show more, and how long Home
-// waits after the last pick or fold before it saves them.
-export const HOME_GROUP_PAGE = 60
+// How long Home waits after the last pick or fold before it saves them.
 export const HOME_SAVE_MS = 400
 export const HOME_BADGES = 4
 
@@ -47,6 +45,11 @@ export const REALM_IS_ONE_COLUMN_BELOW = 1_080
 // Below this the sky dial folds into one button, so the tabs, the sky and +
 // keep to one row. The HUD's own row gets short at 1180 (app.css).
 export const SKY_IS_A_BUTTON_BELOW = 1_320
+// A window lower than this has the HUD's row scroll with the page, so the
+// tabs and the page's own header don't take half of it between them.
+export const HUD_SCROLLS_BELOW = 800
+// The most of the page's height its header may take and still stay in view.
+export const HEADER_STAYS_UP_TO = 0.3
 // From this width the + at the top right has room for its words.
 export const NEW_QUEST_IS_WORDED_FROM = 1_400
 // The sky dial's popover, which its button names as what it opens.

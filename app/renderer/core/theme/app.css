@@ -21,13 +21,35 @@ body,
   margin-top: 0;
   padding-top: var(--space-2h);
   max-height: calc(100vh - var(--title-bar) - var(--space-3));
+}
+
+.rm .side-realms {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0 -6px var(--space-2) 0;
+  padding-right: 6px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+/* The toolbar stays put; only the page under it scrolls. */
+.rm .frame {
+  /* How wide the page's scroll bar is, measured (frame_sizes.ts). */
+  --bar: 0px;
+  height: calc(100vh - var(--title-bar));
 }
 
 .rm .main {
-  height: calc(100vh - var(--title-bar));
+  /* How much of the page its header covers while it stays (page_header.tsx). */
+  --header: 0px;
+  /* The height it has to show a page in, measured (frame_sizes.ts). */
+  --page-room: calc(100vh - var(--title-bar) - 170px);
   padding-top: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  /* A row brought into view stops under the header that stays there. */
+  scroll-padding: calc(var(--header, 0px) + var(--space-3)) 0 var(--space-3);
   /* The scroll bar's room is kept on every page, so the toolbar has the same
      width whether a page scrolls or not and doesn't wrap on some pages only. */
   scrollbar-gutter: stable;
@@ -48,6 +70,9 @@ body,
 }
 
 .rm .top {
+  flex: none;
+  /* As wide as the page under it, whose scroll bar has its own room. */
+  padding: 0 calc(16px + var(--bar)) var(--space-3) 20px;
   -webkit-app-region: drag;
 }
 
@@ -59,6 +84,12 @@ body,
 /* The HUD has a row of its own under the tabs, and its chips rarely fill it.
    The space between and after them drags the window too; each chip stays
    pressable. */
+/* In a low window the row is the page's first, and scrolls with it. */
+.rm .main > .hud {
+  order: 0;
+  flex: none;
+}
+
 .rm .top > .hud {
   -webkit-app-region: drag;
 }
@@ -316,6 +347,13 @@ body,
   padding: var(--space-2h) var(--space-4h);
 }
 
+.rm .page-h.stays {
+  position: sticky;
+  z-index: var(--layer-header);
+  top: 0;
+  background: var(--pn-solid);
+}
+
 .rm .page-h-row {
   display: flex;
   flex-wrap: wrap;
@@ -396,7 +434,15 @@ body,
   color: var(--ink2);
 }
 
+/* With little room, the page's content comes before the line about it. */
+@media (max-width: 1179px), (max-height: 799px) {
+  .rm .page-h-lede {
+    display: none;
+  }
+}
+
 .rm .page-h-tools {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -659,10 +705,6 @@ body,
     justify-content: flex-start;
   }
 
-  .rm .page-h-lede {
-    display: none;
-  }
-
   /* Meta that only names the realm repeats the sidebar's chip; narrow, it
      gives its room to the actions so they stay on the title's row. */
   .rm .page-h-meta.is-scope {
@@ -752,9 +794,8 @@ body,
 
 .rm .fold-btn {
   flex: none;
-  width: 22px;
+  width: 28px;
   height: 28px;
-  font-size: 16px;
   color: var(--ink2);
 }
 
@@ -1364,11 +1405,6 @@ body,
   margin-bottom: 8px;
 }
 
-/* In the Quest board's panel, under its heading. */
-.rm .board-list > .board-tools {
-  margin: 2px 0 4px;
-}
-
 .rm .board-tools-row {
   display: flex;
   align-items: center;
@@ -1400,6 +1436,36 @@ body,
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+/* The filters open over the list under them, so nothing moves. */
+.rm .board-tools {
+  position: relative;
+}
+
+.rm :is(.board-tools > .filters, .pl-tools > .pl-filters) {
+  position: absolute;
+  z-index: var(--layer-menu);
+  top: calc(100% + var(--space-1h));
+  left: 0;
+  right: 0;
+  max-height: min(60vh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--pn-solid);
+  box-shadow: var(--shadow-float);
+}
+
+/* A panel is a layer of its own; the one with open filters lies over the next. */
+.rm .panel:has(.filters, .pl-filters) {
+  position: relative;
+  z-index: var(--layer-header);
+}
+
+.rm .page-h-tools .board-tools {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 0;
 }
 
 .rm .filters-h {
@@ -1542,6 +1608,79 @@ body,
   color: var(--ink2);
 }
 
+/* What folds starts with one mark, a corner that points right when it's folded
+   and down when it's open: fold_mark.tsx in a button, and every summary. */
+.rm .fold-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  margin-right: var(--space-1h);
+  vertical-align: -1px;
+}
+
+.rm .icon-btn > .fold-mark,
+.rm .fold-btn > .fold-mark,
+.rm .fl-mark > .fold-mark {
+  margin-right: 0;
+}
+
+.rm .fold-mark::before,
+.rm summary::before {
+  content: '';
+  flex: none;
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+
+.rm summary {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  list-style: none;
+  cursor: pointer;
+}
+
+.rm summary::-webkit-details-marker {
+  display: none;
+}
+
+.rm summary::before {
+  margin: 0 var(--space-half);
+}
+
+.rm .fold-mark.open::before,
+.rm details[open] > summary::before {
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.rm .hoard-realms,
+.rm .q-inhand {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+}
+
+.rm .q-inhand {
+  gap: var(--space-4);
+}
+
+/* A button on the sky brings its own ground to read on. */
+.rm .q-inhand > .show-all {
+  margin-top: calc(0px - var(--space-2));
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--pn-solid);
+}
+
 /* Under a long list that shows its first few (show_all.tsx). */
 .rm .show-all {
   align-self: flex-start;
@@ -1599,7 +1738,8 @@ body,
     margin-right: auto;
   }
 
-  .rm .main {
+  .rm .main,
+  .rm .top {
     padding-left: var(--space-3);
   }
 
@@ -2149,7 +2289,8 @@ body,
 .history-graph { min-width: 0; }
 .graph-tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap-inline); }
 /* The graph pans both ways, so it keeps its own scroll. */
-.graph-scroll { overflow: auto; max-height: 400px; border-radius: var(--radius-panel); background: color-mix(in srgb, currentColor 3%, transparent); }
+.graph-scroll.folded { overflow-y: hidden; mask-image: linear-gradient(#000 calc(100% - 48px), transparent); }
+.graph-scroll { overflow: auto hidden; flex: none; border-radius: var(--radius-panel); background: color-mix(in srgb, currentColor 3%, transparent); }
 .commit-edge { stroke: var(--accent); stroke-width: 2; opacity: .5; fill: none; }
 .commit-dot { fill: var(--accent); stroke: currentColor; stroke-width: 1; }
 .commit-label-bg { fill: var(--pn-solid); stroke: var(--accent); }

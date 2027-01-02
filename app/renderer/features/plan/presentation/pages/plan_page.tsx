@@ -6,12 +6,15 @@ import type { BulkOp, PlanChange, PlanLanes, PlanQuest, PlanRealm, PlanStatus, P
 import { ROUTES } from '../../../../config/routing/routes'
 import type { Route } from '../../../../config/routing/routes'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
+import { HUD_SCROLLS_BELOW } from '../../../../core/constants/constants'
+import { useKeptState } from '../../../../core/widgets/kept_state'
 import { LeftOutLine } from '../../../../core/widgets/left_out'
 import { ListDetail, useListDetail } from '../../../../core/widgets/list_detail'
 import { PageHeader } from '../../../../core/widgets/page_header'
 import { ReadView } from '../../../../core/widgets/read_view'
 import { Empty } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
+import { useWindowHeight } from '../../../../core/widgets/window_width'
 import { t } from '../../../../l10n/en'
 import type { Sheet } from '../../../quests/presentation/pages/quests_page'
 import type { QuestActions } from '../../../quests/presentation/state_management/flow_keys'
@@ -74,6 +77,8 @@ type Picked = { realm: string; ids: string[] }
 // focus back when its plan closes. Quotes and backslashes are escaped, so any
 // key or id makes a valid selector.
 const quoted = (text: string) => `"${text.replace(/["\\]/g, '\\$&')}"`
+const NONE_FOLDED: ReadonlySet<string> = new Set()
+
 const openerOf = ({ realm, id }: Opened) => `[data-realm=${quoted(realm)}][data-quest=${quoted(id)}] :is(.pl-title, .pl-card-title)`
 
 const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props; onChange: (key: string, change: PlanChange, said: string) => Promise<boolean>; isBusy: boolean }) => {
@@ -84,10 +89,11 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
   const [state, setState] = useState<ViewState>(kept?.state ?? { filters: NO_FILTERS, search: '', lanes: 'none' })
   const [viewId, setViewId] = useState<string | null>(kept?.viewId ?? null)
   useEffect(() => workspace.setPlan(view.key, { state, viewId }), [state, viewId])
-  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set())
+  const [folded, setFolded] = useKeptState(`plan/folded/${view.key}`, NONE_FOLDED)
   // The board's columns that fold first when it is narrow, kept while you
   // switch views, as the swimlanes are.
-  const [foldOrder, setFoldOrder] = useState<readonly FoldStatus[]>(FOLD_ORDER)
+  const [foldOrder, setFoldOrder] = useKeptState<readonly FoldStatus[]>(`plan/columns/${view.key}`, FOLD_ORDER)
+  const [isDoneOpen, setDoneOpen] = useKeptState(`plan/done/${view.key}`, false)
   const [picked, setPicked] = useState<Picked | null>(null)
   // The backlog and the board each open their own quest: a plan opened in one
   // doesn't follow you into the other.
@@ -96,6 +102,8 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
   // The quest whose row takes the focus back when its plan closes.
   const [lastOpened, setLastOpened] = useState<Opened | null>(null)
   const layout = useListDetail()
+  const isLow = useWindowHeight() < HUD_SCROLLS_BELOW
+  const isTight = layout.isFloating || isLow
   const views = settings.planViews ?? []
   const known = plan.realms.map(r => r.key)
   const shownKeys = realmsShown(state.filters, view.key, known)
@@ -180,6 +188,7 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
       }}
       newId={props.newId ?? newViewId}
       lanes={lanesSwitch}
+      isTight={isTight}
     />
   )
 
@@ -305,6 +314,9 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
             isBusy={isBusy}
             foldOrder={foldOrder}
             onFoldOrder={setFoldOrder}
+            isDoneOpen={isDoneOpen}
+            isNarrowed={isFilteredNow}
+            onDoneOpen={setDoneOpen}
             onMove={move}
             onRefused={text => say(text)}
             onInspect={openPlan}
@@ -368,6 +380,8 @@ const Body = ({ plan, props, onChange, isBusy }: { plan: PlanView; props: Props;
       closeLabel={t.plan.pane.closeFloating}
       pickedSelector={lastOpened === null ? undefined : openerOf(lastOpened)}
       header={header}
+      listScroll={JSON.stringify([state, viewId])}
+      detailScroll={openedQuest?.id}
       list={
         <>
           {unreadable}

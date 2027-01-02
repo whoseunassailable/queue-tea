@@ -188,6 +188,26 @@ describe('filters', () => {
     expect(document.querySelector('.board-list')).toBeNull()
   })
 
+  it('open over the list: a press in them keeps them, Esc closes them and keeps the search, and a press on the list closes them too', async () => {
+    await open('/quests')
+    const isOpen = () => screen.getByRole('button', { name: t.filters.buttonLabel(0) }).getAttribute('aria-expanded') === 'true'
+    await search('second')
+
+    await press(t.filters.buttonLabel(0))
+    const tick = within(screen.getByRole('group', { name: t.filters.title })).getByLabelText(t.filters.sections.sealed)
+    await act(() => void fireEvent.mouseDown(tick))
+    expect(isOpen()).toBe(true)
+    tick.focus()
+    await act(() => void fireEvent.keyDown(tick, { key: 'Escape' }))
+    expect(isOpen()).toBe(false)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: t.filters.buttonLabel(0) }))
+    expect(titles()).toEqual(['Second quest'])
+
+    await press(t.filters.buttonLabel(0))
+    await act(() => void fireEvent.mouseDown(document.querySelector('.board-list')!))
+    expect(isOpen()).toBe(false)
+  })
+
   it('offers Fits Time I have only with a time set', async () => {
     await open('/quests')
     await press(t.filters.title)
@@ -488,16 +508,15 @@ describe('Home\'s live lines', () => {
 })
 
 describe('the Quests page header', () => {
-  it('heads Quests with the realm as a compact band, and keeps search and filters in the Quest board panel under its heading', async () => {
+  it('heads Quests with the realm, and keeps search and filters in the header, which stays while the board scrolls', async () => {
     await open('/quests')
 
     const header = document.querySelector<HTMLElement>('header.page-h')!
     expect(within(header).getByRole('heading', { level: 1 }).textContent).toBe(t.nav.quests)
     expect(header.querySelector('.page-h-meta.is-scope')?.textContent).toBe(projectView(KEY).name)
-    expect(within(header).queryAllByRole('button')).toHaveLength(0)
-    const board = screen.getByRole('region', { name: t.board.title })
-    const tools = within(board).getByRole('searchbox', { name: t.filters.search }).closest('.board-tools')!
-    expect(tools.previousElementSibling?.classList.contains('sec-row')).toBe(true)
+    expect(within(header).getByRole('searchbox', { name: t.filters.search })).toBeTruthy()
+    expect(within(header).getByRole('button', { name: t.filters.buttonLabel(0) })).toBeTruthy()
+    expect(screen.getAllByRole('searchbox', { name: t.filters.search })).toHaveLength(1)
   })
 
   it('keeps search and filters on the page when the filters leave the board out, so they can bring it back', async () => {
@@ -538,5 +557,60 @@ describe('the Quests page header', () => {
 
     await open('/quests', projectView(KEY, { ready: [{ kind: 'quest', quest: quest({ id: 'a' }) }], victoryCount: 0 }))
     expect(within(screen.getByRole('region', { name: t.board.victories })).queryByRole('link')).toBeNull()
+  })
+})
+
+describe('the quests in hand on Quests', () => {
+  const inHand = (count: number) => Array.from({ length: count }, (_, at) => activeQuest({ id: `h-${at + 1}`, title: `Hand ${at + 1}` }))
+  const judged = activeQuest({ id: 'judged', title: 'Judge me', review: { at: '2026-12-30T10:00:00+01:00', checked: null } })
+  const list = () => document.getElementById('q-inhand')!
+  const hands = () => [...list().querySelectorAll('.active-q .title-btn')].map(title => title.textContent)
+  const go = (route: string) => act(async () => {
+    window.location.hash = `#${route}`
+    await new Promise(resolve => setTimeout(resolve, 0))
+  })
+
+  it('shows the first three, all of them in place when asked, and no button for three', async () => {
+    await open('/quests', projectView(KEY, { activeQuests: inHand(6) }))
+    expect(hands()).toEqual(['Hand 1', 'Hand 2', 'Hand 3'])
+    await press(t.few.allOf(6, t.realm.activeQuests))
+    expect(hands()).toHaveLength(6)
+    expect(document.getElementById(screen.getByRole('button', { name: t.few.fewerOf(t.realm.activeQuests) }).getAttribute('aria-controls')!)).toBe(list())
+    await press(t.few.fewerOf(t.realm.activeQuests))
+    expect(hands()).toHaveLength(3)
+    cleanup()
+
+    await open('/quests', projectView(KEY, { activeQuests: inHand(3) }))
+    expect(hands()).toHaveLength(3)
+    expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull()
+  })
+
+  it('always shows one that asks whether it is done, on top of the three, and counts only the others', async () => {
+    await open('/quests', projectView(KEY, { activeQuests: [...inHand(5), judged] }))
+    expect(within(list()).getAllByRole('region', { name: t.judgement.label })).toHaveLength(1)
+    expect(hands().filter(title => title?.startsWith('Hand'))).toEqual(['Hand 1', 'Hand 2', 'Hand 3'])
+    expect(screen.getByRole('button', { name: t.few.allOf(5, t.realm.activeQuests) })).toBeTruthy()
+  })
+
+  it('always shows the one that is open', async () => {
+    const { workspace } = await open('/quests', projectView(KEY, { activeQuests: inHand(6) }))
+    await act(async () => workspace.openQuest(KEY, 'h-5'))
+    expect(hands()).toEqual(['Hand 1', 'Hand 2', 'Hand 3', 'Hand 5'])
+  })
+
+  it('stays as it was left while you look at another page', async () => {
+    await open('/quests', projectView(KEY, { activeQuests: inHand(6) }))
+    await press(t.few.allOf(6, t.realm.activeQuests))
+    await go('/library')
+    expect(document.getElementById('q-inhand')).toBeNull()
+    await go('/quests')
+    await waitFor(() => expect(hands()).toHaveLength(6))
+  })
+
+  // The rule in docs/ui-refinement.md, "More to show": a search or a filter shows every match.
+  it('hides no quest in hand behind the button while a search looks for it', async () => {
+    await open('/quests', projectView(KEY, { ready: [{ kind: 'quest', quest: FIRST }], activeQuests: inHand(6) }))
+    await search('Hand 6')
+    expect(hands()).toContain('Hand 6')
   })
 })

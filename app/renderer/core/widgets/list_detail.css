@@ -22,21 +22,66 @@
   gap: var(--space-4);
 }
 
-/* The details stay in view while the list scrolls, and scroll on their own.
-   With no width of the page's own they take 460 px in all, scrollbar too. */
+/* The details scroll on their own. With no width of the page's own they take
+   460 px in all, scrollbar too. */
 .rm .ld-detail {
-  flex: 1 1 var(--ld-detail-basis, 380px);
-  max-width: calc(var(--ld-detail-max, 450px) + var(--ld-scrollbar));
   min-width: 0;
-  position: sticky;
-  top: var(--space-3);
-  /* A page with something under its list, such as the terminals, says how much room is left. */
-  max-height: var(--ld-room, calc(100vh - var(--title-bar) - var(--space-6)));
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   display: flex;
   flex-direction: column;
   gap: var(--space-3h);
+}
+
+/* Beside each other, the two share the height left under the page's header,
+   and each has a bar of its own next to what it scrolls. In a window too low
+   for that, the page scrolls as well. */
+.rm .ld:not(.floating) {
+  flex: 1 1 0;
+  min-height: 300px;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.rm .ld:not(.floating):has(> .page-h) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.rm .ld:not(.floating):has(> .ld-detail) {
+  grid-template-columns: minmax(0, 1fr) clamp(var(--ld-detail-basis, 380px), 40%, calc(var(--ld-detail-max, 450px) + var(--ld-scrollbar)));
+}
+
+.rm .ld:not(.floating) > .page-h {
+  grid-column: 1 / -1;
+}
+
+/* The fade says that more follows, where a panel would end in mid-row. The
+   edge gives a card's shadow and a row's focus ring room inside the scroll. */
+.rm .ld:not(.floating) > .ld-list {
+  --edge: var(--space-1);
+  /* The header is over this box, not in its scroll: what sticks goes to the
+     box's own edge, past its padding. */
+  --header: calc(0px - var(--edge));
+  position: relative;
+  margin: calc(0px - var(--edge)) 0 0 calc(0px - var(--edge));
+  padding: var(--edge) var(--edge) var(--space-6);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  mask-image: linear-gradient(#000 calc(100% - var(--space-6)), transparent);
+}
+
+.rm .ld:not(.floating) > .ld-list > * {
+  flex: none;
+}
+
+/* A box for text is as tall as its text, so nothing scrolls inside what scrolls. */
+.rm .ld-detail textarea {
+  field-sizing: content;
+  max-height: none;
 }
 
 .rm .ld-detail .detail {
@@ -69,10 +114,10 @@
   /* Where the list starts in the window. ListDetail measures it while the
      details float, on every scroll and resize; this is only the first guess.
      The details start there, under the page's header and its controls, and
-     rise no higher than just under the title strip once the header scrolls
-     away. */
+     rise no higher than the top of the page, or the header that stays there. */
   --ld-list-top: calc(var(--title-bar) + 120px);
-  --ld-float-top: max(calc(var(--title-bar) + var(--space-3)), var(--ld-list-top));
+  --ld-page-top: var(--title-bar);
+  --ld-float-top: max(calc(var(--ld-page-top) + var(--header, 0px) + var(--space-3)), var(--ld-list-top));
 }
 
 .rm .ld.floating .ld-list {
@@ -116,6 +161,7 @@
   width: 100%;
   max-width: none;
   max-height: none;
+  overflow: visible;
   box-shadow: none;
 }
 

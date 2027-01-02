@@ -1,8 +1,9 @@
 import type { ComponentChildren } from 'preact'
 
 import type { ActiveQuest, QuestRow, SessionInfo } from '../../../../../shared/engine_api'
-import { HOME_GROUP_PAGE } from '../../../../core/constants/constants'
 import { formatMinutes, formatSpan } from '../../../../core/domain/format'
+import { FoldMark } from '../../../../core/widgets/fold_mark'
+import { ShowAll } from '../../../../core/widgets/show_all'
 import { NoSessionRing, PriorityTag } from '../../../../core/widgets/tags'
 import { t } from '../../../../l10n/en'
 import type { Row } from '../../../quests/domain/board'
@@ -77,7 +78,7 @@ export const RowHomeCard = ({ row, isBusy, onStart, onFold, isPicked, onPick }: 
     <li class={classes}>
       {row.sagaOf !== null && (
         <button type="button" class="icon-btn hc-fold" aria-expanded={!row.isFolded} aria-label={row.isFolded ? t.actions.unfold(quest.title) : t.actions.fold(quest.title)} onClick={() => onFold(quest.id)}>
-          <span aria-hidden="true">{row.isFolded ? '▸' : '▾'}</span>
+          <FoldMark isOpen={!row.isFolded} />
         </button>
       )}
       <button type="button" class="hc-pick" aria-current={isPicked ? 'true' : undefined} aria-label={t.home.pick(quest.title)} onClick={() => onPick(quest.id)}>
@@ -93,25 +94,40 @@ export const RowHomeCard = ({ row, isBusy, onStart, onFold, isPicked, onPick }: 
   )
 }
 
-type GroupProps = { id: string; label: string; count: number; isFolded: boolean; hidden: number; onToggle: () => void; onMore: () => void; side?: ComponentChildren; children: ComponentChildren }
+type GroupProps = {
+  id: string
+  label: string
+  // What the group holds, in words, for its button.
+  what: string
+  count: number
+  shown: number
+  isFolded: boolean
+  isAll: boolean
+  // Whether it has more than it shows first, so the button has something to do.
+  canFold: boolean
+  onToggle: () => void
+  onAll: () => void
+  side?: ComponentChildren
+  children: ComponentChildren
+}
 
-// One group of the list, folded or open, with its count in its header and
-// Show more once it holds more than a page.
-export const HomeGroupView = ({ id, label, count, isFolded, hidden, onToggle, onMore, side, children }: GroupProps) => (
+// One group of the list, folded or open, with its count in its header, and
+// Show all under it once it holds more than its first few.
+export const HomeGroupView = ({ id, label, what, count, shown, isFolded, isAll, canFold, onToggle, onAll, side, children }: GroupProps) => (
   <section class="hgroup" aria-labelledby={id}>
     <div class="hg-head">
       <button type="button" id={id} class="hg-toggle" aria-expanded={!isFolded} onClick={onToggle}>
-        <span aria-hidden="true">{isFolded ? '▸ ' : '▾ '}</span>
+        <FoldMark isOpen={!isFolded} />
         {t.home.group(label, count)}
       </button>
       {side}
     </div>
-    {!isFolded && children}
-    {!isFolded && hidden > 0 && (
-      <button type="button" class="link-btn hg-more" onClick={onMore}>
-        {t.home.more(Math.min(hidden, HOME_GROUP_PAGE))}
-      </button>
+    {!isFolded && (
+      <div id={`${id}-list`} class="hg-list">
+        {children}
+      </div>
     )}
+    {!isFolded && canFold && (isAll || shown < count) && <ShowAll total={count} what={what} list={`${id}-list`} isOpen={isAll} onToggle={onAll} />}
   </section>
 )
 

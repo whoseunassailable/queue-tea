@@ -5,18 +5,23 @@ import { TAB_ORDER } from '../../shared/tabs'
 import { TITLE_BAR_PX } from '../../shared/window_chrome'
 import { hrefOf, ROUTES, useRoute } from '../config/routing/routes'
 import type { Route } from '../config/routing/routes'
-import { DETAIL_IS_PAGE_BELOW, NEW_QUEST_IS_WORDED_FROM, PET_MS, SKY_CHECK_MS, SKY_IS_A_BUTTON_BELOW, TABS_ARE_A_MENU_BELOW } from '../core/constants/constants'
+import { DETAIL_IS_PAGE_BELOW, HUD_SCROLLS_BELOW, NEW_QUEST_IS_WORDED_FROM, PET_MS, SKY_CHECK_MS, SKY_IS_A_BUTTON_BELOW, TABS_ARE_A_MENU_BELOW } from '../core/constants/constants'
 import { keyLabel } from '../core/domain/key_label'
 import { isCommand } from '../core/domain/command_key'
+import type { Scrolls } from '../core/domain/scroll_memory'
+import { useFrameSizes } from './frame_sizes'
 import { skyOf } from '../core/domain/sky_time'
 import { Sky } from '../core/widgets/art'
 import { CalmContext } from '../core/widgets/calm'
+import { KeptContext } from '../core/widgets/kept_state'
+import type { KeptStates } from '../core/widgets/kept_state'
 import { OnMacContext } from '../core/widgets/on_mac'
 import { landOnNextPage } from '../core/widgets/modal_focus'
 import { Empty, Failed, Loading } from '../core/widgets/states'
 import { Toasts } from '../core/widgets/toasts'
+import { useKeptScrolls } from '../core/widgets/use_kept_scrolls'
 import { useWindowKeys } from '../core/widgets/window_keys'
-import { useWindowWidth } from '../core/widgets/window_width'
+import { useWindowHeight, useWindowWidth } from '../core/widgets/window_width'
 import { chipOf } from '../features/academy/domain/academy_text'
 import { AcademyPage } from '../features/academy/presentation/pages/academy_page'
 import { ChroniclePage } from '../features/chronicle/presentation/pages/chronicle_page'
@@ -385,6 +390,10 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
   const [adding, setAdding] = useState<{ pick: FolderPick; isDetected: boolean } | null>(null)
   const [connecting, setConnecting] = useState<Pick<RealmLine, 'key' | 'name'> | null>(null)
   const [isPaletteOpen, setPaletteOpen] = useState(false)
+  // What scrolls and what folds is as you left it when its page comes back.
+  const main = useRef<HTMLDivElement>(null)
+  const scrolls = useRef<Scrolls>(new Map())
+  const [kept] = useState<KeptStates>(() => new Map())
   const [isSideAsked, setSideOpen] = useState(false)
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [asked, setAsked] = useState<QuestAsked | null>(null)
@@ -396,6 +405,7 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
   // always show, and there's nothing to open.
   const isSideOpen = isSideAsked && isSideFolded
   const toggleSide = () => setSideOpen(!isSideOpen && isSideFolded)
+  const isLow = useWindowHeight() < HUD_SCROLLS_BELOW
   const isSkyFolded = width < SKY_IS_A_BUTTON_BELOW
   const go = (to: Route) => {
     window.location.hash = hrefOf(to)
@@ -414,6 +424,8 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
   // The tabs of a realm that doesn't read all show the same failure. From the
   // rest of the app they're still the way back to it.
   const isBroken = state.project.status === 'ready' && state.project.data.kind === 'unreadable'
+  useFrameSizes(main)
+  useKeptScrolls(main, isRealmless(route) ? null : state.selected, route, scrolls)
   const isHelperPage = HELPER_PAGES.some(page => page.route === route)
   const isTab = !isHelperPage && !isRealmless(route)
   // A sheet is about a quest of the realm it opened in: it never stays over
@@ -625,13 +637,19 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
     onOpenFolder: () => void openFolder(),
   }
 
+  const hud = () => (
+    <Hud game={state.game} quest={questAheadOf(readable)} onRetry={() => void workspace.retry()} onOpenRealm={openRealm}>
+      {readable !== null && <GithubChip login={state.settings.realmAccounts[readable.key] ?? null} onOpen={() => setConnecting(readable)} />}
+    </Hud>
+  )
+
   const classes = ['rm', `t-${skyOf(state.settings.sky, hour)}`, state.won === null ? moodOf(session) : 'm-cheer', isPetted ? 'pet' : '', route === ROUTES.home && readable !== null ? 'on-realm' : '', state.settings.isCalm ? 'calm' : '', isSideOpen ? 'side-open' : ''].filter(c => c !== '')
 
   return (
     <div class={classes.join(' ')} style={{ '--title-bar': engine.onMac ? `${TITLE_BAR_PX}px` : 'var(--space-3)' }} data-testid="root">
       <Sky />
       <Sidebar engine={engine} projects={state.projects} selected={state.selected} detected={state.detected} route={route} onPick={openRealm} onOpenFolder={() => void openFolder()} onGo={() => setSideOpen(false)} onRetry={isRealmless(route) ? () => void workspace.retry() : null} />
-      <div class="main">
+      <div class="frame">
         <header class="top">
           <button type="button" class="icon-btn big panel side-toggle" aria-label={t.narrow.showRealms} aria-expanded={isSideOpen} onClick={toggleSide}>
             ☰
@@ -666,18 +684,21 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
           )}
           {/* Last, so Tab reaches the tabs, the sky and + before the HUD's row
               under them. */}
-          <Hud game={state.game} quest={questAheadOf(readable)} onRetry={() => void workspace.retry()} onOpenRealm={openRealm}>
-            {readable !== null && <GithubChip login={state.settings.realmAccounts[readable.key] ?? null} onOpen={() => setConnecting(readable)} />}
-          </Hud>
+          {!isLow && hud()}
         </header>
-        {state.note !== null && (
-          <p class="note panel" role="status">
-            {state.note}
-          </p>
-        )}
-        <CalmContext.Provider value={state.settings.isCalm}>
-          <Content desk={{ terminals, stores, benches, drafts, rooms, arriving, onArrived: () => setArriving(null) }} state={state} workspace={workspace} engine={engine} route={route} edits={edits} flows={flows} actionsFor={actionsFor} isCovered={sheet !== null || isPaletteOpen} asked={asked} onAskedShown={() => setAsked(null)} onShowQuest={showQuest} onOpenRealm={openRealm} onSheet={setSheet} onCopy={text => void flows.copy(text)} onPet={() => setPetted(true)} realms={realms} onOpenFolder={() => void openFolder()} onConnect={setConnecting} />
-        </CalmContext.Provider>
+        <div class="main" data-scroll="page" ref={main}>
+          {isLow && hud()}
+          {state.note !== null && (
+            <p class="note panel" role="status">
+              {state.note}
+            </p>
+          )}
+          <KeptContext.Provider value={kept}>
+            <CalmContext.Provider value={state.settings.isCalm}>
+              <Content desk={{ terminals, stores, benches, drafts, rooms, arriving, onArrived: () => setArriving(null) }} state={state} workspace={workspace} engine={engine} route={route} edits={edits} flows={flows} actionsFor={actionsFor} isCovered={sheet !== null || isPaletteOpen} asked={asked} onAskedShown={() => setAsked(null)} onShowQuest={showQuest} onOpenRealm={openRealm} onSheet={setSheet} onCopy={text => void flows.copy(text)} onPet={() => setPetted(true)} realms={realms} onOpenFolder={() => void openFolder()} onConnect={setConnecting} />
+            </CalmContext.Provider>
+          </KeptContext.Provider>
+        </div>
       </div>
       {/* After the panels, so a button scrolled up behind it can't take its drag
           away, and before the dialogs, which stay pressable over it. */}

@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks'
 import { byIdOf, containerOf, PLAN_LIMITS } from '../../../../../shared/plan'
 import type { PlanQuest, PlanRealm } from '../../../../../shared/plan'
 import { Field } from '../../../../core/widgets/field'
+import { FoldMark } from '../../../../core/widgets/fold_mark'
 import { PriorityTag } from '../../../../core/widgets/tags'
 import { t } from '../../../../l10n/en'
 import { DueTag } from '../../../calendar/presentation/widgets/due_tag'
@@ -98,7 +99,7 @@ const Row = ({ row, picked, opened, dragging, setDragging, actions, onAdding }: 
       )}
       {row.hasChildren ? (
         <button type="button" class="icon-btn pl-fold" aria-expanded={!row.isFolded} aria-label={row.isFolded ? t.plan.row.unfold(quest.title) : t.plan.row.fold(quest.title)} onClick={() => actions.onFold(realm.key, quest.id)}>
-          {row.isFolded ? '▸' : '▾'}
+          <FoldMark isOpen={!row.isFolded} />
         </button>
       ) : (
         <span class="pl-fold" aria-hidden="true" />

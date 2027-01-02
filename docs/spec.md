@@ -444,6 +444,7 @@ Each is a piece of tea-ware with a face, arms, legs and an outfit from its job, 
 | Tea-Concile | a two-handled cup with two ribbons tied into a heart, in one light shoe and one dark |
 | Tea-cide | an espresso cup in a saucer for a boater hat, a monocle and a waistcoat, with a spoon for a cane |
 | Tea-ch | a lidded cup in a graduation cap, a gown, a shirt and tie and loafers, with a star pointer |
+| BrewQuest | a teapot on a journey, with its map; a drawing of its own, apart from the tea-ware |
 
 The app draws them live, and shows what each is doing with its pose and face ([their design](workspace-app-design.md#413-guild-hall-formerly-the-tea-room)). The first six also have a logo, `.claude-plugin/helpers/<name>.svg`: the same drawing without arms or tool, for the quest chips at 20 px and the README at 72 px. Tea-ch has none. The logos are exported from the app's drawing, and a test fails when one no longer matches it. After changing a drawing, export them again from `app/`:
 

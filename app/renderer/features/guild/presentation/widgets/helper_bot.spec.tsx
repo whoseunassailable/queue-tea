@@ -53,6 +53,18 @@ describe('a helper drawn as tea-ware', () => {
     expect(new Set(drawings).size).toBe(BOT_STATES.length)
   })
 
+  it.each(CAST_IDS)("%s still tells its six states apart at the chat's 40 px, with no arms, tool or mark", id => {
+    const drawings = BOT_STATES.map(mood => {
+      const { container, unmount } = render(<Bot id={id} mood={mood} size={40} isCalm />)
+      const drawing = svgIn(container).innerHTML.replace(/P\d+-\d+/g, 'id')
+      unmount()
+
+      return drawing
+    })
+
+    expect(new Set(drawings).size).toBe(BOT_STATES.length)
+  })
+
   it.each([['done', 'sparkle'], ['failed', 'sweat'], ['asking', 'question'], ['idle', null], ['working', null], ['stopped', null]] as const)('%s shows the mark that says so', (mood, mark) => {
     const { container } = render(<Bot mood={mood} isCalm />)
 
@@ -92,6 +104,27 @@ describe('a helper drawn as tea-ware', () => {
 
     expect(Number(/translate\((-?[\d.]+)/.exec(right)![1])).toBeGreaterThan(2)
     expect(Number(/translate\((-?[\d.]+)/.exec(left)![1])).toBeLessThan(-2)
+  })
+
+  it('shares one loop and one pointer listener with every other helper on the page, and stops both with the last', async () => {
+    const [add, remove] = [vi.spyOn(window, 'addEventListener'), vi.spyOn(window, 'removeEventListener')]
+    const heard = (spy: { mock: { calls: unknown[][] } }) => spy.mock.calls.filter(([type]) => String(type).startsWith('pointer')).length
+    const all = CAST_IDS.map(id => render(<Bot id={id} />))
+    screen.show(...all.map(({ container }) => svgIn(container)))
+    await play(1)
+    point(900, 160)
+    await play(60)
+
+    expect(screen.waiting()).toBe(1)
+    expect(heard(add)).toBe(1)
+    for (const { container } of all) expect(Number(/translate\((-?[\d.]+)/.exec(part(container, 'pupil')!.getAttribute('transform')!)![1])).toBeGreaterThan(2)
+
+    for (const { unmount } of all.slice(1)) unmount()
+    expect(screen.waiting()).toBe(1)
+    expect(heard(remove)).toBe(0)
+    all[0]!.unmount()
+    expect(screen.waiting()).toBe(0)
+    expect(heard(remove)).toBe(1)
   })
 
   it('looks straight ahead while it has no size to look from', async () => {

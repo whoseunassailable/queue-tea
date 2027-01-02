@@ -86,7 +86,7 @@ export const HelperBench = ({ jobs, mergeId, open, canSend, onSend, onStop, onRe
       <div class="bench-row">
         <button
           type="button"
-          class={`bench-bot ${helper.kind}`}
+          class="bench-bot"
           draggable={isFree}
           disabled={!isFree}
           aria-label={t.branches.sendHelper(helper.name)}

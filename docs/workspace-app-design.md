@@ -1015,67 +1015,22 @@ BLOCKED… (k), then the feature dialogs: Move (drag or Part of…) and Remove a
 
 ### 4.13 Guild Hall, formerly the Tea Room
 
-> The page went on 2026-12-31: the helpers live beside each realm's chat ([living-realms.md](living-realms.md)). How they are drawn and move stands.
+> The page went on 2026-12-31: the helpers live beside each realm's chat now, and [living-realms.md](living-realms.md) says how they talk, take orders and answer. This section keeps how they are drawn and move.
 
-The hall shows the six helpers, and each but Tea-cide takes orders. The first four are on for every new quest, and the quest's test profile picks which of them run; each can be turned off per quest, in the new-task sheet and in the detail panel of a queued quest and of the task in progress. Tea-Concile can't, because Branches sends it to a merge with conflicts. Tea-cide can't either: it works from screenshots, and its card opens its own workspace ([tea-cide-design.md](tea-cide-design.md)). Tea-ch joins them as a seventh card that takes no orders and opens its Academy at `/guild/academy` ([academy-design.md](academy-design.md)).
+Each of the six helpers and Tea-ch is a piece of tea-ware with a face, arms, legs and an outfit from its job; [the spec](spec.md#helpers) says what each one wears. BrewQuest, the eighth, is the travelling teapot from Notes, with a drawing and moods of its own. They stand in the Helpers column of a realm's Home at 48 px and beside what they say in the chat at 40 px, where BrewQuest stands with them; Tea-cide also in its own workspace and in the taste panel. In Branches, a merge with conflicts shows Tea-Concile on a bench; dragged onto the merge, or pressed, it reconciles the conflicts, one order at a time. The name and the state in words always stand beside the drawing, which screen readers skip.
 
-In the Jade Peaks mockups each helper is a party member: its logo in an 88 px gold ring, its role as a chip in its colour, then what it does, its skills and its @-mention to copy. The built card adds a state chip beside the role (Ready, At work, Done, Stuck, Stopped), a speech bubble under the header and the order box above the @-mention. The drawing below is from before orders. Each helper is drawn as a piece of tea-ware with a face, arms, legs and an outfit from its job, Tea-ch included; [the spec](spec.md#helpers) says what each one wears. It stands on top of its card rather than inside a ring. In Branches, a merge with conflicts shows Tea-Concile on a bench; dragged onto the merge, or pressed, it reconciles the conflicts, one order at a time.
-
-```
-┌───────────────────────┬───────────────────────────────────────────────────────────────────────────────────────────┐
-│ ● ● ●             [⊟] │ Tea Room                                                                 [⌕ Search ]  [+] │
-├───────────────────────┼───────────────────────────────────────────────────────────────────────────────────────────┤
-│                       │                                                                                           │
-│ Projects            + │     ) ( )      Tea Room                                                                   │
-│ ≋ Gait-feedback     6 │   ▄▀▀▀▀▀▀▀▄    Queue-tea keeps the queue. These four brew alongside it in Claude Code:    │
-│   Detected · Working  │  ▐▀ ▄•ω•▄ ▀)   ask for one by name, or @-mention it in your message.                      │
-│                       │                                                                                           │
-│ ● queue-tie           │   ┌────────────────────────────────────────┐   ┌────────────────────────────────────────┐ │
-│   ▶ Rename project fr…│   │ ╭──────╮  Commit Chai-n                │   │ ╭──────╮  Mocha Mockup                 │ │
-│                       │   │ │ ◉══◉ │  Git · cyan                   │   │ │ ◠══◠ │  Design · green               │ │
-│                       │   │ ╰──────╯                               │   │ ╰──────╯                               │ │
-│                       │   │ Branch names, the state of a branch,   │   │ The design stage, before code: options │ │
-│                       │   │ commits split and worded, pull         │   │ and trade-offs, screens and states,    │ │
-│                       │   │ requests drafted, pushes planned. It   │   │ keys and flows, data shapes and the    │ │
-│                       │   │ hands you every commit, push, merge.   │   │ acceptance criteria.                   │ │
-│                       │   │ Skills  git-workflow-and-versioning    │   │ Skills  spec-driven-development +3     │ │
-│                       │   │ @queue-tea:commit-chai-n ⧉             │   │ @queue-tea:mocha-mockup ⧉              │ │
-│                       │   └────────────────────────────────────────┘   └────────────────────────────────────────┘ │
-│                       │                                                                                           │
-│                       │   ┌────────────────────────────────────────┐   ┌────────────────────────────────────────┐ │
-│                       │   │ ╭──────╮  Chai-pter                    │   │ ╭──────╮  Tea-DD                       │ │
-│                       │   │ │ ◡══◡ │  Docs · amber                 │   │ │ ◉══◉ │  Tests · violet               │ │
-│                       │   │ ╰──────╯                               │   │ ╰──────╯                               │ │
-│                       │   │ Writes and updates a project's docs    │   │ Tests for every feature and fix, in    │ │
-│                       │   │ and keeps them true to the code, in    │   │ the project's own style; for a bug,    │ │
-│                       │   │ plain writing that reads as a person   │   │ the failing test first. It runs the    │ │
-│                       │   │ wrote it.                              │   │ suite and reports the counts.          │ │
-│                       │   │ Skills  documentation-and-adrs         │   │ Skills  test-driven-development +1     │ │
-│                       │   │ @queue-tea:chai-pter ⧉                 │   │ @queue-tea:tea-dd ⧉                    │ │
-│                       │   └────────────────────────────────────────┘   └────────────────────────────────────────┘ │
-│                       │                                                                                           │
-│▍◇ Tea Room            │                                                                                           │
-│ ⚙ Settings            │                                                                                           │
-│                       │                                                                                           │
-└───────────────────────┴───────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-- **Grid:** cards 440×236 px in 2×2 with 24 px gaps; one column below 900 px. The ╭╮ box stands for the helper.
-- **Content** is bundled at build time from the `agents/*.md` frontmatter and `.claude-plugin/helpers/*.svg`.
-- **Orders:** each card has an "Order for <helper>" box and Send. The order goes to Claude Code, run in the background as that helper, in the realm picked in the sidebar, or in the worktree of the quest under way. The header says which realm. With no realm picked, the header asks for one and the cards have no order box. An empty order shows "Order is required." under the box, and one over 4,000 characters "Keep the order under 4,000 characters."; a refusal from the app shows there too.
-- **The helper at work:** a speech bubble under the portrait says what the helper is doing now ("Reading timer.ts…", "Editing README.md…"), how many steps so far and in which folder, and Send becomes Stop. When it is done the bubble holds its answer. When it gets stuck it says why in plain words, with Try again, which sends the same order to the same realm again; a stopped helper says "Stopped. Nothing after that step was done." and offers Try again too. An idle helper's bubble has a line of its own ("Which chapter needs writing?"). While the first read is on its way each bubble says "Checking on the helpers…"; if that read fails, the failed state with Try again sits above the cards.
 - **States and motion:** each state has its own pose and face, so it reads with motion off too.
 
   | State | Pose and face | Motion |
   | --- | --- | --- |
   | Ready | its own resting face | breathes, blinks, watches the pointer, has a small habit now and then, and naps after 15 s without the pointer moving |
   | At work | focused, looking at its tool | the hand with the tool works |
-  | Done | happy closed eyes, tool raised, sparkles, a ✓ | one hop, then it settles |
-  | Stuck | worried, hand to its chin, a drop of sweat, a ! | one shake, then still |
+  | Done | happy closed eyes, tool raised, sparkles | one hop, then it settles |
+  | Stuck | worried, hand to its chin, a drop of sweat | one shake, then still |
   | Stopped | sitting, eyes closed, faded | none |
-  | Asking (Tea-Concile, done with choices left for Rohan) | curious, one hand up, a question mark | a slow tilt of the head |
+  | Asking (a question or a permission in the chat; Tea-Concile, also with choices left for Rohan) | curious, one hand up, a question mark in its own colour | a slow tilt of the head |
 
-  Eyes follow the pointer wherever a helper stands: the Guild Hall, the bench, Tea-cide's workspace and the taste panel. All of them share one clock and one pointer listener, which stop when no helper is on screen. Below 48 px a helper is drawn without arms or tool, with a larger face. A bench helper squashes as it is picked up. With reduced motion or Calm mode nothing moves, eyes included, and the pose, the face and the badge still show the state.
+  Eyes follow the pointer wherever a piece of tea-ware stands: Home and its chat, the bench, Tea-cide's workspace and the taste panel. All of them share one clock and one pointer listener, which stop when no helper is on screen. Below 48 px a helper is drawn without arms or tool, with a larger face. A bench helper squashes as it is picked up. With reduced motion or Calm mode nothing moves, eyes included, and the pose and the face still show the state.
 - **One order at a time per helper.** The five can work at once. Main keeps each helper's latest order while the app runs, so a restart forgets the answers, and an update waits until no helper is at work.
 
 ### 4.14 First run with no projects
@@ -1362,7 +1317,7 @@ COMPONENT STATES · priority control, progress, toasts
 | State chip | 20 px, Caption: ○ Backlog, ▶ In progress, ? Review, ⊘ Blocked, ✓ Done; markers ★ Suggested, ↥ Play next, ◆ Feature, Detected | static; Review and Done tinted |
 | Progress bar | 5 segments, each 10×6 px with 2 px gaps (as `progressText`), plus the text | 0/n, partial, an in-progress segment hatched tea, blocked count, complete (green) |
 | Session badge | toolbar pill (28 px: 16 px mood cup, word, allowance) and the sidebar mark (8 px) | Working (steam), Open, Needs you, Elsewhere ›, None, Stale, several sessions, allowance unknown |
-| Party portrait | the helper drawn as tea-ware, 120 px, standing on its card; 56 px on the Branches bench, 36 px in the taste panel | default, focus; idle, at work, done, stuck, stopped (4.13) |
+| Helper portrait | the helper drawn as tea-ware: 48 px in a realm's Helpers column, 40 px in its chat, 56 px on the Branches bench, 36 px in the taste panel | default, focus; idle, at work, done, stuck, stopped, asking (4.13) |
 | Toast | bottom centre, 40 px, radius 10, shadow-2; glyph, text, optional action | info, success, warning, error; 4 s, or 6 s with an action; up to 3 stacked; hover pauses; announced politely (errors assertively) |
 | Dialog / sheet | sheets 600 px, confirmations 480 px; 15/20 title; buttons right-aligned | default, invalid (primary disabled plus an amber hint), busy ("◌ Finishing…"), error (inline, stays open), destructive (red primary) |
 | Empty state | cup 96–120 px with its mood face, a 15/20 title, one line, one action | no projects, no tasks, nothing this week, nothing blocked (header only), no search match |

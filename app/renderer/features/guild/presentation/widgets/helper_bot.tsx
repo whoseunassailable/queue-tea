@@ -77,7 +77,7 @@ export const HelperBot = ({ id, mood, size = 120 }: { id: CastId; mood: string; 
   const isSmall = size < FULL_FROM_PX
 
   return (
-    <svg ref={svg} class={`bot ${mood}`} viewBox={boxOf(id, isSmall)} width={size} height={size} aria-hidden="true">
+    <svg ref={svg} class={`bot ${mood}`} data-helper={id} viewBox={boxOf(id, isSmall)} width={size} height={size} aria-hidden="true">
       <TeaWare id={id} frame={still} face={face} sky={APP_SKY} name={name} isSmall={isSmall} hasMark={!isSmall} />
     </svg>
   )

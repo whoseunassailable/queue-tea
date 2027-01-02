@@ -13,7 +13,7 @@ export type Shoe = 'boot' | 'clog' | 'slipper' | 'sneaker' | 'dress' | 'loafer'
 export type Tool = 'chain' | 'pencil' | 'book' | 'pen' | 'tube' | 'spoon' | 'pointer' | 'ribbon'
 
 // How far each tool hangs below the hand that holds it, at any angle it swings to.
-export const TOOL_REACH: Readonly<Record<Tool, number>> = { chain: 60.5, pencil: 29, book: 15, pen: 14, tube: 8, spoon: 55.5, pointer: 16, ribbon: 26 }
+export const TOOL_REACH: Readonly<Record<Tool, number>> = { chain: 60.5, pencil: 29, book: 15, pen: 14, tube: 8, spoon: 55.5, pointer: 16, ribbon: 28 }
 
 // A small thing it does now and then while it waits.
 type Habit = {

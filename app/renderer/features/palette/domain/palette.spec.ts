@@ -71,7 +71,7 @@ describe('what the palette offers', () => {
     expect(entries.find(e => e.label === 'Home')?.keys).toBe('⌘1')
   })
 
-  it('gives the tabs the same keys as the menu, with Plan on ⌘2 and Chronicle on ⌘7', () => {
+  it('gives the tabs the same keys as the menu, with Plan on ⌘2 and Calendar last, on ⌘8', () => {
     const goTo = filterPalette(paletteEntries(input()), '').filter(e => e.section === 'goto' && e.keys?.match(/^⌘\d$/))
 
     expect(goTo.map(e => [e.label, e.keys])).toEqual([
@@ -82,18 +82,19 @@ describe('what the palette offers', () => {
       ['Branches', '⌘5'],
       ['Notes', '⌘6'],
       ['Chronicle', '⌘7'],
+      ['Calendar', '⌘8'],
     ])
   })
 })
 
 describe('typing in the palette', () => {
-  it("finds the calendar, which opens as Plan's Calendar view", () => {
+  it('finds the calendar, which opens its own page', () => {
     const onGo = vi.fn()
     const found = filterPalette(paletteEntries(input({ onGo })), 'calendar').filter(e => e.section === 'goto')
 
     expect(found.map(e => e.label)).toEqual(['Calendar'])
     found[0]!.run()
-    expect(onGo).toHaveBeenCalledWith('/plan/calendar')
+    expect(onGo).toHaveBeenCalledWith('/calendar')
   })
 
   it('finds a quest by title', () => {

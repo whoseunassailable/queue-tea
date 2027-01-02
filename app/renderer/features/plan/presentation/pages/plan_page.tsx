@@ -13,7 +13,6 @@ import { ReadView } from '../../../../core/widgets/read_view'
 import { Empty } from '../../../../core/widgets/states'
 import { useWindowKeys } from '../../../../core/widgets/window_keys'
 import { t } from '../../../../l10n/en'
-import { PlanCalendar } from '../../../calendar/presentation/pages/plan_calendar'
 import type { Sheet } from '../../../quests/presentation/pages/quests_page'
 import type { QuestActions } from '../../../quests/presentation/state_management/flow_keys'
 import type { QuestEdits } from '../../../quests/presentation/state_management/quest_edits'
@@ -43,7 +42,6 @@ type Props = {
   onSheet: (sheet: Sheet) => void
   onSettings: (patch: Partial<Settings>) => void
   onOpenQuest: (realm: string, id: string) => void
-  onOpenNote: (id: string) => void
   onOpenRealm: (realm: string) => void
   // Another realm opened from its card, staying on the board.
   onPickRealm: (realm: string) => void
@@ -400,7 +398,7 @@ const NoMatch = ({ isFiltered: isOn, onClear, onNew }: { isFiltered: boolean; on
 
 // The backlog and the quest board, across realms. Planning fields live in each
 // realm's own record; moves on the board go through the Quests page's flows.
-const PlanLists = (props: Props) => {
+export const PlanPage = (props: Props) => {
   const { engine, workspace, view } = props
   const read = useEngineRead(engine, () => engine.readPlan(), [view])
   const latest = useRef(read)
@@ -432,41 +430,11 @@ const PlanLists = (props: Props) => {
   if (read.load.status === 'ready') return lists
 
   // Until then the header has its name and the switch, so the switch stays
-  // put and Calendar a press away; Body draws the full one.
+  // put and the board a press away; Body draws the full one.
   return (
     <main class="page pl">
       <PageHeader title={t.plan.title} actions={<PlanSwitch route={props.route} />} />
       {lists}
-    </main>
-  )
-}
-
-// Plan: the backlog and the board across realms, and the open realm's calendar.
-export const PlanPage = (props: Props) => {
-  const { engine, workspace, view, route } = props
-
-  if (route !== ROUTES.planCalendar) return <PlanLists {...props} />
-
-  return (
-    <main class="page pl">
-      <PlanCalendar
-        // One calendar per realm, so a save still on its way lands in the realm it came from.
-        key={view.key}
-        engine={engine}
-        realm={view}
-        viewSwitch={<PlanSwitch route={route} />}
-        onOpenQuest={id => props.onOpenQuest(view.key, id)}
-        onOpenNote={props.onOpenNote}
-        onSay={(text, tone = 'success') => workspace.say({ tone, text })}
-        onClock={text => {
-          workspace.say({ tone: 'info', text })
-          const id = workspace.getState().toasts.at(-1)?.id
-
-          return () => {
-            if (id !== undefined) workspace.dismiss(id)
-          }
-        }}
-      />
     </main>
   )
 }

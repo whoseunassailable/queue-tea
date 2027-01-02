@@ -183,7 +183,7 @@ export const t = {
       bytes: (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.round(n / 1e3)} KB`,
     },
   },
-  nav: { newQuestTitle: (key: string) => `New quest (${key})`, realms: 'Realms', sections: 'Sections', home: 'Home', quests: 'Quests', designs: 'Designs', branches: 'Branches', chronicle: 'Chronicle', hoard: 'Hoard', library: 'Library', notes: 'Notes', plan: 'Plan', settings: 'Settings', elsewhere: 'Elsewhere in the app' },
+  nav: { newQuestTitle: (key: string) => `New quest (${key})`, realms: 'Realms', sections: 'Sections', home: 'Home', quests: 'Quests', designs: 'Designs', branches: 'Branches', chronicle: 'Chronicle', hoard: 'Hoard', library: 'Library', notes: 'Notes', plan: 'Plan', calendar: 'Calendar', settings: 'Settings', elsewhere: 'Elsewhere in the app' },
   // What every page's header says beside its title, where pages share it.
   pageMeta: { acrossRealms: 'Across all realms' },
   loading: {
@@ -958,6 +958,15 @@ export const t = {
     },
   },
   calendar: {
+    title: 'Calendar',
+    scopeHint: 'The Calendar shows one realm: the one open in the sidebar.',
+    // Counts for the stretch on screen, with only the kinds there are.
+    summary: (events: number, meetings: number, dues: number, stretch: string) => {
+      const parts = [events > 0 ? plural(events, 'event', 'events') : null, meetings > 0 ? plural(meetings, 'meeting', 'meetings') : null, dues > 0 ? plural(dues, 'due date', 'due dates') : null].filter(part => part !== null)
+
+      return parts.length === 0 ? `Nothing in ${stretch}` : `${parts.join(' · ')} in ${stretch}`
+    },
+    monthName: (day: string) => MONTHS_LONG[Number(day.slice(5, 7)) - 1] ?? '',
     views: 'Calendar view',
     modes: { month: 'Month', week: 'Week', agenda: 'Agenda' },
     previous: { month: 'Previous month', week: 'Previous week', agenda: 'Earlier four weeks' },
@@ -1161,23 +1170,11 @@ export const t = {
     title: 'Plan',
     modes: 'Plan views',
     // The view switch's own words; the palette names the board in full.
-    switch: { backlog: 'Backlog', board: 'Board', calendar: 'Calendar' },
+    switch: { backlog: 'Backlog', board: 'Board' },
     board: 'Quest board',
     allRealms: 'All realms',
     showAllRealms: 'Show all realms',
     boardSummary: (quests: number, inPlay: number) => `${plural(quests, 'quest', 'quests')} · ${inPlay} in play`,
-    calendar: {
-      // The palette's way to Plan's calendar.
-      goTo: 'Calendar',
-      scopeHint: "Plan's calendar shows one realm: the one open in the sidebar.",
-      // Counts for the stretch the calendar shows, with only the kinds there are.
-      summary: (events: number, meetings: number, dues: number, stretch: string) => {
-        const parts = [events > 0 ? plural(events, 'event', 'events') : null, meetings > 0 ? plural(meetings, 'meeting', 'meetings') : null, dues > 0 ? plural(dues, 'due date', 'due dates') : null].filter(part => part !== null)
-
-        return parts.length === 0 ? `Nothing in ${stretch}` : `${parts.join(' · ')} in ${stretch}`
-      },
-      monthName: (day: string) => MONTHS_LONG[Number(day.slice(5, 7)) - 1] ?? '',
-    },
     emptyTitle: 'Nothing to plan yet',
     emptyLine: 'Add one with New quest, or with /steep in Claude Code, and plan it here.',
     noMatch: 'No quests match these filters.',

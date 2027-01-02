@@ -92,7 +92,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-const PAGES = ['/plan', '/plan/board', '/plan/calendar', '/quests', '/designs', '/branches', '/notes', '/chronicle', '/hoard', '/library', '/settings', '/tea-cide', '/academy']
+const PAGES = ['/plan', '/plan/board', '/calendar', '/quests', '/designs', '/branches', '/notes', '/chronicle', '/hoard', '/library', '/settings', '/tea-cide', '/academy']
 
 describe('a realm picked opens its Home', () => {
   it.each(PAGES)('another realm, from %s', async route => {
@@ -629,7 +629,7 @@ describe('Plan', () => {
     expect((screen.getByRole('textbox', { name: t.plan.pane.addTag }) as HTMLInputElement).value).toBe('')
   })
 
-  it.each(['/plan/calendar', '/library'])('keeps its search while you look at %s', async route => {
+  it.each(['/calendar', '/library'])('keeps its search while you look at %s', async route => {
     await open('/plan', over)
     await screen.findByRole('button', { name: t.plan.row.open('Plan one') })
     await typeInto(screen.getByRole('searchbox'), 'two')

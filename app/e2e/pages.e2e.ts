@@ -409,7 +409,7 @@ test("Calm mode stills every helper, and Tea-cide's on its own page, until it is
 // The pages on the one page header: one header named for the page, at most
 // one primary action and that one last, or just before Plan's view switch,
 // which is always last, and nothing past the window's right edge when it's
-// narrow. Plan's three views each draw it. Home has none.
+// narrow. Plan's two views each draw it. Home has none.
 const HEADED = [
   ['#/hoard', 'Hoard'],
   ['#/settings', 'Settings'],
@@ -417,7 +417,7 @@ const HEADED = [
   ['#/chronicle', 'Chronicle'],
   ['#/plan', 'Plan'],
   ['#/plan/board', 'Plan'],
-  ['#/plan/calendar', 'Plan'],
+  ['#/calendar', 'Calendar'],
   ['#/notes', 'Notes'],
   ['#/designs', 'Designs'],
   ['#/quests', 'Quests'],
@@ -439,7 +439,7 @@ const checkHeaders = async (isNarrow: boolean) => {
     await expect(header).toHaveCount(1)
     const views = header.getByRole('group', { name: 'Plan views' })
     if (name === 'Plan') {
-      await expect(views.getByRole('button', { pressed: true })).toHaveText(hash === '#/plan' ? 'Backlog' : hash === '#/plan/board' ? 'Board' : 'Calendar')
+      await expect(views.getByRole('button', { pressed: true })).toHaveText(hash === '#/plan' ? 'Backlog' : 'Board')
       expect(await views.evaluate(el => el.parentElement?.classList.contains('page-h-actions') === true && el.nextElementSibling === null), `${hash}: the view switch is the last action`).toBe(true)
     }
     const primaries = header.locator('.btn.primary')
@@ -534,17 +534,22 @@ test("a longer meta never moves the header's buttons", async () => {
   }
 })
 
-test("the old Calendar link opens Plan's Calendar view in its place, and New event shows only there", async () => {
+test("the Calendar is a page of its own, its old link in Plan opens it in place, and New event works there", async () => {
   await page.evaluate(() => void (window.location.hash = '#/home'))
   const before = await page.evaluate(() => window.history.length)
-  await page.evaluate(() => void (window.location.hash = '#/calendar'))
+  await page.evaluate(() => void (window.location.hash = '#/plan/calendar'))
 
-  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/plan/calendar')
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/calendar')
   expect(await page.evaluate(() => window.history.length)).toBe(before + 1)
   const header = page.locator('header.page-h')
-  await expect(header.locator('h1')).toHaveText('Plan')
-  await expect(header.getByRole('button', { name: 'New event' })).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Calendar' })).toHaveCount(0)
+  await expect(header.locator('h1')).toHaveText('Calendar')
+  await expect(page.getByRole('group', { name: 'Plan views' })).toHaveCount(0)
+  const tab = page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Calendar' })
+  await expect(tab).toHaveAttribute('aria-current', 'page')
+  await header.getByRole('button', { name: 'New event' }).click()
+  await page.getByRole('dialog', { name: 'New event' }).getByLabel(/^Title/).fill('Review the parser')
+  await page.getByRole('button', { name: 'Add event' }).click()
+  await expect(page.getByRole('button', { name: 'Edit Review the parser' })).toBeVisible()
 
   // The month title is Marcellus, with its year drawn from Nunito Sans.
   await expect(page.locator('.cal-title')).toHaveText(/\d{4}$/)
@@ -552,9 +557,10 @@ test("the old Calendar link opens Plan's Calendar view in its place, and New eve
   expect(month.body).toBe(month.figures)
   expect(month.title).toBeGreaterThan(0)
 
-  await header.getByRole('group', { name: 'Plan views' }).getByRole('button', { name: 'Backlog' }).click()
-  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/plan')
-  await expect(page.locator('header.page-h').getByRole('group', { name: 'Plan views' })).toBeVisible()
+  await page.goBack()
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/home')
+  await page.evaluate(() => void (window.location.hash = '#/plan'))
+  await expect(page.locator('header.page-h').getByRole('group', { name: 'Plan views' }).getByRole('button')).toHaveText(['Backlog', 'Board'])
   await expect(page.locator('header.page-h').getByRole('button', { name: 'New event' })).toHaveCount(0)
 })
 

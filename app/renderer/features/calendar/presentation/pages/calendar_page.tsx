@@ -1,4 +1,3 @@
-import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 
 import type { CalendarEvent, CalendarEventInput, CalendarView } from '../../../../../shared/calendar'
@@ -7,7 +6,7 @@ import type { EngineApi, ProjectView } from '../../../../../shared/engine_api'
 import { ask } from '../../../../core/api/engine_client'
 import type { Answer } from '../../../../core/api/engine_client'
 import { useEngineRead } from '../../../../core/api/use_engine_read'
-import { CALENDAR_CLOCK_MS, PLAN_CALENDAR_FOLDS_BELOW } from '../../../../core/constants/constants'
+import { CALENDAR_CLOCK_MS, CALENDAR_FOLDS_BELOW } from '../../../../core/constants/constants'
 import { Dialog } from '../../../../core/widgets/dialog'
 import { useOnMac } from '../../../../core/widgets/on_mac'
 import { PageHeader } from '../../../../core/widgets/page_header'
@@ -33,8 +32,6 @@ type Realm = Extract<ProjectView, { kind: 'readable' }>
 type Props = {
   engine: EngineApi
   realm: Realm
-  // Plan's view switch, the header's last action.
-  viewSwitch?: ComponentChildren
   onOpenQuest: (id: string) => void
   onOpenNote: (id: string) => void
   onSay: (text: string, tone?: 'success' | 'error') => void
@@ -83,21 +80,21 @@ const titleOf = (mode: CalendarMode, anchor: string): string => {
   return t.calendar.rangeTitle(first, last)
 }
 
-// The line beside Plan's title: what the stretch on screen holds. A month
+// The line beside the title: what the stretch on screen holds. A month
 // counts its own days, not the next month's that fill its last week.
 const summaryOf = (mode: CalendarMode, anchor: string, items: Parameters<typeof countsIn>[0]): string => {
   const { first, last } = mode === 'month' ? { first: monthStartOf(anchor), last: addDays(monthStartOf(addMonths(monthStartOf(anchor), 1)), -1) } : rangeOf(mode, anchor)
   const { events, meetings, dues } = countsIn(items, first, last)
 
-  return t.plan.calendar.summary(events, meetings, dues, mode === 'month' ? t.plan.calendar.monthName(anchor) : titleOf(mode, anchor))
+  return t.calendar.summary(events, meetings, dues, mode === 'month' ? t.calendar.monthName(anchor) : titleOf(mode, anchor))
 }
 
-// Plan's Calendar view, for the realm open in the sidebar: its events, the
+// The Calendar, for the realm open in the sidebar: its events, the
 // due dates of its quests in play, and its Meeting notes that have a time.
 // Times show on the Mac's clock; an event or a meeting keeps the zone it was
 // made in. Below 1,280 px Import and Export fold into More…, the clock line
 // into a button, and the month's chips into dots.
-export const PlanCalendar = ({ engine, realm, viewSwitch, onOpenQuest, onOpenNote, onSay, onClock, nowMs = Date.now, zone = hereZone }: Props) => {
+export const CalendarPage = ({ engine, realm, onOpenQuest, onOpenNote, onSay, onClock, nowMs = Date.now, zone = hereZone }: Props) => {
   const onMac = useOnMac()
   const here = useMemo(zone, [zone])
   const [now, setNow] = useState(nowMs)
@@ -117,8 +114,8 @@ export const PlanCalendar = ({ engine, realm, viewSwitch, onOpenQuest, onOpenNot
   const events = read.load.status === 'ready' ? read.load.data.events : []
   const notes = notesRead.load.status === 'ready' ? notesRead.load.data.notes : []
   const items = useMemo(() => itemsOf(events, realm, here, today, notes), [events, realm, here, today, notes])
-  const isFolded = useWindowWidth() < PLAN_CALENDAR_FOLDS_BELOW
-  // The ◷ note goes once the view or the width changes, or Plan leaves Calendar.
+  const isFolded = useWindowWidth() < CALENDAR_FOLDS_BELOW
+  // The ◷ note goes once the view or the width changes, or you leave the Calendar.
   const clockNote = useRef<(() => void) | null>(null)
   const dropClock = () => {
     clockNote.current?.()
@@ -198,18 +195,15 @@ export const PlanCalendar = ({ engine, realm, viewSwitch, onOpenQuest, onOpenNot
   )
 
   return (
-    <>
+    <main class="page">
       <PageHeader
-        title={t.plan.title}
-        meta={<span title={t.plan.calendar.scopeHint}>{hasItems ? `${realm.name} · ${summaryOf(mode, anchor, items)}` : realm.name}</span>}
+        title={t.calendar.title}
+        meta={<span title={t.calendar.scopeHint}>{hasItems ? `${realm.name} · ${summaryOf(mode, anchor, items)}` : realm.name}</span>}
         metaIsScope={!hasItems}
         actions={
-          <>
-            <button type="button" class="btn primary" onClick={() => add(addDay)}>
-              {t.calendar.newEvent}
-            </button>
-            {viewSwitch}
-          </>
+          <button type="button" class="btn primary" onClick={() => add(addDay)}>
+            {t.calendar.newEvent}
+          </button>
         }
         tools={tools}
       />
@@ -277,6 +271,6 @@ export const PlanCalendar = ({ engine, realm, viewSwitch, onOpenQuest, onOpenNot
       )}
       {removing !== null && <RemoveEvent event={removing} onRemove={remove} onClose={() => setRemoving(null)} />}
       {files.dialog}
-    </>
+    </main>
   )
 }

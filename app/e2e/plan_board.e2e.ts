@@ -235,7 +235,7 @@ test('at 900 px with swimlanes on, every lane folds the same columns', async () 
 test('at 900 px, the week has one-line day heads, opens on 08:00 with its label whole, and only its grid scrolls', async () => {
   await sizeTo(900)
   await page.evaluate(() => {
-    window.location.hash = '#/plan/calendar'
+    window.location.hash = '#/calendar'
   })
   await page.getByRole('button', { name: 'Week', exact: true }).first().click()
   const grid = page.locator('.cal-week-scroll')
@@ -276,7 +276,7 @@ test('at 1440, 1100, 900 and 760 px, the calendar\'s More… menu opens whole in
       window.location.hash = '#/home'
     })
     await page.evaluate(() => {
-      window.location.hash = '#/plan/calendar'
+      window.location.hash = '#/calendar'
     })
     await expect(page.getByRole('button', { name: 'Today', exact: true })).toBeVisible()
     const more = page.getByRole('button', { name: 'More calendar actions: import or export' })

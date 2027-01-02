@@ -1,5 +1,5 @@
 /* The realm calendar: a month grid, a week of hours and an agenda. */
-/* Plan's header tools row: the realm it shows, ‹ Today › and the stretch's
+/* The header's tools row: the realm it shows, ‹ Today › and the stretch's
    name, the views, Import and Export, and the clock. */
 .rm .cal-bar { display: flex; align-items: center; gap: var(--space-1h); margin-right: auto; min-width: 0; }
 .rm .cal-bar .icon-btn { min-width: var(--control); min-height: var(--control); font-size: 20px; line-height: 1; }

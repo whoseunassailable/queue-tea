@@ -5,7 +5,7 @@ import { TAB_ORDER } from '../../shared/tabs'
 import { TITLE_BAR_PX } from '../../shared/window_chrome'
 import { hrefOf, ROUTES, useRoute } from '../config/routing/routes'
 import type { Route } from '../config/routing/routes'
-import { DETAIL_IS_PAGE_BELOW, NEW_QUEST_IS_WORDED_FROM, PET_MS, SKY_CHECK_MS, TOP_BAR_COMPACT_BELOW } from '../core/constants/constants'
+import { DETAIL_IS_PAGE_BELOW, NEW_QUEST_IS_WORDED_FROM, PET_MS, SKY_CHECK_MS, SKY_IS_A_BUTTON_BELOW, TABS_ARE_A_MENU_BELOW } from '../core/constants/constants'
 import { keyLabel } from '../core/domain/key_label'
 import { isCommand } from '../core/domain/command_key'
 import { skyOf } from '../core/domain/sky_time'
@@ -40,6 +40,7 @@ import { NotesPage } from '../features/notes/presentation/pages/notes_page'
 import { askNotes } from '../features/notes/presentation/state_management/notes_asks'
 import { jotIdea } from '../features/notes/presentation/state_management/note_flows'
 import { BranchesPage } from '../features/branches/presentation/pages/branches_page'
+import { CalendarPage } from '../features/calendar/presentation/pages/calendar_page'
 import { questTitled } from '../features/quests/domain/board'
 import { QuestsPage } from '../features/quests/presentation/pages/quests_page'
 import type { Sheet } from '../features/quests/presentation/pages/quests_page'
@@ -84,9 +85,9 @@ const HELPER_PAGES: readonly { route: Route; label: string }[] = [
   { route: ROUTES.teacide, label: t.teacide.title },
 ]
 
-// The tab a route belongs to: the quest board and the calendar are Plan's
-// views, and the helpers' own workspaces open from Home.
-const tabOf = (route: Route): Route => (route === ROUTES.planBoard || route === ROUTES.planCalendar ? ROUTES.plan : HELPER_PAGES.some(page => page.route === route) ? ROUTES.home : route)
+// The tab a route belongs to: the quest board is Plan's view, and the
+// helpers' own workspaces open from Home.
+const tabOf = (route: Route): Route => (route === ROUTES.planBoard ? ROUTES.plan : HELPER_PAGES.some(page => page.route === route) ? ROUTES.home : route)
 
 const MORE_PAGES: readonly { route: Route; label: string }[] = [
   { route: ROUTES.hoard, label: t.nav.hoard },
@@ -223,7 +224,7 @@ const Content = ({ desk, state, workspace, engine, route, edits, flows, actionsF
   }
   const flow = state.flows[view.key]
   const actions = actionsFor(view)
-  if (route === ROUTES.plan || route === ROUTES.planBoard || route === ROUTES.planCalendar) {
+  if (route === ROUTES.plan || route === ROUTES.planBoard) {
     return (
       <PlanPage
         engine={engine}
@@ -236,13 +237,33 @@ const Content = ({ desk, state, workspace, engine, route, edits, flows, actionsF
         onSheet={onSheet}
         onSettings={patch => void workspace.changeSettings(patch)}
         onOpenQuest={onShowQuest}
+        onOpenRealm={onOpenRealm}
+        onPickRealm={realm => void workspace.pick(realm)}
+        isSheetOpen={isCovered}
+      />
+    )
+  }
+  if (route === ROUTES.calendar) {
+    return (
+      <CalendarPage
+        // One calendar per realm, so a save still on its way lands in the realm it came from.
+        key={view.key}
+        engine={engine}
+        realm={view}
+        onOpenQuest={id => onShowQuest(view.key, id)}
         onOpenNote={id => {
           askNotes({ kind: 'open', id })
           window.location.hash = hrefOf(ROUTES.notes)
         }}
-        onOpenRealm={onOpenRealm}
-        onPickRealm={realm => void workspace.pick(realm)}
-        isSheetOpen={isCovered}
+        onSay={(text, tone = 'success') => workspace.say({ tone, text })}
+        onClock={text => {
+          workspace.say({ tone: 'info', text })
+          const id = workspace.getState().toasts.at(-1)?.id
+
+          return () => {
+            if (id !== undefined) workspace.dismiss(id)
+          }
+        }}
       />
     )
   }
@@ -369,12 +390,13 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
   const [asked, setAsked] = useState<QuestAsked | null>(null)
   const route = useRoute()
   const width = useWindowWidth()
-  const useNarrowTabs = width < DETAIL_IS_PAGE_BELOW
+  const isTabMenu = width < TABS_ARE_A_MENU_BELOW
+  const isSideFolded = width < DETAIL_IS_PAGE_BELOW
   // The realms cover the page only in a narrow window; in a wide one they
   // always show, and there's nothing to open.
-  const isSideOpen = isSideAsked && useNarrowTabs
-  const toggleSide = () => setSideOpen(!isSideOpen && useNarrowTabs)
-  const isTopCompact = width < TOP_BAR_COMPACT_BELOW
+  const isSideOpen = isSideAsked && isSideFolded
+  const toggleSide = () => setSideOpen(!isSideOpen && isSideFolded)
+  const isSkyFolded = width < SKY_IS_A_BUTTON_BELOW
   const go = (to: Route) => {
     window.location.hash = hrefOf(to)
   }
@@ -614,7 +636,7 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
           <button type="button" class="icon-btn big panel side-toggle" aria-label={t.narrow.showRealms} aria-expanded={isSideOpen} onClick={toggleSide}>
             ☰
           </button>
-          {useNarrowTabs && (
+          {isTabMenu && (
             <select class="chip-select tab-menu" aria-label={t.narrow.section} value={isHelperPage ? route : tabOf(route)} disabled={isBroken && isTab} onChange={event => go((event.target as HTMLSelectElement).value as Route)}>
               {[...TABS, ...MORE_PAGES, ...HELPER_PAGES.filter(page => page.route === route)].map(tab => (
                 <option key={tab.route} value={tab.route}>
@@ -623,7 +645,7 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
               ))}
             </select>
           )}
-          {!useNarrowTabs && <nav class="tabs panel" aria-label={t.nav.sections}>
+          {!isTabMenu && <nav class="tabs panel" aria-label={t.nav.sections}>
             {TABS.map(tab =>
               isBroken && isTab ? (
                 <span key={tab.route} class="tab" aria-disabled="true">
@@ -636,7 +658,7 @@ const Frame = ({ workspace, engine }: { workspace: Workspace; engine: EngineApi 
               ),
             )}
           </nav>}
-          {isTopCompact ? <SkyButton sky={state.settings.sky} onPick={sky => void workspace.setSky(sky)} /> : <SkyDial sky={state.settings.sky} onPick={sky => void workspace.setSky(sky)} />}
+          {isSkyFolded ? <SkyButton sky={state.settings.sky} onPick={sky => void workspace.setSky(sky)} /> : <SkyDial sky={state.settings.sky} onPick={sky => void workspace.setSky(sky)} />}
           {readable !== null && (
             <button type="button" class={width >= NEW_QUEST_IS_WORDED_FROM ? 'icon-btn big panel worded' : 'icon-btn big panel'} aria-label={t.actions.newQuest} title={t.nav.newQuestTitle(keyLabel('⌘N', engine.onMac))} onClick={() => setSheet({ kind: 'new', parentId: null })}>
               <span aria-hidden="true">+</span>{width >= NEW_QUEST_IS_WORDED_FROM && ` ${t.actions.newQuest}`}

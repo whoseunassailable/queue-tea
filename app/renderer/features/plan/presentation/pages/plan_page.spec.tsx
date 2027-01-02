@@ -145,7 +145,6 @@ describe('the backlog', () => {
     expect(within(views).getAllByRole('button').map(b => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([
       [p.switch.backlog, 'true'],
       [p.switch.board, 'false'],
-      [p.switch.calendar, 'false'],
     ])
     // New event belongs to the Calendar view alone.
     expect(within(header).queryByRole('button', { name: t.calendar.newEvent })).toBeNull()
@@ -164,7 +163,7 @@ describe('the backlog', () => {
     expect(document.querySelector('header.page-h .page-h-meta')!.textContent).toBe(`a · ${p.summary(4, 1, 7, 2)}`)
   })
 
-  it('keeps the view switch when the plan could not be read, so the calendar is a press away', async () => {
+  it('keeps the view switch when the plan could not be read, so the board is a press away', async () => {
     window.location.hash = '#/plan'
     const { engine } = fakeEngine({ readProject: async key => ok(projectView(key, VIEW)), readPlan: vi.fn(async () => ({ ok: false as const, error: { message: "Couldn't read your backlog." } })) })
     const workspace = createWorkspace(engine)
@@ -174,9 +173,9 @@ describe('the backlog', () => {
     })
 
     expect(await screen.findByText("Couldn't read your backlog.")).toBeTruthy()
-    await act(async () => void fireEvent.click(within(screen.getByRole('group', { name: p.modes })).getByRole('button', { name: p.switch.calendar })))
-    await waitFor(() => expect(window.location.hash).toBe('#/plan/calendar'))
-    expect(await screen.findByRole('button', { name: t.calendar.newEvent })).toBeTruthy()
+    await act(async () => void fireEvent.click(within(screen.getByRole('group', { name: p.modes })).getByRole('button', { name: p.switch.board })))
+    await waitFor(() => expect(window.location.hash).toBe('#/plan/board'))
+    expect(within(screen.getByRole('group', { name: p.modes })).getAllByRole('button').map(view => view.textContent)).toEqual([p.switch.backlog, p.switch.board])
   })
 
   it('names a broken realm it left out, with the way to it', async () => {

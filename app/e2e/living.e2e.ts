@@ -139,6 +139,23 @@ test('a realm pressed in the sidebar opens its Home, from any page', async () =>
   }
 })
 
+test('the Calendar is a page of its own: its old link lands on it in place, and New event works there', async () => {
+  const before = await page.evaluate(() => window.history.length)
+  await page.evaluate(() => void (window.location.hash = '#/plan/calendar'))
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/calendar')
+  expect(await page.evaluate(() => window.history.length)).toBe(before + 1)
+  const header = page.locator('header.page-h')
+  await expect(header.locator('h1')).toHaveText('Calendar')
+  await expect(page.getByRole('group', { name: 'Plan views' })).toHaveCount(0)
+  await header.getByRole('button', { name: 'New event' }).click()
+  await page.getByRole('dialog', { name: 'New event' }).getByLabel(/^Title/).fill('Review the parser')
+  await page.getByRole('button', { name: 'Add event' }).click()
+  await expect(page.getByRole('button', { name: 'Edit Review the parser' })).toBeVisible()
+  await shot('calendar')
+  await page.goBack()
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/home')
+})
+
 test('a plain command answers without a model, and a change waits for Do it', async () => {
   await saying('what can start?')
   await expect(lastLine()).toContainText('Mend the gate')

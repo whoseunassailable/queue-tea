@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'preact/hooks'
 
 // Every route in the app. A path is lowercase words naming the screen.
-export const ROUTES = { home: '/home', quests: '/quests', plan: '/plan', planBoard: '/plan/board', planCalendar: '/plan/calendar', designs: '/designs', branches: '/branches', chronicle: '/chronicle', notes: '/notes', hoard: '/hoard', teacide: '/tea-cide', academy: '/academy', library: '/library', settings: '/settings' } as const
+export const ROUTES = { home: '/home', quests: '/quests', plan: '/plan', planBoard: '/plan/board', calendar: '/calendar', designs: '/designs', branches: '/branches', chronicle: '/chronicle', notes: '/notes', hoard: '/hoard', teacide: '/tea-cide', academy: '/academy', library: '/library', settings: '/settings' } as const
 
 export type Route = (typeof ROUTES)[keyof typeof ROUTES]
 
 // Paths that moved: an old link still lands where the screen is now. The
-// calendar became Plan's third view; Mana & time is part of the Chronicle; the
+// Calendar was Plan's third view for a while; Mana & time is part of the Chronicle; the
 // Guild Hall's helpers live in each realm.
-export const MOVED: Readonly<Record<string, Route>> = { '/calendar': ROUTES.planCalendar, '/mana': ROUTES.chronicle, '/guild': ROUTES.home, '/guild/tea-cide': ROUTES.teacide, '/guild/academy': ROUTES.academy }
+export const MOVED: Readonly<Record<string, Route>> = { '/plan/calendar': ROUTES.calendar, '/mana': ROUTES.chronicle, '/guild': ROUTES.home, '/guild/tea-cide': ROUTES.teacide, '/guild/academy': ROUTES.academy }
 
 const ALL: readonly Route[] = Object.values(ROUTES)
 

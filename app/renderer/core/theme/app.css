@@ -1798,7 +1798,7 @@ body,
   }
 }
 
-/* Below 1180 px the top bar is two short rows: the tabs (or ☰ and their
+/* Below 1180 px the top bar is two short rows: the tabs (or their
    menu), the sky's button and +, then the HUD in one row of 44 px chips. Each
    chip drops its second line (the hover title still has it), except mana,
    whose figure stays beside its bar, and GitHub keeps its words. */

@@ -40,13 +40,15 @@ export const XP_BY_DIFFICULTY = { light: 10, medium: 25, hard: 50 } as const
 // The widths the window changes shape at (section 3 of the design).
 export const DETAIL_FLOATS_BELOW = 1_180
 export const DETAIL_IS_PAGE_BELOW = 900
+// The eight tabs no longer fit beside the realms: one menu stands for them.
+export const TABS_ARE_A_MENU_BELOW = 1_000
 // A realm's three columns need more room than one page beside its detail.
 export const REALM_IS_ONE_COLUMN_BELOW = 1_080
-// Below this the top bar is compact: the sky dial folds into one button, and
-// the HUD keeps to one row (app.css, at the same width).
-export const TOP_BAR_COMPACT_BELOW = DETAIL_FLOATS_BELOW
+// Below this the sky dial folds into one button, so the tabs, the sky and +
+// keep to one row. The HUD's own row gets short at 1180 (app.css).
+export const SKY_IS_A_BUTTON_BELOW = 1_320
 // From this width the + at the top right has room for its words.
-export const NEW_QUEST_IS_WORDED_FROM = 1_360
+export const NEW_QUEST_IS_WORDED_FROM = 1_400
 // The sky dial's popover, which its button names as what it opens.
 export const SKY_POPOVER_ID = 'sky-popover'
 
@@ -142,10 +144,10 @@ export const CALENDAR_WEEK_MIN_HOURS = 6
 export const CALENDAR_MONTH_ITEMS = 3
 // The most dots a narrow month's day draws; the count beside them says the rest.
 export const CALENDAR_MONTH_DOTS = 3
-// Below this width Plan's calendar folds Import and Export into More…, its
+// Below this width the Calendar folds Import and Export into More…, its
 // clock line into a button, and its month's chips into dots. A week's range,
 // "30 Nov – 6 Dec 2026", needs the most room in the tools row.
-export const PLAN_CALENDAR_FOLDS_BELOW = 1_280
+export const CALENDAR_FOLDS_BELOW = 1_280
 export const CALENDAR_CLOCK_MS = 60_000
 // Events an import's preview lists by name; the rest are counted.
 export const CALENDAR_IMPORT_ROWS = 100

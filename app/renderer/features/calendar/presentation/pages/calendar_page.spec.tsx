@@ -10,7 +10,7 @@ import type { NotesView } from '../../../../../shared/notes'
 import { activeQuest, fakeEngine, note, projectView, quest, QUEST_FACTS } from '../../../../test_support'
 import { createWorkspace } from '../../../workspace/state_management/workspace_store'
 import { hereZone } from '../../../../../shared/calendar_time'
-import { PlanCalendar } from './plan_calendar'
+import { CalendarPage } from './calendar_page'
 
 const KEY = 'a-000001'
 const HERE = 'America/Chicago'
@@ -35,9 +35,8 @@ const open = async ({ events = [CALL, TRIP], realm = REALM, over = {}, width = 1
   const dropClock = vi.fn()
   const onClock = vi.fn(() => dropClock)
   const onOpenNote = vi.fn()
-  const viewSwitch = <div class="seg" role="group" aria-label={t.plan.modes} />
   let unmount = () => {}
-  await act(async () => void ({ unmount } = render(<PlanCalendar engine={engine} realm={realm} viewSwitch={viewSwitch} onOpenQuest={onOpenQuest} onOpenNote={onOpenNote} onSay={onSay} onClock={onClock} nowMs={() => NOW} zone={() => HERE} />)))
+  await act(async () => void ({ unmount } = render(<CalendarPage engine={engine} realm={realm} onOpenQuest={onOpenQuest} onOpenNote={onOpenNote} onSay={onSay} onClock={onClock} nowMs={() => NOW} zone={() => HERE} />)))
 
   return { engine, onOpenQuest, onOpenNote, onSay, onClock, dropClock, unmount }
 }
@@ -461,18 +460,18 @@ describe('meeting notes', () => {
   })
 })
 
-describe("Plan's header", () => {
-  it('says what the month holds, puts New event before the switch, and names the one realm it shows', async () => {
+describe('the header', () => {
+  it('says what the month holds, ends with New event, and names the one realm it shows', async () => {
     await open()
     await screen.findByRole('heading', { name: 'November 2026' })
 
     const header = document.querySelector('header.page-h') as HTMLElement
-    expect(within(header).getByRole('heading', { level: 1 }).textContent).toBe(t.plan.title)
+    expect(within(header).getByRole('heading', { level: 1 }).textContent).toBe(c.title)
     // Two due dates in November (one overdue), the call, and the trip's first days are December's.
-    expect(header.querySelector('.page-h-meta')!.textContent).toBe(`${REALM.name} · ${t.plan.calendar.summary(1, 0, 2, 'November')}`)
+    expect(header.querySelector('.page-h-meta')!.textContent).toBe(`${REALM.name} · ${c.summary(1, 0, 2, 'November')}`)
     const actions = header.querySelector('.page-h-actions')!
-    expect([...actions.children].map(el => el.getAttribute('aria-label') ?? el.textContent)).toEqual([c.newEvent, t.plan.modes])
-    expect(header.querySelector('.page-h-meta [title]')?.getAttribute('title')).toBe(t.plan.calendar.scopeHint)
+    expect([...actions.children].map(el => el.getAttribute('aria-label') ?? el.textContent)).toEqual([c.newEvent])
+    expect(header.querySelector('.page-h-meta [title]')?.getAttribute('title')).toBe(c.scopeHint)
     // The views, More… and the clock are tools, not actions.
     const tools = header.querySelector('.page-h-tools') as HTMLElement
     // As Google Calendar and Outlook have it: Today, ‹ ›, the date, then the views.
@@ -485,9 +484,9 @@ describe("Plan's header", () => {
     await screen.findByRole('heading', { name: 'November 2026' })
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: c.next.month })))
 
-    expect(document.querySelector('.page-h-meta')!.textContent).toBe(`${REALM.name} · ${t.plan.calendar.summary(1, 0, 0, 'December')}`)
+    expect(document.querySelector('.page-h-meta')!.textContent).toBe(`${REALM.name} · ${c.summary(1, 0, 0, 'December')}`)
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: c.next.month })))
-    expect(document.querySelector('.page-h-meta')!.textContent).toBe(`${REALM.name} · ${t.plan.calendar.summary(0, 0, 0, 'January')}`)
+    expect(document.querySelector('.page-h-meta')!.textContent).toBe(`${REALM.name} · ${c.summary(0, 0, 0, 'January')}`)
   })
 })
 
@@ -578,35 +577,44 @@ describe('in the app', () => {
     })
   }
 
-  it("is Plan's third view, and the old Calendar link lands on it in place", async () => {
+  it('is a page of its own, and its old path in Plan lands on it in place', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
     const { engine } = fakeEngine()
     window.location.hash = '#/home'
     const before = window.history.length
-    await start(engine, '#/calendar')
+    await start(engine, '#/plan/calendar')
 
-    await waitFor(() => expect(window.location.hash).toBe('#/plan/calendar'))
+    await waitFor(() => expect(window.location.hash).toBe('#/calendar'))
     expect(window.history.length).toBe(before + 1)
     expect(await screen.findByRole('heading', { name: c.emptyTitle('a') })).toBeTruthy()
-    expect(screen.getByRole('link', { name: t.nav.plan }).getAttribute('aria-current')).toBe('page')
-    expect(screen.queryByRole('link', { name: 'Calendar' })).toBeNull()
-    const views = screen.getByRole('group', { name: t.plan.modes })
-    expect(within(views).getByRole('button', { name: t.plan.switch.calendar }).getAttribute('aria-pressed')).toBe('true')
-
-    await act(async () => void fireEvent.click(within(views).getByRole('button', { name: t.plan.switch.backlog })))
-    await waitFor(() => expect(window.location.hash).toBe('#/plan'))
-    await act(async () => void fireEvent.click(within(await screen.findByRole('group', { name: t.plan.modes })).getByRole('button', { name: t.plan.switch.calendar })))
-    await waitFor(() => expect(window.location.hash).toBe('#/plan/calendar'))
-    expect(await screen.findByRole('button', { name: c.newEvent })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(c.title)
+    expect(screen.queryByRole('group', { name: t.plan.modes })).toBeNull()
+    expect(screen.getByRole('link', { name: t.nav.calendar }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: t.nav.plan }).getAttribute('aria-current')).toBeNull()
   })
 
-  it("shows the time zone as a plain note, gone once Plan leaves Calendar", async () => {
+  it('New event opens its sheet and saves the event', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const saveCalendarEvent = vi.fn(async () => ok<CalendarView>({ events: [TRIP], unreadable: 0 }))
+    const { engine } = fakeEngine({ saveCalendarEvent })
+    await start(engine, '#/calendar')
+
+    await act(async () => void fireEvent.click(await screen.findByRole('button', { name: c.newEvent })))
+    fill('Title', 'Lisbon trip')
+    await act(async () => void fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: c.form.addIt })))
+
+    await waitFor(() => expect(saveCalendarEvent).toHaveBeenCalledWith(KEY, null, expect.objectContaining({ title: 'Lisbon trip' })))
+    expect(await screen.findByText(c.saved('Lisbon trip'))).toBeTruthy()
+  })
+
+  it("shows the time zone as a plain note, gone once you leave the Calendar", async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
     window.innerWidth = 1000
     const { engine } = fakeEngine({ readCalendar: vi.fn(async () => ok<CalendarView>({ events: [CALL], unreadable: 0 })) })
-    window.location.hash = '#/plan/calendar'
+    window.location.hash = '#/calendar'
     const workspace = createWorkspace(engine)
     await act(async () => {
       render(<App workspace={workspace} engine={engine} />)
@@ -616,8 +624,10 @@ describe('in the app', () => {
 
     await act(async () => void fireEvent.click(zone))
     expect(workspace.getState().toasts.map(toast => [toast.tone, toast.text])).toEqual([['info', c.clock(hereZone())]])
-    await act(async () => void fireEvent.click(within(screen.getByRole('group', { name: t.plan.modes })).getByRole('button', { name: t.plan.switch.backlog })))
-    await waitFor(() => expect(window.location.hash).toBe('#/plan'))
+    await act(async () => {
+      window.location.hash = '#/plan'
+      await new Promise(done => setTimeout(done, 0))
+    })
     await waitFor(() => expect(workspace.getState().toasts).toEqual([]))
   })
 
@@ -627,7 +637,7 @@ describe('in the app', () => {
     vi.setSystemTime(NOW)
     const readQuestFacts = vi.fn(async () => ok(QUEST_FACTS))
     const { engine } = fakeEngine({ readProject: async key => ok(projectView(key, { ready: [{ kind: 'quest', quest: quest({ id: 't-ship', title: 'Ship the parser', due: '2026-11-27' }) }], canStart: 1 })), readQuestFacts })
-    await start(engine, '#/plan/calendar')
+    await start(engine, '#/calendar')
 
     const due = await screen.findByRole('button', { name: c.openQuest('Ship the parser', c.states.waiting) })
     await act(async () => void fireEvent.click(due))
@@ -642,7 +652,7 @@ describe('in the app', () => {
     const review = note({ id: 'n-review', title: 'Design review', type: 'meeting', meeting: { attendees: [], link: null, time: { start: '2026-11-30T10:00', end: '2026-11-30T10:30', zone: 'America/Chicago' } } })
     const others = note({ id: 'n-other', title: 'Another note' })
     const { engine } = fakeEngine({ readNotes: vi.fn(async () => ok<NotesView>({ notes: [others, review], unreadable: [], folder: '/n' })) })
-    await start(engine, '#/plan/calendar')
+    await start(engine, '#/calendar')
 
     const meeting = await screen.findByRole('button', { name: t.meeting.openNote('Design review') })
     await act(async () => void fireEvent.click(meeting))

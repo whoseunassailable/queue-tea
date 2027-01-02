@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EngineApi, MenuItem, ProjectView, Reply } from '../../shared/engine_api'
 import type { NotesView } from '../../shared/notes'
 import { createWorkspace } from '../features/workspace/state_management/workspace_store'
+import { TABS_ARE_A_MENU_BELOW } from '../core/constants/constants'
 import { t } from '../l10n/en'
 import { TITLE_BAR_PX } from '../../shared/window_chrome'
 import { activeQuest, fakeEngine, note, NOTES, projectRow, projectView, quest } from '../test_support'
@@ -547,9 +548,13 @@ describe('a narrower window', () => {
     expect(document.querySelector('.detail')).toBeNull()
   })
 
-  it('below 900 px, the tabs become a menu', async () => {
+  it('the tabs become a menu once the eight of them no longer fit, before the realms fold away', async () => {
     await open('/home')
-    await resize(800)
+    await resize(TABS_ARE_A_MENU_BELOW)
+    expect(screen.queryByRole('combobox', { name: t.narrow.section })).toBeNull()
+    await resize(TABS_ARE_A_MENU_BELOW - 1)
+    await key('s', { metaKey: true, ctrlKey: true })
+    expect(document.querySelector('.rm')?.className).not.toContain('side-open')
 
     const menu = screen.getByRole('combobox', { name: t.narrow.section }) as HTMLSelectElement
     expect(menu.value).toBe('/home')
